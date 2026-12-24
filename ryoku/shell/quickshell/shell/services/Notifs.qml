@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Services.Notifications
 import Ryoku.Ui.Singletons
 import shell.modules.phone as Phone
+import "lib/screens.js" as Screens
 
 // Notification model, faithful to the reference wayle-notification service
 // (contract 07 sec 4.3, sec 8; verified against monitoring.rs). Two flat,
@@ -115,6 +116,19 @@ Singleton {
     // can drive it.
     property var popups: []
 
+    // The focused output each popup arrived on, by id: what "focused" follows, so
+    // a card never moves and a later one goes where the user is by then.
+    property var arrivalOutputs: ({})
+
+    // The popups `output` draws; one with no connected target is drawn on all.
+    function popupsOn(output) {
+        const want = Config.notifications?.screen;
+        return root.popups.filter(p => {
+            const target = Screens.popupOutput(want, root.arrivalOutputs[p.id], ShellState.screens);
+            return target === "" || target === output;
+        });
+    }
+
     // Popup timer rule (contract 07 sec 8): critical or expire_timeout 0 persists;
     // -1 uses popupDuration; n>0 uses min(popupDuration, n).
     function popupTtl(n) {
@@ -171,7 +185,16 @@ Singleton {
     }
 
     function addPopup(n) {
-        var list = root.popups.filter(function(p) { return p.id !== n.id && !root.sameContent(p, n); });
+        const same = p => p.id === n.id || root.sameContent(p, n);
+        // a replaced card stays where it was; the map is set before the list, and
+        // still holds the replaced id, so no output sees a card without a target
+        const replaced = root.popups.find(same);
+        const outputs = {};
+        for (const p of root.popups)
+            outputs[p.id] = root.arrivalOutputs[p.id];
+        outputs[n.id] = replaced ? root.arrivalOutputs[replaced.id] : Wm.focusedOutput;
+        root.arrivalOutputs = outputs;
+        var list = root.popups.filter(p => !same(p));
         list.unshift(n);
         root.popups = list;
         var ttl = root.popupTtl(n);

@@ -55,6 +55,71 @@ func TestNotificationDefaultsMatchContract(t *testing.T) {
 	if got := frameGet(t, store.frameLocked(), "notifications.critical_bypass_dnd"); got != true {
 		t.Fatalf("notifications.critical_bypass_dnd = %v, want true", got)
 	}
+	if got := frameGet(t, store.frameLocked(), "notifications.screen"); got != "all" {
+		t.Fatalf("notifications.screen = %v, want all", got)
+	}
+}
+
+// notifications.screen is "all", "focused" or an output name. A name is free
+// text, so it survives a write and a reload unchanged, and the write puts the
+// whole block on disk, never the one leaf.
+func TestNotificationScreenRoundTrip(t *testing.T) {
+	store := newTestStore(t)
+	for _, want := range []string{"focused", "HDMI-A-1", "all", "DP-9"} {
+		if err := store.patch("notifications.screen", rm(`"`+want+`"`)); err != nil {
+			t.Fatalf("patch screen=%s: %v", want, err)
+		}
+		if got := frameGet(t, store.frameLocked(), "notifications.screen"); got != want {
+			t.Fatalf("notifications.screen = %v, want %s", got, want)
+		}
+		reopened := newSettingsStore(store.path)
+		if got := frameGet(t, reopened.frameLocked(), "notifications.screen"); got != want {
+			t.Fatalf("notifications.screen after reload = %v, want %s", got, want)
+		}
+	}
+	b, err := os.ReadFile(store.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := frameGet(t, b, "notifications.critical_bypass_dnd"); got != true {
+		t.Fatalf("writing screen left the block without critical_bypass_dnd: %v", got)
+	}
+	if err := store.patch("notifications.screen", rm(`2`)); err == nil {
+		t.Fatal("a number was accepted as an output name")
+	}
+	if err := store.reset("notifications.screen"); err != nil {
+		t.Fatalf("reset screen: %v", err)
+	}
+	if got := frameGet(t, store.frameLocked(), "notifications.screen"); got != "all" {
+		t.Fatalf("reset screen = %v, want all", got)
+	}
+}
+
+// "" and a file written before the key existed both read as "all".
+func TestNotificationScreenEmptyOrAbsentMeansAll(t *testing.T) {
+	store := newTestStore(t)
+	if err := store.patch("notifications.screen", rm(`""`)); err != nil {
+		t.Fatalf("patch empty screen: %v", err)
+	}
+	if got := frameGet(t, store.frameLocked(), "notifications.screen"); got != "all" {
+		t.Fatalf("patched empty screen = %v, want all", got)
+	}
+	for name, body := range map[string]string{
+		"empty":  `{"notifications":{"notification_position":"Left","screen":""}}`,
+		"absent": `{"notifications":{"notification_position":"Left"}}`,
+	} {
+		path := filepath.Join(t.TempDir(), "shell.json")
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		frame := newSettingsStore(path).frameLocked()
+		if got := frameGet(t, frame, "notifications.screen"); got != "all" {
+			t.Fatalf("%s screen loads as %v, want all", name, got)
+		}
+		if got := frameGet(t, frame, "notifications.notification_position"); got != "Left" {
+			t.Fatalf("%s screen file lost its position: %v", name, got)
+		}
+	}
 }
 
 func TestJapaneseGlossDefaultsOn(t *testing.T) {

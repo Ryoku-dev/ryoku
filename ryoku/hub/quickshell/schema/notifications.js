@@ -5,6 +5,7 @@ var lead = "How notification cards and the volume and brightness pop-ups look, a
 
 var sections = [
     { id: "design", title: "Notification design" },
+    { id: "placement", title: "Where notifications show" },
     { id: "dnd", title: "Do Not Disturb" },
     { id: "popups", title: "Volume and brightness pop-ups" }
 ];
@@ -29,6 +30,15 @@ var rows = [
       detail: "Subshells in Ryostore bring their own; each shows up here once you have it",
       keywords: ["store", "download", "ryostore", "subshells"], control: "handoff",
       command: ["ryostore", "open", "subshells"], actionText: "Open Ryostore" },
+
+    // the page adds an option for each display
+    { id: "popup-screen", section: "placement", label: "Show notifications on",
+      detail: "Which display notification cards appear on. If the one you choose is not connected, they appear on every display",
+      keywords: ["monitor", "screen", "display", "multi monitor", "active monitor", "focused", "toasts", "popups", "banners"],
+      control: "picker", options: [
+          { label: "All displays", value: "all" },
+          { label: "Active display", value: "focused" }
+      ], bind: s("notifications.screen", "all"), "default": "all" },
 
     { id: "do-not-disturb", section: "dnd", label: "Do Not Disturb",
       detail: "Keep notifications quiet. They still wait in the notification list",

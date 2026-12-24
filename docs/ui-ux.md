@@ -502,7 +502,10 @@ below are what each surface becomes.
   from `theme.design` (`modules/notifications/NotificationLook.qml`,
   `designs/`). Each look sets the column's width, gap and settle
   (`designs/Stack.js`), arrives from the edge `notification_position` names
-  and holds its slot until its exit ends. Every card has the app and a short
+  and holds its slot until its exit ends. `screen` picks the displays the cards
+  draw on: `all`, `focused` (each card stays on the display focused as it
+  arrived; a replacement keeps that place) or a display name. A card whose
+  display is unknown or not connected draws on all of them. Every card has the app and a short
   time ("now", "3 min"), open, expand and close, the summary, the body clamped
   to two lines until expanded, actions on expand, the image or app icon when
   `show_images`, and a mark for critical urgency. Lithic is a 360 slip cut

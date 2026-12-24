@@ -63,6 +63,18 @@ function sliceForScreen(instances, screen) {
     return screen ? sliceForName(instances, screen.name) : null;
 }
 
+// The output one toast popup draws on, "" meaning every output. `want` is
+// notifications.screen ("all", "focused" or an output name), `arrivedOn` the
+// output focused when the popup came in. Whatever does not resolve to a
+// connected output means every output: a popup is never lost.
+function popupOutput(want, arrivedOn, screens) {
+    var name = want === "focused" ? arrivedOn : want;
+    for (var i = 0; screens && i < screens.length; i++)
+        if (screens[i] && screens[i].name === name)
+            return name;
+    return "";
+}
+
 // A surface's monitor-derived size factor: the output's PHYSICAL pixel height
 // over 1080, capped. Quickshell reports the logical rectangle, so dividing
 // that by 1080 makes chrome shrink as the display scale rises -- the
@@ -81,4 +93,4 @@ function monitorScale(screen, scale, cap) {
 }
 
 if (typeof module !== "undefined" && module && module.exports)
-    module.exports = { uniqueByName, sameOutputs, sliceForName, sliceForScreen, monitorScale };
+    module.exports = { uniqueByName, sameOutputs, sliceForName, sliceForScreen, popupOutput, monitorScale };

@@ -181,6 +181,115 @@ func TestRiceApplyDropsPrivateShellBlocks(t *testing.T) {
 	}
 }
 
+// notifications.screen names the reader's own display: a rice carries the rest
+// of the notifications block and never that key.
+func TestRiceCaptureOmitsNotificationScreen(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	if err := os.MkdirAll(filepath.Join(dir, "ryoku"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeDesktopStore(t, `{"appearance":{"rounding":10}}`)
+	store := `{"notifications":{"notification_position":"Left","show_images":true,"screen":"DP-1"}}`
+	if err := os.WriteFile(shellStorePath(), []byte(store), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := captureRice("Placed", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"notification_position": "Left", "show_images": true}
+	if got := r.Look["shell"]["notifications"]; !reflect.DeepEqual(got, want) {
+		t.Fatalf("captured notifications = %v, want %v", got, want)
+	}
+	mine := readJSONMap(shellStorePath())["notifications"].(map[string]any)
+	if mine["screen"] != "DP-1" {
+		t.Fatalf("capture changed the author's own setting: %v", mine)
+	}
+}
+
+// Applying a rice, including one that carries the key, leaves the reader's
+// choice as it was, and so does restoring the baseline afterwards.
+func TestRiceApplyKeepsNotificationScreen(t *testing.T) {
+	cases := []struct {
+		name, mine, look string
+		want             map[string]any
+	}{
+		{
+			name: "mine stays over the author's",
+			mine: `{"notifications":{"notification_position":"Right","screen":"focused"}}`,
+			look: `{"notifications":{"notification_position":"Left","screen":"DP-9"}}`,
+			want: map[string]any{"notification_position": "Left", "screen": "focused"},
+		},
+		{
+			name: "mine stays when the rice has none",
+			mine: `{"notifications":{"notification_position":"Right","screen":"HDMI-A-1"}}`,
+			look: `{"notifications":{"notification_position":"Left"}}`,
+			want: map[string]any{"notification_position": "Left", "screen": "HDMI-A-1"},
+		},
+		{
+			name: "the author's is not given to a reader with none",
+			mine: `{"notifications":{"notification_position":"Right"}}`,
+			look: `{"notifications":{"notification_position":"Left","screen":"DP-9"}}`,
+			want: map[string]any{"notification_position": "Left"},
+		},
+		{
+			name: "a rice without notifications touches none of them",
+			mine: `{"notifications":{"notification_position":"Right","screen":"DP-1"}}`,
+			look: `{"barStyle":"noctalia"}`,
+			want: map[string]any{"notification_position": "Right", "screen": "DP-1"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+			t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+			t.Setenv("XDG_RUNTIME_DIR", filepath.Join(home, "run"))
+			t.Setenv("RYOKU_SYSTEM_RICES_DIR", t.TempDir())
+			if err := os.MkdirAll(filepath.Join(home, ".config", "ryoku"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(shellStorePath(), []byte(c.mine), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			var shell map[string]any
+			if err := json.Unmarshal([]byte(c.look), &shell); err != nil {
+				t.Fatal(err)
+			}
+			if err := saveRice(Rice{
+				Schema: riceSchema, Slug: "placed", Name: "Placed",
+				Color: RiceColor{Mode: "wallpaper"},
+				Look:  map[string]map[string]any{"hypr": {}, "launcher": {}, "shell": shell},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			origRun, origReload := riceRun, riceReload
+			riceRun = func(string, ...string) error { return nil }
+			riceReload = func() {}
+			t.Cleanup(func() { riceRun, riceReload = origRun, origReload })
+
+			if err := applyRice("placed", nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := readJSONMap(shellStorePath())["notifications"]; !reflect.DeepEqual(got, c.want) {
+				t.Fatalf("after apply notifications = %v, want %v", got, c.want)
+			}
+			if err := restoreRice(".baseline"); err != nil {
+				t.Fatal(err)
+			}
+			before := map[string]any{}
+			if err := json.Unmarshal([]byte(c.mine), &before); err != nil {
+				t.Fatal(err)
+			}
+			if got := readJSONMap(shellStorePath())["notifications"]; !reflect.DeepEqual(got, before["notifications"]) {
+				t.Fatalf("after restore notifications = %v, want %v", got, before["notifications"])
+			}
+		})
+	}
+}
+
 // a rice round-trips through save/load, and listRices skips the reserved backup
 // slots so they never appear as browsable rices.
 func TestSaveLoadListRice(t *testing.T) {
