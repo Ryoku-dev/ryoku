@@ -19,10 +19,10 @@ function Design() {
     if (open) void takePending(pending, async file => { await takeFiles([file], { plane: planeFor(store.project!) }); })
       .catch(error => toast((error as Error).message, { error: true }));
   }, [open]);
-  if (!open) return <Placeholder title={tr("Design")} about={tr("Open a design in Create first.")}>
+  if (!open) return <Placeholder title={tr("Design\u0004card")} about={tr("Open a design in Create first.")}>
     <div><Button onClick={() => navigate("create")}>{tr("Create")}</Button></div>
   </Placeholder>;
   return <Workspace />;
 }
 
-export default { id: "design", aliases: ["assistant"], get title() { return tr("Design"); }, icon: PaintBrushIcon, order: 1, Component: Design } satisfies Section;
+export default { id: "design", aliases: ["assistant"], get title() { return tr("Design\u0004card"); }, icon: PaintBrushIcon, order: 1, Component: Design } satisfies Section;

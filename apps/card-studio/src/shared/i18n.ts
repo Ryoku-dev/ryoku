@@ -12,9 +12,13 @@ let dir: Words["dir"] = "ltr";
 let version = 0;
 const listeners = new Set<() => void>();
 
-/** The current language's text for an English key, or the key itself when it is missing. */
+/** The current language's text for an English key, or the key itself when it is missing.
+ *  "Home\u0004page" is Home in one sense of the word, as in Ryoku's other apps; a language
+ *  that has no word for that sense uses its plain one. */
 export function tr(key: string, ...args: unknown[]): string {
-  const text = Object.hasOwn(words, key) ? words[key] : key;
+  const plain = key.split("\u0004")[0];
+  const found = [key, plain].find(k => Object.hasOwn(words, k) && words[k] !== key);
+  const text = found === undefined ? plain : words[found];
   return text.replace(/%([1-9])/g, (all, n) => (Number(n) <= args.length ? String(args[Number(n) - 1]) : all));
 }
 

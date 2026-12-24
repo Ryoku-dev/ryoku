@@ -46,4 +46,4 @@ function LayoutTab() {
   </div>;
 }
 
-export default { id: "layout", get title() { return tr("Home"); }, order: 5, Component: LayoutTab };
+export default { id: "layout", get title() { return tr("Home\u0004page"); }, order: 5, Component: LayoutTab };

@@ -18,7 +18,7 @@ function named(channel: string): string {
 // a stand-in for the preload's window.studio and for the page's root element
 const heard = new Map<string, (payload: unknown) => void>();
 const page = { lang: "en", dir: "ltr" };
-const spanish = { lang: "es", dir: "ltr", words: { Save: "Guardar", "%1 of %2": "%2 de %1", "Ready in %1 minutes": "Listo en %1 minutos" } };
+const spanish = { lang: "es", dir: "ltr", words: { Save: "Guardar", Home: "Carpeta personal", "Home\u0004page": "Inicio", "%1 of %2": "%2 de %1", "Ready in %1 minutes": "Listo en %1 minutos" } };
 Object.assign(globalThis, {
   document: { documentElement: page },
   window: {
@@ -48,6 +48,7 @@ test("the words main answers are in force once it answers", async () => {
 
 test("a missing word is its English key; %1..%9 are the arguments, in the translation's order", () => {
   assert.equal(tr("Open"), "Open");
+  assert.deepEqual([tr("Home\u0004page"), tr("Save\u0004verb"), tr("Open\u0004state")], ["Inicio", "Guardar", "Open"], "one sense of a word, then the plain word");
   assert.equal(tr("constructor"), "constructor");
   assert.equal(tr("Ready in %1 minutes", 5), "Listo en 5 minutos");
   assert.equal(tr("%1 of %2", 3, 7), "7 de 3");

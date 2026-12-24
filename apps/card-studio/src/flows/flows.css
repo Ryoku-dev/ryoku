@@ -37,8 +37,8 @@
 .create-named { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
 .flow-create-list { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 18px; overflow: auto; padding: 3px; scrollbar-gutter: stable; container-type: inline-size; }
 .flow-create-list > * { flex: none; }
-.flow-create-list header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 8px; }
-.flow-create-list [role=tab] { padding-inline: 10px; white-space: nowrap; }
+.flow-create-list header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 8px; }
+.flow-create-list [role=tab] { flex: 1 0 auto; padding-inline: 10px; white-space: nowrap; }
 .flow-create-list h2 { font-size: 1rem; font-weight: 650; }
 .create-starts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .create-start { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px; text-align: start; color: var(--ink);

@@ -63,7 +63,7 @@ export function Preview({ face, card, hero, view, onView, onHero, classic, reduc
 
   return <section className="card-preview" aria-label={tr("Preview")}>
     <Choice name={tr("Preview")} value={view} onChange={value => onView(value as "card" | "home")}
-      options={[{ value: "card", label: tr("The card") }, { value: "home", label: tr("Home") }]} />
+      options={[{ value: "card", label: tr("The card") }, { value: "home", label: tr("Home\u0004page") }]} />
     <div className="card-stage" ref={stage}
       onPointerDown={event => {
         if (!framable) return;
