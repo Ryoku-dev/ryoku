@@ -817,7 +817,9 @@ const clipPersistBin = "wl-clip-persist"
 // clipPersistMimes limits the keeper to selections offering only text and
 // images. Re-owning a rich selection takes it from XWayland apps such as WPS
 // Office, which serve their own formats only while they own the clipboard.
-const clipPersistMimes = `^(text/.*|image/.*|UTF8_STRING|STRING|TEXT|COMPOUND_TEXT|TIMESTAMP|TARGETS|MULTIPLE|SAVE_TARGETS)$`
+// kitty, Chromium apps and GTK 3 add markers of their own to a plain text copy.
+const clipPersistMimes = `^(text/.*|image/.*|UTF8_STRING|STRING|TEXT|COMPOUND_TEXT|TIMESTAMP|TARGETS|MULTIPLE|SAVE_TARGETS` +
+	`|application/glfw\+clipboard-.*|chromium/x-.*|GTK_TEXT_BUFFER_CONTENTS|application/x-gtk-text-buffer-rich-text.*)$`
 
 // keepSelection runs the selection keeper for the daemon's life, re-attaching if
 // it drops. A Wayland clipboard is owned by the client that set it, so closing

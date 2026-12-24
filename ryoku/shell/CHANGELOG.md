@@ -6,6 +6,10 @@
   load now comes from the engine time of each program using the GPU, and the
   watts from the card's energy counter. An integrated GPU has no such counter,
   so it shows its load only.
+- **Text copied from kitty and Chromium stays after the app closes (#1280).** Those
+  apps offer private formats beside the text, and the clipboard keeper left the
+  whole copy alone when it saw one. It now keeps the text and still never keeps a
+  copy a password manager marked as secret.
 - **The Orpheus active workspace mark keeps the same width as the other marks.**
   After a switch the orange mark could stay wider on the right, because the blob
   shader skipped the last size steps of the stretch. Those steps now add up

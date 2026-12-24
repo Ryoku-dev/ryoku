@@ -802,12 +802,14 @@ func TestIsClipPersistCmdline(t *testing.T) {
 // the app that owns it.
 func TestClipPersistMimes(t *testing.T) {
 	re := regexp.MustCompile(clipPersistMimes)
-	for _, m := range []string{"text/plain;charset=utf-8", "image/png", "UTF8_STRING", "TARGETS"} {
+	for _, m := range []string{"text/plain;charset=utf-8", "image/png", "UTF8_STRING", "TARGETS",
+		"application/glfw+clipboard-4711-1", "chromium/x-internal-source-rfh-token", "chromium/x-source-url",
+		"GTK_TEXT_BUFFER_CONTENTS", "application/x-gtk-text-buffer-rich-text;format=/org/gtk/Example"} {
 		if !re.MatchString(m) {
 			t.Errorf("%q should be kept", m)
 		}
 	}
-	for _, m := range []string{"WPS Spreadsheets 6.0 Format", "application/x-mytest", "Kingsoft Data Descriptor"} {
+	for _, m := range []string{"WPS Spreadsheets 6.0 Format", "application/x-mytest", "Kingsoft Data Descriptor", "x-kde-passwordManagerHint"} {
 		if re.MatchString(m) {
 			t.Errorf("%q should be left with its owner", m)
 		}
