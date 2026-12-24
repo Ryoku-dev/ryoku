@@ -4,7 +4,7 @@
 # Ryoku's own window from the fork. No Ryoku package depends on it. Pinned:
 # make-source.sh packs a new commit.
 pkgname=ryofiles
-pkgver=0.36.1.r193
+pkgver=0.36.1.r231
 pkgrel=1
 pkgdesc="Experimental file manager in your Ryoku style"
 arch=('x86_64')
@@ -15,7 +15,7 @@ optdepends=('git: the branch, what changed and commits in a git folder')
 makedepends=('go')
 options=('!debug')
 source=("$url/releases/download/v$pkgver/ryofiles-$pkgver.tar.gz")
-sha256sums=('333decdf408184cbed00699669e4a91edb603a7a15ea5896ad2008f6f5a1170f')
+sha256sums=('2a2bae9d1c4bb182b15e1c3086a60d30787237d428ec9e9dfb6b47ce0778b570')
 
 package() {
   cd "ryofiles-$pkgver"
