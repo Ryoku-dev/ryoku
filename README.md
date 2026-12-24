@@ -161,8 +161,7 @@ Void installation and also covers Arch, CachyOS, Fedora and NixOS.
 
 ```bash
 ryoku update            # Ryoku packages, configs and the doctor
-ryoku update --system   # the same, plus the Void or Fedora base system
-sudo pacman -Syu        # Arch or CachyOS base system and kernel
+ryoku update --system   # the same, plus the base system and its kernel
 ryoku rollback          # the ten frozen builds you can return to
 ryoku recovery          # last resort: rebuild the whole desktop from main
 ```

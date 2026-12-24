@@ -635,49 +635,16 @@ func runSystemLane(pending []updateItem) {
 }
 
 // reportSystemLane names what the other lane is holding and the one command
-// that takes it. Silence here would read as "everything is up to date", which
+// that takes it: the bare distribution upgrade would take new Ryoku packages
+// without moving the saved settings along (#1274), and aborts on an unowned copy
+// of a path one ships (#1151). Silence here would read as "everything is up to date", which
 // is the whole failure this split has to avoid.
 func reportSystemLane(pending []updateItem) {
 	if len(pending) == 0 {
 		progress.detailf(i18n.T("The base system is current; nothing waiting outside the Ryoku set"))
 		return
 	}
-	progress.logf(i18n.T("%d system package(s) waiting from your distribution (kernel included): take them with `%s`"), len(pending), systemLaneCommand(pending))
-}
-
-// systemLaneCommand is the command reportSystemLane hands the user. A plain
-// -Syu aborts on an unowned copy of a path a pending Ryoku package ships
-// (#1151); the --system lane passes the overwrite glob, so it is named instead.
-func systemLaneCommand(pending []updateItem) string {
-	switch updatePackageManager() {
-	case host.XBPS:
-		return "sudo xbps-install -Syu"
-	case host.DNF:
-		return "sudo " + host.DNFCommand() + " upgrade -y --refresh"
-	}
-	for _, p := range pending {
-		if strings.HasPrefix(p.Name, "ryoku") && unownedRyokuSeeds() {
-			return "ryoku update --system"
-		}
-	}
-	return "sudo pacman -Syu"
-}
-
-// unownedRyokuSeeds reports whether a path under the overwrite glob exists
-// that no package owns. One pacman call for every match. A var so tests stub it.
-var unownedRyokuSeeds = func() bool {
-	var paths []string
-	for _, g := range strings.Split(RyokuOverwriteGlob, ",") {
-		m, _ := filepath.Glob(g)
-		paths = append(paths, m...)
-	}
-	if len(paths) == 0 {
-		return false
-	}
-	cmd := exec.Command("pacman", append([]string{"-Qo"}, paths...)...)
-	cmd.Env = append(os.Environ(), "LC_ALL=C")
-	out, _ := cmd.CombinedOutput()
-	return strings.Contains(string(out), "No package owns")
+	progress.logf(i18n.T("%d system package(s) waiting from your distribution (kernel included): take them with `ryoku update --system`"), len(pending))
 }
 
 // healPackageUpgrade recovers from a failed Ryoku upgrade in place, once. Files
@@ -2258,14 +2225,9 @@ func Status(args []string) error {
 	// box that reads "up to date" above can still owe its distribution a
 	// kernel.
 	if r.SystemPending > 0 {
-		switch updatePackageManager() {
-		case host.XBPS:
-			fmt.Printf(i18n.T("system:        %d package(s) waiting (sudo xbps-install -Syu)\n"), r.SystemPending)
-		case host.DNF:
-			fmt.Printf(i18n.T("system:        %d package(s) waiting (sudo %s upgrade -y --refresh)\n"), r.SystemPending, host.DNFCommand())
-		default:
-			fmt.Printf(i18n.T("system:        %d package(s) waiting (sudo pacman -Syu)\n"), r.SystemPending)
-		}
+		// not the bare distribution upgrade: it takes new Ryoku packages without
+		// moving the saved settings along, which reads as a reset (#1274)
+		fmt.Printf(i18n.T("system:        %d package(s) waiting (ryoku update --system)\n"), r.SystemPending)
 	} else {
 		fmt.Println(i18n.T("system:        up to date"))
 	}

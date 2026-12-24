@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku status` names `ryoku update --system` for waiting system packages (#1274).**
+  It used to name `sudo pacman -Syu`, which also takes a new Ryoku but does not move
+  your saved settings to their new places, so they looked reset after an update.
 - **Doctor sets up ASUS Aura again (#1275).** The repair installed the package and
   started its service without asking for the password, so it always failed.
 - **Doctor no longer reports the visualizer as one of your apps.** The memory

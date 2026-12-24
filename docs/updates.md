@@ -39,7 +39,8 @@ update covered by Ryoku's pre/post snapshots. Fedora snapshots every dnf
 transaction through a libdnf5 actions hook; `--system` still runs the Ryoku and
 Fedora package lanes together, under one pair. On the
 packaged lane, every `ryoku update` reports what the distribution lane is
-holding (`N system package(s) waiting`), `ryoku status` prints it as `system:`,
+holding (`N system package(s) waiting`) and names `ryoku update --system`, which
+also moves saved settings to their new places, `ryoku status` prints it as `system:`,
 and Ryoku Settings > Updates lists it under Waiting system updates.
 
 Hub > Updates > Update notifications chooses which pending updates the bar

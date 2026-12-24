@@ -1037,26 +1037,3 @@ func TestDoctorBinFollowsWhatTheUpdateMoved(t *testing.T) {
 		t.Errorf("packaged: doctorBin ran the stale home build %q", got)
 	}
 }
-
-// #1151: a checkout box told to run a plain `sudo pacman -Syu` while an unowned
-// copy of a pending Ryoku package's file sits in /usr gets an aborted upgrade;
-// it is sent to the --system lane, which passes the overwrite glob.
-func TestSystemLaneCommandAvoidsPlainSyuOverUnownedSeeds(t *testing.T) {
-	t.Setenv("RYOKU_HOST_PKGMGR", "pacman")
-	seeded := true
-	old := unownedRyokuSeeds
-	unownedRyokuSeeds = func() bool { return seeded }
-	t.Cleanup(func() { unownedRyokuSeeds = old })
-
-	ryoku := []updateItem{{Name: "linux"}, {Name: "ryoku-desktop"}}
-	if got := systemLaneCommand(ryoku); got != "ryoku update --system" {
-		t.Errorf("with an unowned seeded copy, command = %q, want the --system lane", got)
-	}
-	if got := systemLaneCommand([]updateItem{{Name: "linux"}}); got != "sudo pacman -Syu" {
-		t.Errorf("no Ryoku package pending, command = %q, want plain -Syu", got)
-	}
-	seeded = false
-	if got := systemLaneCommand(ryoku); got != "sudo pacman -Syu" {
-		t.Errorf("nothing seeded, command = %q, want plain -Syu", got)
-	}
-}
