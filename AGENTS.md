@@ -140,12 +140,12 @@ there; the CLI needs no server and is the first choice.
 
 Auto-generated from the Prowl index, refreshed on each `overview`/`init`. Prefer retrieving from Prowl (and reading the cited files) over grepping or relying on training memory; this is the current shape of the repo.
 
-- size: 9050 files, 1088460 symbols, 47908 edges (resolved 19936, external deps 18971, unresolved 9001)
-- languages: go:5160 qml:1833 bash:505 javascript:434 markdown:283 json:257 cpp:187 yaml:149
-- subsystems: ryoku/shell(1770,qml) · ryoku/cli(342,go) · docs/lithic(272,go) · ryoku/shell(121,go) · ryoku/shell(59,cpp) · release/team-badges(26,javascript) · docs/lithic(20,javascript) · ryoku/shell(19,css)
-- entrypoints: ryoku/cli/main.go · ryoku/cli/wm.go · docs/lithic/examples/gio/page_designs.go · docs/lithic/examples/gio/page_lists.go · docs/lithic/examples/gio/page_controls.go · docs/lithic/examples/gio/page_foundation.go · docs/lithic/examples/gio/page_settings.go · docs/lithic/examples/gio/motion.go · (+541 more)
-- central files (most depended-on): docs/lithic/library/qml/Lithic/LithicTokens.qml · docs/lithic/library/qml/Lithic/Lithic.qml · ryoku/lockscreen/qylock/themes/clockwork/orbital/i18n/I18n.qml · ryoku/shell/quickshell/shell/modules/ask/look/Shape.qml
-- read these guides first: README.md · AGENTS.md · CONTRIBUTING.md · docs/development.md · docs/lithic/design.md · docs/structure.md
+- size: 9831 files, 1129600 symbols, 55115 edges (resolved 22978, external deps 21516, unresolved 10621)
+- languages: go:5464 qml:2008 bash:598 javascript:515 markdown:324 json:301 cpp:196 yaml:161
+- subsystems: ryoku/shell(1934,qml) · ryoku/cli(398,go) · docs/lithic(309,go) · ryoku/shell(121,go) · ryoku/shell(59,cpp) · ryoku/hub(45,go) · release/team-badges(32,javascript) · docs/lithic(27,javascript)
+- entrypoints: ryoku/cli/main.go · ryoku/cli/wm.go · docs/lithic/examples/gio/page_designs.go · docs/lithic/examples/gio/page_lists.go · docs/lithic/examples/gio/page_controls.go · docs/lithic/examples/gio/page_foundation.go · docs/lithic/examples/gio/page_settings.go · docs/lithic/examples/gio/motion.go · (+565 more)
+- central files (most depended-on): docs/lithic/library/qml/Lithic/Lithic.qml · docs/lithic/library/qml/Lithic/LithicTokens.qml · release/team-badges/inspector/Quickshell.qml · ryoku/lockscreen/qylock/themes/clockwork/orbital/i18n/I18n.qml · docs/lithic/library/qml/Lithic/LithicStyles.qml
+- read these guides first: README.md · AGENTS.md · CONTRIBUTING.md · docs/adwaita/design.md · docs/development.md · docs/fluent/design.md · docs/lithic/design.md · docs/material/design.md
 
 Depth on demand: `prowl find|def|outline|references <name>`, `search <text>`, `context search "<question>"`, `sketch <ui>`.
 <!-- /prowl-agent:map -->
