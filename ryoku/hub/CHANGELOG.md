@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Choosing a lock screen design works while a subshell's lock screen is on (#1273).**
+  Settings no longer marks a built-in design as in use then, and Use switches the
+  lock screen to that design.
 - **Lithic has clearer colours in Settings.** The page and its cards have a fine
   line that lights up near the pointer, and the open page stands on a quiet
   raised tone with its icon in the accent. The layout is the same.

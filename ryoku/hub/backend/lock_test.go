@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -518,5 +519,54 @@ func TestListLockSkinsInStorePreviewFromCatalogue(t *testing.T) {
 	}
 	if s := findSkin(resp.Skins, "shipped"); s == nil || !strings.HasPrefix(s.Preview, "file://"+dir) {
 		t.Fatalf("installed preview should win: %+v", s)
+	}
+}
+
+// A preview names its skin on the command line, so a subshell's lock screen chosen in
+// shell.json must not take it over; the plain lock still wears the subshell's.
+func TestLockScriptPreviewIgnoresSubshellLockScreen(t *testing.T) {
+	script, err := filepath.Abs(filepath.Join("..", "..", "lockscreen", "qylock", "quickshell-lockscreen"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	home, bin := t.TempDir(), t.TempDir()
+	conf := filepath.Join(home, ".config")
+	state := filepath.Join(home, ".local", "state")
+	entry := filepath.Join(home, "Main.qml")
+	for path, body := range map[string]string{
+		filepath.Join(conf, "ryoku", "shell.json"):            `{"designs":{"lockscreen":"caelestia-lock"}}`,
+		filepath.Join(state, "ryoku", "store", "shells.json"): `{"items":[{"provides":{"lockscreen":[{"id":"caelestia-lock","entry":"` + entry + `"}]}}]}`,
+		entry:                            "",
+		filepath.Join(bin, "loginctl"):   "#!/bin/sh\necho active\n",
+		filepath.Join(bin, "killall"):    "#!/bin/sh\n",
+		filepath.Join(bin, "quickshell"): "#!/bin/sh\necho \"$QS_THEME|$RYOKU_LOCK_COMPONENT_ID\" >> \"$LOCK_PROBE\"\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	probe := filepath.Join(home, "probe")
+	run := func(args ...string) string {
+		t.Helper()
+		_ = os.Remove(probe)
+		cmd := exec.Command("bash", append([]string{filepath.Join(script, "lock.sh")}, args...)...)
+		cmd.Env = append(os.Environ(), "HOME="+home, "XDG_CONFIG_HOME="+conf, "XDG_STATE_HOME="+state,
+			"XDG_RUNTIME_DIR="+home, "XDG_SESSION_ID=probe", "XDG_SESSION_TYPE=wayland",
+			"LOCK_PROBE="+probe, "PATH="+bin+":/usr/bin:/bin")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("lock.sh %v: %v\n%s", args, err, out)
+		}
+		got, _ := os.ReadFile(probe)
+		return strings.TrimSpace(string(got))
+	}
+
+	if got := run("clockwork/orbital"); got != "clockwork/orbital|" {
+		t.Fatalf("preview launched %q, want the named skin and no subshell lock screen", got)
+	}
+	if got := run(); !strings.HasSuffix(got, "|caelestia-lock") {
+		t.Fatalf("plain lock launched %q, want the subshell's lock screen", got)
 	}
 }

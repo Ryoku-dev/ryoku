@@ -12,6 +12,14 @@ var sections = [
 
 var designBind = { store: "lockdesign", key: "active" };
 
+// shell.json designs.lockscreen: a subshell's lock screen, when set, draws instead of the built-in designs
+var partBind = { store: "settings", key: "designs.lockscreen", fallback: "ryoku" };
+
+function subshellLock(selected) {
+    var id = String(selected || "");
+    return id !== "" && id !== partBind.fallback;
+}
+
 // template rows feed search only; the page draws them itself
 var rows = [
     { id: "design-gallery", section: "design", label: "Lock screen design", template: true,

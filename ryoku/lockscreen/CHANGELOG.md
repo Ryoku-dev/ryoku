@@ -1,6 +1,8 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **A lock screen preview shows the design it names (#1273).** A subshell's lock
+  screen chosen in Settings took over the preview of a built-in design.
 - **Face unlock works with Howdy, and only with an infrared camera.** The lock
   screen's opt-in knew FaceLock alone. It now runs either one, and stays on the
   password when the camera is a normal webcam, which a photo can fool.

@@ -34,6 +34,12 @@ Item {
         Changes.revision;
         return root.store && root.activeSlug !== "" ? root.store.skin(root.activeSlug) : null;
     }
+    // the lock screen wears a subshell's design, so no built-in design is in use there (the sign-in screen still wears one)
+    readonly property bool subshellLock: {
+        Changes.revision;
+        return Schema.subshellLock(Changes.value(Schema.partBind));
+    }
+    readonly property string currentSlug: root.subshellLock ? "" : root.activeSlug
     readonly property string activeName: root.activeSkin ? root.activeSkin.name : ""
     readonly property string pending: root.store ? root.store.pending : ""
     readonly property string error: Changes.error(root.bind)
@@ -65,7 +71,7 @@ Item {
         rows: Schema.rows.filter(r => r.template !== true)
     })
 
-    readonly property string stateLine: root.activeName !== "" ? I18n.tr("In use: %1").arg(root.activeName) : ""
+    readonly property string stateLine: root.activeName !== "" && !root.subshellLock ? I18n.tr("In use: %1").arg(root.activeName) : ""
 
     function sectionIndex(id) {
         for (var i = 0; i < page.layout.length; i++)
@@ -142,12 +148,19 @@ Item {
     function use(slug) {
         if (!root.store || slug === "" || root.pending !== "")
             return;
-        if (slug === root.activeSlug) {
+        if (slug === root.currentSlug) {
             root.preview(slug);
             return;
         }
+        var notice = I18n.tr("Lock screen is now %1").arg(root.store.nameOf(slug));
+        if (root.subshellLock) {
+            Changes.setMany([{ bind: root.bind, after: slug, label: "Lock screen design" },
+                             { bind: Schema.partBind, after: Schema.partBind.fallback, label: "Lock screen part" }],
+                            "lock-screen", "Lock screen design", notice);
+            return;
+        }
         Changes.set(root.bind, slug, "Lock screen design", "lock-screen",
-                    I18n.tr("Lock screen is now %1").arg(root.store.nameOf(slug)));
+                    notice);
     }
 
     function preview(slug) {
@@ -268,7 +281,7 @@ Item {
             property bool refreshing: false
 
             readonly property var tiles: root.skins.map(s => {
-                var current = s.slug === root.activeSlug;
+                var current = s.slug === root.currentSlug;
                 var busy = s.slug === root.pending;
                 return {
                     id: s.slug,
@@ -474,7 +487,7 @@ Item {
                         onClicked: root.preview(gallery.selectedSlug)
                     }
                     Plaque {
-                        visible: gallery.selectedSlug !== root.activeSlug
+                        visible: gallery.selectedSlug !== root.currentSlug
                         kind: "line"
                         small: true
                         text: I18n.tr("Use")
