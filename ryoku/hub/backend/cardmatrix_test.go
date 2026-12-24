@@ -247,3 +247,30 @@ func TestMatrixMovingPalette(t *testing.T) {
 		}
 	}
 }
+
+func TestCodePlaceMovesOnlyThePicture(t *testing.T) {
+	scene := studioScene{Sticker: studioSticker{Back: true, X: .5, Y: .5}}
+	for _, bad := range []string{"", "0.5", "0.5,", "2,0", "-1,0", "NaN,0", "a,b"} {
+		t.Setenv(cardCodeEnv, bad)
+		if matrixStyle(scene) != scene.Sticker {
+			t.Errorf("%q moved the code", bad)
+		}
+	}
+	t.Setenv(cardCodeEnv, "0.035,0.975")
+	if s := matrixStyle(scene); s.X != .035 || s.Y != .975 || s.Back {
+		t.Fatalf("the code did not move: %+v", s)
+	}
+	if !scene.Sticker.Back || scene.Sticker.X != .5 {
+		t.Fatal("the scene's own sticker changed")
+	}
+	img, p := image.NewNRGBA(image.Rect(0, 0, 630, 880)), matrixTestPayload(40)
+	if err := paintMatrix(img, p, matrixStyle(scene)); err != nil {
+		t.Fatal(err)
+	}
+	if img.NRGBAAt(600, 850).A != 0 || img.NRGBAAt(60, 800).A == 0 {
+		t.Fatal("the code is not at the bottom left")
+	}
+	if got, err := readMatrix(img); err != nil || !bytes.Equal(got, p) {
+		t.Fatalf("the moved code does not read: %v", err)
+	}
+}

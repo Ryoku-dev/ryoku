@@ -260,7 +260,7 @@ func cardfileMakeNamed(folder, name, outPath string, out io.Writer) error {
 		return e
 	}
 	r := cardfileInspect(sealed, qr)
-	reply := map[string]any{"ok": r.OK, "path": "", "qr": "", "checks": r.Checks}
+	reply := map[string]any{"ok": r.OK, "path": "", "qr": "", "checks": r.Checks, "program": r.Program, "design": r.Design, "by": r.By}
 	if !r.OK {
 		reply["error"] = "the card did not pass its checks and was not written"
 		cardfilePrint(out, reply)

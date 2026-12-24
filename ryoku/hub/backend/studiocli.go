@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -65,7 +66,7 @@ Settings and layers
 
 Look and use
   ryoku-hub studio check <id>                    can it become a design pack, and what to change
-  ryoku-hub studio render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--plane NAME|sticker] [--base md5] [--copy]
+  ryoku-hub studio render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--code X,Y] [--plane NAME|sticker] [--base md5] [--copy]
   ryoku-hub studio render <id> <file.webp> [--plane NAME] [--base md5]   one loop of the face (or one plane) as a lossy animated WebP
   ryoku-hub studio wear <id>                     this machine's card draws the design, live
   ryoku-hub studio unwear
@@ -200,7 +201,7 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 		}
 		return studioCheck(rest[0])
 	case "render":
-		const renderUsage = "render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--plane NAME] [--base md5] [--copy]"
+		const renderUsage = "render <id> <file.png|file.gif|file.webp|file.ryokucard> [--at SECONDS] [--front] [--code X,Y] [--plane NAME] [--base md5] [--copy]"
 		if len(rest) < 2 {
 			return usage(renderUsage)
 		}
@@ -214,6 +215,13 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 			var err error
 			base, err = studioBase(value)
 			return err
+		})
+		fs.Func("code", "", func(value string) error {
+			if _, _, ok := cardCodePlace(value); !ok {
+				return errors.New("--code takes X,Y, each from 0 to 1")
+			}
+			// read where the code is painted, in the renderer's own call back to this program
+			return os.Setenv(cardCodeEnv, value)
 		})
 		if err := fs.Parse(rest[2:]); err != nil || fs.NArg() != 0 {
 			return usage(renderUsage)
