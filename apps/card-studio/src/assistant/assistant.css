@@ -70,9 +70,16 @@
 .assistant-error { margin: 0; color: var(--danger); font-size: 13px; line-height: 1.5; }
 .assistant-inline { align-self: flex-start; }
 .assistant-edits {
-  margin: 0; padding: 8px 10px; border-radius: var(--control-radius); background: var(--raised);
-  font: 11px/1.5 "Martian Mono", ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+  display: grid; margin: 0; padding: 4px 10px; list-style: none; border-radius: var(--control-radius); background: var(--raised);
+  font-size: 13px; line-height: 1.4;
 }
+.assistant-edits label { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.assistant-edits input { flex: none; accent-color: var(--action); }
+.assistant-outcome { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; color: var(--muted); font-size: 12px; }
+.assistant-outcome > span { display: flex; align-items: center; gap: 6px; }
+.assistant-outcome svg { flex: none; width: 14px; height: 14px; }
+.assistant-outcome[data-outcome="applied"] > span > svg { color: var(--success); }
+.assistant-outcome[data-outcome="failed"] { color: var(--danger); }
 
 .assistant-composer { display: flex; flex-direction: column; gap: 8px; }
 .assistant-caption { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.45; }

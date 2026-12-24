@@ -223,7 +223,7 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   const text = await panel();
   assert.match(text, /Checked the layout/);
   assert.match(text, /A warm sun rises above the mark/);
-  assert.match(text, /Review edits \(1\)/);
+  assert.match(text, /Choose what to keep \(1\)/);
   const [request] = (await readFile(join(fakes, "requests.jsonl"), "utf8")).trim().split("\n").map(line => JSON.parse(line));
   assert.deepEqual(Object.keys(request).sort(), ["harness", "messages", "model", "provider", "tools"]);
   assert.deepEqual(request.tools, { kind: "card-studio", project: id, scope: "card", selected: [] });

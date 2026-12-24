@@ -87,7 +87,7 @@ test("one atomic proposal builds scenes, rigged SVG motion, gradients, foil and 
     assert.equal(data.layers.length,3);
     assert.equal(data.card.scene.preset,"print");
 });
-test("unsupported or forbidden changes fail the entire batch without touching the project", () => {
+test("unsupported or forbidden changes are left out and the rest stands", () => {
     const move = {op:"edit",id:layer.id,fields:{x:.7}};
     assert.equal(suggest([move],"selection").layers[0].x,.7);
     assert.throws(() => suggest([move],"ask"));
@@ -95,11 +95,36 @@ test("unsupported or forbidden changes fail the entire batch without touching th
     assert.throws(() => suggest([{op:"remove",id:"l1234"}],"selection"));
     for (const bad of [
         {op:"wear"}, {op:"publish"}, {op:"run"}, {op:"add",kind:"qml",src:"test.qml"},
-        {op:"set",fields:{face:"file"}}, {op:"set",fields:{"__proto__.polluted":true}},
+        {op:"set",fields:{face:"file"}}, {op:"set",fields:{"__proto__.polluted":true}}, {op:"set",fields:{constructor:"x"}},
         {op:"set",fields:{"card.scene.preset":{bad:true}}}, {op:"add",kind:"image",src:"/tmp/file"},
-        {op:"edit",id:layer.id,fields:{src:"file"}}, {op:"remove",id:"l1236"}
-    ]) assert.throws(() => suggest([move,bad]));
+        {op:"edit",id:layer.id,fields:{src:"file"}}, {op:"remove",id:"l1236"}, null
+    ]) {
+        assert.throws(() => suggest([bad]));
+        const made = tools.propose(project, library, schema, [bad, move], studio, "card", []);
+        assert.deepEqual(Array.from(made.used), [1]);
+        assert.deepEqual(JSON.parse(JSON.stringify(made.data)), JSON.parse(JSON.stringify(suggest([move]))));
+    }
     assert.equal(data.layers[0].x,undefined);
+    assert.equal({}.polluted,undefined);
+});
+// A tester asked for a card six times and got none: the replies wrote the design's name and a motion
+// in the schema's own words, and one such word threw the whole card away.
+test("values in the schema's own words are read, not refused", () => {
+    const wide = {...schema, project:{...schema.project, name:"1..24 characters", loop:"1..6 seconds", "card.palette.ink":"#rrggbb, words"},
+        layer:{...schema.layer, motion:"up to 3, as preset:amount:speed:phase", opacity:"0..1", color:"#rrggbb or ink|accent|plate|rim", text:"0..160 characters", flipX:"true|false"}};
+    const made = tools.propose(project, library, wide, [
+        {op:"set",fields:{name:"  A lighthouse with far too long a name ", loop:"4", "card.palette.ink":"accent"}},
+        {op:"add",kind:"text",as:"hi",fields:{text:"2026",motion:"bob:0.4:2:0.5,spin",color:"accent",opacity:"0.5",flipX:"true",unknown:1}},
+        {op:"edit",id:"hi",fields:{motion:"none"}},
+        {op:"add",kind:"text",as:"hi",fields:{text:"again"}}
+    ], studio, "card", []);
+    const [first, second] = made.data.layers.slice(-2);
+    assert.equal(made.data.name,"A lighthouse with far to");
+    assert.equal(made.data.loop,4);
+    assert.equal(made.data.card.palette.ink,"#fff000");
+    assert.deepEqual([first.text, first.color, first.opacity, first.flipX, first.motion.length, second.text], ["2026","#fff000",.5,true,0,"again"]);
+    const moved = tools.propose(project, library, wide, [{op:"add",kind:"text",fields:{motion:"bob:0.4:2:0.5,spin"}}], studio, "card", []).data.layers.at(-1).motion;
+    assert.deepEqual(JSON.parse(JSON.stringify(moved)), [{preset:"bob",amount:.4,speed:2,phase:.5},{preset:"spin",amount:.5,speed:1,phase:0}]);
 });
 test("only a complete explicit tool block can propose a bounded edit", () => {
     assert.equal(tools.parse("Advice only.").edits.length,0);

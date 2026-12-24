@@ -24,13 +24,17 @@ export interface Engine {
   listen(line: (turn: number, line: string) => void, exit: (exit: Exit) => void): () => void;
 }
 export interface Step { name: string; ok: boolean }
-export interface Message { role: "user" | "assistant"; text: string; steps?: Step[] }
+export type Outcome = "applied" | "discarded" | "failed";
+export interface Message { role: "user" | "assistant"; text: string; steps?: Step[]; outcome?: Outcome }
 export interface Proposal {
   data: Project; edits: unknown[]; select: string;
+  on: boolean[]; // the edits the person keeps, one tick each
+  skipped: number; // edits of the reply this card could not take
   id: string; revision: number; selected: readonly string[]; turn: number;
   stale: boolean;
 }
 type Status = Parameters<typeof Tools.choices>[0];
+interface Built { data: Project; select: string; edits: unknown[] }
 interface Sent { id: string; revision: number; selected: readonly string[]; scope: Scope; tools: boolean; plain: unknown }
 
 const PROMPT = 4000;
@@ -259,6 +263,16 @@ export class Session {
     this.emit();
   }
 
+  /** Sends text as soon as the models are known; what cannot go yet waits in the message field. */
+  async ask(text: string): Promise<void> {
+    this.setDraft(text);
+    if (!this.loaded) await this.refresh();
+    while (this.loading) await new Promise<void>(done => {
+      const stop = this.subscribe(() => { if (!this.loading) { stop(); done(); } });
+    });
+    if (this.draft === text) this.submit();
+  }
+
   // Sends the draft; true when it went, and the draft is then empty
   submit(): boolean {
     if (!this.send(this.draft)) return false;
@@ -352,39 +366,89 @@ export class Session {
     this.stream = "";
     this.history = this.history.concat([{ role: "assistant", text: result.text || tr("Review the proposed changes."), steps: this.steps }]);
     this.steps = [];
-    if (!result.edits.length) {
+    const sent = this.sent!;
+    // an answer to a question is words, whatever else came with it
+    if (!result.edits.length || sent.scope === "ask") {
       this.state = "";
       this.retry = "";
       return this.emit();
     }
-    const sent = this.sent!;
+    void this.settle(result.edits, sent);
+  }
+
+  private async settle(edits: unknown[], sent: Sent): Promise<void> {
     const moved = this.moved(sent);
-    if (moved) return this.fail(moved);
-    let candidate: { data: Project; select: string };
-    try {
-      candidate = Tools.propose(editing(this.store.project!), this.library, this.schema!, result.edits, Studio, sent.scope, sent.selected);
-    } catch {
-      return this.fail(tr("These edits exceed the chosen scope or use unavailable tools. Nothing changed."));
-    }
+    if (moved) return this.refuse(moved);
     this.state = "validate";
     this.emit();
     const turn = this.turn;
-    this.engine.validate(sent.id, candidate.data).catch(() => null).then(value => {
-      if (turn !== this.turn) return;
-      let data = value as Project | null;
-      if (!data || data.version !== 1 || !Array.isArray(data.layers)) return this.fail(tr("Studio could not validate these edits. Nothing changed. Try a smaller change."));
-      const moved = this.moved(sent);
-      if (moved) return this.fail(moved);
-      // Project.qml's commit lets go of parts whose parent left
-      if (data.layers.some(l => !!l.parentPart)) data = { ...data, layers: Studio.releaseParts(data.layers) };
-      this.state = "";
-      this.original = this.parked = !this.shown;
-      // bound to the selection it arrives to; Selection's is still the one at send
-      const selected = sent.scope === "selection" ? sent.selected : this.store.selection;
-      this.proposal = { data, edits: result.edits, select: candidate.select, id: sent.id, revision: sent.revision, selected, turn, stale: false };
-      if (this.shown) this.store.setPreview(data);
-      this.emit();
-    });
+    const built = await this.build(edits, sent, turn);
+    if (turn !== this.turn) return;
+    const late = this.moved(sent);
+    if (late) return this.refuse(late);
+    if (!built) return this.refuse(sent.scope === "selection" ? tr("That answer changes more than the layers you picked. Nothing changed. Choose Card, then send it again.")
+      : tr("That answer could not be put on the card. Nothing changed. Send it again, or ask for one thing at a time."));
+    this.state = "";
+    this.original = this.parked = !this.shown;
+    // bound to the selection it arrives to; Selection's is still the one at send
+    const selected = sent.scope === "selection" ? sent.selected : this.store.selection;
+    this.proposal = { ...built, on: built.edits.map(() => true), skipped: edits.length - built.edits.length,
+      id: sent.id, revision: sent.revision, selected, turn, stale: false };
+    if (this.shown) this.store.setPreview(built.data);
+    this.emit();
+  }
+
+  private refuse(reason: string): void {
+    this.mark("failed");
+    this.fail(reason);
+  }
+
+  // Says on the reply what became of it.
+  private mark(outcome: Outcome): void {
+    const at = this.history.findLastIndex(m => m.role === "assistant");
+    this.history = this.history.map((m, i) => i === at ? { ...m, outcome } : m);
+  }
+
+  // What of these edits this card can take. Go has the last word on a value: when it refuses the
+  // whole, the edits go in one at a time and only what it refuses is left out.
+  private async build(edits: readonly unknown[], sent: Sent, turn: number): Promise<Built | null> {
+    let broken = false;
+    const attempt = async (list: readonly unknown[]): Promise<Built | null> => {
+      let made: ReturnType<typeof Tools.propose>;
+      try { made = Tools.propose(editing(this.store.project!), this.library, this.schema!, list, Studio, sent.scope, sent.selected); } catch { return null; }
+      const data = await this.engine.validate(sent.id, made.data).catch(error => {
+        broken = ["timeout", "missing"].includes((error as { kind?: string })?.kind ?? "");
+        return null;
+      }) as Project | null;
+      if (!data || data.version !== 1 || !Array.isArray(data.layers)) return null;
+      return {
+        // Project.qml's commit lets go of parts whose parent left
+        data: data.layers.some(l => !!l.parentPart) ? { ...data, layers: Studio.releaseParts(data.layers) } : data,
+        select: made.select, edits: made.used.map(i => list[i]),
+      };
+    };
+    let best = await attempt(edits);
+    if (best || edits.length < 2) return best;
+    for (const edit of edits) {
+      if (broken || turn !== this.turn) return null;
+      const kept: readonly unknown[] = best?.edits ?? [];
+      const next = await attempt([...kept, edit]);
+      if (next && next.edits.length > kept.length) best = next;
+    }
+    return best;
+  }
+
+  /** Ticks one edit of the proposal on or off; the card shows what is left at once. */
+  async toggle(index: number): Promise<void> {
+    const p = this.proposal;
+    if (!p || p.stale || this.busy || !this.sent) return;
+    const on = p.on.map((value, i) => i === index ? !value : value);
+    if (!on.includes(true)) return;
+    const built = await this.build(p.edits.filter((_, i) => on[i]), this.sent, this.turn);
+    if (!built || this.proposal !== p || p.stale) return;
+    this.proposal = { ...p, on, data: built.data, select: built.select };
+    if (!this.original && this.shown) this.store.setPreview(built.data);
+    this.emit();
   }
 
   // The canvas previews a proposal only while a panel on screen offers Apply and Discard for it
@@ -424,6 +488,7 @@ export class Session {
     this.store.select(p.select ? [p.select] : p.selected);
     update({ back: false, focus: "" }); // the stage shows the front, whole, as AssistantSession.qml did
     this.applied = this.store.project;
+    this.mark("applied");
     const turn = this.turn;
     this.store.flush().catch((error: Error) => {
       if (turn !== this.turn) return;
@@ -435,6 +500,7 @@ export class Session {
 
   discard(): void {
     this.dropProposal();
+    this.mark("discarded");
     this.retry = "";
     this.emit();
   }
@@ -447,6 +513,7 @@ export class Session {
     if (!this.canUndo) return;
     this.store.undo();
     this.applied = null;
+    this.mark("discarded");
     this.emit();
   }
 }

@@ -403,7 +403,11 @@ test("forbidden operations: scope, locked and code layers, unknown art and tools
     session.setScope(scope as "card");
     const sent = await ask(session, fake, "Do it");
     reply(fake, sent.turn, block(edits));
-    assert.equal(session.error, "These edits exceed the chosen scope or use unavailable tools. Nothing changed.", JSON.stringify(edits));
+    await settle();
+    assert.equal(session.error, scope === "ask" ? "" : scope === "selection"
+      ? "That answer changes more than the layers you picked. Nothing changed. Choose Card, then send it again."
+      : "That answer could not be put on the card. Nothing changed. Send it again, or ask for one thing at a time.", JSON.stringify(edits));
+    assert.equal(session.history.at(-1)!.outcome, scope === "ask" ? undefined : "failed");
     assert.equal(fake.calls.validate.length, 0);
     assert.equal(store.preview, null);
   }
@@ -415,9 +419,40 @@ test("a candidate Go refuses is never shown", async () => {
   const sent = await ask(session, fake, "Add a sun");
   reply(fake, sent.turn, block(SUN));
   await settle();
-  assert.equal(session.error, "Studio could not validate these edits. Nothing changed. Try a smaller change.");
+  assert.equal(session.error, "That answer could not be put on the card. Nothing changed. Send it again, or ask for one thing at a time.");
   assert.equal(session.proposal, null);
   assert.equal(store.preview, null);
+});
+
+// A tester asked for a card six times and got none: one bad word in the reply threw the whole card away.
+test("what fits of a reply is offered, what does not is left out and counted", async () => {
+  const { session, fake, store } = await open();
+  const validate = fake.go.validate;
+  fake.go.validate = project => {
+    if (project.layers.some(l => l.name === "bad")) throw new Error("refusal");
+    return validate(project);
+  };
+  const settled = async () => { for (let i = 0; i < 40; i++) await settle(); };
+  const sent = await ask(session, fake, "Add a sun");
+  const word = (name: string) => ({ op: "add", kind: "text", as: name, fields: { name, text: name } });
+  reply(fake, sent.turn, block([word("one"), { op: "shell" }, word("bad"), word("two"), { op: "edit", id: "two", fields: { x: 0.2 } }]));
+  await settled();
+  const p = session.proposal!;
+  assert.deepEqual([p.edits.length, p.skipped, session.error], [3, 2, ""]);
+  assert.deepEqual(p.data.layers.slice(-2).map(l => l.name), ["one", "two"]);
+  assert.equal(store.preview, p.data);
+
+  // one tick off: the card shows the rest, and an edit of the layer that left goes with it
+  await session.toggle(1);
+  assert.deepEqual(session.proposal!.on, [true, false, true]);
+  assert.equal(session.proposal!.data.layers.at(-1)!.name, "one");
+  assert.equal(store.preview, session.proposal!.data);
+  await session.toggle(2);
+  await session.toggle(0);
+  assert.deepEqual(session.proposal!.on, [true, false, false], "the last tick stays");
+  session.apply();
+  assert.equal(store.project!.layers.at(-1)!.name, "one");
+  assert.equal(session.history.at(-1)!.outcome, "applied");
 });
 
 test("a proposal shows live, never saves, and applies once as one undo step", async () => {

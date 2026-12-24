@@ -27,7 +27,8 @@ export function skill(schema: Schema, data: Project, selected: readonly string[]
   library: { items?: readonly LibraryItem[] } | null | undefined, query: string, scope: Scope): string;
 // throws when the reply's studio block is malformed or holds more than 64 edits
 export function parse(text: string): { text: string; edits: unknown[] };
-// throws when an edit leaves the scope, touches a locked or QML layer, or uses an unknown tool
+// Takes the edits that fit and names them in `used`: one that leaves the scope, touches a locked or
+// QML layer or uses an unknown tool is left out. Throws when none is left.
 export function propose(project: Editing, library: { byId?: Readonly<Record<string, { kind: string }>> } | null | undefined,
   schema: Schema, edits: readonly unknown[], studio: { reorder: typeof reorder; releaseParts: typeof releaseParts },
-  scope: Scope, selected: readonly string[]): { data: Project; select: string };
+  scope: Scope, selected: readonly string[]): { data: Project; select: string; used: number[] };

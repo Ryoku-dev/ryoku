@@ -15,8 +15,8 @@ import type { ProjectStore } from "../shared/store.ts";
 import { navigate, useRoute } from "../shell/router.ts";
 import { Button } from "../ui/button";
 import "./assistant.css";
-import { Session, stepText, type Exit, type Library, type Message, type Step } from "./session.ts";
-
+import { editText, plain } from "./edits.ts";
+import { Session, stepText, type Exit, type Library, type Message, type Outcome, type Step } from "./session.ts";
 
 // main's side, electron/ipc/assistant.mts; the library as editor/Library.qml takes it
 const engine = {
@@ -51,6 +51,14 @@ function sessionFor(store: ProjectStore): Session {
   let session = sessions.get(store);
   if (!session) sessions.set(store, session = new Session(store, engine));
   return session;
+}
+
+/** Create's field: the words a person described their card in, sent once the chat is ready. */
+export function askFor(store: ProjectStore, text: string): void {
+  const session = sessionFor(store);
+  session.setScope("card");
+  setAssistantOpen(true);
+  void session.ask(text);
 }
 
 export const COMPACT = 1050;
@@ -194,11 +202,16 @@ function Steps({ steps }: { steps: readonly Step[] }) {
   </p>);
 }
 
-function Said({ message }: { message: Message }) {
+const outcomes: Record<Outcome, () => string> = { applied: () => tr("On your design"), discarded: () => tr("Not used"), failed: () => tr("Not on the card") };
+function Said({ message, undo }: { message: Message; undo?: () => void }) {
   return <div className="assistant-message" data-role={message.role}>
     <b>{message.role === "user" ? tr("You") : tr("Ryoni")}</b>
     {message.steps && <Steps steps={message.steps} />}
-    <p>{message.text}</p>
+    <p>{message.role === "user" ? message.text : plain(message.text)}</p>
+    {message.outcome && <div className="assistant-outcome" data-outcome={message.outcome}>
+      <span>{message.outcome === "applied" && <CheckIcon />}{outcomes[message.outcome]()}</span>
+      {undo && <Button variant="outline" size="sm" onClick={undo}><ArrowCounterClockwiseIcon />{tr("Undo changes")}</Button>}
+    </div>}
   </div>;
 }
 
@@ -276,7 +289,7 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
         <h3>{session.scope === "ask" ? tr("Ask about your design")
           : session.scope === "selection" ? tr("Refine selected layers") : tr("What would you like to change?")}</h3>
         <p>{session.scope === "ask" ? tr("Get ideas and instructions without editing your card.")
-          : tr("Ryoni can compose scenes, draw paths, set up rigs and animate layers. Review each suggestion before applying it.")}</p>
+          : tr("Say it in your own words. The change shows on the card before you keep it.")}</p>
         <div className="assistant-examples">
           {prompts(session.scope).map(([label, prompt, picture]) => <button key={label} type="button" className="assistant-example"
             onClick={() => write(prompt)}>
@@ -285,11 +298,12 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
           </button>)}
         </div>
       </div>}
-      {history.map((message, i) => <Said key={i} message={message} />)}
+      {history.map((message, i) => <Said key={i} message={message}
+        undo={session.canUndo && message.outcome === "applied" && i === history.findLastIndex(m => m.outcome === "applied") ? () => session.undo() : undefined} />)}
       {busy && <div className="assistant-message" data-role="assistant" aria-busy>
         <b>{tr("Ryoni")}</b>
         <Steps steps={session.steps} />
-        <p>{session.state === "validate" ? tr("Checking the proposed design…") : session.answer || tr("Ryoni is working…")}</p>
+        <p>{session.state === "validate" ? tr("Checking the proposed design…") : plain(session.answer) || tr("Ryoni is working…")}</p>
       </div>}
       {session.error && <p className="assistant-error" role="alert">{session.error}</p>}
       {!!session.retry && !busy && !proposal && <Button variant="outline" size="sm" className="assistant-inline" onClick={() => write(session.retry)}>
@@ -301,13 +315,16 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
           setDetails(!details);
         }}>
           {details ? <CaretUpIcon /> : <CaretDownIcon />}
-          {details ? tr("Hide edits") : tr("Review edits (%1)", proposal.edits.length)}
+          {details ? tr("Hide the list") : tr("Choose what to keep (%1)", proposal.edits.length)}
         </Button>
-        {details && <pre className="assistant-edits">{JSON.stringify(proposal.edits, null, 2)}</pre>}
+        {details && <ul className="assistant-edits">{proposal.edits.map((edit, i) => <li key={i}><label>
+          <input type="checkbox" checked={proposal.on[i]} disabled={proposal.stale || proposal.on[i] && proposal.on.filter(Boolean).length === 1}
+            onChange={() => void session.toggle(i)} />
+          <span>{editText(edit, store.project!, proposal.edits)}</span>
+        </label></li>)}</ul>}
+        {proposal.skipped > 0 && <p className="assistant-step">{proposal.skipped === 1 ? tr("1 change did not fit this card and was left out.")
+          : tr("%1 changes did not fit this card and were left out.", proposal.skipped)}</p>}
       </>}
-      {session.canUndo && <Button variant="outline" size="sm" className="assistant-inline" onClick={() => session.undo()}>
-        <ArrowCounterClockwiseIcon />{tr("Undo changes")}
-      </Button>}
     </div>
 
     <footer className="assistant-composer">
