@@ -98,6 +98,10 @@ func pressKey(ctx context.Context, combo string, repeat int) error {
 	if err != nil {
 		return err
 	}
+	if slices.Contains(mods, "shift") && len(key) == 1 && key[0] >= 'a' && key[0] <= 'z' {
+		clearKeymap(ctx)
+		return pressShifted(ctx, mods, key, repeat)
+	}
 	return runWtype(ctx, chordArgs(mods, key, repeat), "")
 }
 
@@ -179,6 +183,11 @@ func stopWhenFrontChanges(ctx context.Context, cancel context.CancelCauseFunc, w
 // new virtual keyboard's keymap (Umbriel 1.1.0 lost about half of them).
 const keymapSettleMs = "30"
 
+// lastKey is let go without a press, only so wtype's keymap ends with it. GTK 3
+// never looks at the last key of a keymap, and for one chord that was the only
+// one: ctrl+s did nothing in Thunar, Mousepad and every other GTK 3 app.
+var lastKey = []string{"-p", "F35"}
+
 // typeArgs types stdin with a short gap between keys.
 var typeArgs = []string{"-s", keymapSettleMs, "-d", "2", "-"}
 
@@ -198,11 +207,8 @@ func runWtype(ctx context.Context, args []string, stdin string) error {
 			time.Sleep(40 * time.Millisecond)
 		}
 	}()
-	// niri tells apps of a keymap only when it differs from the last one it sent,
-	// and an app opened since has another: "Ada" twice came out as "12", Enter as
-	// Escape. A keyboard without keys in between makes every keymap a new one.
-	_ = exec.CommandContext(ctx, "wtype", "-M", "shift", "-m", "shift").Run()
-	cmd := exec.CommandContext(ctx, "wtype", args...)
+	clearKeymap(ctx)
+	cmd := exec.CommandContext(ctx, "wtype", slices.Concat(args, lastKey)...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}
@@ -213,6 +219,14 @@ func runWtype(ctx context.Context, args []string, stdin string) error {
 		return fmt.Errorf("the keyboard could not type: %s", strings.TrimSpace(string(out)+" "+err.Error()))
 	}
 	return nil
+}
+
+// clearKeymap comes before every keyboard. niri tells apps of a keymap only when
+// it differs from the last one it sent, and an app opened since has another:
+// "Ada" twice came out as "12", Enter as Escape. A keyboard without keys in
+// between makes every keymap a new one.
+func clearKeymap(ctx context.Context) {
+	_ = exec.CommandContext(ctx, "wtype", "-M", "shift", "-m", "shift").Run()
 }
 
 func holdModifiers(names []string) (func(), error) {

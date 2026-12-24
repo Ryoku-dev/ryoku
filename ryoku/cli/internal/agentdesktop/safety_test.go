@@ -205,8 +205,39 @@ func TestAnEmptyKeyboardComesBeforeEveryKeymap(t *testing.T) {
 	if err := typeText(context.Background(), "Ada"); err != nil {
 		t.Fatal(err)
 	}
+	if err := pressKey(context.Background(), "ctrl+s", 1); err != nil {
+		t.Fatal(err)
+	}
+	// GTK 3 never looks at the last key of a keymap, so it must not be the one pressed
 	got, _ := os.ReadFile(calls)
-	if want := "-M shift -m shift\n" + strings.Join(typeArgs, " ") + "\n"; string(got) != want {
+	if want := "-M shift -m shift\n" + strings.Join(typeArgs, " ") + " -p F35\n-M shift -m shift\n-s 30 -M ctrl -k s -m ctrl -p F35\n"; string(got) != want {
 		t.Errorf("ran %q, want %q", got, want)
+	}
+}
+
+// GTK looks for S when ctrl+shift+s is pressed, and kitty for the s below it:
+// the key has both, and wtype, which has one, is not asked.
+func TestAShiftedLetterHasItsCapital(t *testing.T) {
+	if keymap := letterKeymap("s"); !strings.Contains(keymap, "<AC01> = 39;") || !strings.Contains(keymap, "[ s, S ]") || !strings.Contains(keymap, "[ Shift_L ]") {
+		t.Errorf("keymap %s", keymap)
+	}
+	for letter, code := range map[string]uint32{"a": 30, "s": 31, "p": 25, "v": 47, "z": 44, "m": 50} {
+		if got := letterCode(letter); got != code {
+			t.Errorf("%s is key %d, want %d", letter, got, code)
+		}
+	}
+	allowedBox(t)
+	bin := t.TempDir()
+	calls := filepath.Join(bin, "calls")
+	if err := os.WriteFile(filepath.Join(bin, "wtype"), []byte("#!/bin/sh\necho \"$*\" >>'"+calls+"'\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("WAYLAND_DISPLAY", filepath.Join(bin, "none"))
+	if err := pressKey(context.Background(), "ctrl+shift+s", 1); err == nil {
+		t.Error("pressed without a desktop")
+	}
+	if got, _ := os.ReadFile(calls); string(got) != "-M shift -m shift\n" {
+		t.Errorf("ran %q", got)
 	}
 }

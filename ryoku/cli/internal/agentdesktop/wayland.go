@@ -2,6 +2,8 @@ package agentdesktop
 
 import (
 	"bufio"
+	"cmp"
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -9,6 +11,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -370,7 +373,8 @@ func openModifierKeyboard(names []string) (func(), error) {
 			return fail(err)
 		}
 	}
-	if err := c.send(keyboard, 2, mask, uint32(0), uint32(0), uint32(0)); err == nil {
+	err = c.send(keyboard, 2, mask, uint32(0), uint32(0), uint32(0))
+	if err == nil {
 		err = c.roundtrip()
 	}
 	if err != nil {
@@ -385,4 +389,56 @@ func openModifierKeyboard(names []string) (func(), error) {
 		_ = c.roundtrip()
 		_ = c.conn.Close()
 	}, nil
+}
+
+// pressShifted presses a letter with Shift and more held, on a key that has the
+// small and the capital letter as a real one does. wtype's keys have only the
+// small one, and GTK apps look for the other: ctrl+shift+s opened no Save As.
+func pressShifted(ctx context.Context, mods []string, letter string, repeat int) error {
+	c, keyboard, err := openVirtualKeyboard(letterKeymap(letter))
+	if err != nil {
+		return err
+	}
+	// Held as wtype holds them: with the keys themselves pressed as well, Hyprland
+	// went on to another keymap before the letter.
+	var mask uint32
+	for _, mod := range mods {
+		mask |= modifierKeys[mod][1]
+	}
+	defer func() {
+		_ = c.send(keyboard, 2, uint32(0), uint32(0), uint32(0), uint32(0))
+		_ = c.send(keyboard, 3)
+		_ = c.roundtrip()
+		_ = c.conn.Close()
+	}()
+	if err := c.send(keyboard, 2, mask, uint32(0), uint32(0), uint32(0)); err != nil {
+		return err
+	}
+	for range repeat {
+		if err := cmp.Or(context.Cause(ctx), inputHeld()); err != nil {
+			return err
+		}
+		for _, state := range []uint32{buttonPressed, buttonReleased} {
+			if err := c.send(keyboard, 1, stampMs(), letterCode(letter), state); err != nil {
+				return err
+			}
+		}
+	}
+	return c.roundtrip()
+}
+
+// letterCode is where a letter is on an American keyboard: some apps go by the
+// place of a key, not by what the keymap says it types.
+func letterCode(letter string) uint32 {
+	for first, row := range map[uint32]string{16: "qwertyuiop", 30: "asdfghjkl", 44: "zxcvbnm"} {
+		if at := strings.Index(row, letter); at >= 0 {
+			return first + uint32(at)
+		}
+	}
+	return 0
+}
+
+func letterKeymap(letter string) string {
+	return strings.NewReplacer("<LFSH> = 50;", fmt.Sprintf("<LFSH> = 50; <AC01> = %d;", letterCode(letter)+8),
+		"key <LFSH>", fmt.Sprintf("key <AC01> { type = \"ALPHABETIC\", [ %s, %s ] };\n\tkey <LFSH>", letter, strings.ToUpper(letter))).Replace(modifierKeymap)
 }

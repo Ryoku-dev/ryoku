@@ -1,12 +1,14 @@
 package agentdesktop
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"io"
 	"math"
 	"net"
 	"os"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -318,10 +320,14 @@ func TestEISRegionsMatchTheHyprlandPortal(t *testing.T) {
 	}
 }
 
-// A compositor can drop keys that reach a new virtual keyboard before it has
-// taken the keymap: on Umbriel 1.1.0 `ryoku agent eis` typed nothing. The
-// keyboard must not be handed out until a roundtrip has followed the keymap.
-func TestVirtualKeyboardWaitsForItsKeymap(t *testing.T) {
+type seatRequest struct {
+	object, opcode uint32
+	body           []byte
+}
+
+// fakeSeat is a compositor that takes a virtual keyboard and keeps what was asked of it.
+func fakeSeat(t *testing.T) func() []seatRequest {
+	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("XDG_RUNTIME_DIR", dir)
 	t.Setenv("WAYLAND_DISPLAY", "wayland-test")
@@ -329,10 +335,9 @@ func TestVirtualKeyboardWaitsForItsKeymap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
-	type request struct{ object, opcode uint32 }
+	t.Cleanup(func() { _ = ln.Close() })
 	var mu sync.Mutex
-	var seen []request
+	var seen []seatRequest
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
@@ -363,7 +368,7 @@ func TestVirtualKeyboardWaitsForItsKeymap(t *testing.T) {
 				return
 			}
 			mu.Lock()
-			seen = append(seen, request{object, word & 0xffff})
+			seen = append(seen, seatRequest{object, word & 0xffff, body})
 			mu.Unlock()
 			switch {
 			case object == wlDisplayID && word&0xffff == 1:
@@ -375,20 +380,65 @@ func TestVirtualKeyboardWaitsForItsKeymap(t *testing.T) {
 			}
 		}
 	}()
+	return func() []seatRequest {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(seen)
+	}
+}
+
+// A compositor can drop keys that reach a new virtual keyboard before it has
+// taken the keymap: on Umbriel 1.1.0 `ryoku agent eis` typed nothing. The
+// keyboard must not be handed out until a roundtrip has followed the keymap.
+func TestVirtualKeyboardWaitsForItsKeymap(t *testing.T) {
+	requests := fakeSeat(t)
 	c, keyboard, err := openVirtualKeyboard(modifierKeymap)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c.conn.Close()
-	mu.Lock()
-	defer mu.Unlock()
+	seen := requests()
 	at := -1
 	for i, r := range seen {
-		if r == (request{keyboard, 0}) {
+		if r.object == keyboard && r.opcode == 0 {
 			at = i
 		}
 	}
-	if at < 0 || at+1 >= len(seen) || seen[at+1] != (request{wlDisplayID, 0}) {
+	if at < 0 || at+1 >= len(seen) || seen[at+1].object != wlDisplayID || seen[at+1].opcode != 0 {
 		t.Fatalf("no roundtrip after the keymap: %v", seen)
+	}
+}
+
+// ctrl+shift+p was pressed though the owner had stopped the agent a moment before.
+func TestAShiftedLetterStopsWithTheAgent(t *testing.T) {
+	allowedBox(t)
+	for _, stopped := range []bool{false, true} {
+		requests := fakeSeat(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		if stopped {
+			cancel()
+		}
+		err := pressShifted(ctx, []string{"ctrl", "shift"}, "p", 1)
+		cancel()
+		if (err != nil) != stopped {
+			t.Fatalf("stopped %v: %v", stopped, err)
+		}
+		var keys []uint32
+		var mods []uint32
+		for _, r := range requests() {
+			if len(r.body) == 12 && r.opcode == 1 && r.object != wlDisplayID {
+				keys = append(keys, binary.NativeEndian.Uint32(r.body[4:])*10+binary.NativeEndian.Uint32(r.body[8:]))
+			}
+			if len(r.body) == 16 && r.opcode == 2 {
+				mods = append(mods, binary.NativeEndian.Uint32(r.body))
+			}
+		}
+		want := []uint32{251, 250}
+		if stopped {
+			want = nil
+		}
+		if !slices.Equal(keys, want) || !slices.Equal(mods, []uint32{5, 0}) {
+			t.Errorf("stopped %v: keys %v, want %v, modifiers %v", stopped, keys, want, mods)
+		}
 	}
 }
