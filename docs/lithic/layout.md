@@ -167,9 +167,10 @@ When the width class changes, the pane's x slides over 240 ms, OutCubic
 
 Under every page lies the registration sheet (`components/sheet/RegSheet.qml`):
 a 1 px dot every 24 px, a 7 px plus on every fourth crossing, and a 13 px
-register cross 14 px in from each corner of the pane. Each mark is a fixed
-alpha of `fg`, lighter in dark than in light (`RegSheet.qml:10-44`). It is
-drawn once per size and ink and never moves.
+register cross 14 px in from each corner of the pane but the top right one,
+where the close button stands. Each mark is a fixed alpha of `fg`, lighter in
+dark than in light (`RegSheet.qml:10-45`). It is drawn once per size and ink and
+never moves.
 
 ### The masthead
 

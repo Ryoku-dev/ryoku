@@ -35,8 +35,8 @@ each:
 1. **A printed sheet, not app chrome.** Every page is printed like an
    instrument sheet ([hub.md](../hub.md)). Under it lies the registration sheet: a
    faint dot every 24 px, a small plus on every fourth crossing, and a
-   registration mark (a cross) in each corner
-   (`components/sheet/RegSheet.qml:4-44`). A mono masthead runs over the page
+   registration mark (a cross) in every corner but the close button's
+   (`components/sheet/RegSheet.qml:4-45`). A mono masthead runs over the page
    and a colophon closes its foot (`Hub.qml:929-982`).
 
 2. **A numbered index.** Everything has a number, the way ryoku.dev numbers
@@ -137,7 +137,7 @@ reviews.
 |---|---|---|
 | **sheet** | A page as the Hub prints it: registration sheet, masthead, page head, sections, colophon, folio. | `components/SettingsPage.qml`, `Hub.qml:901-1002` |
 | **registration sheet** | The faint dot grid with plus marks under every page. | `components/sheet/RegSheet.qml` |
-| **registration marks** | The 13 px crosses 14 px in from each corner of the sheet, and the 10 px corner ticks that register a plate. | `RegSheet.qml:39-44`, `Plate.qml` |
+| **registration marks** | The 13 px crosses 14 px in from the corners of the sheet, but not under the close button, and the 10 px corner ticks that register a plate. | `RegSheet.qml:39-45`, `Plate.qml` |
 | **masthead** (also **header strip**) | The 34 px mono line over the page: `§ 01.3`, the place in spaced capitals (`APPEARANCE / WINDOW STYLE`), its gloss, then facts at the right (`P 02/39 · NIRI · ORPHEUS · 12:40:07`). | `components/sheet/Masthead.qml` |
 | **tick ruler** | A row of 1 px ticks every 8 px, every fifth taller, on a baseline. | `Masthead.qml:123-145`, `components/TickRuler.qml` |
 | **scroll marker** | The 24 x 3 accent mark riding the masthead ruler at the reading position. | `Masthead.qml:147-158` |
