@@ -216,6 +216,9 @@ export function mergedCard(card: Card, patch: Partial<Record<keyof Card, unknown
   }
   return next as unknown as Card;
 }
+/** Something on it moves by itself, so it is worth playing and worth a GIF. */
+export const plays = (p: Project) => Studio.planes.some(name => Studio.planeAnimated(p, name)) || !!p.card.effects?.length
+  || !!p.card.scene?.preset && p.card.scene.preset !== "print";
 /** Nothing on it yet: Design offers what to add before what to change. */
 export const bare = (p: Project | null): boolean => !!p && !p.layers.length && !p.face && !p.card.scene?.preset;
 export const setCard = (p: Project, patch: Partial<Record<keyof Card, unknown>>): Project => ({ ...p, card: mergedCard(p.card, patch) });

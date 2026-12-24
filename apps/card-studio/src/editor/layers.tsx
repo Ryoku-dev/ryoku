@@ -143,7 +143,7 @@ export function LayersPane() {
         </div>)}
         {scene && <button type="button" className="ed-layer-row ed-layer-scene" onClick={() => { store.select([]); update({ tab: "edit", fold: "scene" }); }}>
           <span className="ed-thumb"><CubeFocusIcon aria-hidden="true" /></span>
-          <span className="ed-layer-name">{tr("Scene: %1", tr(scene))}</span><small>{tr("Behind everything")}</small>
+          <span className="ed-layer-name">{tr("Scene: %1", tr(scene))}</span><small>{tr("Background")}</small>
         </button>}
       </div>}
     <div className="ed-pane-tools">

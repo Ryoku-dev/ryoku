@@ -1,10 +1,10 @@
 // Sharing a card, in the two ways a person means it. "Show it" is one picture a chat displays, drawn
 // and signed by ryoku-hub; "Trade the design" is the card itself as a sealed file and its key. The
 // dialog shows the very file it sends, made ahead of the press: a Copy pressed early waits for it.
-import * as Studio from "@hub/studio/editor/Studio.js";
 import { CopyIcon, DownloadSimpleIcon, FileIcon, HandshakeIcon, ImageSquareIcon, KeyIcon, SpinnerGapIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Segmented } from "../editor/controls.tsx";
+import { plays } from "../editor/edits.ts";
 import { CardCanvas } from "../render/core/canvas.tsx";
 import type { CardSource } from "../render/core/types.ts";
 import { faceOf } from "../sections/current/card.ts";
@@ -37,8 +37,6 @@ export async function shareWorn(): Promise<void> {
   await openShare(worn?.id ?? null);
 }
 
-const plays = (p: Project) => Studio.planes.some(name => Studio.planeAnimated(p, name)) || !!p.card.effects?.length
-  || !!p.card.scene?.preset && p.card.scene.preset !== "print";
 const hasCode = (p: Project) => !!p.face || p.layers.some(layer => layer.kind === "qml");
 const size = (bytes: number) => bytes >= 1e6 ? tr("%1 MB", (bytes / 1e6).toFixed(1)) : tr("%1 kB", Math.ceil(bytes / 1e3));
 

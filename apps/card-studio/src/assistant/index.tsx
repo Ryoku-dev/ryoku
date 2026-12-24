@@ -12,7 +12,9 @@ import { call, listen } from "../shared/bridge.ts";
 import { tr } from "../shared/i18n.ts";
 import type { Project } from "../shared/project.ts";
 import type { ProjectStore } from "../shared/store.ts";
+import { makeDesign } from "../flows/design-project.ts";
 import { navigate, useRoute } from "../shell/router.ts";
+import { toast } from "../shell/toasts.tsx";
 import { Button } from "../ui/button";
 import "./assistant.css";
 import { editText, plain } from "./edits.ts";
@@ -218,7 +220,6 @@ function Said({ message, undo }: { message: Message; undo?: () => void }) {
 export function AssistantPanel({ store }: { store: ProjectStore }) {
   const session = sessionFor(store);
   useSyncExternalStore(session.subscribe, () => session.version);
-  const route = useRoute();
   const [details, setDetails] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -241,8 +242,18 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
       field.current?.setSelectionRange(text.length, text.length);
     });
   };
+  // the first message makes the design it is about, and a change is watched on the card
+  const fresh = !store.id && !store.readOnly && session.scope !== "ask" && !!session.model && !session.loading && !busy;
   const send = () => {
+    if (fresh) {
+      const text = draft.trim();
+      if (!text) return;
+      session.setDraft("");
+      void makeDesign().then(() => askFor(store, text), error => { session.setDraft(text); toast((error as Error).message, { error: true }); });
+      return;
+    }
     if (!session.submit()) return;
+    if (session.scope !== "ask") navigate("design");
     setDetails(false);
     follow.current = true;
   };
@@ -250,7 +261,7 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
   const caption = proposal?.stale ? tr("The design changed. Discard these edits and ask again.")
     : hidesCode ? tr("Custom QML is hidden in this preview. It stays in your project.")
     : proposal ? tr("Apply these edits to the open card as one undoable change.")
-    : !store.id ? tr("Open a design to start a conversation.")
+    : !store.id ? fresh ? tr("Your message starts a new design.") : tr("Open a design to start a conversation.")
     : session.blocked ? session.blocked
     : session.scope === "selection" && !store.selection.length ? tr("Select layers in Design to edit them here.")
     : draft.length > 4000 ? tr("Shorten your request to 4,000 characters.")
@@ -348,11 +359,10 @@ export function AssistantPanel({ store }: { store: ProjectStore }) {
           }} />
         <Button size="icon-sm" variant={busy ? "outline" : "default"} title={busy ? tr("Stop reply") : tr("Send message")}
           aria-label={busy ? tr("Stop reply") : tr("Send message")}
-          disabled={!busy && !(session.ready && !!draft.trim() && draft.length <= 4000)} onClick={() => busy ? session.stop() : send()}>
+          disabled={!busy && !((session.ready || fresh) && !!draft.trim() && draft.length <= 4000)} onClick={() => busy ? session.stop() : send()}>
           {busy ? <StopIcon weight="fill" /> : <ArrowUpIcon />}
         </Button>
       </div>}
-      {!store.id && route !== "create" && <Button variant="outline" onClick={() => navigate("create")}>{tr("Start a design")}</Button>}
     </footer>
   </section>;
 }

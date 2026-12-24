@@ -8,6 +8,7 @@ import { tr } from "../shared/i18n.ts";
 import type { Project } from "../shared/project.ts";
 import type { ProjectStore } from "../shared/store.ts";
 import { Studio, Tools } from "../shared/studio/index.ts";
+import { plays } from "../editor/edits.ts";
 import { update } from "../editor/session.ts";
 import { editing } from "./editing.ts";
 
@@ -395,6 +396,7 @@ export class Session {
     this.proposal = { ...built, on: built.edits.map(() => true), skipped: edits.length - built.edits.length,
       id: sent.id, revision: sent.revision, selected, turn, stale: false };
     if (this.shown) this.store.setPreview(built.data);
+    if (this.shown && plays(built.data)) update({ playing: true, back: false, focus: "" }); // motion is seen moving
     this.emit();
   }
 

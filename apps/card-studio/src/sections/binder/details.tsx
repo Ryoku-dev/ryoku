@@ -12,11 +12,11 @@ export const rarity = (entry: Received) => Rarity.of(entry.hw);
 
 export function verification(entry: Received, print: boolean) {
   if (print) {
-    if (!entry.scene) return tr("Still picture · The sticker identifies the card. This copy has no interactive scene. The artwork is unverified.");
+    if (!entry.scene) return tr("A still picture of their card, so there is nothing to play. Nobody checked the artwork.");
     if (entry.scenePin) return tr("Team pin verified for %1.", entry.scenePin.login);
-    if (entry.sceneSticker && entry.sceneOriginal) return tr("Original file verified at import. The creator chose this display name.");
+    if (entry.sceneSticker && entry.sceneOriginal) return tr("The file is just as they shared it. Names are whatever people choose for themselves.");
     if (entry.sceneSigned) return tr("Signed by the card owner’s device.");
-    return entry.sceneSticker ? tr("The device signed the scene settings. The picture is unverified.") : tr("Shared print · The sticker identifies the card. The artwork is unverified.");
+    return entry.sceneSticker ? tr("Their PC signed this card, but the picture changed on the way, often just because a chat saved it again.") : tr("Shared print · The sticker identifies the card. The artwork is unverified.");
   }
   const badge = verifiedBadge(entry);
   if (badge) return tr("Verified %1 · issued by %2 · %3", tr(badge.role), badge.issuer, badge.issued);

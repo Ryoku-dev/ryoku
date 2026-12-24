@@ -68,7 +68,7 @@ export function Print({ entry, note, arrived, busy, change, remove, back }: Card
     <div className="binder-about">
       {note && <p role="status" className="binder-note">{note}</p>}
       <h1>{entry.name}</h1>
-      {print && entry.sceneCreator && <p className="binder-by">{tr("Original by %1", entry.sceneCreator)}</p>}
+      {print && entry.sceneCreator && entry.sceneCreator !== entry.name && <p className="binder-by">{tr("Original by %1", entry.sceneCreator)}</p>}
       <p><strong>{tr("%1 · %2 pts", tierName(rank.tier), rank.points)}</strong></p>
       <p>{verification(entry, print)}</p>
       {badge && <Certificate badge={badge} />}
