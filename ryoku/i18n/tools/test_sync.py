@@ -275,7 +275,10 @@ class AppStringsTest(unittest.TestCase):
                     fh.write(text)
             with open(os.path.join(app, "senses.go"), "w", encoding="utf-8") as fh:
                 fh.write('var senses = map[string]string{"Play": "Play\\u0004game"}')
-            self.assertEqual(sync.app_keys(app), {"Open folder", "Start the machine", "Play\x04game"})
+            with open(os.path.join(app, "Screen.kt"), "w", encoding="utf-8") as fh:
+                fh.write('Text(tr("Paired phones")); trf("%1\\$d files", count); attr("class")')
+            self.assertEqual(sync.app_keys(app), {"Open folder", "Start the machine", "Play\x04game",
+                                                  "Paired phones", "%1$d files"})
 
 
 class CardStudioExtractionTest(unittest.TestCase):

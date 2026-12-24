@@ -29,6 +29,8 @@ A developer only ever writes English, wrapped at the point it is displayed:
   pseudo   print a stand-in catalog of long accented words for layout tests
   todo     write the desktop's missing strings as batch files with where each is
            shown, for a translator agent; --review writes the translated ones
+  apps     record the strings of the other Ryoku apps' checkouts
+  export   write one app's translations out, for an app that carries them
   merge    put the agents' answers into a catalog, refusing what would break
   overrides
            write every human override into its catalog now, offline: nothing
@@ -423,6 +425,10 @@ def _catalogue_qml_roots(store_root=None):
     return roots
 
 
+# the phone app's tr("...") and trf("...", ...)
+KT_CALL = re.compile(r'\btrf?\(\s*"((?:[^"\\\n]|\\.)*)"')
+
+
 # "Play\u0004game": an app's own sense of a word, listed in its i18n/senses.go
 APP_SENSE = re.compile(r'"([^"\\\n]+\\u0004[a-z]+)"')
 
@@ -435,11 +441,18 @@ def app_keys(checkout):
                          ("vendor", "third_party", "testdata", "node_modules", "content", "tests", "build", ".git"))
         for f in files:
             go = f.endswith(".go") and not f.endswith("_test.go")
-            if not (go or f.endswith(".qml")) or os.path.islink(os.path.join(root, f)):
+            kt = f.endswith(".kt")
+            if not (go or kt or f.endswith(".qml")) or os.path.islink(os.path.join(root, f)):
                 continue
             with open(os.path.join(root, f), encoding="utf-8", errors="ignore") as fh:
                 text = fh.read()
-            bodies = GO_CALL.findall(GO_JOIN.sub("", text)) if go else [b for _, b in TR_CALL.findall(text)]
+            if kt:
+                # Kotlin writes a literal dollar as \$, which JSON does not know
+                bodies = [b.replace("\\$", "$") for b in KT_CALL.findall(text)]
+            elif go:
+                bodies = GO_CALL.findall(GO_JOIN.sub("", text))
+            else:
+                bodies = [b for _, b in TR_CALL.findall(text)]
             keys.update(s for s in (_unescape(b).strip() for b in bodies) if s and (not go or _copy(s)))
             if go:
                 keys.update(_unescape(b) for b in APP_SENSE.findall(text))
@@ -465,6 +478,23 @@ def cmd_apps(argv):
     for f in os.listdir(APPS):
         en.update({k: k for k in load_json(os.path.join(APPS, f))})
     write_json(path, en)
+    return 0
+
+
+def cmd_export(argv):
+    """export <app> <dir> [<lang>...]: that app's translations as <lang>.json
+    files, for an app that carries them itself (the phone app's assets)."""
+    name, out_dir, *langs = argv
+    keys = load_json(os.path.join(APPS, f"{name}.json"))
+    os.makedirs(out_dir, exist_ok=True)
+    for f in sorted(os.listdir(TRANS)):
+        if not f.endswith(".json") or f == "en.json" or (langs and f[:-5] not in langs):
+            continue
+        catalog = load_json(os.path.join(TRANS, f))
+        catalog.update(load_json(os.path.join(OVERRIDES, f)))
+        own = {k: catalog[k] for k in keys if catalog.get(k, k) != k}
+        write_json(os.path.join(out_dir, f), own)
+        print(f"export {f[:-5]}: {len(own)} of {len(keys)}")
     return 0
 
 
@@ -1538,7 +1568,7 @@ def main():
     except ValueError as exc:
         print(f"sync.py: {exc}", file=sys.stderr)
         return 2
-    cmds = ("extract", "sync", "check", "overrides", "llm", "ensure", "cost", "langs", "pseudo", "todo", "merge", "apps")
+    cmds = ("extract", "sync", "check", "overrides", "llm", "ensure", "cost", "langs", "pseudo", "todo", "merge", "apps", "export")
     if not args or args[0] not in cmds:
         print(__doc__)
         return 2
@@ -1558,6 +1588,8 @@ def main():
         return 0
     if args[0] == "apps":
         return cmd_apps(args[1:])
+    if args[0] == "export":
+        return cmd_export(args[1:])
     if args[0] == "todo":
         return cmd_todo(args[1:])
     if args[0] == "merge":
