@@ -187,7 +187,7 @@ truth for the live desktop.
   report and the `ryoku-host apps` verbs; `internal/apprelease` installs the
   GitHub-released apps on Arch and CachyOS. Per-command reference, user- vs
   developer-facing, is in `docs/cli.md`.
-- `vault/` the Ryoku-core machine map, read-only wiki, and the `ryoku`
+- `vault/` the Ryoku-core machine map, read-only wiki, and the `ryoku`, `ryoku-cleanup`,
   and `ryoku-styles` agent skills.
   The CLI refreshes the live copy at `~/.local/share/ryoku/vault/`, makes
   that map available to installed agent tools, and keeps user-owned memory
