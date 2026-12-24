@@ -129,6 +129,8 @@ func TestShellMemoryHelperMatchesShellWatchers(t *testing.T) {
 		{"cava", "-p", "/run/user/1000/ryoku-cava-101.conf"},
 		{"/usr/bin/journalctl", "--quiet", "--no-pager", "--follow", "--lines=0", "--output=json", "MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1", "SYSLOG_IDENTIFIER=systemd-coredump", "COREDUMP_UID=1000"},
 		{"pactl", "subscribe"},
+		{"/usr/bin/pw-record", "--target", "68", "--rate", "48000", "--channels", "1", "--format", "s16", "--raw", "-"},
+		{"pw-record", "--raw", "--rate", "16000", "--channels", "1", "--format", "s16", "-"},
 		{"udevadm", "monitor", "--udev", "--subsystem-match=usb/usb_device", "--subsystem-match=block"},
 	}
 	for _, argv := range helpers {
@@ -143,6 +145,8 @@ func TestShellMemoryHelperMatchesShellWatchers(t *testing.T) {
 		{"cava"},
 		{"journalctl", "-f", "-u", "nginx"},
 		{"pactl", "list", "sinks"},
+		{"pw-record", "take.wav"},
+		{"pw-record", "--raw", "take.pcm"},
 	}
 	for _, argv := range notHelpers {
 		if isShellMemoryHelper(joined(argv...)) {
