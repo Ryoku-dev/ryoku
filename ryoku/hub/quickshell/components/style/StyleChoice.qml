@@ -117,7 +117,6 @@ T.AbstractButton {
                 inkRole: "fg2"
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
-                maximumLineCount: 3
             }
         }
     }

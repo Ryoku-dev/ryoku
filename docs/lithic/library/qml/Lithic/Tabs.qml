@@ -96,6 +96,8 @@ T.Control {
                         ? Math.floor(root.width * tabLabel.implicitWidth / root._words)
                         : tabLabel.implicitWidth + root._room
                     implicitHeight: root._s.size.tabsHeight * root._scale
+                    // a squeezed word keeps clear of its tab's edge
+                    horizontalPadding: Math.round(3 * root._scale)
                     enabled: root.enabled
 
                     Accessible.role: Accessible.PageTab
