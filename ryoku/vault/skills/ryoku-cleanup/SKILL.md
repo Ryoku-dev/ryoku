@@ -1,6 +1,6 @@
 ---
 name: ryoku-cleanup
-description: Audit or retire personal Ryoku workarounds superseded by updates, resolve conflicting defaults and investigate changed setting behavior after upgrades. Use for requests like «убери устаревшие костыли» or «после обновления хоткей выполняет два действия». Skip routine customization, update installation, disk cleanup and unrelated troubleshooting.
+description: Audit or retire personal Ryoku workarounds superseded by updates, resolve conflicting defaults and investigate changed setting behavior after upgrades. Use for requests like "remove my old workarounds" or "since the update one shortcut does two things". Skip routine customization, update installation, disk cleanup and unrelated troubleshooting.
 ---
 
 # Review personal overrides
@@ -34,8 +34,9 @@ the active owner, including user_edits, imported settings and user-owned seeds.
 
 - Windows > Keyboard shortcuts. Compare physical key or symbol, layout, modifiers,
   mode, press/release, repeat, lock state, arguments and disabled defaults.
-  Hyprland user.lua can add a second handler even when loaded last. Trace
-  unbinds and generated rebinds. For niri inspect the merged binding set.
+  On Hyprland a user.lua bind replaces Settings and shipped binds on the same
+  chord and submap since 2.1.1; before that both ran. Trace unbinds and
+  generated rebinds. For niri inspect the merged binding set.
   Distinguish intentional sequences from duplicate execution.
 - Window behaviour, app and layer rules, workspaces, gestures, layouts and
   pointer settings. Check matcher changes, order, device IDs and provider caps.
