@@ -264,6 +264,18 @@ class GoExtractionTest(unittest.TestCase):
                 self.assertIn("Ryoku ships packages, and\nevery update re-lays them.", sync.extract_keys())
 
 
+class AppStringsTest(unittest.TestCase):
+    def test_an_apps_strings_are_kept_and_its_store_items_are_not(self):
+        with tempfile.TemporaryDirectory() as app:
+            os.makedirs(os.path.join(app, "content"))
+            for rel, text in (("Main.qml", 'text: I18n.tr("Open folder")'),
+                              ("main.go", 'i18n.T("Start the machine")'),
+                              ("content/Item.qml", 'text: I18n.tr("Someone else\'s plugin")')):
+                with open(os.path.join(app, rel), "w", encoding="utf-8") as fh:
+                    fh.write(text)
+            self.assertEqual(sync.app_keys(app), {"Open folder", "Start the machine"})
+
+
 class CardStudioExtractionTest(unittest.TestCase):
     def test_tr_calls_in_the_apps_typescript_are_catalogued(self):
         with tempfile.TemporaryDirectory() as app:

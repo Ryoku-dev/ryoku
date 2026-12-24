@@ -85,6 +85,9 @@ if not os.path.isfile(os.path.join(I18N, "langs.json")):
     # catalog flat in the directory every runtime reads (ryoku/i18n/i18n.go)
     I18N = TRANS = os.environ.get("RYOKU_I18N_DIR") or "/usr/share/ryoku/i18n"
 OVERRIDES = os.path.join(TRANS, "overrides")
+# the other Ryoku apps translate through the same catalog: one key list each,
+# written by `apps <checkout>`, so a refresh here keeps their strings
+APPS = os.path.join(I18N, "apps")
 LANGS_FILE = os.path.join(I18N, "langs.json")
 
 
@@ -420,6 +423,45 @@ def _catalogue_qml_roots(store_root=None):
     return roots
 
 
+def app_keys(checkout):
+    """The strings one app repo shows. Store items under content/ are not its own."""
+    keys = set()
+    for root, dirs, files in os.walk(checkout):
+        dirs[:] = sorted(d for d in dirs if d not in
+                         ("vendor", "third_party", "testdata", "node_modules", "content", "tests", "build", ".git"))
+        for f in files:
+            go = f.endswith(".go") and not f.endswith("_test.go")
+            if not (go or f.endswith(".qml")) or os.path.islink(os.path.join(root, f)):
+                continue
+            with open(os.path.join(root, f), encoding="utf-8", errors="ignore") as fh:
+                text = fh.read()
+            bodies = GO_CALL.findall(GO_JOIN.sub("", text)) if go else [b for _, b in TR_CALL.findall(text)]
+            keys.update(s for s in (_unescape(b).strip() for b in bodies) if s and (not go or _copy(s)))
+    return keys
+
+
+def cmd_apps(argv):
+    """apps <checkout>...: record each app's strings in apps/<folder name>.json,
+    then extract so en.json holds them."""
+    for checkout in argv:
+        name = os.path.basename(os.path.abspath(checkout))
+        keys = sorted(app_keys(checkout))
+        if not keys:
+            print(f"apps: {name} has no strings", file=sys.stderr)
+            return 1
+        os.makedirs(APPS, exist_ok=True)
+        with open(os.path.join(APPS, f"{name}.json"), "w", encoding="utf-8") as fh:
+            json.dump(keys, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
+        print(f"apps: {name}: {len(keys)} strings")
+    path = os.path.join(TRANS, "en.json")
+    en = load_json(path)
+    for f in os.listdir(APPS):
+        en.update({k: k for k in load_json(os.path.join(APPS, f))})
+    write_json(path, en)
+    return 0
+
+
 def extract_keys(store_root=None):
     keys = set()
     _scan_qml(keys, QML_ROOT)
@@ -431,6 +473,9 @@ def extract_keys(store_root=None):
     _scan_command_catalogue(keys, KIT_COMMANDS_ROOT)
     _scan_launcher_actions(keys, LAUNCHER_ACTIONS)
     _scan_app(keys, APP_ROOT)
+    if os.path.isdir(APPS):
+        for f in os.listdir(APPS):
+            keys.update(load_json(os.path.join(APPS, f)))
     pages = os.path.join(HUB_ROOT, "pages")
     if os.path.isdir(pages):
         for f in os.listdir(pages):
@@ -1267,17 +1312,20 @@ AREAS = (
 LITERAL = re.compile(r'"((?:\\.|[^"\\\n])*)"|' + r"'((?:\\.|[^'\\\n])*)'")
 
 
-def locate(keys, repo=REPO):
+DESKTOP_TOPS = ("ryoku", "installation", "ryoku-shell-installer", "apps/card-studio/src",
+                "apps/card-studio/electron", "docs/lithic/library/qml/Lithic")
+
+
+def locate(keys, repo=REPO, tops=DESKTOP_TOPS):
     """{key: (rank, "path: the code before it")} for every key a source holds."""
     found = {}
-    for top in ("ryoku", "installation", "ryoku-shell-installer", "apps/card-studio/src",
-                "apps/card-studio/electron", "docs/lithic/library/qml/Lithic"):
+    for top in tops:
         for root, dirs, files in os.walk(os.path.join(repo, top)):
             dirs[:] = sorted(d for d in dirs if d not in
                              ("vendor", "testdata", "node_modules", ".git", "i18n", "assets", "tests"))
             for f in sorted(files):
                 path = os.path.join(root, f)
-                if f.endswith("_test.go") or os.path.islink(path):
+                if f.endswith(("_test.go", ".md")) or os.path.islink(path):
                     continue
                 rel = os.path.relpath(path, repo)
                 rank = next((r for r, pre in AREAS if rel.startswith(pre)), 2)
@@ -1295,18 +1343,19 @@ def locate(keys, repo=REPO):
 
 
 def cmd_todo(argv):
-    """todo <lang> <dir> [--review] [--size=N]: batch files of the desktop's own
+    """todo <lang> <dir> [--review] [--size=N] [--app=<checkout>]: batch files of the desktop's own
     strings (Store items left out), most seen first. Without --review the ones
     the language is missing; with it the ones it has, to be read in context."""
     review = "--review" in argv
     size = next((int(a.split("=", 1)[1]) for a in argv if a.startswith("--size=")), 400)
+    app = next((a.split("=", 1)[1] for a in argv if a.startswith("--app=")), "")
     lang, out_dir = [a for a in argv if not a.startswith("--")]
-    keys = extract_keys()
+    keys = app_keys(app) if app else extract_keys()
     have = load_json(os.path.join(TRANS, f"{lang}.json"))
     overrides = load_json(os.path.join(OVERRIDES, f"{lang}.json"))
     done = {k for k, v in have.items() if v != k and not broken(k, v)}
     want = [k for k in keys if k not in overrides and ((k in done) if review else (k not in done))]
-    places = locate(set(want))
+    places = locate(set(want), app, (".",)) if app else locate(set(want))
     want.sort(key=lambda k: (places.get(k, (2, ""))[0], places.get(k, (2, ""))[1], k))
     os.makedirs(out_dir, exist_ok=True)
     kind = "review" if review else "todo"
@@ -1483,7 +1532,7 @@ def main():
     except ValueError as exc:
         print(f"sync.py: {exc}", file=sys.stderr)
         return 2
-    cmds = ("extract", "sync", "check", "overrides", "llm", "ensure", "cost", "langs", "pseudo", "todo", "merge")
+    cmds = ("extract", "sync", "check", "overrides", "llm", "ensure", "cost", "langs", "pseudo", "todo", "merge", "apps")
     if not args or args[0] not in cmds:
         print(__doc__)
         return 2
@@ -1501,6 +1550,8 @@ def main():
     if args[0] == "pseudo":
         json.dump({k: pseudo(k) for k in extract_keys(store_root)}, sys.stdout, ensure_ascii=False)
         return 0
+    if args[0] == "apps":
+        return cmd_apps(args[1:])
     if args[0] == "todo":
         return cmd_todo(args[1:])
     if args[0] == "merge":
