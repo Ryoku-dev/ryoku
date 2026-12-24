@@ -65,9 +65,9 @@ Item {
         return pages;
     }
     readonly property string hintText: voiceState === "notice" && newestNotice
-            ? String(newestNotice.summary || "Notifications")
+            ? String(newestNotice.summary || I18n.tr("Notifications"))
         : voiceState === "media" && Media.player
-            ? String(Media.player.trackTitle || "Now playing")
+            ? String(Media.player.trackTitle || I18n.tr("Now playing"))
         : I18n.tr("Today")
 
     state: voiceState
