@@ -126,7 +126,8 @@ DrmUsage::Clients DrmUsage::readKnownClients() const {
     return clients;
 }
 
-// True for a client not seen yet: duplicated descriptors repeat its counters.
+// True for a descriptor worth reading again. Duplicates count once and are all
+// kept, because any of them may close before the client does.
 bool DrmUsage::readClient(const QString& path, Clients& clients) const {
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
@@ -148,9 +149,11 @@ bool DrmUsage::readClient(const QString& path, Clients& clients) const {
             device = value;
         else if (key.startsWith("drm-engine-capacity-"))
             engines[key.sliced(20)].capacity = std::max<quint64>(1, number);
-        else if (key.startsWith("drm-engine-"))
-            engines[key.sliced(11)].busy = number;
-        else if (key.startsWith("drm-total-cycles-"))
+        else if (key.startsWith("drm-engine-")) {
+            Engine& engine = engines[key.sliced(11)];
+            engine.busy = number;
+            engine.nanoseconds = true;
+        } else if (key.startsWith("drm-total-cycles-"))
             engines[key.sliced(17)].total = number;
         else if (key.startsWith("drm-cycles-")) {
             Engine& engine = engines[key.sliced(11)];
@@ -158,8 +161,12 @@ bool DrmUsage::readClient(const QString& path, Clients& clients) const {
             engine.cycles = true;
         }
     }
-    if (id.isEmpty() || device != m_pciAddress || clients.contains(id))
+    engines.removeIf([](const Engines::iterator& engine) {
+        return engine->cycles ? engine->total == 0 : !engine->nanoseconds;
+    });
+    if (id.isEmpty() || device != m_pciAddress || engines.isEmpty())
         return false;
-    clients.insert(id, engines);
+    if (!clients.contains(id))
+        clients.insert(id, engines);
     return true;
 }

@@ -22,6 +22,7 @@ private:
         quint64 total = 0;
         quint64 capacity = 1;
         bool cycles = false;
+        bool nanoseconds = false;
     };
     using Engines = QHash<QByteArray, Engine>;
     using Clients = QHash<QByteArray, Engines>;

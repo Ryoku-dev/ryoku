@@ -73,6 +73,22 @@ private slots:
         QCOMPARE(percent, 30.0);
     }
 
+    void keepsAClientWhenOneOfItsDescriptorsCloses() {
+        for (const int closed : {4, 5}) {
+            for (const int fd : {4, 5})
+                writeDescriptor(root(), 10, fd, i915Client(1, 0));
+            DrmUsage usage(Card);
+            double percent = 0.0;
+            usage.sample(0, percent);
+            const QString name = QString::number(closed);
+            QVERIFY(QFile::remove(root() + "/10/fd/" + name));
+            QVERIFY(QFile::remove(root() + "/10/fdinfo/" + name));
+            writeDescriptor(root(), 10, 9 - closed, i915Client(1, 300));
+            QVERIFY(usage.sample(1000, percent));
+            QCOMPARE(percent, 30.0);
+        }
+    }
+
     void reportsTheBusiestEngineByCapacity() {
         writeDescriptor(root(), 10, 4, i915Client(1, 0, 0));
         DrmUsage usage(Card);
@@ -151,6 +167,21 @@ private slots:
         QVERIFY(!usage.sample(0, percent));
         QVERIFY(!usage.sample(1000, percent));
         QVERIFY(!DrmUsage().sample(0, percent));
+    }
+
+    // A driver may name its clients and not count their work: that is no
+    // reading, not an idle GPU.
+    void staysUnavailableWithoutEngineCounters() {
+        const QByteArray client = "drm-driver:\ti915\ndrm-client-id:\t1\ndrm-pdev:\t0000:03:00.0\n";
+        for (const QByteArray& engines : {QByteArray(), QByteArray("drm-engine-capacity-video:\t2\n"),
+                                          QByteArray("drm-cycles-rcs:\t100\n"),
+                                          QByteArray("drm-total-cycles-rcs:\t100\n")}) {
+            writeDescriptor(root(), 10, 4, client + engines);
+            DrmUsage usage(Card);
+            double percent = 0.0;
+            QVERIFY(!usage.sample(0, percent));
+            QVERIFY2(!usage.sample(1000, percent), engines.constData());
+        }
     }
 
 private:
