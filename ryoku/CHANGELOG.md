@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Ryoku Account speaks Italian.** The page in Settings was mostly in English
+  for Italian users. 39 strings are now reviewed by an Italian speaker.
 - **System check speaks Italian.** The page in Settings was mostly in English
   for Italian users, and some of the rest was hard to follow. 52 strings are
   now reviewed by an Italian speaker.
