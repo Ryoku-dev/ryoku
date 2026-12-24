@@ -247,6 +247,7 @@ Item {
         hub: root.hub
         pageId: "lock-screen"
         schema: root.schema
+        adaptRows: rows => Schema.adapt(rows, Changes.value({ store: "lockprompt", key: "faceReady" }))
         stateLine: root.stateLine
         bodies: ({ design: galleryBody, "this-design": thisBody, unlocking: unlockBody })
         footers: ({ design: designsFooter })

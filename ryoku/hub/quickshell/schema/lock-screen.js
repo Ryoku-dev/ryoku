@@ -55,4 +55,18 @@ var rows = [
       keywords: ["password", "fingerprint", "security key", "unlock", "pam"] }
 ];
 
+// A face row hidden by `when` is still found by search, so once the lock has said face unlock cannot
+// run here (ready === false) the row stays, switched off, with the reason. Unknown shows nothing yet.
+function adapt(rows, ready) {
+    if (ready !== false)
+        return rows;
+    return rows.map(r => {
+        if (r.id !== "face-unlock")
+            return r;
+        var open = Object.assign({}, r, { unavailable: "Needs Howdy or FaceLock set up with an infrared camera, which this PC does not have yet" });
+        delete open.when;
+        return open;
+    });
+}
+
 var related = ["power", "time-language", "wallpaper-colours"];

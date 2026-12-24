@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Unlock with your face shows on the Lock screen page even where it cannot run (#1271).**
+  Search found the row but the page hid it. It now shows switched off and says it
+  needs Howdy or FaceLock set up with an infrared camera.
 - **Choosing a lock screen design works while a subshell's lock screen is on (#1273).**
   Settings no longer marks a built-in design as in use then, and Use switches the
   lock screen to that design.
