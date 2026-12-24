@@ -1,6 +1,8 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Doctor sets up ASUS Aura again (#1275).** The repair installed the package and
+  started its service without asking for the password, so it always failed.
 - **Doctor no longer reports the visualizer as one of your apps.** The memory
   check listed the shell's own `pw-record`, which feeds the waveform and the
   voice typing mic check, as a user app still inside the shell service. A
