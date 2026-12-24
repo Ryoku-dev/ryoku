@@ -3,6 +3,7 @@ package host
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -84,6 +85,16 @@ func (a *App) ensureTurnstileSystem() int {
 	}
 	if changed {
 		fmt.Fprintf(a.cfg.Stdout, "updated %s\n", pam)
+	}
+	for _, file := range sddmPAMFiles {
+		path := turnstilePath(file)
+		changed, err := ensureVTSwitchPAM(path)
+		if err != nil {
+			return a.failf("update %s: %v", path, err)
+		}
+		if changed {
+			fmt.Fprintf(a.cfg.Stdout, "updated %s\n", path)
+		}
 	}
 	return ExitOK
 }
@@ -401,6 +412,31 @@ func ensureTurnstilePAM(path string) (bool, error) {
 	return true, os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), info.Mode().Perm())
 }
 
+// SDDM's own console switch can kill the session it starts, so PAM shows the
+// console first (ryoku/lockscreen/sddm/ryoku-vt-switch, #1253). It goes last,
+// once elogind knows the session.
+const vtSwitchPAM = "-session optional pam_exec.so quiet type=open_session /usr/share/ryoku/lockscreen/ryoku-vt-switch"
+
+var sddmPAMFiles = []string{"/etc/pam.d/sddm", "/etc/pam.d/sddm-greeter", "/etc/pam.d/sddm-autologin"}
+
+// vtSwitchPAMMissing counts a commented entry as present: someone turned it off.
+func vtSwitchPAMMissing(path string) bool {
+	body, err := os.ReadFile(path)
+	return err == nil && !bytes.Contains(body, []byte(vtSwitchPAM))
+}
+
+func ensureVTSwitchPAM(path string) (bool, error) {
+	if !vtSwitchPAMMissing(path) {
+		return false, nil
+	}
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		return false, err
+	}
+	_, err = file.WriteString("\n" + vtSwitchPAM + "\n")
+	return err == nil, errors.Join(err, file.Close())
+}
+
 func pamTurnstilePresent(body []byte) bool {
 	for _, line := range fileLines(body) {
 		fields := strings.Fields(line)
@@ -502,6 +538,11 @@ func (a *App) turnstileFindings() []TurnstileFinding {
 	pam := turnstilePath("/etc/pam.d/system-login")
 	if body, err := os.ReadFile(pam); err != nil || !pamTurnstilePresent(body) {
 		add("turnstile-pam", "system-login does not open a Turnstile session", "sudo ryoku-host session ensure --system")
+	}
+	for _, file := range sddmPAMFiles {
+		if vtSwitchPAMMissing(turnstilePath(file)) {
+			add("sddm-vt-switch", file+" does not switch the console before a login", "sudo ryoku-host session ensure --system")
+		}
 	}
 	service := filepath.Join(a.home(), ".config", "service")
 	for _, name := range []string{"run", "check"} {

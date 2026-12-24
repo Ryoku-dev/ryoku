@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **`ryoku-host session ensure --system` adds the console switch to SDDM's PAM
+  files on Void (#1253),** and doctor puts it back when it is missing. An entry
+  you comment out stays off.
 - **`ryoku status` names `ryoku update --system` for waiting system packages (#1274).**
   It used to name `sudo pacman -Syu`, which also takes a new Ryoku but does not move
   your saved settings to their new places, so they looked reset after an update.

@@ -948,6 +948,8 @@ if command -v sudo >/dev/null 2>&1; then
   # package's older wrapper and logs in with its startup and failure rules.
   _desktop_install "$here/../lockscreen/sddm/ryoku-wayland-session" \
     /usr/share/ryoku/lockscreen/ryoku-wayland-session 755
+  _desktop_install "$here/../lockscreen/sddm/ryoku-vt-switch" \
+    /usr/share/ryoku/lockscreen/ryoku-vt-switch 755
   # The login screen guard: restarts SDDM when it runs with no greeter and no
   # session. The runit copy lands with the other void/init services below.
   _desktop_install "$here/../lockscreen/sddm/ryoku-greeter-guard" \

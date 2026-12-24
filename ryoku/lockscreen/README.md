@@ -35,6 +35,11 @@ niri serve, so the same lock runs on both.
   ends it.
 - `sddm/ryoku-wayland-session` SDDM's `[Wayland] SessionCommand`: prepares the
   GPU handoff and lays a missing Ryoku tree before the session compositor runs.
+- `sddm/ryoku-vt-switch` shows a session's console before SDDM starts the
+  session on it. SDDM 0.21 switches in the child it then turns into the session,
+  and a display that is slow to switch signals the session instead, which kills
+  it (`sddm-helper exited with 63`). `ryoku-host session ensure --system` adds
+  it as the last session line of SDDM's PAM files on Void.
 - `sddm/ryoku-greeter-guard` and its unit: the login screen guard, a root
   service on every edition (`greeter-guard` in `system/services/manifest.tsv`).
   When the sddm daemon runs with no helper at all, no greeter and no session,

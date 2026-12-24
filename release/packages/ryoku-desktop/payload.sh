@@ -360,6 +360,9 @@ EOF
   # [Wayland] SessionCommand by sddm/setup and doctor.
   install -Dm755 "$_repo/ryoku/lockscreen/sddm/ryoku-wayland-session" \
     "$pkgdir/usr/share/ryoku/lockscreen/ryoku-wayland-session"
+  # shows the console before SDDM starts a session on it; PAM runs it on Void.
+  install -Dm755 "$_repo/ryoku/lockscreen/sddm/ryoku-vt-switch" \
+    "$pkgdir/usr/share/ryoku/lockscreen/ryoku-vt-switch"
   # the login screen guard: SDDM 0.21 reads a Wayland greeter that died as a
   # finished login and starts nothing afterwards; this restarts the display
   # manager when it runs with no greeter and no session. The runit service

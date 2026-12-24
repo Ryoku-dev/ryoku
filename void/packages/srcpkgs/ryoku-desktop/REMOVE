@@ -40,6 +40,8 @@ case "$ACTION" in
 			ryoku-network-kill-guard ryoku-network-kill-disconnect; do
 			remove_service_link "$name"
 		done
+		sed -i '/ryoku-vt-switch$/d' /etc/pam.d/sddm /etc/pam.d/sddm-greeter \
+			/etc/pam.d/sddm-autologin 2>/dev/null || true
 		rm -f /var/lib/ryoku/power-cutover-hook-active \
 			/var/lib/ryoku/update-pending.json
 		refresh_caches

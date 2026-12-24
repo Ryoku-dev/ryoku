@@ -1,0 +1,13 @@
+#!/bin/sh
+# ryoku-vt-switch: show a new SDDM session's console before SDDM starts it.
+#
+# SDDM 0.21 asks the kernel to signal its child when the console changes, then
+# replaces the child with the session. A display that needs a few milliseconds
+# to switch delivers that signal to the session instead, which it kills:
+# "sddm-helper exited with 63", and the login screen returns (#1253). With the
+# console already up, SDDM's own switch changes nothing and sends no signal.
+# pam_exec runs this as root; upstream: github.com/sddm/sddm/pull/2210.
+PATH=/usr/bin:/bin
+case "${XDG_VTNR:-}" in '' | *[!0-9]*) exit 0 ;; esac
+# A switch the old console never answers is dropped, so ask once more.
+timeout 3 chvt "$XDG_VTNR" || timeout 3 chvt "$XDG_VTNR" || true

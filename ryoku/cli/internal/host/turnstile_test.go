@@ -89,6 +89,47 @@ func TestTurnstileSystemEnsureConfigPAMAndIdempotence(t *testing.T) {
 	}
 }
 
+func TestSessionEnsureSwitchesTheConsoleBeforeSDDM(t *testing.T) {
+	app, stdout, _, root, _ := turnstileTestApp(t, "runit", &fakeRunner{})
+	writeFixture(t, filepath.Join(root, "etc/pam.d/system-login"), "session optional pam_turnstile.so\n")
+	greeter := filepath.Join(root, "etc/pam.d/sddm-greeter")
+	login := filepath.Join(root, "etc/pam.d/sddm")
+	writeFixture(t, greeter, "session required pam_unix.so\nsession optional pam_elogind.so")
+	writeFixture(t, login, "session include system-login\n#"+vtSwitchPAM+"\n")
+
+	missing := func() (ids []string) {
+		for _, finding := range app.turnstileFindings() {
+			if finding.ID == "sddm-vt-switch" {
+				ids = append(ids, finding.Problem)
+			}
+		}
+		return ids
+	}
+	if got := missing(); len(got) != 1 || !strings.Contains(got[0], "sddm-greeter") {
+		t.Fatalf("findings before = %q", got)
+	}
+	if code := app.SessionEnsure("--system"); code != ExitOK {
+		t.Fatal(code)
+	}
+	body, _ := os.ReadFile(greeter)
+	if !strings.HasSuffix(string(body), "session optional pam_elogind.so\n"+vtSwitchPAM+"\n") {
+		t.Fatalf("greeter PAM = %q", body)
+	}
+	if body, _ := os.ReadFile(login); strings.Count(string(body), vtSwitchPAM) != 1 {
+		t.Fatalf("an entry the user turned off came back: %q", body)
+	}
+	if _, err := os.Stat(filepath.Join(root, "etc/pam.d/sddm-autologin")); !os.IsNotExist(err) {
+		t.Fatal("a missing PAM file was created")
+	}
+	if got := missing(); len(got) != 0 {
+		t.Fatalf("findings after = %q", got)
+	}
+	stdout.Reset()
+	if code := app.SessionEnsure("--system"); code != ExitOK || stdout.Len() != 0 {
+		t.Fatalf("second ensure: code %d, %q", code, stdout.String())
+	}
+}
+
 func TestTurnstileConfigAddsMissingKeys(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "turnstiled.conf")
 	writeFixture(t, path, "keep = value\n")

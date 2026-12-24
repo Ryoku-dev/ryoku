@@ -1,6 +1,10 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **Signing in on Void no longer returns you to the login screen (#1253).** On a
+  display that takes a moment to switch consoles, SDDM's own switch killed the
+  session it had just started, and the next login screen too. Ryoku now switches
+  the console first (`sddm/ryoku-vt-switch`, `tests/sddm-vt-switch.sh`).
 - **A lock screen preview shows the design it names (#1273).** A subshell's lock
   screen chosen in Settings took over the preview of a built-in design.
 - **Face unlock works with Howdy, and only with an infrared camera.** The lock

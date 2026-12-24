@@ -65,3 +65,6 @@ jobs:
       - name: Check a switched window manager is selected at sign-in
         shell: bash
         run: RYOKU_PATH="$PWD" tests/sddm-greeter-session.sh
+      - name: Check the console is switched before a login
+        shell: bash
+        run: RYOKU_PATH="$PWD" tests/sddm-vt-switch.sh
