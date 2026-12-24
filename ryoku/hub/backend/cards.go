@@ -61,6 +61,9 @@ type binderCard struct {
 	Loop        string   `json:"loop,omitempty"`
 	AuthorKey   string   `json:"authorKey,omitempty"`
 	RenderError string   `json:"renderError,omitempty"`
+	By          string   `json:"by,omitempty"`      // the maker's name, as they wrote it
+	Program     bool     `json:"program,omitempty"` // holds code of the maker's own
+	Design      bool     `json:"design,omitempty"`  // the design came with it, ready to draw and to use
 	Editions    []string `json:"editions,omitempty"`
 	// Full artwork from the shared picture, always separate from signed data.
 	Scene         *studioScene `json:"scene,omitempty"`

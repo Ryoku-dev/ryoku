@@ -46,6 +46,8 @@ Four things stand in front of it:
   size and file limits, names and types, QML imports, risky words, the signature,
   and whether this author was seen before. A failed check refuses the card. A
   warning is shown in red and does not block. A word scan cannot prove code is safe.
+  The rows also say whether the maker wrote code: only a card whose single code file
+  is, byte for byte, one of the faces Card Studio writes counts as no program.
 - **The warning.** `CardFileSheet.qml` shows every check. Add stays off for five
   seconds, then needs a 1.5 second hold. This sheet is the only one: Electron Card
   Studio makes card files but sends received ones to the Settings binder
@@ -65,6 +67,25 @@ binder tells the reader not to type a password there. A kernel or Weston flaw co
 the warning says it lowers the risk and does not remove it.
 
 Nothing about a card file goes to a server, and a card is never updated on its own.
+
+### The design inside a card file
+
+A design without QML of its own travels in its card file as data under `design/`
+(`cardfiledesign.go`): `project.json` and `assets/` exactly as a `.ryokuproject` holds
+them, and `video.mp4` with its thumbnail time for a video card. The song is the card's
+own `music.opus`. A receiver that does not know the folder plays the baked planes.
+
+`accept` reads that folder with the strict reader of a `.ryokuproject`: no unknown
+field, no QML layer or face, no picture a layer does not name. It then rebuilds the
+design beside the sealed file, and nothing is used as it came: pictures go through the
+import sandbox, the song and the video are decoded and encoded anew on this machine. A
+design that does not read or rebuild is left out and the card stays a card. The binder
+draws the rebuilt data with Card Studio's own renderer. `studio import-card <card id>`
+copies it into the reader's designs when they ask for it.
+
+`by` in `project.json` is the first maker's name as they wrote it on their own card. It
+stays on every copy and on every card made from one. It is a name, not a proof: the
+author key is what the checks vouch for, and whoever edits the file can change the name.
 
 ## What runs where
 

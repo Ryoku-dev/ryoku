@@ -141,6 +141,19 @@ func cardfileAccept(path, qr, hash string, allowOlder bool, out io.Writer) error
 			return e
 		}
 	}
+	if e = studioDiscard(filepath.Join(card, cardDesignDir)); e != nil {
+		return e
+	}
+	// A design that cannot be rebuilt leaves a card that still plays from its baked planes.
+	if r.Design {
+		if d, e := cardfileDesign(r.zip, r.Manifest); e == nil {
+			e = cardfileKeepDesign(card, d)
+			if r.Design = e == nil; e != nil {
+				reply["designError"] = e.Error()
+			}
+		}
+	}
+	reply["design"] = r.Design
 	if e = cardfileWriteMeta(card, r); e != nil {
 		return e
 	}

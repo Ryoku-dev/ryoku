@@ -27,8 +27,9 @@ const studioQSB = "/usr/lib/qt6/bin/qsb"
 // studioQSBPath is replaced in tests.
 var studioQSBPath = studioQSB
 
-// studioCardQML is the card of a project that has no face of its own. It holds no file or network
-// names, so the receiver's word scan has nothing to flag.
+// studioCardQML is the card of a project that has no face of its own. Its text is part of every
+// card file sent before designs travelled along, so a receiver still knows those by it: never edit it.
+// It holds no file or network names, so the receiver's word scan has nothing to flag.
 const studioCardQML = `import QtQuick
 
 // Made by Card Studio from the baked planes of the project.
@@ -93,14 +94,68 @@ Item {
 }
 `
 
+// studioCardBareQML is the same card without the three lines of words. A full-art design and a
+// video show none, so none are written across the artwork.
+var studioCardBareQML = studioCardQML[:strings.Index(studioCardQML, "    Text {\n")] + "}\n"
+
 func studioCardFile(id, outPath string, out io.Writer) error {
 	p, dir, err := studioLoad(id)
 	if err != nil {
 		return err
 	}
-	if _, e := os.Lstat(filepath.Join(dir, "video")); !os.IsNotExist(e) {
-		return errors.New("a video card cannot become a card file yet; share it as the original PNG")
+	video, clip, err := readStudioVideo(filepath.Join(dir, "video"))
+	if err != nil {
+		return err
 	}
+	stage, err := os.MkdirTemp("", "ryoku-cardfile-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	planes, posterMS := filepath.Join(stage, "planes"), 0
+	if video != nil {
+		posterMS = video.PosterMS
+		err = studioCardCover(video.Poster, planes)
+	} else {
+		err = studioCardBaked(id, planes)
+	}
+	if err != nil {
+		return err
+	}
+	face := studioCardQML
+	if video != nil || p.Card.Sticker.Enabled {
+		face = studioCardBareQML
+	}
+	if p.Face != "" && video == nil {
+		if err = studioCardFace(dir, stage, p.Face); err != nil {
+			return err
+		}
+	} else if err = os.WriteFile(filepath.Join(stage, "Card.qml"), []byte(face), 0600); err != nil {
+		return err
+	}
+	if err = studioCardDesign(p, dir, stage, clip, posterMS); err != nil {
+		return err
+	}
+	data := cardStudioData{Loop: p.Loop, Tagline: p.Card.Words.Tagline, Epithet: p.Card.Words.Epithet}
+	data.Palette.Ink, data.Palette.Accent, data.Palette.Plate, data.Palette.Rim = p.Card.Palette.Ink, p.Card.Palette.Accent, p.Card.Palette.Plate, p.Card.Palette.Rim
+	raw, _ := json.Marshal(data)
+	if err = os.WriteFile(filepath.Join(stage, "studio.json"), raw, 0600); err != nil {
+		return err
+	}
+	if music, e := readBoundedFile(filepath.Join(dir, "music.opus"), maxMusicBytes); e == nil && video == nil {
+		if err = os.WriteFile(filepath.Join(stage, "music.opus"), music, 0600); err != nil {
+			return err
+		}
+	}
+	if b, e := badgeActive(); e == nil {
+		if err = os.WriteFile(filepath.Join(stage, "badge.txt"), []byte(b.Code), 0600); err != nil {
+			return err
+		}
+	}
+	return cardfileMakeNamed(stage, p.Name, outPath, out)
+}
+
+func studioCardBaked(id, planes string) error {
 	res, err := studioCardFileBake(id)
 	if err != nil {
 		return err
@@ -117,38 +172,7 @@ func studioCardFile(id, outPath string, out io.Writer) error {
 		}
 		return errors.New(msg)
 	}
-	stage, err := os.MkdirTemp("", "ryoku-cardfile-")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(stage)
-	if err = studioCardPlanes(res.Pack, filepath.Join(stage, "planes")); err != nil {
-		return err
-	}
-	if p.Face != "" {
-		if err = studioCardFace(dir, stage, p.Face); err != nil {
-			return err
-		}
-	} else if err = os.WriteFile(filepath.Join(stage, "Card.qml"), []byte(studioCardQML), 0600); err != nil {
-		return err
-	}
-	data := cardStudioData{Loop: p.Loop, Tagline: p.Card.Words.Tagline, Epithet: p.Card.Words.Epithet}
-	data.Palette.Ink, data.Palette.Accent, data.Palette.Plate, data.Palette.Rim = p.Card.Palette.Ink, p.Card.Palette.Accent, p.Card.Palette.Plate, p.Card.Palette.Rim
-	raw, _ := json.Marshal(data)
-	if err = os.WriteFile(filepath.Join(stage, "studio.json"), raw, 0600); err != nil {
-		return err
-	}
-	if music, e := readBoundedFile(filepath.Join(dir, "music.opus"), maxMusicBytes); e == nil {
-		if err = os.WriteFile(filepath.Join(stage, "music.opus"), music, 0600); err != nil {
-			return err
-		}
-	}
-	if b, e := badgeActive(); e == nil {
-		if err = os.WriteFile(filepath.Join(stage, "badge.txt"), []byte(b.Code), 0600); err != nil {
-			return err
-		}
-	}
-	return cardfileMakeNamed(stage, p.Name, outPath, out)
+	return studioCardPlanes(res.Pack, planes)
 }
 
 // studioCardPlanes copies the baked plane pictures. The pack's design.json and glow mask stay behind.

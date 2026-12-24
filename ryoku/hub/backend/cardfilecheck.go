@@ -20,6 +20,9 @@ type cardfileReport struct {
 	Manifest *cardManifest `json:"manifest"`
 	Checks   []cardCheck   `json:"checks"`
 	SHA256   string        `json:"sha256,omitempty"`
+	Program  bool          `json:"program"`      // code of the maker's own
+	Design   bool          `json:"design"`       // the design travels with the card
+	By       string        `json:"by,omitempty"` // the maker's name, as they wrote it
 	Older    bool          `json:"-"`
 	zip      []byte
 	author   []byte
@@ -143,6 +146,7 @@ func cardfileZipRows(r *cardfileReport, zipb, pub []byte) {
 	r.add("author-key", "Author key", "pass", strings.Join([]string{g[0:4], g[4:8], g[8:12], g[12:16], g[16:20], g[20:24], g[24:28], g[28:32]}, " "))
 	r.add("files", "Contents", "pass", fmt.Sprintf("%d files, %s unpacked", s.files, cardfileSize(s.size)))
 	if s.hasMan {
+		cardfileDesignRows(r, zipb)
 		r.add("qt", "Qt version", "pass", fmt.Sprintf("Built with Qt %s. This machine has Qt %s.", s.manifest.Qt, local))
 	}
 	cardfileBadgeRow(r, zipb, pub)

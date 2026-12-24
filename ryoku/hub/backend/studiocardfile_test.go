@@ -246,7 +246,7 @@ func TestStudioCardFileMissingQsbIsPlain(t *testing.T) {
 	}
 }
 
-func TestStudioCardFileRefusesVideoAndFailedBake(t *testing.T) {
+func TestStudioCardFileRefusesABrokenVideoAndFailedBake(t *testing.T) {
 	studioTestHome(t)
 	cfEnv(t)
 	id, dir := studioTestCreate(t, "Refusals")
@@ -259,7 +259,7 @@ func TestStudioCardFileRefusesVideoAndFailedBake(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.Mkdir(filepath.Join(dir, "video"), 0700)
-	if _, _, err := scMake(t, id); err == nil || !strings.Contains(err.Error(), "video card") {
+	if _, _, err := scMake(t, id); err == nil || !strings.Contains(err.Error(), "video changed") {
 		t.Fatal(err)
 	}
 }

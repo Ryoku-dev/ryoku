@@ -34,6 +34,7 @@ Designs
   ryoku-hub studio create [--name N] [--template T | --from-worn]
   ryoku-hub studio export-project <id> <file.ryokuproject>     save editable layers and art, without QML
   ryoku-hub studio import-project <file.ryokuproject>          open a new editable copy
+  ryoku-hub studio import-card <card id>         start a design from a card file in your binder
   ryoku-hub studio load <id> [--with-base]
   ryoku-hub studio duplicate|delete <id>
   ryoku-hub studio rename <id> <name>
@@ -90,6 +91,11 @@ func studioCLI(args []string, stdin io.Reader) (any, error) {
 			return usage("import-project <file.ryokuproject>")
 		}
 		return studioImportProject(rest[0])
+	case "import-card":
+		if len(rest) != 1 {
+			return usage("import-card <card id>")
+		}
+		return studioImportCard(rest[0])
 	case "cloud":
 		patch := len(rest) == 3 && rest[2] == "--patch"
 		if len(rest) != 2 && !patch {

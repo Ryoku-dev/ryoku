@@ -59,6 +59,26 @@ func studioExportProject(id, path string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	raw, err := studioArchive(p, dir)
+	if err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
+	if err != nil {
+		return nil, err
+	}
+	_, err = f.Write(raw)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		os.Remove(path)
+		return nil, err
+	}
+	return map[string]string{"path": path}, nil
+}
+
+func studioArchive(p studioProject, dir string) ([]byte, error) {
 	names, err := studioArchiveSources(p)
 	if err != nil {
 		return nil, err
@@ -112,19 +132,7 @@ func studioExportProject(id, path string) (map[string]string, error) {
 	if buf.Len() > studioArchiveLimit {
 		return nil, errors.New("editable copy exceeds 32 MB")
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0600)
-	if err != nil {
-		return nil, err
-	}
-	_, err = f.Write(buf.Bytes())
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		os.Remove(path)
-		return nil, err
-	}
-	return map[string]string{"path": path}, nil
+	return buf.Bytes(), nil
 }
 
 // Require the exact, uncompressed layout written above. No archive name is
@@ -226,26 +234,29 @@ func studioImportProject(path string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	id, dir, err := studioInstall(func(tmp string) error {
-		p.Assets = map[string]studioAsset{}
-		rebuilt := map[string]string{}
-		for name, f := range files {
-			asset, e := studioArchiveAsset(tmp, name, f)
-			if e != nil {
-				return fmt.Errorf("project picture %s: %w", name, e)
-			}
-			p.Assets[asset.Asset] = asset.studioAsset
-			rebuilt[name] = asset.Asset
-		}
-		for i, layer := range p.Layers {
-			if layer.Kind == "image" {
-				p.Layers[i].Src = rebuilt[layer.Src]
-			}
-		}
-		return studioWrite(tmp, p)
-	})
+	id, dir, err := studioInstall(func(tmp string) error { return studioRebuild(tmp, p, files) })
 	if err != nil {
 		return nil, err
 	}
 	return map[string]string{"id": id, "dir": dir}, nil
+}
+
+// studioRebuild writes a read archive into a project folder, every picture through the importer.
+func studioRebuild(dir string, p studioProject, files map[string]*zip.File) error {
+	p.Assets = map[string]studioAsset{}
+	rebuilt := map[string]string{}
+	for name, f := range files {
+		asset, err := studioArchiveAsset(dir, name, f)
+		if err != nil {
+			return fmt.Errorf("project picture %s: %w", name, err)
+		}
+		p.Assets[asset.Asset] = asset.studioAsset
+		rebuilt[name] = asset.Asset
+	}
+	for i, layer := range p.Layers {
+		if layer.Kind == "image" {
+			p.Layers[i].Src = rebuilt[layer.Src]
+		}
+	}
+	return studioWrite(dir, p)
 }

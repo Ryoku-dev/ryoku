@@ -19,6 +19,8 @@ type cardMeta struct {
 	Seq      int64  `json:"seq"`
 	Author   string `json:"author"`
 	Badge    string `json:"badge,omitempty"`
+	By       string `json:"by,omitempty"`
+	Program  bool   `json:"program,omitempty"`
 	Accepted string `json:"accepted"`
 }
 
@@ -44,7 +46,8 @@ func cardfileStoredMeta(dir, id string) (cardMeta, []byte, bool) {
 
 func cardfileWriteMeta(dir string, r cardfileReport) error {
 	m := cardMeta{Name: r.Manifest.Name, CardID: r.Manifest.CardID, Seq: r.Manifest.Seq,
-		Author: base64.RawURLEncoding.EncodeToString(r.author), Accepted: time.Now().UTC().Format(time.RFC3339)}
+		Author: base64.RawURLEncoding.EncodeToString(r.author), Accepted: time.Now().UTC().Format(time.RFC3339),
+		By: r.By, Program: r.Program}
 	if raw := cardfileZipFile(r.zip, "badge.txt", 600); raw != nil {
 		m.Badge = string(raw)
 	}
@@ -84,7 +87,8 @@ func sealedCards(list teamVerifiedList, listOK bool) []binderCard {
 		}
 		added, _ := time.Parse(time.RFC3339, m.Accepted)
 		c := binderCard{ID: d.Name(), Sealed: true, Name: cardfileCap(m.Name, 64), Added: added, BadgeCheck: "none",
-			AuthorKey: cardfileAuthorGroups(author), Levels: [][]int{}}
+			AuthorKey: cardfileAuthorGroups(author), Levels: [][]int{}, By: cardfileCap(m.By, 24), Program: m.Program,
+			Design: studioRegular(filepath.Join(card, cardDesignDir, "project.json"))}
 		for name, field := range map[string]*string{"poster.png": &c.Poster, "loop.webp": &c.Loop} {
 			if st, e := os.Lstat(filepath.Join(card, name)); e == nil && st.Mode().IsRegular() {
 				*field = filepath.Join(card, name)
