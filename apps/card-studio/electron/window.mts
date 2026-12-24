@@ -1,5 +1,5 @@
 // The one kind of window Card Studio opens: sandboxed, no navigation, no popups.
-import { BrowserWindow, screen, type WebFrameMain } from "electron";
+import { BrowserWindow, Menu, screen, type WebFrameMain } from "electron";
 import { fileURLToPath } from "node:url";
 
 export const APP_ORIGIN = "studio://app";
@@ -40,6 +40,9 @@ export function openWindow({ route = "", hidden = false, width = 1400, height = 
       spellcheck: false,
     },
   });
+  // Electron would draw a File, Edit, View bar of its own; the menu stays only for Ctrl+W and Ctrl+Q
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: "Card Studio", submenu: [{ role: "close" }, { role: "quit" }] }]));
+  win.setMenuBarVisibility(false);
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", event => event.preventDefault());
   void win.loadURL(rendererUrl + route);

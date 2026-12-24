@@ -27,7 +27,7 @@
 
 .binder-one { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px 32px; max-width: 1240px; overflow: clip; margin-inline: auto; }
 .binder-back { grid-column: 1 / -1; justify-self: start; }
-.binder-stage { display: grid; grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; justify-items: center; align-content: start; gap: 8px; min-height: 0; text-align: center; }
+.binder-stage { display: grid; grid-template-rows: minmax(0, auto); grid-auto-rows: auto; justify-items: center; align-content: start; gap: 8px; min-height: 0; text-align: center; }
 .binder-stage p { font-size: 12px; }
 .binder-stage .flow-actions { justify-content: center; }
 .binder-card { width: 100%; height: 100%; min-height: 0; display: grid; place-items: center; }

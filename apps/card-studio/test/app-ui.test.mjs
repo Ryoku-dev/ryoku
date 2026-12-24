@@ -133,6 +133,12 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
   // the bus serves once the window passed the WebGL2 check (SwiftShader here) and showed
   await until(() => bus.lines.length >= 2, "the bus handshake");
   assert.equal(await view.evaluate("document.visibilityState"), "visible");
+  // Electron's own File, Edit, View bar is not on it: the page is all of the window
+  assert.equal(await view.evaluate("outerHeight - innerHeight"), 0);
+  // half of a tall screen: the stage is the card's shape, so the name sits right under the card
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 960, height: 1155, deviceScaleFactor: 1, mobile: false });
+  await until(() => view.evaluate(`(() => { const { width, height } = document.querySelector(".flow-sample-card").getBoundingClientRect(); return Math.abs(height / width - 880 / 630) < 0.01; })()`), "a stage no taller than its card");
+  await view.send("Emulation.clearDeviceMetricsOverride");
   assert.match(bus.lines[0], /^bus \{"v":1,"client":"studio","pid":\d+\}$/);
   assert.deepEqual(JSON.parse(bus.lines[1]), { op: "serve", targets: ["studio"] });
   bus.send({ op: "cmd", id: 7, target: "studio", fn: "open", args: [`design/${first}`] });
