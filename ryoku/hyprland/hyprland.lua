@@ -52,6 +52,8 @@ require("modules.ryoshot")
 require("modules.lid")
 require("modules.window_rules")
 require("modules.autostart")
+-- Temporary until Hyprland clips scrolling-tape hits to the home monitor.
+require("modules.scrolling_focus")
 
 -- machine-state written by the hub (ryoku-hub), never shipped. after the base
 -- modules so the GUI's tweaks override the defaults, before user.lua so a
