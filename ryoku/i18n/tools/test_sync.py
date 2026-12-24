@@ -3,6 +3,7 @@
 import email.message
 import io
 import json
+import contextlib
 import os
 import re
 import shutil
@@ -279,6 +280,22 @@ class AppStringsTest(unittest.TestCase):
                 fh.write('Text(tr("Paired phones")); trf("%1\\$d files", count); attr("class")')
             self.assertEqual(sync.app_keys(app), {"Open folder", "Start the machine", "Play\x04game",
                                                   "Paired phones", "%1$d files"})
+
+
+class AppExportTest(unittest.TestCase):
+    def test_export_writes_only_that_apps_translations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apps, trans, out = (os.path.join(tmp, d) for d in ("apps", "catalog", "out"))
+            os.makedirs(apps)
+            os.makedirs(trans)
+            sync.write_json(os.path.join(trans, "es.json"), {"Open": "Abrir", "Bar": "Barra", "Same": "Same"})
+            with open(os.path.join(apps, "phone.json"), "w", encoding="utf-8") as fh:
+                fh.write('["Open", "Same"]')
+            with mock.patch.multiple(sync, APPS=apps, TRANS=trans, OVERRIDES=os.path.join(trans, "overrides")):
+                with mock.patch.object(sys, "argv", ["sync.py", "export", "phone", out, "es"]):
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        self.assertEqual(sync.main(), 0)
+            self.assertEqual(sync.load_json(os.path.join(out, "es.json")), {"Open": "Abrir"})
 
 
 class CardStudioExtractionTest(unittest.TestCase):
