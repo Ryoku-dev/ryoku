@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -67,12 +68,33 @@ func FetchManifest() (ryokumanifest.Manifest, error) {
 // ForHost is the served manifest as this box should read it. A CachyOS box
 // (os-release ID=cachyos) never carries what its layer replaces, however it was
 // installed, so every reader -- the reconciler, `ryoku verify` -- sees the same
-// set and none of them offers the stock kernel back.
+// set and none of them offers the stock kernel back. A box with no NVIDIA card
+// never carries the tools that only drive one.
 func ForHost(m ryokumanifest.Manifest) ryokumanifest.Manifest {
 	if osReleaseID() == "cachyos" {
-		return m.ForCachyOS()
+		m = m.ForCachyOS()
+	}
+	if !hasNvidiaCard() {
+		m.AUR = slices.DeleteFunc(slices.Clone(m.AUR), func(name string) bool {
+			return name == "nvibrant-bin" || name == "nvibrant" // Fedora's name
+		})
 	}
 	return m
+}
+
+var pciDevices = "/sys/bus/pci/devices"
+
+// hasNvidiaCard reads the PCI bus, so a card counts with any driver or none.
+func hasNvidiaCard() bool {
+	vendors, _ := filepath.Glob(filepath.Join(pciDevices, "*", "vendor"))
+	for _, vendor := range vendors {
+		id, _ := os.ReadFile(vendor)
+		class, _ := os.ReadFile(filepath.Join(filepath.Dir(vendor), "class"))
+		if strings.TrimSpace(string(id)) == "0x10de" && strings.HasPrefix(string(class), "0x03") {
+			return true
+		}
+	}
+	return false
 }
 
 // osReleaseID is os-release's ID, unquoted; RYOKU_OS_RELEASE points tests at a

@@ -233,6 +233,38 @@ func TestForHostDropsCachyOSReplacedNamesOnlyOnCachyOS(t *testing.T) {
 	}
 }
 
+func TestForHostKeepsNvidiaToolsOffABoxWithoutTheCard(t *testing.T) {
+	t.Setenv("RYOKU_OS_RELEASE", filepath.Join(t.TempDir(), "none"))
+	old := pciDevices
+	t.Cleanup(func() { pciDevices = old })
+	served := ryokumanifest.Manifest{AUR: []string{"localsend-bin", "nvibrant-bin"}}
+	for _, tc := range []struct {
+		name, vendor, class string
+		want                []string
+	}{
+		{"AMD graphics", "0x1002", "0x030000", []string{"localsend-bin"}},
+		{"NVIDIA network chip", "0x10de", "0x020000", []string{"localsend-bin"}},
+		{"NVIDIA graphics", "0x10de", "0x030200", []string{"localsend-bin", "nvibrant-bin"}},
+	} {
+		pciDevices = t.TempDir()
+		device := filepath.Join(pciDevices, "0000:01:00.0")
+		if err := os.Mkdir(device, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for file, value := range map[string]string{"vendor": tc.vendor, "class": tc.class} {
+			if err := os.WriteFile(filepath.Join(device, file), []byte(value+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := ForHost(served).AUR; !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: aur = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	if len(served.AUR) != 2 {
+		t.Errorf("the served manifest changed: %v", served.AUR)
+	}
+}
+
 func TestForHostKeepsAConvertedCachyOSBoxOffTheStockKernel(t *testing.T) {
 	// A box converted in place by ryoku-shell-install has no ledger entry for
 	// the stock kernel. Before ForHost, the reconciler read linux as "never

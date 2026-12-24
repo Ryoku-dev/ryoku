@@ -6,6 +6,8 @@
   voice typing mic check, as a user app still inside the shell service. A
   recording you make to a file still counts.
 
+- **`ryoku update` asks for nvibrant only on a PC with an NVIDIA card (#1270).**
+  Other PCs built it from the AUR on each update and got nothing from it.
 - **The boot guard no longer holds the screen black for ten minutes (#1225).** A
   package refresh that started as the network came up could hang until systemd
   stopped the guard, with the update channel left on the old release. The refresh
