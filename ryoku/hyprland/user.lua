@@ -1,7 +1,9 @@
 -- --- hypr/user.lua --------------------------------------------------------
 -- Your Hyprland overrides, in Ryoku's `hl` Lua API. Loaded LAST, so anything
 -- here wins over Ryoku's defaults and over Ryoku Settings. Updates never touch
--- it. Reach for it only for raw config the GUI does not expose.
+-- it. A bind here takes over the same chord in the same submap, including
+-- when a Ryoku update adds a default there. Multiple binds you declare in this
+-- file can still share a chord. Reach for it when the GUI cannot express a bind.
 --
 -- --- who owns what --------------------------------------------------------
 --   Ryoku defaults   the base modules           replaced by updates   don't edit

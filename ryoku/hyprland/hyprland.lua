@@ -15,6 +15,8 @@ local function optional(mod)
     end
 end
 
+local binds = require("modules.bind_priority").start()
+
 require("modules.env")
 require("modules.quirks")
 -- The native rules keep layout and variant selection in Settings. Explicit
@@ -58,6 +60,7 @@ require("modules.scrolling_focus")
 -- machine-state written by the hub (ryoku-hub), never shipped. after the base
 -- modules so the GUI's tweaks override the defaults, before user.lua so a
 -- hand-written user file still wins.
+binds.set_layer("settings")
 optional("settings")
 local function load_overrides()
     -- The active power profile wins over the Hub's decoration settings.
@@ -65,6 +68,7 @@ local function load_overrides()
     optional("modules.private")
     optional("ghosttype")
     -- User-owned and never touched by updates. Always the last word.
+    binds.set_layer("user")
     optional("user")
 end
 
@@ -75,6 +79,8 @@ else
     if type(groupbar) == "function" then groupbar() end
     load_overrides()
 end
+
+binds.finish()
 
 -- Game Mode's persisted strip is the one override user.lua cannot undo.
 local home = os.getenv("HOME") or ""

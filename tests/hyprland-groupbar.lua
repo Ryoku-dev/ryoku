@@ -30,6 +30,7 @@ local function load_config(user, private)
     package.searchpath = function(mod) return mod end
     io.open = function() return nil end
     require = function(mod)
+        if mod == "modules.bind_priority" then return original(mod) end
         if mod == name then return package.loaded[name] end
         if mod == "modules.private" and private then private() end
         if mod == "user" then user() end
