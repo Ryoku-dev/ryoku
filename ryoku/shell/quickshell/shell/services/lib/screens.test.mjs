@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { uniqueByName, sameOutputs, sliceForName, sliceForScreen, monitorScale } = require("./screens.js");
+const { uniqueByName, sameOutputs, sliceForName, sliceForScreen, popupOutput, monitorScale } = require("./screens.js");
 
 let failed = 0;
 function eq(actual, expected, message) {
@@ -65,6 +65,26 @@ const recreated = scr("eDP-1");
 ok(recreated !== slices[0].modelData, "a re-enabled output is a different object");
 ok(slices.find(s => s.modelData === recreated) === undefined, "identity matching misses it, which is the bug");
 ok(sliceForScreen(slices, recreated) === slices[0], "matching on name still resolves it to its own slice");
+
+// --- which output a notification card draws on ------------------------------
+
+// "" is every output: notifications.screen may name anything, and no choice may
+// leave a card on no output at all.
+const outputs = [scr("eDP-1"), scr("HDMI-A-1")];
+
+eq(popupOutput("all", "eDP-1", outputs), "", "all draws on every output whatever had focus");
+eq(popupOutput("focused", "HDMI-A-1", outputs), "HDMI-A-1", "focused draws on the output the card arrived on");
+eq(popupOutput("focused", "", outputs), "", "no focused output at arrival means every output");
+eq(popupOutput("focused", undefined, outputs), "", "a card with no recorded arrival draws on every output");
+eq(popupOutput("focused", "DP-3", outputs), "", "an arrival output that was unplugged means every output");
+eq(popupOutput("eDP-1", "HDMI-A-1", outputs), "eDP-1", "a named output wins over the arrival output");
+eq(popupOutput("DP-3", "eDP-1", outputs), "", "a named output that is not connected means every output");
+eq(popupOutput("edp-1", "", outputs), "", "an output name is matched exactly");
+eq(popupOutput("", "eDP-1", outputs), "", "an empty setting means every output");
+eq(popupOutput(undefined, "eDP-1", outputs), "", "a missing setting means every output");
+eq(popupOutput("eDP-1", "", []), "", "no outputs listed yet means every output");
+eq(popupOutput("eDP-1", "", undefined), "", "a missing output list is tolerated");
+eq(popupOutput("eDP-1", "", [null, scr("eDP-1")]), "eDP-1", "a hole in the output list is skipped");
 
 // --- monitor-derived size factor ------------------------------------------
 

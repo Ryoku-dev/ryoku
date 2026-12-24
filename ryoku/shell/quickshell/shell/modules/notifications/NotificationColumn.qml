@@ -47,7 +47,7 @@ PanelWindow {
         ? Config.notifications.notification_position : "Right"
     readonly property real margin: (Config.notifications?.popup_window_margins ?? 0) * win.us
 
-    readonly property var popups: Notifs.popups
+    readonly property var popups: win.host.popups
     property bool mapped: false
     // the host outlives this window so it remembers a broken store card
     required property var host
@@ -187,7 +187,8 @@ PanelWindow {
                 return;
             }
         } else {
-            unmapTimer.restart();
+            // start, not restart: cards for other outputs reassign an empty list
+            unmapTimer.start();
         }
         sync();
     }

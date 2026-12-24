@@ -337,7 +337,8 @@ Singleton {
             "notification_position": "Right",
             "popup_window_margins": 0,
             "show_images": false,
-            "critical_bypass_dnd": true
+            "critical_bypass_dnd": true,
+            "screen": "all"
         })
         property var sounds: ({})
         property var audio: ({ "boost": false, "volumeStep": 5 })

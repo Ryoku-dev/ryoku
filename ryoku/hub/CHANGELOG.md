@@ -10,6 +10,10 @@
 - **A browser picked in Settings opens your links too (#1258).** Choosing one under
   Defaults now also makes it the app for web links and pages, in place of an
   older default set by another program. System browser leaves that alone.
+- **Choose which display notifications show on.** Notifications & pop-ups has a
+  new **Show notifications on** choice: all displays, the display that is active
+  as each one arrives, or one display by name. A saved display that is unplugged stays listed. Saving or
+  applying a rice leaves your choice alone.
 - **Lithic has clearer colours in Settings.** The page and its cards have a fine
   line that lights up near the pointer, and the open page stands on a quiet
   raised tone with its icon in the accent. The layout is the same.

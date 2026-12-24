@@ -19,10 +19,13 @@ Scope {
     onNotificationUrlChanged: popupHost.failedNotificationUrl = ""
     // mirrored here so the loader never reads its own item
     property bool mapped: false
+    // the cards this output draws: with none no column maps here, and one that
+    // loses a card plays it out
+    readonly property var popups: Notifs.popupsOn(popupHost.modelData?.name)
 
     LazyLoader {
         id: column
-        active: Notifs.popups.length > 0 || popupHost.mapped
+        active: popupHost.popups.length > 0 || popupHost.mapped
 
         NotificationColumn {
             modelData: popupHost.modelData

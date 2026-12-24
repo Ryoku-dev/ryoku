@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Lithic
 import Ryoku.Ui.Singletons
 import ".."
@@ -41,6 +42,54 @@ Item {
             ? I18n.tr("%1 draws its own pop-ups, so the design here shows when you use another bar style.").arg(name)
             : I18n.tr("%1 draws its own notifications, so the design here shows when you use another bar style.").arg(name);
     }
+
+    // who hides Ryoku's notification cards, "" when the shell draws them: the
+    // condition of NotificationColumn's `visible`, so a picked notification card
+    // (drawn in Ryoku's column) counts as shown
+    function bannerOwner() {
+        var card = String(Settings.get("designs.notification") || "");
+        if (ShellIndex.contributions(shells.index, "notification").some(c => c.id === card && c.prepared && c.entry !== ""))
+            return "";
+        var full = ShellIndex.item(shells.index, String(Settings.get("subshell") || ""));
+        if (full && full.subshellEntry && full.prepared !== false && (full.subshellOwns || []).indexOf("notifications") >= 0) {
+            var key = String((full.ownsSetting || {}).notifications || "");
+            if (key === "" || Settings.get(key) !== false)
+                return full.name || full.id;
+        }
+        return root.styleOwns("notifications") ? root.styleItem.name || root.styleItem.id : "";
+    }
+
+    // the connected displays by name, plus a saved one that is unplugged, so the
+    // control still says what was chosen
+    function screenRow(row) {
+        var options = row.options.slice();
+        var known = options.map(o => o.value);
+        Quickshell.screens.forEach(screen => {
+            var name = String(screen.name || "");
+            if (name === "" || known.indexOf(name) >= 0)
+                return;
+            known.push(name);
+            var model = String(screen.model || "");
+            options.push({ label: model === "" ? name : model + ", " + name, value: name });
+        });
+        var saved = String(Changes.value(row.bind) || "");
+        if (saved !== "" && known.indexOf(saved) < 0)
+            options.push({ label: I18n.tr("%1 (not connected)").arg(saved), value: saved });
+        var out = Object.assign({}, row, { options: options });
+        var owner = root.bannerOwner();
+        if (owner !== "")
+            out.detail = I18n.tr("%1 draws its own notifications, so this applies when you use another bar style.").arg(owner)
+                + " " + I18n.tr("If the display you choose is not connected, they appear on every display.");
+        return out;
+    }
+
+    readonly property var schema: ({
+        title: Schema.title,
+        lead: Schema.lead,
+        sections: Schema.sections,
+        related: Schema.related,
+        rows: Schema.rows.map(r => r.id === "popup-screen" ? root.screenRow(r) : r)
+    })
 
     readonly property string stateLine: I18n.tr("Notifications: %1. Pop-ups: %2.")
         .arg(notifications.activeCard.name).arg(popups.activeCard.name)
@@ -127,7 +176,7 @@ Item {
         anchors.fill: parent
         hub: root.hub
         pageId: "notifications"
-        schema: Schema
+        schema: root.schema
         stateLine: root.stateLine
         bodies: ({ design: notificationGallery, popups: popupGallery })
         footers: ({ design: root.sendError !== "" ? sendTrouble : null, popups: root.showError !== "" ? showTrouble : null })

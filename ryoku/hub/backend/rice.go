@@ -136,6 +136,22 @@ var riceRyogamiLook = []string{"components", "display", "effects", "features", "
 var riceShellOmit = []string{"weatherLocation", "weatherUnit", "formatLocale", "language", "general", "displays", "oni", "phone", "sounds", "batteryAlerts", "audio", "clipboard"}
 var riceLauncherOmit = []string{"heroImage"}
 
+// keepNotificationScreen holds notifications.screen back from a rice: it names
+// the reader's own display. The look's block takes theirs from current, or none.
+func keepNotificationScreen(look, current map[string]any) {
+	in, ok := look["notifications"].(map[string]any)
+	if !ok {
+		return
+	}
+	in = omit(in, []string{"screen"})
+	if cur, ok := current["notifications"].(map[string]any); ok {
+		if v, ok := cur["screen"]; ok {
+			in["screen"] = v
+		}
+	}
+	look["notifications"] = in
+}
+
 // riceInputOmit keeps the author's keyboard out of the input layer: layout,
 // variant, options and numlock default belong to the recipient's machine.
 // Held back at capture and ignored at apply, so rices published before this
@@ -730,6 +746,7 @@ func captureRice(name string, layers []string) (Rice, error) {
 			"profile": extractStore(profileConfigPath(), nil),
 		},
 	}
+	keepNotificationScreen(r.Look["shell"], nil)
 	if isFile(starshipStatePath()) {
 		st := readStarshipState()
 		r.Look["starship"] = map[string]any{"layout": st.Layout, "palette": st.Palette}
@@ -1334,7 +1351,9 @@ func layRice(r Rice, dir string, layers []string) error {
 			}
 		}
 	}
-	if err := overlayStore(shellStorePath(), omit(r.Look["shell"], riceShellOmit), nil); err != nil {
+	shellLook := omit(r.Look["shell"], riceShellOmit)
+	keepNotificationScreen(shellLook, readJSONMap(shellStorePath()))
+	if err := overlayStore(shellStorePath(), shellLook, nil); err != nil {
 		return fmt.Errorf("apply shell look: %w", err)
 	}
 	if err := overlayStore(launcherStorePath(), r.Look["launcher"], nil); err != nil {

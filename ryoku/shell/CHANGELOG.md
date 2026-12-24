@@ -10,6 +10,13 @@
   apps offer private formats beside the text, and the clipboard keeper left the
   whole copy alone when it saw one. It now keeps the text and still never keeps a
   copy a password manager marked as secret.
+- **Notification pop-ups can stay on one display.** `notifications.screen` in
+  `shell.json` takes `all` (the default), `focused`, or a display name such as
+  `DP-1`. With `focused` each notification shows on the display you are working
+  on when it arrives and stays there, so a later one follows you. A display that
+  is not connected shows them on all displays. The notification list, the
+  volume and brightness pop-ups and sounds are unchanged, and a bar style that
+  draws its own notifications, such as Kairos, still draws them its own way.
 - **The Orpheus active workspace mark keeps the same width as the other marks.**
   After a switch the orange mark could stay wider on the right, because the blob
   shader skipped the last size steps of the stretch. Those steps now add up

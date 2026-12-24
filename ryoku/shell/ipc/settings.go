@@ -327,6 +327,7 @@ type notificationsSettings struct {
 	PopupWindowMargins   int    `json:"popup_window_margins"`
 	ShowImages           bool   `json:"show_images"`
 	CriticalBypassDnd    bool   `json:"critical_bypass_dnd"`
+	Screen               string `json:"screen"` // "all", "focused" or an output name
 }
 
 type wallpaperSettings struct {
@@ -499,7 +500,7 @@ func defaultSettings() *settings {
 			LeftMenuExpansionType:  "AlwaysExpanded",
 			RightMenuExpansionType: "AlwaysExpanded",
 		},
-		Notifications: notificationsSettings{NotificationPosition: "Right", PopupWindowMargins: 0, ShowImages: false, CriticalBypassDnd: true},
+		Notifications: notificationsSettings{NotificationPosition: "Right", PopupWindowMargins: 0, ShowImages: false, CriticalBypassDnd: true, Screen: "all"},
 		Wallpaper:     wallpaperSettings{ContentFit: "Cover", TransitionPreset: "random", VideoEngine: "ryogami", VideoEnabled: true, VideoTranscodeFps: 24, VideoTranscodeWidth: 1920},
 		Phone: phoneSettings{
 			Enabled: false, DesktopNotifications: true,
@@ -797,6 +798,11 @@ func (w *menuWidget) normalize(v *validator, path string) {
 func (n *notificationsSettings) normalize(v *validator) {
 	v.enum("notifications.notification_position", n.NotificationPosition, notificationPosValues)
 	v.rangeI("notifications.popup_window_margins", &n.PopupWindowMargins, 0, 1000)
+	// no enum: an output name is free text, and the shell reads one that is not
+	// connected as every output
+	if n.Screen == "" {
+		n.Screen = "all"
+	}
 }
 
 func (w *wallpaperSettings) normalize(v *validator) {
