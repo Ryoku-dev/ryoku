@@ -157,7 +157,7 @@ export function register(ctx: Context): void {
       if (key) return key;
     }
     const pasted = await copiedPicture().catch(() => null);
-    return pasted ? fits(await readKey(pasted.path)) : "";
+    return pasted ? fits(await readKey(pasted)) : "";
   }
 
   async function check(file: string, hash: string, qr: string): Promise<Opened> {
@@ -184,7 +184,7 @@ export function register(ctx: Context): void {
   on("unlock", async ({ file }): Promise<Opened> => {
     if (!locked.file) throw refuse(tr("Open the card file again."));
     const text = file === undefined ? (await copiedText()).trim() : "";
-    const picture = file === undefined ? (KEY.test(text) ? null : (await copiedFiles()).find(path => PICTURE.test(path)) ?? (await copiedPicture())?.path) : granted(file);
+    const picture = file === undefined ? (KEY.test(text) ? null : (await copiedFiles()).find(path => PICTURE.test(path)) ?? await copiedPicture()) : granted(file);
     const key = picture ? await readKey(picture) : text;
     if (!keyHash(key)) throw refuse(file === undefined ? tr("The clipboard holds no card key. Copy the key picture or its text, then try again.") : tr("There is no card key in that picture."));
     if (keyHash(key) !== locked.hash) throw refuse(tr("That key opens another card. Ask your friend for the key that goes with this file."));

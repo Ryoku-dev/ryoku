@@ -164,7 +164,6 @@ Validate every field with `check` (`object`, `id`, `md5`, `text`, `oneOf`) or th
 | `studio:core:guide` | `{topic?}` | text |
 | `studio:core:info` | | `{version, electron, chrome}` |
 | `studio:core:read-text` / `write-text` | `{text}` | clipboard text |
-| `studio:core:paste-file` | | the clipboard picture saved to a private 0600 file `{path, type}` (GIF, WebP, PNG, JPEG first), or null |
 | `studio:core:capabilities` | | `{capabilities, readOnly}`; readOnly is the reason, in the language in force when asked, unless save-base, save-copy, import-file-only, render-base, render-copy and pack-lease are all listed (R23) |
 | `studio:core:open-file` / `save-file` | `{kind, name?}` | a path or null; kinds `picture qml project cloud png gif card song video` (`electron/files.mts`; songs start in Music, videos in Videos) |
 | `studio:core:open-external` | `{url}` | https links the studio offers only |

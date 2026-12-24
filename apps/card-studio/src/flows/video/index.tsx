@@ -93,7 +93,7 @@ function VideoDialog({ store, id, job, leave, dropped, bind }: {
       });
     } catch (error) { setMessage((error as Error).message || tr("The video could not be opened.")); }
     finally { setBusy(""); }
-    if (written && !job.closing) leave();
+    if (written && !job.closing) { if (action === "set") toast(tr("Video saved to this design.")); leave(); }
   }
   useEffect(() => {
     void run("get").then(() => { if (dropped) void run("inspect", dropped); });

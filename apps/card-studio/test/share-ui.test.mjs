@@ -52,6 +52,7 @@ status() { echo "{\\"request\\":\\"req-code\\",\\"badge\\":{\\"role\\":\\"tester
 case "$1 $2" in
   "studio worn") [ -f "${dir}/worn" ] && echo "{\\"live\\":{\\"id\\":\\"$(cat "${dir}/worn")\\",\\"name\\":\\"Fox card\\"}}" || echo '{"live":null}' ;;
   "studio video") if [ "$3" = get ] && [ -f "${dir}/video-fails" ]; then echo '{"error":"damaged"}'; exit 1; elif [ "$3" = get ] && [ -f "${dir}/video" ]; then echo '{"revision":"0123456789ab","durationMs":2000,"width":720,"height":1280,"posterMs":0}'; else PATH="$REAL_PATH" exec ryoku-hub "$@"; fi ;;
+  "studio render") printf 'FAKEPNG' > "$4"; echo '{"problems":[]}' ;;
   "cards render") printf 'FAKEPNG' > "$5"; echo "{\\"file\\":\\"$5\\"}" ;;
   "cards copy") echo '{"copied":true}' ;;
   "badge status") status ;;
@@ -93,7 +94,7 @@ async function launch(t, { section, project, style, mode, open = true, worn = fa
   if (setup) await setup(box, id, fake);
   // a worn design is one the fake hub answers `studio worn` with; a file named video gives it a video
   if (worn) await writeFile(join(fake.dir, "worn"), id);
-  // `share/<id>` opens that design and its Share dialog (WP7), so the Share place is opened without one
+  // `share` alone shares what this PC shows as its card: the worn design, or the classic card
   const args = [screen, "--remote-debugging-port=0", app, "--section", section, ...(section === "share" || !open ? [] : ["--project", id])];
   const child = box.spawn(electron, args, {
     stdio: ["ignore", "pipe", "pipe"],
@@ -145,36 +146,40 @@ async function launch(t, { section, project, style, mode, open = true, worn = fa
   return api;
 }
 
-test("Share: Copy goes through a private file and cards copy, Save names a new file, and Back to stock works", { timeout: 240_000 }, async t => {
+const stem = path => path.split("/").at(-1);
+
+test("Share: the classic card is drawn once, copied and saved as that very file, and its reset has an undo", { timeout: 240_000 }, async t => {
   const ui = await launch(t, { section: "share" });
   if (!ui) return;
-  await ui.wait(/Share PNG/, "the Share place");
-  await ui.wait(/points/, "the rarity sentence");
-  assert.ok(!/Hosted/.test(await ui.text()), "hosted shares are left out");
+  await ui.wait(/Share your card/, "the dialog");
+  assert.ok(!/Trade the design/.test(await ui.text()), "the classic card holds no design to trade");
   assert.ok(await ui.overflow(), "nothing cut off at 960 x 540");
 
-  await ui.click("Copy: Share PNG");
+  await ui.enabled("Copy");
+  await ui.click("Copy");
   await ui.wait(/Picture copied\. Send the original/, "the copy result");
-  const lines = await ui.fake.log();
-  const render = lines.find(line => line.startsWith("cards render own still "));
-  assert.match(render, /^cards render own still .*\/card-studio-share-\w+\/card\.png$/);
-  assert.ok(lines.includes(`cards copy ${render.split(" ").at(-1)}`));
+  const drawn = async kind => (await ui.fake.log()).filter(line => line.startsWith(`cards render own ${kind} `)).map(line => line.split("own ")[1].replace(`${kind} `, ""));
+  const [still, ...again] = await drawn("still");
+  assert.deepEqual(again, [], "what shows and what is copied is one drawing");
+  assert.match(still, /\/card-studio-share-\w+\/[^/]+\.png$/);
+  assert.ok((await ui.fake.log()).includes(`cards copy ${still}`));
   await ui.shot("share-lithic");
 
-  await ui.click("Save: Share GIF");
+  await ui.click("Moving GIF");
+  await until(async () => (await drawn("moving")).length === 1, "the moving drawing");
+  await ui.click("Save");
   await ui.wait(/Saved to /, "the save result");
   const saved = await readdir(ui.pictures);
-  assert.equal(saved.length, 1);
-  assert.match(saved[0], /^ryoku-card-.*-\d{8}-\d{6}-\d{3}\.gif$/);
+  assert.deepEqual(saved, [stem((await drawn("moving"))[0])]);
+  assert.equal(await readFile(join(ui.pictures, saved[0]), "utf8"), "FAKEPNG");
+  await ui.click("Close");
 
-  assert.ok(!/Keep my card up to date|Delete my card from friends/.test(await ui.text()), "no online switch or erase");
-
-  await ui.click("Back to stock");
-  await ui.wait(/Back to the stock card\?/, "the question");
+  await ui.click("Reset the classic card");
+  await ui.wait(/Reset the classic card\?/, "the question");
   await ui.click("Reset the card");
-  await ui.wait(/The card is back to stock/, "the reset");
+  await ui.wait(/The classic card is as Ryoku shipped it/, "the reset");
   assert.ok((await ui.fake.log()).includes("profile reset"));
-  await ui.click("Undo");
+  await ui.view.evaluate(`[...document.querySelectorAll(".toast button")].find(b => b.innerText.trim() === "Undo").click()`);
   await ui.wait(/back as it was/, "the undo");
   assert.ok((await ui.fake.log()).includes('profile set text.name=Ada style="mono"'));
   ui.kill();
@@ -190,6 +195,9 @@ test("Badge: activate and load a design folder, and no owner tools show", { time
   await ui.type("Badge activation code", "code-123");
   await ui.click("Activate");
   await until(async () => (await ui.fake.log()).includes("badge activate code-123"), "badge activate");
+  // the design folder is for a few, so it waits folded
+  assert.ok(!/Load design folder/.test(await ui.text()));
+  await ui.view.evaluate(`[...document.querySelectorAll("summary")].find(el => el.innerText.trim() === "Design folder").click()`);
   await ui.click("Load design folder");
   await ui.shot("badge-lithic");
   ui.kill();
@@ -202,7 +210,7 @@ test("960 x 540 in Lithic dark and Material light: Share and Badge", { timeout: 
     await t.test(`${section} in ${style} ${mode}`, async sub => {
       const ui = await launch(sub, { section, style, mode });
       if (!ui) return;
-      await ui.wait(section === "badge" ? /Tester/ : /Share PNG/, section);
+      await ui.wait(section === "badge" ? /Tester/ : /Share your card/, section);
       await until(() => ui.view.evaluate(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(style)} && document.documentElement.classList.contains("dark") === ${mode === "dark"}`), `${style} ${mode}`);
       assert.ok(await ui.overflow(), `${section} scrolls sideways in ${style} ${mode}`);
       // every control sits inside the window's width, and the page itself never scrolls sideways
@@ -213,53 +221,28 @@ test("960 x 540 in Lithic dark and Material light: Share and Badge", { timeout: 
   }
 });
 
-test("the rail's Share opens the worn design's share dialog when it has a video, and the Share place when it has none", { timeout: 240_000 }, async t => {
-  // no design is open: only the fake hub's `studio worn` knows the Fox card
-  const ui = await launch(t, { section: "create", open: false, worn: true });
-  if (!ui) return;
-  await ui.wait(/My designs/, "Create");
-  await writeFile(join(ui.fake.dir, "video"), "1");
-  await ui.click("Share");
-  await ui.wait(/Edit video/, "the design's share dialog with its Video row");
-  assert.equal(await ui.view.evaluate("document.querySelector('.activity-rail [aria-current=page]')?.innerText.trim()"), "Design");
-  await ui.shot("rail-share-video");
-  ui.kill();
-  // the same worn design with no video: the rail's Share stays the Share place
-  const plain = await launch(t, { section: "create", open: false, worn: true });
-  if (!plain) return;
-  await plain.wait(/My designs/, "Create");
-  await plain.click("Share");
-  await plain.wait(/Share PNG/, "the Share place");
-  assert.ok(!/Edit video/.test(await plain.text()), "no design dialog without a video");
-  plain.kill();
-});
-
-// R39 and R40: the card is drawn by the real QML (test/share-real-ui.test.mjs reads the clip out of its
-// PNG); here the Share place is driven for a worn video and a worn music design
-test("a worn video card offers the signed PNG only, says the video rides in it, and waits for the video check", { timeout: 240_000 }, async t => {
+// test/share-real-ui.test.mjs reads the clip out of a real PNG; here the dialog is driven for one
+test("a worn video design is one signed PNG, and a video that cannot be checked closes every way out", { timeout: 240_000 }, async t => {
   const ui = await launch(t, { section: "share", worn: true, setup: (box, id, fake) => writeFile(join(fake.dir, "video"), "1") });
   if (!ui) return;
-  await ui.wait(/Share PNG/, "the Share place");
-  await ui.wait(/includes your video, its sound/, "the clip words");
-  assert.ok(!(await ui.has(/Share GIF/)), "a video card is never a GIF");
-  assert.ok(!(await ui.has(/Advanced/)), "no legacy sticker or portable file for a video card");
-  await ui.click("Copy: Share PNG");
-  await ui.wait(/Picture copied/, "the copy result");
-  assert.ok((await ui.fake.log()).some(line => line.startsWith("cards render own still ")));
-  assert.ok(!(await ui.fake.log()).some(line => line.startsWith("cards render own moving ")));
+  await ui.wait(/In their Binder the video plays, with its sound/, "the clip words");
+  assert.ok(!(await ui.has(/Moving GIF/)), "a video card is never a GIF");
+  assert.equal(await ui.view.evaluate("document.querySelector('.activity-rail [aria-current=page]')?.innerText.trim()"), "Your card");
+  await ui.enabled("Copy");
+  await ui.click("Copy");
+  await ui.wait(/PNG file copied/, "the copy result");
+  assert.match((await ui.fake.log()).find(line => line.startsWith("studio render ")), /\/Fox card\.png --base [0-9a-f]{32}$/);
   await ui.shot("share-video");
   ui.kill();
 
-  // the check failing keeps every way to share closed, and says why; nothing else waits
   const broken = await launch(t, { section: "share", worn: true, setup: (box, id, fake) => writeFile(join(fake.dir, "video-fails"), "1") });
   if (!broken) return;
-  await broken.wait(/Could not verify the saved video/, "the refusal");
-  assert.equal(await broken.view.evaluate(`[...document.querySelectorAll("button")].filter(b => /Share PNG|Share GIF/.test(b.innerText) && !b.disabled).length`), 0);
-  await broken.wait(/points/, "the rarity sentence, which does not wait for the video");
+  await broken.wait(/The saved video could not be verified/, "the refusal");
+  assert.equal(await broken.view.evaluate(`[...document.querySelectorAll("[role=dialog] button")].filter(b => /^(Copy|Save)$/.test(b.innerText.trim()) && b.offsetWidth && !b.disabled).length`), 0);
   broken.kill();
 });
 
-test("a worn music design offers PNG and GIF and says any music clip rides in them", { timeout: 240_000 }, async t => {
+test("a worn design with a song says the song goes with it, and puts its code where the person chose", { timeout: 240_000 }, async t => {
   const ui = await launch(t, {
     section: "share", worn: true,
     setup: async (box, id) => {
@@ -271,11 +254,12 @@ test("a worn music design offers PNG and GIF and says any music clip rides in th
     },
   });
   if (!ui) return;
-  await ui.wait(/Share GIF/, "the Share place");
-  await ui.wait(/any music clip/, "the clip words");
-  await ui.click("Copy: Share PNG");
+  await ui.wait(/Your song goes with it/, "the clip words");
+  await ui.click("Top left");
+  await until(async () => (await ui.fake.log()).some(line => /^studio render .* --code 0\.035,0\.025$/.test(line)), "the code in that corner");
+  await ui.enabled("Copy");
+  await ui.click("Copy");
   await ui.wait(/PNG file copied/, "the copy result");
-  assert.ok((await ui.fake.log()).some(line => line.startsWith("cards render own still ")));
   await ui.shot("share-music");
   ui.kill();
 });

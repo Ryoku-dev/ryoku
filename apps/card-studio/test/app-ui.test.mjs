@@ -121,13 +121,14 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
   t.after(() => view.close());
   const text = () => view.evaluate("document.body.innerText");
 
-  // a cold start shows Create; My designs lists both designs from the real ryoku-hub
-  await until(async () => (await text())?.includes("My designs"), "the Create section");
-  await view.evaluate(`[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "My designs").click()`);
-  await until(async () => (await text())?.includes("Second design"), "the designs list");
-  assert.match(await text(), /First design/);
-  await view.evaluate(`[...document.querySelectorAll("footer button")].find(b => b.textContent.trim() === "Close").click()`);
-  await until(async () => !(await text())?.includes("Second design"), "the designs dialog closed");
+  // a cold start shows Create with the shelf of designs from the real ryoku-hub, and all of them behind it
+  await until(async () => (await text())?.includes("Your designs"), "the Create section");
+  const dialog = () => view.evaluate(`document.querySelector("[role=dialog]")?.innerText ?? ""`);
+  await until(() => view.evaluate(`!!([...document.querySelectorAll("button")].find(b => /^Show all/.test(b.textContent.trim()))?.click(), true)`), "Show all");
+  await until(async () => (await dialog()).includes("Second design"), "the designs list");
+  assert.match(await dialog(), /First design/);
+  await view.evaluate(`[...document.querySelectorAll("[role=dialog] button")].find(b => b.textContent.trim() === "Close").click()`);
+  await until(async () => !(await dialog()), "the designs dialog closed");
 
   // the bus serves once the window passed the WebGL2 check (SwiftShader here) and showed
   await until(() => bus.lines.length >= 2, "the bus handshake");
@@ -141,10 +142,20 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
   await until(async () => (await view.evaluate(nameField)) === "First design", "Design with the opened design");
 
   // a second launch hands its section to this window and leaves
-  const second = box.spawn(electron, [screen, app, "--section", "import"], { stdio: "ignore" });
+  const second = box.spawn(electron, [screen, app, "--section", "binder"], { stdio: "ignore" });
   assert.equal(await new Promise(done => second.on("exit", done)), 0);
-  await until(async () => (await text())?.includes("Play a card"), "Import from the second launch");
-  bus.send({ op: "cmd", id: 8, target: "studio", fn: "open", args: ["design"] });
+  await until(async () => (await text())?.includes("A place for your friends"), "the Binder from the second launch");
+
+  // a design file opened in a file manager arrives the same way and opens as a design of one's own
+  const file = join(box.root, "traded.ryokuproject");
+  await hub("export-project", first, file);
+  const before = (await hub("list")).length;
+  const third = box.spawn(electron, [screen, app, file], { stdio: "ignore" });
+  assert.equal(await new Promise(done => third.on("exit", done)), 0);
+  await until(async () => (await hub("list")).length === before + 1, "the opened design file");
+  await until(async () => (await text())?.includes("is now one of your designs"), "word that it is theirs now");
+
+  bus.send({ op: "cmd", id: 8, target: "studio", fn: "open", args: [`design/${first}`] });
   await until(async () => (await view.evaluate(nameField)) === "First design", "Design again");
 
   // an outside edit while nothing is unsaved comes straight in
@@ -160,11 +171,11 @@ test("Card Studio lists designs, follows the bus and a second launch, pastes, an
     input.blur(); // the name is the design's once typing ends, as the QML's editingFinished
   })()`);
   // the copied picture's own bytes, the moving kind first, in a file only this run can read
-  const pasted = await view.evaluate("window.studio.invoke('studio:core:paste-file')");
+  const pasted = await view.evaluate("window.studio.invoke('studio:files:paste')");
   assert.equal(pasted.ok, true, JSON.stringify(pasted));
-  assert.equal(pasted.value.type, "image/gif");
-  assert.match(pasted.value.path, new RegExp(`^${box.env.XDG_RUNTIME_DIR}/card-studio-paste-\\w+/[0-9a-f-]{36}\\.gif$`));
-  assert.equal(await readFile(pasted.value.path, "utf8"), "GIF89a moving");
+  assert.equal(pasted.value[0].kind, "picture");
+  assert.match(pasted.value[0].file, new RegExp(`^${box.env.XDG_RUNTIME_DIR}/card-studio-paste-\\w+/[0-9a-f-]{36}\\.gif$`));
+  assert.equal(await readFile(pasted.value[0].file, "utf8"), "GIF89a moving");
 
   child.kill("SIGTERM"); // a logout or `kill`: Electron quits through before-quit, as Ctrl+Q would
   assert.equal(await Promise.race([exited, sleep(15_000, "still running", { ref: false })]), 0);

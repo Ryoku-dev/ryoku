@@ -14,7 +14,7 @@ if (process.release.name === "node" && !process.versions.electron) {
   const { test } = await import("node:test");
   const { sandbox } = await import("../../scripts/sandbox.mjs");
   const { default: electron } = await import("electron");
-  test("flows: create, design management, archive, sharing, audio and video", { timeout: 330_000 }, async () => {
+  test("flows: create, design management, archive, sharing, trading, audio and video", { timeout: 330_000 }, async () => {
     const box = await sandbox({ gpu: true });
     box.mockEngine();
     try {
@@ -42,7 +42,7 @@ if (process.release.name === "node" && !process.versions.electron) {
       const sender = await box.run(electron, [self], { env: { WP7_TEST: JSON.stringify({ root, song, video, pictures, exported, artwork, shots, g25 }) } });
       assert.equal(sender.code, 0, sender.stderr);
       const outcome = JSON.parse(sender.stdout.trim().split("\n").at(-1));
-      assert.ok(outcome.id && outcome.videoFile && outcome.stillFile && outcome.musicFile);
+      assert.ok(outcome.id && outcome.videoFile && outcome.stillFile && outcome.musicFile && outcome.trade.length === 2);
       const check = await hub("studio", "check", outcome.id);
       assert.equal(check.canPack, true);
       const pack = await hub("studio", "pack", outcome.id);
@@ -53,6 +53,7 @@ if (process.release.name === "node" && !process.versions.electron) {
       assert.equal(receiver.code, 0, receiver.stderr);
       const verified = JSON.parse(receiver.stdout.trim().split("\n").at(-1));
       assert.ok(verified.videoSeconds > 0 && verified.original && verified.stillVerified && verified.musicSeconds > 0);
+      assert.equal(verified.by, "Fixture maker", "a traded design keeps its maker's name on the friend's card");
       console.log(JSON.stringify({ sender: outcome.proof, receiver: verified, pack: [check.canPack, pack.ok], shots: shots ? 6 : 0 }));
     } finally { await box.close(); }
   });
@@ -64,10 +65,10 @@ if (process.release.name === "node" && !process.versions.electron) {
   const { registerAll } = await import(new URL("ipc/index.mjs", dist));
   const { registerTheme } = await import(new URL("theme.mjs", dist));
   const data = JSON.parse(process.env.WP7_TEST);
-  const picks = data.receiver ? [data.videoFile, data.stillFile, data.musicFile] : [data.exported, data.artwork, data.root, data.song, data.video];
+  const picks = data.receiver ? [data.videoFile, data.stillFile, data.musicFile, data.trade] : [data.exported, data.artwork, data.song, data.video];
   dialog.showOpenDialog = async () => {
     const file = picks.shift();
-    return { canceled: !file, filePaths: file ? [file] : [] };
+    return { canceled: !file, filePaths: file ? [file].flat() : [] };
   };
   registerScheme();
   let step = "start";
@@ -103,7 +104,7 @@ if (process.release.name === "node" && !process.versions.electron) {
       // the cause goes in the message: this child's stderr is all the parent test prints
       throw new Error(`${step}: renderer failed evaluating ${script.slice(0, 180)}: ${error?.message ?? error}`, { cause: error });
     });
-    const button = name => `[...(document.querySelector('[role=alertdialog]') ?? document.querySelector('.flow-dialog') ?? document.querySelector('.section') ?? document).querySelectorAll('button'), ...document.querySelectorAll('.activity-rail button, [role=menuitem]')].find(b => !b.disabled && b.offsetWidth && (b.getAttribute('aria-label') === ${JSON.stringify(name)} || b.textContent.trim() === ${JSON.stringify(name)}))`;
+    const button = name => `[...(document.querySelector('[role=alertdialog]') ?? document.querySelector('.flow-dialog') ?? document.querySelector('.section') ?? document).querySelectorAll('button'), ...document.querySelectorAll('.activity-rail button, [role=menuitem]')].find(b => !b.disabled && b.offsetWidth && (b.getAttribute('aria-label') === ${JSON.stringify(name)} || b.textContent.trim() === ${JSON.stringify(name)} || b.querySelector('strong')?.textContent.trim() === ${JSON.stringify(name)}))`;
     const click = async name => {
       step = name;
       await wait(() => js(`!!(${button(name)})`), name).catch(async error => {
@@ -133,7 +134,7 @@ if (process.release.name === "node" && !process.versions.electron) {
         await wait(() => js(`document.documentElement.dataset.ryokuLook === ${JSON.stringify(design)} && document.documentElement.classList.contains('dark') === ${mode === "dark"}`), step);
         await sleep(300);
         assert.deepEqual(await js(`[...document.querySelectorAll('.flow-dialog button, .flow-dialog input, .section button, .section input')]
-          .filter(el => el.offsetWidth && (r => r.right > innerWidth + 1 || r.left < -1)(el.getBoundingClientRect()))
+          .filter(el => el.offsetWidth && !el.closest('.ed-chips') && (r => r.right > innerWidth + 1 || r.left < -1)(el.getBoundingClientRect())) // the chips are one row that scrolls
           .map(el => el.getAttribute('aria-label') || el.textContent.trim())`), [], step);
         const dialog = await js(`(() => { const r = document.querySelector('.flow-dialog')?.getBoundingClientRect();
           return !r || (r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight); })()`);
@@ -159,15 +160,14 @@ if (process.release.name === "node" && !process.versions.electron) {
     })()`), `playing ${tag}`, 12_000);
     await wait(() => js("!!window.__harnessReady").catch(() => false), "window ready");
     if (data.receiver) {
-      await click("Open a card");
-      await text("Added to your binder", 55_000);
-      await text("Original file verified at import");
-      assert.match(await js("document.body.innerText"), /Original by /);
+      const add = async (said = "Added to your binder") => { await click("Add a card"); await text(said, 55_000); };
+      await add();
+      await text("The file is just as they shared it.");
       await click("Play video");
-      const videoSeconds = await playingMedia("video");
+      const videoSeconds = await playingMedia("video", ".binder-one");
       await click("Close video");
-      await click("Open a card");
-      await text("Added to your binder", 55_000);
+      await click("All cards");
+      await add("You now have 2 prints of this card.");
       const list = await invoke("studio:flows:card-list");
       assert.equal(list.cards.length, 1);
       const card = list.cards[0];
@@ -175,31 +175,51 @@ if (process.release.name === "node" && !process.versions.electron) {
       const stillVerified = card.sceneOriginal && !card.videoRev;
       await click("Next print");
       await click("Play video");
-      await playingMedia("video");
+      await playingMedia("video", ".binder-one");
       await click("Close video");
-      await click("Open a card");
-      await text("Added to your binder", 55_000);
+      await click("All cards");
+      await add("You now have 3 prints of this card.");
       await click("Play music");
-      const musicSeconds = await playingMedia("audio");
+      const musicSeconds = await playingMedia("audio", ".binder-one");
       await click("Pause");
-      await wait(() => js(`document.querySelector('.flow-dialog audio')?.paused`), "audio follows scene pause");
+      await wait(() => js(`document.querySelector('.binder-one audio')?.paused`), "audio follows scene pause");
       await click("Play");
-      await playingMedia("audio");
-      await click("Close the binder");
-      await closed();
+      await playingMedia("audio", ".binder-one");
+      await click("All cards");
       assert.equal(await js("!!document.querySelector('audio, video')"), false);
-      console.log(JSON.stringify({ videoSeconds, original, stillVerified, musicSeconds }));
+
+      // the traded design: both files, the wait, the hold, and then it is on this person's own card
+      win.webContents.debugger.attach();
+      await win.webContents.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
+      await click("Add a card");
+      await text("Add this card?", 55_000);
+      await text("Signs as Fixture maker");
+      assert.equal(await js("!!document.querySelector('.flow-dialog canvas, .flow-dialog img')"), false, "nothing of the card is drawn before it is added");
+      const hold = await wait(() => js(`(() => { const b = document.querySelector('.add-hold'); if (b?.getAttribute('aria-disabled')) return null;
+        const r = b.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; })()`), "the five seconds");
+      win.webContents.sendInputEvent({ type: "mouseDown", button: "left", clickCount: 1, ...hold });
+      await text("Added to your binder", 60_000);
+      win.webContents.sendInputEvent({ type: "mouseUp", button: "left", clickCount: 1, ...hold });
+      await text("Design by Fixture maker");
+      await shot("traded");
+      await click("Use on my card");
+      await text("is on your card now", 30_000);
+      const { worn } = await invoke("studio:share:state");
+      const { by } = await invoke("studio:flows:thumb-project", { id: worn.id });
+      await click("Open a copy in Design");
+      await wait(async () => await nameValue() === "My card", "the copy in Design");
+      console.log(JSON.stringify({ videoSeconds, original, stillVerified, musicSeconds, by }));
       return app.exit(0);
     }
-    await text("Create design");
-    await wait(() => js(`document.querySelector('.flow-create canvas')?.width > 100 && document.querySelector('.flow-tile img')?.naturalWidth > 0`), "template canvas and thumbnail");
+    await text("Start from this design");
+    await wait(() => js(`document.querySelector('.flow-create canvas')?.width > 100 && document.querySelector('.flow-template-grid img')?.naturalWidth > 0`), "template canvas and thumbnail");
     await click("Pause");
     await shot("create");
     await g25Looks("create");
     const count = (await projects()).length;
     await click("GIF loops");
     assert.equal((await projects()).length, count);
-    await click("Create design");
+    await click("Start from this design");
     await wait(() => nameValue(), "template opened");
     if (await js(`!!(${button("More")})`)) await click("More");
     await click("Designs");
@@ -227,11 +247,11 @@ if (process.release.name === "node" && !process.versions.electron) {
     await click("Delete");
     await wait(async () => !(await projects()).some(p => p.id === copy.id), "duplicate deleted");
     await click("Close"); await closed();
-    await click("Import");
-    await text("Editable projects");
-    await shot("import");
-    await g25Looks("import");
-    await click("Open project");
+    await click("Binder");
+    await text("A place for your friends' cards");
+    await shot("binder");
+    await g25Looks("binder");
+    await click("Create"); await click("Open a file");
     await wait(async () => (await projects()).filter(p => p.name === "Archive source").length === 2 && (await nameValue()) === "Archive source", "archive imported");
     await click("Create"); await click("Picture or GIF");
     await wait(async () => (await nameValue()) === "My artwork", "picture project opened");
@@ -255,25 +275,31 @@ if (process.release.name === "node" && !process.versions.electron) {
     await wait(() => js(`document.documentElement.dataset.ryokuLook === 'lithic' && document.documentElement.classList.contains('dark')`), "Lithic dark");
     await shot("share");
     await g25Looks("share-dialog");
-    await click("Make a card file");
-    await text("What the person who adds it will see", 90_000);
-    await wait(() => js(`document.querySelector('.flow-qr')?.naturalWidth > 100`), "card file QR");
-    const cardFiles = (await readdir(data.pictures)).filter(name => name.endsWith(".ryocard"));
-    assert.equal(cardFiles.length, 1);
-    await js(`document.querySelector('.flow-qr').scrollIntoView()`);
-    await shot("card-file");
-    await unlink(join(data.pictures, cardFiles[0]));
-    await click("Advanced");
-    await click("Save project");
-    await text("Editable copy saved to");
-    assert.ok((await readdir(data.root)).some(name => /^My card-\d{8}-\d{6}\.ryokuproject$/.test(name)));
-    await click("Design");
-    await click("Share");
-    await click("Save: Share PNG");
-    await text("Saved to", 75_000);
-    const [stillName] = await readdir(data.pictures);
-    assert.ok(stillName?.endsWith(".png"));
-    await click("Add music");
+    const pictures = async test => (await readdir(data.pictures)).filter(name => test.test(name)).map(name => join(data.pictures, name));
+    await click("Trade the design");
+    await text("It says “Design by Fixture maker”", 90_000);
+    await shot("trade");
+    await g25Looks("trade");
+    await click("Save both files");
+    await text("with its key beside it");
+    const trade = [...await pictures(/\.ryocard$/), ...await pictures(/-key\.png$/)];
+    assert.equal(trade.length, 2);
+    await js(`document.querySelector('.share details:last-of-type summary').click()`);
+    await click("Save"); // the editable copy, under Other files
+    await wait(async () => (await pictures(/\.ryokuproject$/)).length === 1, "the editable copy");
+    const share = async () => {
+      const had = await pictures(/\.png$/);
+      const save = `document.querySelectorAll('.share-side > .flow-actions button')[1]`; // Other files has a Save too
+      await wait(() => js(`${save}?.disabled === false`), "Share ready");
+      await js(`${save}.click()`);
+      await text("Saved to", 75_000);
+      return (await pictures(/\.png$/)).find(file => !had.includes(file));
+    };
+    await click("Show it");
+    const stillFile = await share();
+    assert.ok(stillFile);
+    await click("Close"); await closed();
+    await click("Music");
     await click("Choose song");
     await click("Loop selection");
     const audioSeconds = await playingMedia("audio");
@@ -283,17 +309,18 @@ if (process.release.name === "node" && !process.versions.electron) {
     await g25Looks("music");
     await click("Save clip");
     await text("Clip saved to this design.", 25_000);
+    await closed();
     assert.equal((await invoke("studio:flows:music", { id: base.id, action: "get" })).durationMs, 8000);
-    await click("Done");
-    await click("Save: Share PNG");
-    await text("Saved to", 75_000);
-    const musicName = (await readdir(data.pictures)).find(name => name !== stillName);
-    assert.ok(musicName?.endsWith(".png"));
-    await click("Listen or edit");
+    await click("Share");
+    await text("Your song goes with it.");
+    const musicFile = await share();
+    assert.ok(musicFile);
+    await click("Close"); await closed();
+    await click("Music");
     await click("Remove clip");
     await wait(async () => (await invoke("studio:flows:music", { id: base.id, action: "get" })) === null, "clip gone");
-    await click("Done");
-    await click("Add video");
+    await click("Done"); await closed();
+    await click("Video");
     await click("Choose video");
     await click("Play video");
     const videoSeconds = await playingMedia("video");
@@ -302,16 +329,17 @@ if (process.release.name === "node" && !process.versions.electron) {
     await shot("video");
     await g25Looks("video");
     await click("Save video");
-    await text("Thumbnail in chat · Play video in Binder", 30_000);
+    await text("Video saved to this design.", 30_000);
+    await closed();
     assert.ok((await invoke("studio:flows:video", { id: base.id, action: "get" })).posterMs > 100);
-    assert.equal(await js(`!!(${button("Save: Share GIF")})`), false);
-    await click("Save: Share PNG");
-    await text("Saved to", 75_000);
-    const videoName = (await readdir(data.pictures)).find(name => name !== stillName && name !== musicName);
-    assert.ok(videoName?.endsWith(".png"));
-    const files = [join(data.pictures, stillName), join(data.pictures, videoName)];
+    await click("Share");
+    await text("Friends see the thumbnail in the chat.");
+    assert.equal(await js(`!!(${button("Moving GIF")})`), false);
+    const videoFile = await share();
+    assert.ok(videoFile);
+    const files = [stillFile, videoFile];
     const sizes = await Promise.all(files.map(file => readFile(file).then(bytes => bytes.length)));
-    console.log(JSON.stringify({ id: row.id, stillFile: files[0], videoFile: files[1], musicFile: join(data.pictures, musicName), proof: { sizes, audioSeconds, videoSeconds, looks } }));
+    console.log(JSON.stringify({ id: row.id, stillFile, videoFile, musicFile, trade, proof: { sizes, audioSeconds, videoSeconds, looks } }));
     app.exit(0);
   }).catch(async error => {
     console.error(error.stack ?? String(error));

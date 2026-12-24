@@ -278,23 +278,29 @@ test("the AI chat sidebar opens by link and shortcut, proposes, applies once, un
   // the next start keeps it open at the width it had
   const again = await launch();
   await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar')?.getBoundingClientRect().width === 384"), "the remembered sidebar");
-  // with no design open it says so, and offers to start one wherever Create is not already shown
-  await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar').innerText.includes('Open a design to start a conversation.')"), "the no-design caption");
+  // with no design open the first message starts one, and its reply is a proposal on it in Design
+  await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar').innerText.includes('Your message starts a new design.')"), "the no-design caption");
   const place = () => again.view.evaluate("document.querySelector('.activity-rail [aria-current=page]')?.innerText.trim()");
-  const press = (where, name) => again.view.evaluate(`(() => {
-    const button = [...document.querySelectorAll(${JSON.stringify(`${where} button`)})].find(b => b.innerText.trim() === ${JSON.stringify(name)});
-    button?.click();
-    return !!button;
-  })()`);
-  const offered = () => again.view.evaluate("[...document.querySelectorAll('.assistant-sidebar button')].some(b => b.innerText.trim() === 'Start a design')");
   // the first place follows the look, so it may come a moment after the caption
   await until(async () => (await place()) === "Create", "the first place, Create");
-  assert.equal(await offered(), false, "Create is where a design starts");
-  assert.equal(await press(".activity-rail", "Design"), true);
-  await until(offered, "the offer outside Create");
   if (shots) await again.view.shot(join(shots, "wp8-material-light-no-design.png"));
-  assert.equal(await press(".assistant-sidebar", "Start a design"), true);
-  await until(async () => (await place()) === "Create", "Create");
+  assert.equal((await hub("list")).length, 1);
+  await again.view.evaluate(`(() => {
+    const field = document.querySelector('.assistant-sidebar textarea');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Add a warm sun");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await until(() => again.view.evaluate(`(() => {
+    const button = document.querySelector('.assistant-sidebar [aria-label="Send message"]');
+    if (button?.disabled !== false) return false;
+    button.click();
+    return true;
+  })()`), "Send");
+  await until(async () => (await place()) === "Design", "the new design in Design");
+  await until(() => again.view.evaluate("document.querySelector('.assistant-sidebar').innerText.includes('Apply these edits')"), "the proposal on it");
+  await engine();
+  const started = (await hub("list")).find(design => design.id !== id);
+  assert.equal((await hub("load", started.id)).layers.length, 0, "the new design waits for Apply");
   // below 1050 px it steps aside for the side pane's AI tab, and stays open there
   await again.view.send("Emulation.setDeviceMetricsOverride", { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
   await until(() => again.view.evaluate("!document.querySelector('.assistant-sidebar')"), "the sidebar to step aside");

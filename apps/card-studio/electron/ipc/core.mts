@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { FILE_KINDS, fileFilter, fileFolder } from "../files.mts";
 import { access } from "../gates.mts";
 import { HubError, studio } from "../hub.mts";
-import { clipboardTypes, copiedFiles, copiedPicture } from "../pasted.mts";
 import { projectsDir } from "../paths.mts";
 import { grant } from "../picks.mts";
 import { md5, watchProject } from "../watch.mts";
@@ -95,14 +94,6 @@ export function register(ctx: Context): void {
 
   on("read-text", () => clipboard.readText());
   on("write-text", p => clipboard.writeText(check.text(p.text, 4 << 20)));
-  // a copied picture, else a picture file copied in a file manager
-  on("paste-file", async () => {
-    const types = await clipboardTypes();
-    const picture = await copiedPicture(types);
-    if (picture) return picture;
-    const path = (await copiedFiles(types)).find(file => /\.(png|jpe?g|webp|gif|svg|bmp|ase|aseprite)$/i.test(file));
-    return path ? { path, type: "file" } : null;
-  });
 
   on("open-file", async (p, win) => {
     const kind = check.oneOf(p.kind, FILE_KINDS);

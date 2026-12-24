@@ -50,11 +50,11 @@ export async function copiedFiles(types?: string[]): Promise<string[]> {
 
 /** The copied picture's own bytes in a file: Electron's image clipboard would re-encode them, losing
  *  the animation and the proof a card carries (R24). */
-export async function copiedPicture(types?: string[]): Promise<{ path: string; type: string } | null> {
+export async function copiedPicture(types?: string[]): Promise<string | null> {
   const has = types ?? await offered();
   const type = PICTURES.find(kind => has.includes(kind));
   const bytes = type ? await wlPaste(["--type", type]) : null;
-  return type && bytes?.length ? { path: await scratch(type.slice("image/".length), bytes), type } : null;
+  return type && bytes?.length ? scratch(type.slice("image/".length), bytes) : null;
 }
 
 export const clipboardTypes = offered;

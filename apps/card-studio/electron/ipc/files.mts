@@ -67,7 +67,7 @@ export function register(ctx: Context): void {
     const files = await copiedFiles(types);
     if (files.length) return all(files);
     const picture = await copiedPicture(types);
-    return picture ? [{ ...await look(picture.path), name: tr("Picture") }] : [];
+    return picture ? [{ ...await look(picture), name: tr("Picture") }] : [];
   });
   ctx.handle("studio:files:look", payload => look(granted(check.object(payload).file)));
   ctx.handle("studio:files:choose", async payload => {

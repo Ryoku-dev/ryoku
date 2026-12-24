@@ -31,8 +31,6 @@ export const info = () => call<{ version: string; electron: string; chrome: stri
 
 export const readText = () => call<string>("studio:core:read-text");
 export const writeText = (text: string) => call<void>("studio:core:write-text", { text });
-// the clipboard's picture saved to a private 0600 file (GIF, then WebP, PNG, JPEG), or null
-export const pasteFile = () => call<{ path: string; type: string } | null>("studio:core:paste-file");
 // what this ryoku-hub supports (design.md R23); readOnly says why it is too old, in the words in force when asked
 export const capabilities = () => call<{ capabilities: string[]; readOnly: string | null }>("studio:core:capabilities");
 
