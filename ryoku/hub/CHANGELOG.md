@@ -7,6 +7,9 @@
 - **Choosing a lock screen design works while a subshell's lock screen is on (#1273).**
   Settings no longer marks a built-in design as in use then, and Use switches the
   lock screen to that design.
+- **A browser picked in Settings opens your links too (#1258).** Choosing one under
+  Defaults now also makes it the app for web links and pages, in place of an
+  older default set by another program. System browser leaves that alone.
 - **Lithic has clearer colours in Settings.** The page and its cards have a fine
   line that lights up near the pointer, and the open page stands on a quiet
   raised tone with its icon in the accent. The layout is the same.

@@ -307,6 +307,7 @@ func saveDesktop(raw string) error {
 	}
 	return withDesktopLock(func() error {
 		before, _ := effectiveCursor()
+		oldBrowser := browserRole(readJSONMap(desktopStorePath()))
 		preview, err := snapshotFiles(desktopPreviewPath())
 		if err != nil {
 			return err
@@ -316,6 +317,9 @@ func saveDesktop(raw string) error {
 			// the save never happened, so the live draft is still the hub's to re-assert
 			_ = preview.restore()
 			return err
+		}
+		if b := browserRole(m); b != "" && b != oldBrowser {
+			followBrowserRole(b)
 		}
 		after, _ := effectiveCursor()
 		// Enabling the wallpaper-following pointer is the one save that needs
