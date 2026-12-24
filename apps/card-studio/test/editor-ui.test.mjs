@@ -158,7 +158,7 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
     await writeFile(join(process.env.CARD_STUDIO_SHOTS, `wp6-${name}.png`), Buffer.from(png, "base64"));
   };
   await size(1440, 900);
-  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("My designs"), "the Create section");
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Blank canvas"), "the Create section");
   const opened = async (id, name) => {
     bus.open(`design/${id}`);
     await until(async () => (await view.evaluate(NAME)) === name, `${name} in Design`);
@@ -467,7 +467,7 @@ img.save(${JSON.stringify(png)})`]);
   assert.equal(made.code, 0, made.stderr);
   const { bus, view } = await launch(t, box);
   await view.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("My designs"), "the Create section");
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Blank canvas"), "the Create section");
   bus.open(`design/${id}`);
   await until(async () => (await view.evaluate(NAME)) === "Depth", "the design");
   const stage = await view.centre(`document.querySelector(".stage")`);
@@ -536,7 +536,7 @@ test("quitting while a conflict is open saves the draft as a copy and leaves the
   const { bus, view, child } = await launch(t, box);
   const exited = new Promise(done => child.on("exit", code => done(code)));
   await view.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("My designs"), "the Create section");
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Blank canvas"), "the Create section");
   bus.open(`design/${id}`);
   await until(async () => (await view.evaluate(NAME)) === "Quit", "the design");
   await view.click(button("Layers"));
@@ -572,7 +572,7 @@ test("a video set from outside makes the open design a video card, and removing 
   const id = (await hub("create", "--name", "Film", "--template", "paper")).id;
   const { bus, view } = await launch(t, box);
   await view.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("My designs"), "the Create section");
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Blank canvas"), "the Create section");
   bus.open(`design/${id}`);
   await until(async () => (await view.evaluate(NAME)) === "Film", "the design");
   const TABS = `[...document.querySelectorAll(".ed-pane [role=tab]")].map(b => b.textContent.trim())`;
@@ -620,21 +620,22 @@ test("Exact preview shows the saved revision as Ryoku draws it and leaves no fil
   const hub = hubOf(box);
   const id = (await hub("create", "--name", "Exact", "--template", "paper")).id;
   const { bus, view } = await launch(t, box);
-  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("My designs"), "the Create section");
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Blank canvas"), "the Create section");
   bus.open(`design/${id}`);
   await until(async () => (await view.evaluate(NAME)) === "Exact", "the design");
   assert.equal(await view.evaluate(`document.querySelector(".ed-exact")`), null, "nothing is drawn until asked");
   // an edit not yet saved: Exact preview saves it first and draws that revision
   const before = await hub("load", id, "--with-base");
   await view.click(button("Add text"));
-  await view.click(button("Exact preview"));
-  const { md5 } = await until(async () => { const now = await hub("load", id, "--with-base"); return now.md5 !== before.md5 && now; }, "the edit saved");
+  await view.click(button("More"));
+  await view.click(`[...document.querySelectorAll("[role=menuitem]")].find(item => item.textContent === "Exact preview")`);
+  await until(async () => { const now = await hub("load", id, "--with-base"); return now.md5 !== before.md5 && now; }, "the edit saved");
   assert.ok((await hub("load", id)).layers.some(l => l.kind === "text"));
   const shown = await until(() => view.evaluate(`(() => {
     const img = document.querySelector(".ed-exact img");
     return img?.complete && img.naturalWidth > 0 && { width: img.naturalWidth, caption: document.querySelector(".ed-exact figcaption").textContent };
   })()`), "the exact picture", 120_000);
-  assert.equal(shown.caption, `Exact preview, revision ${md5.slice(0, 8)}`);
+  assert.equal(shown.caption, "How your desktop draws it");
   assert.ok(shown.width > 100);
   // beside the card, never over it (it once sat over the stage's corner, on the card)
   assert.ok(await view.evaluate(`document.querySelector(".ed-exact").getBoundingClientRect().left >= document.querySelector(".stage").getBoundingClientRect().right`),

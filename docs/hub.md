@@ -402,12 +402,15 @@ creates the marker and the second removes it. Setting `RYOKU_CARD_STUDIO`
 to `qml` or `electron` in the daemon's environment overrides the marker.
 
 The launcher starts in **Create** with Playable, GIF loops and Classic examples.
-Previewing a template creates no project. Customise opens **Your card → Current**
+Previewing a template creates no project. **Open a file** takes a card, a design, a
+picture, a song or a video, and so does a drop anywhere in the window or a double click on a
+`.ryocard`, `.ryokucard` or `.ryokuproject` in a file manager. **Describe your card** hands
+the words to the AI chat, which starts a design. Customise opens **Your card**
 on the card shown at Home. **Design** holds the canvas and its layers. Compact
 windows share a panel for Add, Layers and Edit. **Assistant** previews a Ryoni
-proposal against this project before one undoable Apply. **Import** routes
-received images and .ryokucard files to Binder. A .ryokuproject instead opens
-an independent, editable design. Badge and Share keep their own destinations.
+proposal against this project before one undoable Apply. **Binder** holds every card from
+a friend: pictures, video cards and card files. The Quickshell window keeps its **Import**
+page and sends received cards to the binder on Settings Home.
 
 The remaining tabs of **Your card** control the classic artwork and Home.
 
@@ -430,10 +433,10 @@ The remaining tabs of **Your card** control the classic artwork and Home.
   plate's parts and the figure's side. There is no choice of card style here.
 - **Badge**: the badge and certificate, request code, activation, and your own
   card design (check, preview, wear on this machine).
-- **Share**: the card's rarity, the tier ladder (resting on a tier shows its
-  look on the preview), Copy, Save and Back to stock
-  (`components/about/CardShare.qml`). The studio's Share tab has no Binder
-  button; the binder stays on Settings Home.
+- **Share** (Quickshell only): the card's rarity, the tier ladder (resting on a tier shows
+  its look on the preview), Copy, Save and Back to stock
+  (`components/about/CardShare.qml`). In Electron the **Card** tab holds these, and Share is
+  one dialog for the card on Home and for a design.
 
 **Design.** Design is a canvas with the live card on it, worked like any drawing
 app. A new design starts from one of eight ready-made ones
@@ -476,19 +479,21 @@ the only thing that carries them to another machine, where they run in a locked
 box: see `docs/card-security.md`. A file that
 does not load leaves the card as it was, and the canvas says what Qt said.
 
-**Share.** **Share** saves or copies a still or a GIF of the design. A GIF plays
-wherever GIFs play, but **a friend who adds it to their binder keeps a still
-picture**, and it does not update. **Get it ready** checks the design (`studio
-check`), bakes the planes into an ordinary pack (moving planes at the card's
-scale, still ones at double) and shows the **Motion budget**.
+**Share.** One dialog with two ways, and the picture in it is the file itself.
+**Show it** makes one signed PNG or GIF for a chat. A Free canvas design plays in the
+friend's binder from it; `studio render --code X,Y` puts the code in another corner of that
+picture alone. **Trade the design** makes a **card file** (`.ryocard`) and a picture of its
+key. The card file is sealed and holds the whole card: planes, music, video, own QML, and
+the design itself as data when it has no QML of its own.
 
-**Card file.** The Share dialog also makes a **card file** (`.ryocard`): the whole
-card in one sealed file, own QML included, and a QR that opens it. The other person
-picks the file with **Open a card** in the binder, then scans the QR, pastes its text
-or chooses its picture. They see a full warning with every check, wait five seconds
-and hold the button to add it. Received cards show as pictures; **Play** runs one in
-its locked box. Electron Card Studio makes card files and opens the Settings binder
-for received ones. `ryoku-shell hub open binder` opens it directly.
+**Receiving.** The other person drops the file and its key on Card Studio, opens the file with
+a double click, or uses **Add a card** in the binder of either window. They see a full
+warning with every check, wait five seconds and hold the button to add it. A traded design
+then has **Use on my card** and **Open a copy in Design** (`ryoku-hub studio import-card`),
+and every copy keeps the first maker's name (`by` in `project.json`). A card with QML of its
+own shows as a picture; **Play** runs it in its locked box. `ryoku-shell studio open binder`
+opens Card Studio's binder and `ryoku-shell hub open binder` the one on Settings Home; both
+read the same cards.
 
 **From a terminal, or for an agent.** `ryoku-hub studio` and `ryoku-hub profile` reach
 every setting the window has, answer in JSON and explain themselves:

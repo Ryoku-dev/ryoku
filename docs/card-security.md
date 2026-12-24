@@ -48,10 +48,11 @@ Four things stand in front of it:
   warning is shown in red and does not block. A word scan cannot prove code is safe.
   The rows also say whether the maker wrote code: only a card whose single code file
   is, byte for byte, one of the faces Card Studio writes counts as no program.
-- **The warning.** `CardFileSheet.qml` shows every check. Add stays off for five
-  seconds, then needs a 1.5 second hold. This sheet is the only one: Electron Card
-  Studio makes card files but sends received ones to the Settings binder
-  (`ryoku-shell hub open binder`). `cardfile accept` takes the hash that `check`
+- **The warning.** Card Studio (`src/flows/add-card.tsx`) and the Settings binder
+  (`CardFileSheet.qml`) show every check. Add stays off for five seconds with the window
+  in front, then needs a 1.5 second hold; both run the one gate in `CardSheet.js`. Nothing of
+  the card is drawn before that. Card Studio's main process keeps the key text and refuses an
+  add its own clock has not let through. `cardfile accept` takes the hash that `check`
   printed, so the file cannot be swapped after the reader looked at it.
 - **The locked box** (`cardbox*.go`), the only place a received card runs. Two
   bubblewrap sandboxes hold a private Weston and Qt's `qml`: no network, no home,
@@ -63,7 +64,8 @@ The binder shows only the pictures the box drew, re-encoded by `ryoku-hub`.
 **Play** opens the live card in the box's own window. The card owns everything
 inside that window and could draw a false Ryoku screen there. Weston draws the title
 bar above it, "Weston Compositor - WL Untrusted card", out of the card's reach. The
-binder tells the reader not to type a password there. A kernel or Weston flaw could still break the box, which is why
+binder tells the reader not to type a password there. Card Studio plays a card with code
+of its maker's own the same way and never draws it in its own window. A kernel or Weston flaw could still break the box, which is why
 the warning says it lowers the risk and does not remove it.
 
 Nothing about a card file goes to a server, and a card is never updated on its own.

@@ -20,7 +20,7 @@ export interface Session {
   previewing: boolean;    // Preview mode (G2)
   kept: { selection: readonly string[]; playing: boolean } | null; // what Preview restores
   tab: Tab;
-  exact: { url: string; revision: string } | null; // the QML picture beside the canvas
+  exact: string | null; // the QML picture beside the canvas
   fold: string;           // a part of the inspector to open and show, once
 }
 

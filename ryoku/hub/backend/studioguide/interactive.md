@@ -3,18 +3,18 @@
 ## Choose a starting point
 
 Open **Card Studio → Create**. Explore an example before making a copy.
-**Create design** opens the selected example in Design. Nothing replaces
+**Start from this design** opens the selected example in Design. Nothing replaces
 your Home card until you choose **Use on my card**. To continue editing
-the design on Home, use **Your card → Current → Edit this design**.
+the design on Home, use **Your card → Edit this design**.
 
 | Start with | What to do |
 | --- | --- |
-| A normal machine card | Pick **Classic**. Keep the portrait window, hardware and signed badge. To change the underlying portrait use **Your card → Classic picture**. |
+| A normal machine card | Pick **Classic**. Keep the portrait window, hardware and signed badge. To change the underlying portrait use **Your card → Picture**. |
 | A photo or a GIF | Pick **Picture or GIF**. Select the layer, then use **Size and place → Fit** to recover cropped edges or **Fill** for a full card. |
 | An animated drawing | Try **GIF loops → Dream keeper**. Select an ear or the tail in Layers. Change its pivot or motion and watch how it follows its parent. |
 | A scene | Choose **Playable** and drag the preview. Most scenes also support taps and wheel zoom. |
-| Someone else's card | Go to **Import → Paste a card** or **Open a card**. The card opens in Binder. |
-| Editable source | Use **Import → Open project** for a .ryokuproject. This creates a new local design. |
+| Someone else's card | Drop its files anywhere in the window, or use **Binder → Add a card**. A traded design has **Open a copy in Design**. |
+| Editable source | Use **Create → Open a file** for a .ryokuproject. This creates a new local design. |
 
 On small displays **Add**, **Layers** and **Edit** share a panel. Select
 one or more unlocked layers to try **Breathe**, **Glide**, **Breeze**
@@ -143,18 +143,18 @@ Local emblem artwork stays private. A print cannot issue a badge.
 
 ### Make a video card
 
-1. In **Design**, use the movie icon or **Share → Add video**. Choose a
+1. In **Design**, choose **Video**. Choose a
    local MP4, MOV or WebM up to 60 seconds and 256 MiB. Use one video track
    with an optional audio track. Trim longer recordings before selecting.
 2. Play the preview, then pause or scrub to the moment you want people to
    see in chat. Choose **Save video**. Reopen **Preview or edit video** to
    change the thumbnail. **Remove video** brings back the original artwork
    and any separate soundtrack.
-3. Check the sticker and pin. Choose **Share PNG → Save** or **Copy**.
+3. Check the sticker and pin. Choose **Share**, then **Copy** or **Save**.
    Send the PNG as an original file attachment. It includes the entire
    compressed clip with its own sound, the cover, profile and machine specs.
    Anyone who gets the original can play it. Keep private footage out.
-4. In an updated Binder, choose **Open a card** or paste the original file,
+4. In an updated Binder, choose **Add a card** or paste the original file,
    open the thumbnail and press **Play video**. Pause, seek or mute in the
    player. The full frame keeps its aspect ratio even if the cover was
    cropped. Playback needs accelerated graphics.
@@ -167,8 +167,7 @@ Binder with signed PNG support can display the still.
 
 ### Pick a soundtrack
 
-In **Design**, choose **Music** (the note on compact screens) or open
-**Share → Add music**. Choose a local MP3, M4A, AAC, OGG, Opus, WAV or
+In **Design**, choose **Music** (the note on compact screens). Choose a local MP3, M4A, AAC, OGG, Opus, WAV or
 FLAC recording from 5 seconds to 10 minutes long, up to 128 MiB.
 
 1. Move **Start** to find the part you want. Drag the selected waveform
@@ -187,14 +186,13 @@ Classic, legacy and editable project exports omit music.
 
 ### Share through chat
 
-In Studio or on Home, open **Share**. Pick **Share PNG** for a still in
-chat or **Share GIF** for a loop. Copy or save either image. On Free
+In Design or on Your card, open **Share**. Under **Show it** pick **Still PNG** for
+a still in chat or **Moving GIF** for a loop. Copy or save either image. On Free
 canvas both carry the playable card, profile, hardware specs and device
 identity. They work without a subscription or an upload.
 
 Send the original PNG or GIF as a file attachment. Your friend can copy
-the file and choose **Paste a card** in Binder or download it and choose
-**Open a card**. The 力 sits in the center of the new Ryoku sticker.
+the file and choose **Paste** in Binder, or download it and drop it on the window. The 力 sits in the center of the new Ryoku sticker.
 This sticker appears on the shared image
 even if you put it on the back of the card in Studio. Playback uses your
 chosen placement. Drag to orbit or use the arrow keys. Moonfang looks
@@ -215,9 +213,9 @@ the file or verify an account from that name. Team pins require a separate
 check. The sticker reader only understands Ryoku card data and never
 opens a URL from a sticker.
 
-### Advanced options
+### Other files
 
-**Advanced** keeps the original .ryokucard format and an identity-only
+**Share → Other files** keeps the original .ryokucard format and an identity-only
 legacy sticker. Older Ryoku cards still open in current Binder. Update
 both machines for new stickers. For a Ryoku 2.0.6 reader, render a still
 with `ryoku-hub studio render ID still.png --front`. Ryoku 2.0.5 requires
@@ -234,10 +232,13 @@ No scene script or custom shader travels in a design pack.
 
 ### Let someone edit a copy
 
-In Design choose **Share → Save project**. A .ryokuproject contains the
+To hand a design to a friend choose **Share → Trade the design**: they can put it on
+their card, change a copy and see your name on it. `studio guide share` explains it.
+
+For yourself choose **Share → Other files → Editable copy**. A .ryokuproject contains the
 design and its referenced source pictures, including hidden layers and
 areas cropped out of the rendered card. Check those first. The receiver
-chooses **Import → Open project**. Imports never change the worn design.
+chooses **Create → Open a file**. Opening one never changes the worn design.
 The archive limit is 32 MiB. Projects with custom QML stay on your PC.
 
 Use the editable project to preserve individual layers, rigs and motion tracks.

@@ -48,8 +48,8 @@ export async function exactPreview() {
     const bytes = await api.render(id, md5);
     if (store.id !== id) return; // another design opened meanwhile
     const old = session().exact;
-    if (old) URL.revokeObjectURL(old.url);
-    update({ exact: { url: URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/png" })), revision: md5.slice(0, 8) } });
+    if (old) URL.revokeObjectURL(old);
+    update({ exact: URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/png" })) });
   } catch (error) {
     fail(error as Error);
   }

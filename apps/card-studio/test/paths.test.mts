@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { readContained, route } from "../electron/paths.mts";
 
-const roots = { app: "/app/dist", projects: "/data/projects", studio: "/hub/studio" };
+const roots = { app: "/app/dist", projects: "/data/projects", cards: "/data/cards", studio: "/hub/studio" };
 const id = "0123456789ab";
 const asset = "0123456789abcdef";
 
@@ -17,6 +17,9 @@ test("each host serves only its own names", () => {
   assert.deepEqual(route(`studio://project/${id}/asset/${asset}.webp`, roots),
     { root: "/data/projects", file: `${id}/assets/${asset}.webp`, type: "image/webp", app: false });
   assert.equal(route(`studio://project/${id}/thumb.png`, roots)?.file, `${id}/thumb.png`);
+  // a traded design is drawn from the folder Go rebuilt inside the friend's card, its pictures only
+  assert.deepEqual(route(`studio://project/${asset}/asset/${asset}.png`, roots),
+    { root: "/data/cards", file: `${asset}/design/assets/${asset}.png`, type: "image/png", app: false });
   // a saved video's poster, one URL per revision; no other name takes a query
   assert.deepEqual(route(`studio://project/${id}/video/poster.png?v=ab12.3-x`, roots),
     { root: "/data/projects", file: `${id}/video/poster.png`, type: "image/png", app: false });
@@ -30,6 +33,7 @@ test("each host serves only its own names", () => {
     "studio://app/../secret", "studio://app/.env", "studio://app/a/.hidden.js", "studio://app/x.exe", "studio://app/index.html?x=1",
     `studio://project/${id}/asset/${asset}.html`, `studio://project/${id}/project.json`, `studio://project/${id}/qml/Face.qml`,
     `studio://project/${id.toUpperCase()}/thumb.png`, "studio://posters/pond.png",
+    `studio://project/${asset}/thumb.png`, `studio://project/${asset}/design/project.json`, `studio://project/${asset}/asset/../../card.ryocard`,
     `studio://project/${id}/video/poster.png?v=../x`, `studio://project/${id}/video/poster.png?x=1`, `studio://project/${id}/video/video.mp4`,
     `studio://project/${id}/video/poster.png/x`, `studio://project/${id}/thumb.png?v=1`, `studio://project/${id}/video/poster.webp`,
     "studio://elsewhere/x.png", "file:///etc/passwd", "studio://user@app/index.html", "studio://app:1/index.html",

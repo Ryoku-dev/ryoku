@@ -30,6 +30,8 @@ models), `studio:assistant:send` `{turn, request}` (answers once the engine star
 - An error frame's `code` picks the Studio's words; without a code, Ryoni's own text shows. R38's
   "Update Ryoni to use this model" has no case: the list holds only runtimes `oniHelper` names, a
   runtime it stops naming leaves the list at the next refresh, and an older Ryoni sends no code.
+- With no design open, the first message makes a blank one and is sent once that design is open
+  (`askFor`, which Create's "describe it" field uses too). Sending an edit opens Design.
 - Card and Selection need an editable design (no `readOnly`, no open conflict). Ask needs one open,
   and no open conflict when Ryoni's tools go along, since they read the saved design (R22).
 - A reply is bound to the design and its revision, and in Selection to the layers picked at send.

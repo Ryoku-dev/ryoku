@@ -1,6 +1,6 @@
 # Animate a card
 
-For a finished film, choose **Share → Add video**. Select a local MP4,
+For a finished film, choose **Video** in Design. Select a local MP4,
 MOV or WebM of up to 60 seconds. Pause to set a thumbnail and save the
 video. Send the original PNG attachment. Friends press **Play video** in
 Binder to watch it with sound. A video plays as recorded. To share a scene
@@ -92,10 +92,10 @@ choose **Free canvas**. Leave the code on Back or choose Front. **Show back**
 lets you drag the code on the reverse. Under **Words and badge**, choose
 the pin style and size and drag the pin on the front. Pause playback first.
 
-Choose **Share PNG** for a still in chat or **Share GIF** for a loop.
+Choose **Share**, then **Still PNG** for a still in chat or **Moving GIF** for a loop.
 Both include your card ID, profile and system specs. Both carry Free canvas
-playback without hosting or a subscription. In a friend's binder choose
-**Paste a card** or **Open a card**. Send the original file as an attachment for every
+playback without hosting or a subscription. A friend drops
+the file on Card Studio or uses **Add a card** in Binder. Send the original file as an attachment for every
 playable scene. A screenshot, a converted chat preview or an extracted
 frame loses the file signature. An intact forward keeps its original credit.
 

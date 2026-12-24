@@ -103,10 +103,11 @@ section's title is `get title() { return tr("Create"); }`: `sync.py extract` fin
 | `ipc/context.mts` | what an area gets: `handle`, `send`, `window`, and `check` validators |
 | `ipc/index.mts` | the list of areas; `ipc/<area>.mts` each export `register(ctx)` |
 
-**Launch.** `ryoku-card-studio --section <name> [--project <12 hex>]`; `<name>` may also be
-`section/<12 hex>`. A second launch hands its target to the running window. The ryoku-shell bus
+**Launch.** `ryoku-card-studio --section <name> [--project <12 hex>] [files]`; `<name>` may also be
+`section/<12 hex>`. Files are absolute paths of `.ryocard`, `.ryokucard` or `.ryokuproject`, up to eight,
+and arrive like a drop (`ipc/files.mts`). A second launch hands its target to the running window. The ryoku-shell bus
 (`$XDG_RUNTIME_DIR/ryoku-shell.sock`) delivers `ryoku-shell studio open <section[/id]>` the same way.
-Names: `create current assistant import design resources picture adjust words layout badge
+Names: `create current assistant binder import design resources picture adjust words layout badge
 share`; anything else is `design`, `""` keeps the current section.
 
 **Runner.** `studio(verb, args, {stdin, timeout, signal})` runs `ryoku-hub studio <verb> ...args`
@@ -123,7 +124,8 @@ timeout or cancel stops the whole process group. Writes to one project run one a
 | URL | File |
 |---|---|
 | `studio://app/<path>` | the built renderer (`dist/`); html js css json svg png webp ttf woff2 |
-| `studio://project/<12hex>/asset/<16hex>.(png\|webp\|svg)` | a project's picture |
+| `studio://project/<12hex>/asset/<16hex>.(png\|webp\|svg)` | a project's picture; with a 16hex id, one of the design a friend's card carries |
+| `studio://share/<token>.(png\|gif)` | the picture the Share dialog is about to send |
 | `studio://project/<12hex>/thumb.png` | a project's thumbnail |
 | `studio://library/manifest.json`, `studio://library/<set>/<name>.svg` | the Hub's library |
 | `studio://templates/<id>.(json\|png)` | the Hub's templates |

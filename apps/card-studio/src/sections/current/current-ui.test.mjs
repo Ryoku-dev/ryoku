@@ -157,7 +157,7 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
 
   // a gallery picture, then undo and redo it, all through Go
   await tab("Picture");
-  await until(() => click(".tile", "moon"), "the moon tile");
+  await until(() => click(".tile", "Moon"), "the moon tile");
   await until(async () => (await hero()).source === "moon.png", "the moon in profile.json");
   await shot("picture");
   assert.equal(await click('button[aria-label="Undo"]'), true);
@@ -245,7 +245,7 @@ test("Your card: pick, tune and undo, refuse a word, switch layout, wear and tak
   await shot("picture-worn");
   // G18: "Add picture to design" opens the worn design in Design with the picture as one undoable layer
   await tab("Picture");
-  await until(() => click(".tile", "moon"), "the moon tile while worn");
+  await until(() => click(".tile", "Moon"), "the moon tile while worn");
   await until(async () => (await hero()).source === "moon.png", "the moon in profile.json while worn");
   const layers = async () => (await hub("studio", "load", id)).layers.filter(layer => layer.kind === "image").length;
   const before = await layers();

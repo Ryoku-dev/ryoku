@@ -29,7 +29,7 @@ operations as one locked save and one undo step, with dryRun to check them first
 
 ## Choose the output with the owner
 
-- **Share → Add video** makes a local video card from a clip up to 60
+- **Design → Video** makes a local video card from a clip up to 60
   seconds. Pause on the cover frame, save and share the original signed
   PNG file. It contains the video and its sound. The owner opens it in
   Binder and chooses **Play video**. Remove the video to restore the design.
@@ -38,13 +38,16 @@ operations as one locked save and one undo step, with dryRun to check them first
   `ryoku-hub studio guide agent` for the CLI. Only the saved excerpt rides
   in the original signed Free canvas PNG or GIF. The owner opens it in Binder
   and chooses **Play music**. Chat previews are silent.
-- For chat, choose **Share PNG** or **Share GIF**. Both carry a Free canvas
-  design for offline playback. Send the original file as an attachment.
-  Paste the file in Binder or choose Open a card. Screenshots and single
-  GIF frames fail verification. The original credit stays on forwarded files.
-  Older .ryokucard files still open through Studio → Import.
-- To collaborate, share a .ryokuproject. Check for private source images before
-  sharing. This includes hidden and cropped art. Projects containing QML stay local.
+- For chat, choose **Share → Show it**, a **Moving GIF** or a **Still PNG**. Both carry a
+  Free canvas design for offline playback. Send the original file as an attachment.
+  A friend drops the file on Card Studio or uses **Binder → Add a card**. Screenshots
+  and single GIF frames fail verification. The original credit stays on forwarded files.
+- To let a friend wear or change the design, choose **Share → Trade the design** and send
+  both files, the `.ryocard` and its key. It holds every picture of the design, hidden and
+  cropped art too, so check for private ones first. Their copies keep the maker's name.
+  A design with QML of its own only plays, in a locked box.
+- A `.ryokuproject` (**Share → Other files → Editable copy**) is a backup or a copy for
+  another PC. Projects containing QML stay local.
 - Run `studio check <id>` and `studio pack <id>` before sharing a design pack.
 
 ## Rules

@@ -114,7 +114,7 @@ the cover. `cancel ID REVISION` after `studio video` discards the preview.
 `remove ID REVISION` restores the artwork and its separate music. A local
 duplicate retains the movie. An editable archive omits it. Check the
 result with `studio video get ID`. The owner makes the original PNG with
-**Share PNG**. It contains the entire clip, audio, profile and machine
+**Share**. It contains the entire clip, audio, profile and machine
 specs, so never open, send or upload it. Ask the owner to test playback
 on a separate profile through Binder. GIF and sticker-only
 exports are unavailable while a video is active.

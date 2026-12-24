@@ -55,10 +55,10 @@ function Exact() {
   const exact = useSession(s => s.exact);
   if (!exact) return null;
   return <figure className="ed-exact">
-    <img src={exact.url} alt={tr("The card as Ryoku draws it, revision %1", exact.revision)} />
-    <figcaption>{tr("Exact preview, revision %1", exact.revision)}</figcaption>
+    <img src={exact} alt="" />
+    <figcaption>{tr("How your desktop draws it")}</figcaption>
     <Button variant="ghost-muted" size="icon-xs" aria-label={tr("Close")} title={tr("Close")}
-      onClick={() => { URL.revokeObjectURL(exact.url); update({ exact: null }); }}><XIcon /></Button>
+      onClick={() => { URL.revokeObjectURL(exact); update({ exact: null }); }}><XIcon /></Button>
   </figure>;
 }
 
@@ -91,7 +91,7 @@ export function Workspace() {
   // another design starts with the whole card fitted, paused, on the select tool
   useEffect(() => {
     const { tab: keep, exact } = session();
-    if (exact) URL.revokeObjectURL(exact.url);
+    if (exact) URL.revokeObjectURL(exact);
     update({ ...DEFAULTS, tab: keep });
   }, [id]);
   // choosing a layer in the compact pane shows its controls (G3)
