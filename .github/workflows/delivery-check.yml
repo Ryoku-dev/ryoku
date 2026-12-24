@@ -66,6 +66,9 @@ jobs:
       - name: Verify the release train only moves mains forward
         run: bash tests/release-train.sh
 
+      - name: Verify the Store app is built once per pin
+        run: bash tests/ryostore-source-cache.sh
+
       - name: Verify Hyprdrive follows the release track
         run: bash tests/hyprdrive-track.sh
 

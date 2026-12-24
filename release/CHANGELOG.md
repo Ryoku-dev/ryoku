@@ -1,6 +1,10 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **A source checkout builds the Store app only when it changed (#1269).** Every
+  `ryoku update` built the pinned commit again, about 45 seconds each time. The
+  build now keeps a stamp of the commit, channel, Go version and script, and it
+  removes the sources of older pins. Covered by `tests/ryostore-source-cache.sh`.
 - **`ryofiles` moves from 0.13 to 0.36.1 with Ryoku's own window.** The fork has
   chosen GPL-3.0-only, so the three recipes say so, and the Fedora one lists the
   licence files and the icons for each style. It needs `libarchive`, and `git`

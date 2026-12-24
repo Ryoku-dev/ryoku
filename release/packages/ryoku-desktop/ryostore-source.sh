@@ -42,7 +42,7 @@ prepare() (
 )
 
 build() {
-  local directory prepared source program license version
+  local directory prepared source program license version key old
   directory=$(realpath -m "$1")
   prepared=$(realpath -m "$2")
   mkdir -p "$directory"
@@ -51,6 +51,15 @@ build() {
   else
     source=$directory/source-$revision
   fi
+  # a build directory that is kept between updates already holds this exact build
+  key="$revision $branch $(go env GOVERSION GOARCH | tr '\n' ' ')$(sha256sum < "$(realpath "${BASH_SOURCE[0]}")")"
+  if [[ -x $directory/stage/bin/ryostore-app && -f $directory/stage.key && $(<"$directory/stage.key") == "$key" ]]; then
+    printf 'Ryostore %s is already built\n' "${revision:0:8}"
+    return
+  fi
+  for old in "$directory"/source-*; do
+    [[ $old == "$directory/source-$revision" ]] || rm -rf -- "$old"
+  done
   prepare "$source"
   version=$(<"$source/VERSION")
   local stage=$directory/stage-new
@@ -77,8 +86,9 @@ build() {
   for license in "$source"/internal/ui/assets/*-ATTRIBUTION.txt "$source"/internal/ui/assets/*-OFL.txt "$source"/third_party/lithic/fonts/*-OFL.txt; do
     install -Dm644 "$license" "$stage/share/licenses/ryostore-app/$(basename "$license")"
   done
-  rm -rf -- "$directory/stage"
+  rm -rf -- "$directory/stage" "$directory/stage.key"
   mv "$stage" "$directory/stage"
+  printf '%s\n' "$key" > "$directory/stage.key"
 }
 
 case "${1:-}" in
