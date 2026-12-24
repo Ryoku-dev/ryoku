@@ -29,3 +29,6 @@ audio/flac=mpv.desktop
 audio/x-wav=mpv.desktop
 audio/ogg=mpv.desktop
 audio/mp4=mpv.desktop
+application/x-ryocard=ryoku-card-studio.desktop
+application/x-ryokucard=ryoku-card-studio.desktop
+application/x-ryokuproject=ryoku-card-studio.desktop

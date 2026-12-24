@@ -61,6 +61,7 @@ function MusicDialog({ store, id, job, leave, dropped, bind }: {
     stop();
     setBusy(action);
     setMessage("");
+    let written = false;
     try {
       await job.run(async () => {
         const file = action === "inspect" ? given ?? await api.choose("song", tr("Choose a song")) : undefined;
@@ -73,10 +74,11 @@ function MusicDialog({ store, id, job, leave, dropped, bind }: {
         if (action === "inspect" || action === "set") job.preview(action === "inspect" ? answer?.revision ?? null : null);
         if (job.closing) return;
         load(answer, file?.split("/").pop());
-        if (action === "set") setMessage(tr("Clip saved to this design."));
+        written = action === "set";
       });
     } catch (error) { setMessage((error as Error).message || tr("The clip could not be opened.")); }
     finally { setBusy(""); }
+    if (written && !job.closing) { toast(tr("Clip saved to this design.")); leave(); }
   }
   useEffect(() => {
     void run("get").then(() => { if (dropped) void run("inspect", dropped); });
@@ -135,7 +137,7 @@ function MusicDialog({ store, id, job, leave, dropped, bind }: {
         {timing(tr("Length"), span, 5000, Math.min(60_000, total), length => adjust(start, length))}
       </> : <Button variant="outline" size="compact" disabled={!!busy || !!store.readOnly} onClick={() => void run("remove")}>{tr("Remove clip")}</Button>}
     </>}
-    <p>{tr("Only your 5–60 second clip travels in signed Free canvas PNGs and GIFs. Friends can listen in Binder. Classic and legacy shares stay silent.")}</p>
+    <p>{tr("Only this clip goes out with your card, not the whole song. Friends hear it when they open the card.")}</p>
     {!free && <Button variant="outline" size="compact" disabled={!!store.readOnly} onClick={() => store.change("free", p => setCard(p, {
       sticker: p.card.sticker.finish ? { enabled: true } : { enabled: true, finish: "orbit", back: true, x: .5, y: .5 },
     }))}>{tr("Switch to Free canvas")}</Button>}

@@ -61,12 +61,12 @@ function AddCard({ file, beside, close, added }: { file: string; beside: string[
 
   const cancelButton = <Button ref={cancel} variant="outline" disabled={busy === "add"} onClick={close}>{tr("Cancel")}</Button>;
   if (!report) return <FlowDialog title={opened?.locked ? tr("This card needs its key") : tr("Open a card")} close={close} footer={<>
+    {cancelButton}
     {opened?.locked && <>
       <Button variant="outline" disabled={!!busy} onClick={() => void files.choose("cards").then(found => { if (found[0]) unlock(found[0].file); }, error => setError(error.message))}>
         <ImageSquareIcon />{tr("Choose a picture")}</Button>
       <Button disabled={!!busy} onClick={() => unlock()}><ClipboardTextIcon />{tr("Paste the key")}</Button>
-    </>}
-    {cancelButton}</>}>
+    </>}</>}>
     {opened?.locked ? <div className="add-locked">
       <LockKeyIcon weight="fill" aria-hidden="true" />
       <div><p className="add-file" dir="ltr">{opened.file}</p>

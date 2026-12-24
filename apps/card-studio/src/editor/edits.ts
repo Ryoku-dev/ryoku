@@ -216,6 +216,8 @@ export function mergedCard(card: Card, patch: Partial<Record<keyof Card, unknown
   }
   return next as unknown as Card;
 }
+/** Nothing on it yet: Design offers what to add before what to change. */
+export const bare = (p: Project | null): boolean => !!p && !p.layers.length && !p.face && !p.card.scene?.preset;
 export const setCard = (p: Project, patch: Partial<Record<keyof Card, unknown>>): Project => ({ ...p, card: mergedCard(p.card, patch) });
 
 // depth and cloud answer the layers to add after the one to hide, picture entries and card

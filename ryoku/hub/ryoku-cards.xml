@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Card Studio's files, so a file manager shows its icon and opens them there -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-ryocard">
+    <comment>Ryoku card, sealed</comment>
+    <icon name="ryoku-card-studio"/>
+    <glob pattern="*.ryocard"/>
+  </mime-type>
+  <mime-type type="application/x-ryokucard">
+    <comment>Ryoku card</comment>
+    <icon name="ryoku-card-studio"/>
+    <glob pattern="*.ryokucard"/>
+  </mime-type>
+  <mime-type type="application/x-ryokuproject">
+    <comment>Ryoku card design</comment>
+    <icon name="ryoku-card-studio"/>
+    <glob pattern="*.ryokuproject"/>
+  </mime-type>
+</mime-info>

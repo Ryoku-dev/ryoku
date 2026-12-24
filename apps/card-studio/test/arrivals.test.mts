@@ -51,6 +51,12 @@ case "$*" in *--list-types*) cat "${dir}/types" 2>/dev/null ;; *uri-list) cat "$
 });
 after(() => rm(dir, { recursive: true, force: true }));
 
+test("a file a file manager opened waits like a drop", async () => {
+  files.offer([await put("open.ryocard", "x")]);
+  assert.deepEqual((await call("files:take") as { kind: string; name: string }[]).map(item => [item.kind, item.name]), [["cardfile", "open.ryocard"]]);
+  assert.deepEqual(await call("files:take"), []);
+});
+
 const drop = (paths: unknown, url = "studio://app/index.html") => stub.dropped!({ senderFrame: { url, parent: null, top: null } }, paths);
 
 test("a drop is told apart by what the files hold", async () => {

@@ -602,6 +602,7 @@ export function EditorCanvas({ onDrop, onMenu }: { onDrop(files: File[], at: edi
       else if (event.dataTransfer.files.length) onDrop([...event.dataTransfer.files], spotFor(pointOf(event)));
     }}>
     {card}
+    {editing && !readOnly && !video && tool === "select" && edits.bare(shown) && <p className="stage-empty" style={{ color: shown!.card.palette.ink }}>{tr("Drop a picture here, choose a shape or write something")}</p>}
     {stage && editing && <svg className="stage-marks" width={size.width} height={size.height} aria-hidden="true">
       {guides.map((l, i) => l.vertical
         ? <line key={i} className="stage-guide" x1={l.at} x2={l.at} y1={l.from} y2={l.to} />

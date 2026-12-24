@@ -9,6 +9,7 @@ import { abortFaces } from "./face.mts";
 import { hasWebGL2 } from "./gates.mts";
 import { registerWords, tr } from "./i18n.mts";
 import { check, createContext } from "./ipc/context.mts";
+import { offer } from "./ipc/files.mts";
 import { registerAll } from "./ipc/index.mts";
 import { xdg } from "./paths.mts";
 import { createQuit, whileAsking, windowAsking } from "./quit.mts";
@@ -47,9 +48,11 @@ function runApp(): void {
   // a target that arrives before the window asked for its first one waits here
   let pending: Target | null = first;
   let ready = false;
+  if (first.files) offer(first.files);
   function present(target: Target): void {
+    if (target.files) offer(target.files);
     if (ready) ctx.send("studio:app:open", target);
-    else if (target.section || target.project) pending = target;
+    else if (target.section || target.project || target.files) pending = target;
     // a window still hidden behind the WebGL2 check stays hidden until it passes
     if (!win?.isVisible()) return;
     if (win.isMinimized()) win.restore();

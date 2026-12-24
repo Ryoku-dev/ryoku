@@ -84,7 +84,11 @@ func main() {
 	if args[0] == "ipc" {
 		os.Exit(runIPC(args[1:]))
 	}
-	if err := sendCommand(strings.Join(args, " ")); err != nil {
+	send := func() error { return sendCommand(strings.Join(args, " ")) }
+	if files := studioFiles(args); len(files) > 0 {
+		send = func() error { return openStudioFiles(files) }
+	}
+	if err := send(); err != nil {
 		fmt.Fprintln(os.Stderr, "ryoku-shell:", err)
 		os.Exit(1)
 	}
@@ -182,6 +186,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <launcher|clipboard|settings|cheatsheet|tools>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell studio use qml|electron")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell studio open [create|design|current|binder|resources|assistant|import|picture|adjust|words|layout|badge|submit|share]")
+	fmt.Fprintln(os.Stderr, "  ryoku-shell studio open <file.ryocard|.ryokucard|.ryokuproject>...")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell subshell-settings [monitor]")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell <overview|power|wallpaper-picker>")
 	fmt.Fprintln(os.Stderr, "  ryoku-shell plugin <id>")

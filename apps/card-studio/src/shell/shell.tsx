@@ -3,7 +3,7 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
 import { useEffect } from "react";
 import { startDesign } from "../flows/design-project.ts";
-import { Arrivals } from "../flows/arrivals.tsx";
+import { Arrivals, dropped } from "../flows/arrivals.tsx";
 import { openShare, shareWorn } from "../flows/share.tsx";
 import { finish as finishMusic } from "../flows/music/index.tsx";
 import { finish as finishVideo } from "../flows/video/index.tsx";
@@ -32,7 +32,7 @@ declare global {
 
 const fail = (error: Error) => toast(error.message, { error: true });
 
-function go({ section, project }: core.Target) {
+function go({ section, project, files }: core.Target) {
   const plan = planOpen(section, project, store.id);
   if (plan.place === "binder") pick(null); // every card, not the last one looked at
   navigate(plan.place, true);
@@ -40,6 +40,7 @@ function go({ section, project }: core.Target) {
   if (plan.share) (project ? openShare(project) : shareWorn()).catch(fail);
   else if (plan.load) store.open(plan.load).catch(fail);
   else if (plan.start) startDesign().catch(fail);
+  if (files?.length) dropped([]).catch(fail); // opened in a file manager: main holds them like a drop
 }
 
 // Quit waits for the design to reach the disk, then for the Video and Music dialogs' jobs; when it cannot, the person chooses. A conflict

@@ -36,8 +36,11 @@ export async function look(file: string): Promise<Arrival> {
   return await run(["cardfile", "qr-read", file], { timeout: 30_000 }).then(() => true, () => false) ? { ...plain, kind: "key" } : plain;
 }
 
+let dropped: string[] = [];
+/** Files a file manager opened wait here like a drop: the window takes them. */
+export const offer = (paths: string[]) => { dropped = paths.map(grant); };
+
 export function register(ctx: Context): void {
-  let dropped: string[] = [];
   // `on`, not `handle`: the page can only invoke, so this one is the preload's alone
   ipcMain.on("studio:files:drop", (event, paths: unknown) => {
     dropped = trustedFrame(event.senderFrame) && Array.isArray(paths)

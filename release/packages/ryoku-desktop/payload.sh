@@ -312,6 +312,7 @@ EOF
     "$pkgdir/usr/share/applications/ryoku-card-studio.desktop"
   install -Dm644 "$_repo/ryoku/hub/ryoku-card-studio.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/ryoku-card-studio.svg"
+  install -Dm644 "$_repo/ryoku/hub/ryoku-cards.xml" "$pkgdir/usr/share/mime/packages/ryoku-cards.xml"
   # Default apps: the site layer, NOT ~/.config/mimeapps.list. That file is
   # where "Set as default" (GNOME, Firefox, xdg-mime) writes, and materializing
   # over it threw a user's choices away on every update. /usr/local/share is

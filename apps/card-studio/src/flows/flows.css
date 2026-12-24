@@ -58,7 +58,7 @@
 .create-wish input::placeholder { color: var(--subtle); }
 .create-shelf { display: grid; grid-auto-flow: column; grid-auto-columns: 92px; gap: 10px; overflow-x: auto; padding: 3px; scrollbar-width: thin; }
 .create-shelf .flow-tile > span:last-child { white-space: nowrap; }
-@container (width < 520px) { .create-starts { grid-template-columns: 1fr; } .create-start { padding: 8px 12px; } }
+@container (width < 520px) { .create-start { flex-direction: column; justify-content: center; gap: 6px; padding: 10px 8px; text-align: center; } .create-start small { display: none; } }
 .flow-selection { display: grid; gap: 6px; }
 .flow-selection h2 { font-size: 1.15rem; font-weight: 650; }
 .flow-template-grid, .flow-shelf, .flow-projects { display: grid; gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }

@@ -3,7 +3,7 @@ import { call } from "../bridge.ts";
 import type { Project, ProjectEntry } from "../project.ts";
 
 // where a launch, a second launch or `ryoku-shell studio open` points; section "" keeps the current one
-export interface Target { section: string; project: string | null }
+export interface Target { section: string; project: string | null; files?: string[] }
 export interface Look {
   design: "lithic" | "material" | "adwaita" | "fluent";
   dark: boolean;

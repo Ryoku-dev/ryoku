@@ -122,9 +122,9 @@ function Create() {
         })} />
         <Start icon={FolderOpenIcon} title={tr("Open a file")} detail={tr("Card, design, song or video")} disabled={busy} press={() => void act(() => chosen())} />
       </div>
-      <form className="create-wish" onSubmit={describe}>
+      <form className="create-wish" data-slot="input-group" onSubmit={describe}>
         <SparkleIcon weight="fill" aria-hidden="true" />
-        <input data-slot="input-group" aria-label={tr("Describe your card")} placeholder={tr("Or describe it: a red moon over a quiet sea, slow waves")} value={wish} maxLength={600} disabled={off}
+        <input aria-label={tr("Describe your card")} placeholder={tr("Or describe it: a red moon over a quiet sea, slow waves")} value={wish} maxLength={600} disabled={off}
           onChange={event => setWish(event.target.value)} />
         <Button type="submit" size="icon-sm" variant={wish.trim() ? "default" : "outline"} disabled={off || !wish.trim()} title={tr("Make it with Ryoni")} aria-label={tr("Make it with Ryoni")}><ArrowUpIcon /></Button>
       </form>

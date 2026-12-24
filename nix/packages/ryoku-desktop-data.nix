@@ -124,6 +124,7 @@ pkgs.stdenv.mkDerivation {
       "$out/share/applications/ryoku-card-studio.desktop"
     install -Dm644 ryoku/hub/ryoku-card-studio.svg \
       "$out/share/icons/hicolor/scalable/apps/ryoku-card-studio.svg"
+    install -Dm644 ryoku/hub/ryoku-cards.xml "$out/share/mime/packages/ryoku-cards.xml"
 
     # ── First-party Ryoku apps ─────────────────────────────────
     #

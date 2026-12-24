@@ -1,5 +1,5 @@
 import * as editor from "../editor/api.ts";
-import { addPasted, addPicture, setCard } from "../editor/edits.ts";
+import { addPasted, addPicture, bare, setCard } from "../editor/edits.ts";
 import { DEFAULTS, update } from "../editor/session.ts";
 import * as core from "../shared/api/core.ts";
 import * as api from "../shared/api/flows.ts";
@@ -25,7 +25,7 @@ export async function openDesign(id: string, playing = false) {
   // Workspace resets its own session on mount or on a change of project. Start the requested
   // preview after that reset, rather than carrying a previous design's clock into this one.
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (store.id === id) update({ ...DEFAULTS, playing, tab: "edit" });
+    if (store.id === id) update({ ...DEFAULTS, playing, tab: bare(store.project) ? "add" : "edit" });
   }));
 }
 

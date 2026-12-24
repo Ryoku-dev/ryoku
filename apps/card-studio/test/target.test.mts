@@ -24,3 +24,10 @@ test("launch flags, as the launcher passes them", () => {
   assert.equal(checkTarget({ section: "design", project: "../x" }), null);
   assert.equal(checkTarget("design"), null);
 });
+
+test("files a file manager opens come along, by name and place", () => {
+  assert.deepEqual(argvTarget(["electron", "/app", "/home/me/Two words.ryocard", "/home/me/a.RyokuProject"]),
+    { section: "", project: null, files: ["/home/me/Two words.ryocard", "/home/me/a.RyokuProject"] });
+  assert.deepEqual(argvTarget(["electron", "/app", "relative.ryocard", "/etc/passwd", "/a.png"]), { section: "", project: null });
+  assert.deepEqual(checkTarget({ section: "", project: null, files: ["/a.ryokucard", 4, "../b.ryocard"] }), { section: "", project: null, files: ["/a.ryokucard"] });
+});

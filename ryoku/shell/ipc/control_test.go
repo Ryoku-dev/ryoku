@@ -444,6 +444,44 @@ func fakeHubLaunch(t *testing.T, start func()) (func() int, func() []string) {
 	return fakeLaunch(t, &hubLaunch, start)
 }
 
+func TestStudioOpensFiles(t *testing.T) {
+	card := "/home/me/Two words.ryocard"
+	for _, tc := range []struct {
+		args []string
+		want []string
+	}{
+		{[]string{"studio", "open", card, "/b.ryokucard"}, []string{card, "/b.ryokucard"}},
+		{[]string{"studio", "open", "binder"}, nil},
+		{[]string{"studio", "open", "design", "0123456789ab"}, nil},
+		{[]string{"hub", "open", "/x.ryocard"}, nil},
+	} {
+		if got := studioFiles(tc.args); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("studioFiles(%q) = %q, want %q", tc.args, got, tc.want)
+		}
+	}
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+	t.Setenv("LOG", log)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	stubStudioLauncher(t, bin)
+	prev := studioHandover
+	t.Cleanup(func() { studioHandover = prev })
+	studioHandover = 300 * time.Millisecond
+	// the first Card Studio stays: the paths reach it whole and nothing waits for it
+	writeCommandStub(t, bin, "ryoku-card-studio", `for a; do echo "$a"; done > "$LOG"; sleep 2`)
+	if err := openStudioFiles([]string{card}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(log); string(got) != card+"\n" {
+		t.Fatalf("the launcher got %q, want %q", got, card)
+	}
+	// one that fails says so
+	writeCommandStub(t, bin, "ryoku-card-studio", "exit 3")
+	if err := openStudioFiles([]string{card}); err == nil {
+		t.Fatal("a launcher that failed was reported as opened")
+	}
+}
+
 func fakeStudioLaunch(t *testing.T) (func() int, func() []string) {
 	t.Helper()
 	var launch func(string, string) (func() error, error)
