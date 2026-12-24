@@ -1,6 +1,8 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **A new offline NixOS ISO reaches iso.ryoku.dev sooner.** GitHub skipped most of
+  the three-hourly checks, so a finished ISO could wait most of a day.
 - **A source checkout builds the Store app only when it changed (#1269).** Every
   `ryoku update` built the pinned commit again, about 45 seconds each time. The
   build now keeps a stamp of the commit, channel, Go version and script, and it

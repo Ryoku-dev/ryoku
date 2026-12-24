@@ -4,13 +4,13 @@ name: Publish the offline NixOS ISO
 # variant=offline, publish=false) and keeps it as an artifact. This takes the
 # newest one built on its main, signs it with the release key and publishes it
 # next to the other images as latest-nixos.json, so the port never holds the
-# R2 keys or the signing key. The schedule and the manual run start working
-# once this file is on the default branch; until then pushes do it.
+# R2 keys or the signing key. GitHub skips many scheduled runs (3 of 8 a day
+# came), so it asks often to pick an ISO up soon after its build.
 on:
   push:
     branches: [unstable-dev]
   schedule:
-    - cron: '47 */3 * * *'
+    - cron: '7,27,47 * * * *'
   workflow_dispatch:
 
 permissions:
