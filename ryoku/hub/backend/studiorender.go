@@ -7,7 +7,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -300,7 +299,11 @@ func studioExport(id, out, plane string, at float64, front bool, base string, co
 		if err != nil {
 			return nil, err
 		}
-		if err := copyCardFile("Ryoku-"+rand.Text()+ext, data); err != nil {
+		p, _, err := studioLoad(id)
+		if err != nil {
+			return nil, err
+		}
+		if err := copyCardFile(cardShareName(p.Name, ext), data); err != nil {
 			return nil, err
 		}
 		result["copied"] = true

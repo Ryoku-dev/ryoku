@@ -171,3 +171,39 @@ func TestOriginalReopensArchiveAndLegacyPrint(t *testing.T) {
 		t.Fatal("archive restore", err)
 	}
 }
+
+// Card Studio asks before it uses a picture as artwork: a friend's card belongs in the binder,
+// under their name. A tester put a friend's card on their own as "Figure by" themselves.
+func TestPeekKnowsAFriendsCardFromAPicture(t *testing.T) {
+	studioTestHome(t)
+	pic := signedSample(t, codedDesign{kind: 2, cardID: setCardMachine(t), name: "Nova"}, testScene(), nil, "")
+	card, screenshot := savePlayablePNG(t, pic), saveScenePicture(t, pic)
+	if got, err := peekCard(card); err != nil || got != (cardPeek{Card: true, Name: "Nova", Own: true}) {
+		t.Fatalf("own card read as %+v, %v", got, err)
+	}
+	setCardMachine(t)
+	if got, err := peekCard(card); err != nil || got != (cardPeek{Card: true, Name: "Nova"}) {
+		t.Fatalf("a friend's card read as %+v, %v", got, err)
+	}
+	if got, err := peekCard(screenshot); err != nil || !got.Card || got.Own {
+		t.Fatalf("a screenshot of a card read as %+v, %v", got, err)
+	}
+	plain := saveScenePicture(t, image.NewNRGBA(image.Rect(0, 0, 630, 880)))
+	if got, err := peekCard(plain); err != nil || got.Card {
+		t.Fatalf("a plain picture read as %+v, %v", got, err)
+	}
+	if list, err := storedCards(); err != nil || len(list) != 0 {
+		t.Fatal("peeking stored a card", err)
+	}
+}
+
+func TestACopiedCardIsNamedAfterItsDesign(t *testing.T) {
+	for name, want := range map[string]string{"Moonfang": "Ryoku-Moonfang.gif", "  Night / Fox! ": "Ryoku-Night-Fox.gif", "月のうさぎ": "Ryoku-月のうさぎ.gif"} {
+		if got := cardShareName(name, ".gif"); got != want {
+			t.Errorf("%q became %q, want %q", name, got, want)
+		}
+	}
+	if a, b := cardShareName("..//", ".png"), cardShareName("", ".png"); a == b || filepath.Base(a) != a {
+		t.Errorf("a design with no usable name became %q and %q", a, b)
+	}
+}

@@ -138,6 +138,18 @@ func writeMovingImage(dir string, delay int, name, dst, signed string) error {
 	return copyCardFile(name+".gif", gif)
 }
 
+// cardShareName names a copied file after the card in it, so a chat shows "Ryoku-Moonfang.gif". The
+// prefix is what cardShareFile clears out a day later.
+func cardShareName(name, ext string) string {
+	name = strings.Trim(cardShareWord.ReplaceAllString(name, "-"), "-")
+	if name == "" {
+		name = rand.Text()
+	}
+	return "Ryoku-" + clip(name, 60) + ext
+}
+
+var cardShareWord = regexp.MustCompile(`[^\p{L}\p{M}\p{N}]+`)
+
 func copyCardFile(filename string, data []byte) error {
 	path, err := cardShareFile(filename)
 	if err != nil {

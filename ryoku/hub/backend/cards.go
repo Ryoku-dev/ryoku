@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -150,6 +149,35 @@ func clipboardFile(list string) (string, bool) {
 		return "", false
 	}
 	return files[0], true
+}
+
+// cardPeek is what a picture is before anything is done with it, so a friend's card can go to the
+// binder with their name on it instead of becoming a picture of the person's own.
+type cardPeek struct {
+	Card bool   `json:"card"`
+	Name string `json:"name,omitempty"`
+	Own  bool   `json:"own,omitempty"`
+}
+
+func peekCard(path string) (cardPeek, error) {
+	raw, err := readPictureFile(path)
+	if err != nil {
+		return cardPeek{}, err
+	}
+	img, err := decodeCardPicture(raw)
+	if err != nil {
+		return cardPeek{}, nil
+	}
+	gift, err := readCardImage(raw, img, false)
+	if err != nil {
+		// a card whose proof was lost on the way still belongs to whoever made it
+		if errors.Is(err, errOriginalRequired) || errors.Is(err, errStickerSignature) || errors.Is(err, errMultipleCards) {
+			return cardPeek{Card: true}, nil
+		}
+		return cardPeek{}, nil
+	}
+	owner, err := ownCardID()
+	return cardPeek{Card: true, Name: gift.design.name, Own: err == nil && gift.design.cardID == owner}, nil
 }
 
 func addCard(path string) (binderCard, error) {
@@ -491,7 +519,7 @@ func copyCard(args []string) error {
 	switch ext := strings.ToLower(filepath.Ext(args[1])); ext {
 	case ".gif", ".ryokucard", ".png":
 		if ext != ".png" || hasPNGProof(raw) {
-			err = copyCardFile("Ryoku-"+rand.Text()+ext, raw)
+			err = copyCardFile(cardShareName(strings.TrimSuffix(filepath.Base(args[1]), filepath.Ext(args[1])), ext), raw)
 		} else {
 			cmd := exec.Command("wl-copy", "--type", "image/png")
 			cmd.Stdin = bytes.NewReader(raw)
@@ -531,7 +559,7 @@ func removePrefixed(dir, prefix string) error {
 
 func runCards(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("cards needs add|scan|render|list|refresh|edition|music|video|copy|remove")
+		return fmt.Errorf("cards needs add|scan|peek|render|list|refresh|edition|music|video|copy|remove")
 	}
 	switch args[0] {
 	case "copy":
@@ -554,6 +582,15 @@ func runCards(args []string) error {
 			return err
 		}
 		return printJSON(entry)
+	case "peek":
+		if len(args) != 2 {
+			return errors.New("cards peek needs a picture path")
+		}
+		seen, err := peekCard(args[1])
+		if err != nil {
+			return err
+		}
+		return printJSON(seen)
 	case "list":
 		if len(args) != 1 {
 			return fmt.Errorf("cards list takes no arguments")
