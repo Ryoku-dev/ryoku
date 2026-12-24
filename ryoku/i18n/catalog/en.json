@@ -13633,6 +13633,7 @@
   "Fingerprints unlock this shell's lock screen only. Using them for sudo, polkit or the display manager means editing the matching files in /etc/pam.d yourself.": "Fingerprints unlock this shell's lock screen only. Using them for sudo, polkit or the display manager means editing the matching files in /etc/pam.d yourself.",
   "Fingers": "Fingers",
   "Finish": "Finish",
+  "Finish\u0004surface": "Finish\u0004surface",
   "Finish GPU passthrough setup in Ryoku Hub before creating this machine.": "Finish GPU passthrough setup in Ryoku Hub before creating this machine.",
   "Finish GPU passthrough setup in Ryoku Hub.": "Finish GPU passthrough setup in Ryoku Hub.",
   "Finish a deferred cutover": "Finish a deferred cutover",

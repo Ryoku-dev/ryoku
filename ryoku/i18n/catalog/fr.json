@@ -8746,6 +8746,7 @@
   "Fingerprints at sign-in, for sudo and for admin prompts are not available here: %1": "Les empreintes à la connexion, pour sudo et les invites admin sont indisponibles ici : %1",
   "Fingers": "Doigts",
   "Finish": "Terminer",
+  "Finish\u0004surface": "Finition",
   "Finish GPU passthrough setup in Ryoku Hub before creating this machine.": "Terminez la configuration du passthrough GPU dans Ryoku Hub avant de créer cette machine.",
   "Finish GPU passthrough setup in Ryoku Hub.": "Terminez la configuration du passthrough GPU dans Ryoku Hub.",
   "Finish a deferred cutover": "Terminer une bascule reportée",
