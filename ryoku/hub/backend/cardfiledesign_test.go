@@ -124,7 +124,13 @@ func TestCardFileWithProgramCarriesNoDesign(t *testing.T) {
 	if _, err := studioCommand([]string{"set", id, "face=Mine.qml"}, nil); err != nil {
 		t.Fatal(err)
 	}
-	card, checked := cdTrade(t, id)
+	cdWriteName(t, "Nova")
+	made, path, err := scMake(t, id)
+	if err != nil || made["by"] != "Nova" {
+		t.Fatalf("the sender's name must reach the file name and the key picture: %v %v", err, made)
+	}
+	studioTestHome(t)
+	card, checked := cdAccept(t, path, made["qr"].(string))
 	if checked["program"] != true || checked["design"] != false || !card.Program || card.Design {
 		t.Fatalf("checked %v card %+v", checked, card)
 	}

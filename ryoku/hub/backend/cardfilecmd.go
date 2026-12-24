@@ -260,6 +260,9 @@ func cardfileMakeNamed(folder, name, outPath string, out io.Writer) error {
 		return e
 	}
 	r := cardfileInspect(sealed, qr)
+	if !r.Design {
+		r.By = studioMaker() // code travels without a design to sign, so the file's name and the key's picture say who sent it
+	}
 	reply := map[string]any{"ok": r.OK, "path": "", "qr": "", "checks": r.Checks, "program": r.Program, "design": r.Design, "by": r.By, "from": r.From}
 	if !r.OK {
 		reply["error"] = "the card did not pass its checks and was not written"

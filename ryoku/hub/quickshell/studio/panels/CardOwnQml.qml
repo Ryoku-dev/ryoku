@@ -15,7 +15,7 @@ Column {
 
     Label {
         width: parent.width
-        text: I18n.tr("Draw anything QML can: shaders, particles, live readings. It runs with your own rights on this machine, so add only files you wrote or have read. Friends get pictures of it, never the file.")
+        text: I18n.tr("Draw anything QML can: shaders, particles, live readings. It runs with your own rights on this machine, so add only files you wrote or have read. Friends see it in pictures. Only a .ryocard file carries the QML itself.")
         typeRole: "detail"
         inkRole: "fg2"
         wrapMode: Text.Wrap
