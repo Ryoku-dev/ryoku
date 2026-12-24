@@ -52,7 +52,7 @@ require("modules.ryoshot")
 require("modules.lid")
 require("modules.window_rules")
 require("modules.autostart")
--- Temporary until Hyprland clips scrolling-tape hits to the home monitor.
+-- temporary until Hyprland ignores hover on a parked scrolling column
 require("modules.scrolling_focus")
 
 -- machine-state written by the hub (ryoku-hub), never shipped. after the base

@@ -5,7 +5,9 @@ on:
     paths:
       - 'ryoku/hyprland/modules/window_rules.lua'
       - 'ryoku/hyprland/modules/tearing.lua'
+      - 'ryoku/hyprland/modules/scrolling_focus.lua'
       - 'tests/hyprland-window-rules.lua'
+      - 'tests/hyprland-scrolling-focus.lua'
       - '.github/workflows/hyprland-window-rules.yml'
   push:
     branches:
@@ -14,7 +16,9 @@ on:
     paths:
       - 'ryoku/hyprland/modules/window_rules.lua'
       - 'ryoku/hyprland/modules/tearing.lua'
+      - 'ryoku/hyprland/modules/scrolling_focus.lua'
       - 'tests/hyprland-window-rules.lua'
+      - 'tests/hyprland-scrolling-focus.lua'
       - '.github/workflows/hyprland-window-rules.yml'
   workflow_dispatch:
 
@@ -32,3 +36,7 @@ jobs:
         run: |
           luac -p ryoku/hyprland/modules/window_rules.lua ryoku/hyprland/modules/tearing.lua tests/hyprland-window-rules.lua
           lua tests/hyprland-window-rules.lua
+      - name: Scrolling focus regression
+        run: |
+          luac -p ryoku/hyprland/modules/scrolling_focus.lua
+          lua tests/hyprland-scrolling-focus.lua

@@ -1,11 +1,12 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
-- **Moving onto the other screen no longer focuses a hidden scrolling column.**
-  At full column width the neighbor sits on the adjacent monitor. Until Hyprland
-  clips that hit test, `modules/scrolling_focus.lua` drops the leaked focus and
-  leaves the pointer where it is. Remove the module once a Hyprland release with
-  that fix is installed.
+- **Moving onto the other screen no longer focuses a hidden scrolling column
+  (#1267).** The scrolling layout keeps a few pixels of the next column on the
+  screen edge, and passing over them focused it, so a click on the other screen
+  slid the first one. `modules/scrolling_focus.lua` gives the focus back to the
+  column on screen. Remove the module once Hyprland ignores hover there.
+  Covered by `tests/hyprland-scrolling-focus.lua`.
 - **Next and previous go to the player the bar shows.** The keys run
   `ryoku-media`, like play and pause, instead of bare `playerctl`.
 - **Turning HDR off no longer leaves the monitor in HDR (#1202).** Hyprland
