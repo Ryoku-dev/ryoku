@@ -132,7 +132,7 @@ before layering. Hidden originals stay on the editing machine.
 
 Wear the design locally to see it on Home. Clear the selection and open
 **Layout and sticker**. Leave the code on Back, or select Front and drag
-it. In **Words and badge**, choose Seal, Halo or Crest. Set its size and
+it. In **Team badge**, choose Seal, Halo or Crest. Set its size and
 drag the pin independently on the front. It moves clear of the code.
 
 For a badge holder, Studio signs the exact print with this device. The

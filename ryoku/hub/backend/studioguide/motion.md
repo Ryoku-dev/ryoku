@@ -89,7 +89,7 @@ The second command removes it.
 
 Clear the selection to show **The card**. Under **Layout and sticker**,
 choose **Free canvas**. Leave the code on Back or choose Front. **Show back**
-lets you drag the code on the reverse. Under **Words and badge**, choose
+lets you drag the code on the reverse. Under **Team badge**, choose
 the pin style and size and drag the pin on the front. Pause playback first.
 
 Choose **Share**, then **Still PNG** for a still in chat or **Moving GIF** for a loop.
