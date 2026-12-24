@@ -18,6 +18,9 @@
   Hyprland and niri. Void also offers niri. Wayfire has been retired.
 
 ### Fixed
+- **Changing your default browser after installing now works in the launcher.**
+  The installer sets the selected browser through XDG without pinning a separate
+  launcher command. Any browser command you set yourself is left alone.
 - **The Fedora installer no longer upgrades the whole system (#1183).** It
   refreshes the package cache only; the install guide asks you to upgrade
   Fedora yourself first, so a failed install cannot leave you on a new kernel

@@ -118,10 +118,12 @@ Item {
         var v = String(Changes.value({ store: "desktop", key: "apps." + spec.id, fallback: "" }) || "");
         if (v.length > 0)
             return root.commandLabel(v);
-        return role && role.fallback ? root.fallbackLabel(role) : "";
+        return root.fallbackLabel(role);
     }
 
     function fallbackLabel(role) {
+        if (role && role.role === "browser")
+            return I18n.tr("System browser");
         if (!role || !role.fallback)
             return "";
         var c = (role.candidates || []).find(c => c.cmd === role.fallback);

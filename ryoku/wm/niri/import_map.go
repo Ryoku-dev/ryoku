@@ -395,12 +395,9 @@ func (m *niriImportMapper) mapEnvironment(node *kdlNode) {
 			m.keepWrapped(node.Name, child, "env", fmt.Sprintf("Environment variable %q has no value.", child.Name))
 			continue
 		}
-		switch child.Name {
-		case "BROWSER":
-			setNested(m.desktop, v.String(), "apps", "browser")
-		case "TERMINAL":
+		if child.Name == "TERMINAL" {
 			setNested(m.desktop, v.String(), "apps", "terminal")
-		default:
+		} else {
 			appendNested(m.desktop, map[string]any{"key": child.Name, "value": v.String()}, "env")
 		}
 	}

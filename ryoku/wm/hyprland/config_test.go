@@ -14,6 +14,26 @@ import (
 	wm "ryoku-wm"
 )
 
+func TestBrowserRoleIsNotSessionBrowser(t *testing.T) {
+	o := defaultOverrides()
+	o.Apps = map[string]string{"browser": "launcher-browser", "terminal": "foot"}
+	o.Env = []EnvVar{{Key: "EDITOR", Value: "vi"}}
+	cfg := genLua(o, false)
+	if strings.Contains(cfg, `hl.env("BROWSER",`) {
+		t.Error("the launcher browser leaked into the session")
+	}
+	if !strings.Contains(cfg, `hl.env("TERMINAL", "foot")`) || !strings.Contains(cfg, `hl.env("EDITOR", "vi")`) {
+		t.Error("the terminal role or an explicit environment variable was lost")
+	}
+	for _, browser := range []string{"manual-browser --private", ""} {
+		o.Env = []EnvVar{{Key: "BROWSER", Value: browser}}
+		cfg := genLua(o, false)
+		if strings.Count(cfg, `hl.env("BROWSER",`) != 1 || !strings.Contains(cfg, `hl.env("BROWSER", "`+browser+`")`) {
+			t.Errorf("BROWSER should be set only to the explicit value %q", browser)
+		}
+	}
+}
+
 // A custom keybind with release mode on must emit the Hyprland release flag, and
 // a press keybind must not carry it: this is written into settings.lua, so a
 // regression would silently change when shortcuts fire.

@@ -446,6 +446,33 @@ ryoku_deploy_seed() {
 }
 
 
+# Seed XDG only. The desktop browser role is an explicit launcher override.
+ryoku_default_browser() {
+  local root=${1:-/mnt} u=$RYOKU_USERNAME browser=${RYOKU_BROWSER:-firefox} desktop
+  local -a entries=()
+  case $browser in
+    firefox) entries=(firefox.desktop) ;;
+    chromium) entries=(chromium.desktop) ;;
+    zen) entries=(zen.desktop zen-browser.desktop app.zen_browser.zen.desktop) ;;
+    none) log 'no browser chosen; leaving browser defaults unchanged'; return 0 ;;
+  esac
+  if [[ -n ${RYOKU_DRYRUN:-} ]]; then
+    log 'DRYRUN: set %s as the default web browser for %s if installed' "$browser" "$u"
+    return 0
+  fi
+  for desktop in "${entries[@]}"; do
+    [[ -f $root/usr/share/applications/$desktop ]] || continue
+    if "$RYOKU_TARGET_CHROOT" "$root" runuser -u "$u" -- env "HOME=/home/$u" "USER=$u" "LOGNAME=$u" \
+      xdg-mime default "$desktop" x-scheme-handler/http x-scheme-handler/https text/html; then
+      log 'default browser: set %s (%s) for %s' "$browser" "$desktop" "$u"
+    else
+      log 'default browser: warning, could not set %s for %s (continuing)' "$browser" "$u"
+    fi
+    return 0
+  done
+  log 'default browser: %s not installed; leaving the browser default unchanged' "$browser"
+}
+
 # Set the selected file manager in both places desktop applications read:
 # xdg-mime owns inode/directory, while the neutral desktop store owns the files
 # launcher role. Install-time only, like ryoku_default_browser.

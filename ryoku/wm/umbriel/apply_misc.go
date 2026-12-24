@@ -95,23 +95,16 @@ func miscSettings(store map[string]any) (map[string]map[string]string, []wm.Unho
 			}
 		}
 	}
-	// Default apps publish as BROWSER and TERMINAL, as on the other
-	// compositors. The remaining app roles belong to the shell's own
-	// default-apps page, so the whole section counts as consumed here.
-	if apps, ok := storeGet(store, "desktop.apps"); ok {
-		if obj, isMap := apps.(map[string]any); isMap {
-			for role := range obj {
-				mapped["desktop.apps."+role] = true
-			}
+	// The launcher consumes every app role. Only the terminal role supplies
+	// an environment default; the browser shortcut must not override XDG.
+	if v, ok := storeGet(store, "desktop.apps"); ok {
+		apps, _ := v.(map[string]any)
+		for role := range apps {
+			mapped["desktop.apps."+role] = true
 		}
-		for role, envName := range map[string]string{"browser": "BROWSER", "terminal": "TERMINAL"} {
-			if v, ok := storeGet(store, "desktop.apps."+role); ok {
-				if s, isStr := v.(string); isStr && strings.TrimSpace(s) != "" {
-					if _, exists := sections["environment"][envName]; !exists {
-						putEnv(envName, s)
-					}
-				}
-			}
+		terminal, _ := apps["terminal"].(string)
+		if _, set := sections["environment"]["TERMINAL"]; !set && strings.TrimSpace(terminal) != "" {
+			putEnv("TERMINAL", terminal)
 		}
 	}
 

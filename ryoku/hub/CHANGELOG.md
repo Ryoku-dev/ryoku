@@ -10,6 +10,9 @@
 - **Lithic has clearer colours in Settings.** The page and its cards have a fine
   line that lights up near the pointer, and the open page stands on a quiet
   raised tone with its icon in the accent. The layout is the same.
+- **The browser shortcut has a System browser option.** Select it in Settings
+  > Apps > Defaults to follow the system again. An existing shortcut choice
+  is kept until you change it.
 - **Lock screen has a switch to unlock with your face.** It shows under Unlocking
   when Howdy or FaceLock is installed and its camera is infrared, and is off by
   default.

@@ -133,8 +133,9 @@ Afterwards Arch, Void and Fedora machines update from their signed Ryoku
 package repositories. Debian source builds can rerun the installer at a newer
 payload ref; `ryoku doctor` remains the common health and repair path.
 
-The browser and file-manager choices set their XDG defaults and the
-`desktop.apps.browser` and `desktop.apps.files` roles. Packages omitted by any
+The browser choice sets the XDG HTTP, HTTPS and HTML defaults. It leaves any
+explicit Ryoku browser override alone. The file manager sets the XDG directory
+default and the `desktop.apps.files` role. Packages omitted by any
 choice are recorded in `~/.local/state/ryoku/provisioned`, unless they were
 already installed before the conversion. That keeps `ryoku doctor` and
 `ryoku update` from adding an intentionally omitted package later without

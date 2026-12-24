@@ -52,6 +52,9 @@
   paused browser tab until something plays, a player on this machine comes
   before the same kind on a phone over KDE Connect, and a player picked in
   Orpheus's media card stays picked.
+- **The browser shortcut follows changes to the system browser.** It opens
+  the registered app with its own launch options. A browser command you set
+  explicitly still takes precedence for that shortcut.
 - **An app keeps its icon in Orpheus's launcher after you open it (#1237).**
   The icon fades as the launcher closes and never came back on the next open.
 - **A message its app closes stays in the notification history (#1236).**

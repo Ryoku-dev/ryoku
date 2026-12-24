@@ -3236,36 +3236,25 @@ func browserDesktopKeys(browser string) []string {
 	case "zen":
 		return []string{"zen.desktop", "zen-browser.desktop", "app.zen_browser.zen.desktop"}
 	case "chromium":
-		return []string{"chromium.desktop"}
+		return []string{"chromium.desktop", "chromium-browser.desktop"}
 	default:
-		return []string{"firefox.desktop"}
+		return []string{"firefox.desktop", "org.mozilla.firefox.desktop"}
 	}
 }
 
-func browserRoleCommand(browser string) string {
-	if browser == "zen" {
-		return "zen-browser"
-	}
-	return browser
-}
-
-func (e *engine) setDefaultBrowser() error {
-	store := filepath.Join(e.f.homeDir, ".config/ryoku/desktop.json")
-	// "none" is the user declining a browser, not one that failed to land.
-	// Returning here keeps the log honest and leaves desktop.apps.browser unset,
-	// which browserRoleCommand would otherwise fill with the literal "none".
+// The browser role is an explicit launcher override, not an installer default.
+func (e *engine) setDefaultBrowser(applicationsDir string) error {
 	if e.p.browser == "none" {
-		e.say(i18n.T("no browser chosen; leaving the browser defaults and the desktop role unset"))
+		e.say(i18n.T("no browser chosen; leaving browser defaults unchanged"))
 		return nil
 	}
 	if e.dry {
 		e.say(i18n.Tf("DRYRUN: set %s as the default browser for http, https and html", e.p.browser))
-		e.say(i18n.Tf("DRYRUN: write desktop.apps.browser=%s to %s", browserRoleCommand(e.p.browser), store))
 		return nil
 	}
 	desktop := ""
 	for _, key := range browserDesktopKeys(e.p.browser) {
-		if _, err := os.Stat(filepath.Join("/usr/share/applications", key)); err == nil {
+		if info, err := os.Stat(filepath.Join(applicationsDir, key)); err == nil && info.Mode().IsRegular() {
 			desktop = key
 			break
 		}
@@ -3277,10 +3266,6 @@ func (e *engine) setDefaultBrowser() error {
 	if err := e.cmd("", nil, "xdg-mime", "default", desktop,
 		"x-scheme-handler/http", "x-scheme-handler/https", "text/html"); err != nil {
 		e.say(i18n.Tf("warning: could not set %s as the default browser (continuing)", e.p.browser))
-	}
-
-	if err := writeDesktopAppRole(store, "browser", browserRoleCommand(e.p.browser)); err != nil {
-		e.say(i18n.Tf("warning: could not update browser role in %s: %s", store, err))
 	}
 	return nil
 }
@@ -3415,7 +3400,7 @@ func stepPreferences(e *engine) error {
 	if err := e.reconcileHiddenDesktopEntries(); err != nil {
 		return err
 	}
-	if err := e.setDefaultBrowser(); err != nil {
+	if err := e.setDefaultBrowser("/usr/share/applications"); err != nil {
 		return err
 	}
 	if err := e.setDefaultFileManager(); err != nil {

@@ -112,10 +112,9 @@ func writeWorkspaceShadow(b *strings.Builder, n Niri) {
 	b.WriteString("    }\n")
 }
 
-// writeEnvironment folds the user env vars and the browser/terminal app roles into
-// one environment block, so the CLI and xdg-open honour the same choice the
-// keybinds launch.
-func writeEnvironment(b *strings.Builder, env []EnvVar, apps map[string]string, c Cursor) {
+// Only the terminal role supplies a session variable. BROWSER is an explicit
+// user choice, independent of the command behind the browser shortcut.
+func writeEnvironment(b *strings.Builder, env []EnvVar, terminal string, c Cursor) {
 	type kv struct{ k, v string }
 	var rows []kv
 	for _, e := range env {
@@ -124,10 +123,7 @@ func writeEnvironment(b *strings.Builder, env []EnvVar, apps map[string]string, 
 		}
 		rows = append(rows, kv{e.Key, e.Value})
 	}
-	if v := strings.TrimSpace(apps["browser"]); v != "" {
-		rows = append(rows, kv{"BROWSER", v})
-	}
-	if v := strings.TrimSpace(apps["terminal"]); v != "" {
+	if v := strings.TrimSpace(terminal); v != "" {
 		rows = append(rows, kv{"TERMINAL", v})
 	}
 	// Spawned apps must wear the picked cursor, not the session default. The

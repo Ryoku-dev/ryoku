@@ -1,6 +1,9 @@
 # Changelog: installation/backend/
 
 ## Unreleased
+- **Changing the system browser after an ISO install no longer leaves the
+  launcher pinned to the original choice.** Arch and Void set only the XDG
+  browser handlers, without replacing a user-selected launcher command.
 - **Updates can trust new signing keys right after an offline install.** With
   no network to set a hardware clock kept in local time right, the new system's
   keyring key was dated hours ahead, and until the clock caught up gpg would not

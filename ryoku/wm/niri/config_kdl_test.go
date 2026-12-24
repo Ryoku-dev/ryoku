@@ -8,6 +8,26 @@ import (
 	"testing"
 )
 
+func TestBrowserRoleIsNotSessionBrowser(t *testing.T) {
+	s := defaultStore()
+	s.Apps = map[string]string{"browser": "launcher-browser", "terminal": "foot"}
+	s.Env = []EnvVar{{Key: "EDITOR", Value: "vi"}}
+	cfg := string(genSettings(s))
+	if strings.Contains(cfg, "    BROWSER ") {
+		t.Error("the launcher browser leaked into the session")
+	}
+	if !strings.Contains(cfg, `    TERMINAL "foot"`) || !strings.Contains(cfg, `    EDITOR "vi"`) {
+		t.Error("the terminal role or an explicit environment variable was lost")
+	}
+	for _, browser := range []string{"manual-browser --private", ""} {
+		s.Env = []EnvVar{{Key: "BROWSER", Value: browser}}
+		cfg := string(genSettings(s))
+		if strings.Count(cfg, "    BROWSER ") != 1 || !strings.Contains(cfg, `    BROWSER "`+browser+`"`) {
+			t.Errorf("BROWSER should be set only to the explicit value %q", browser)
+		}
+	}
+}
+
 // niri's border block starts off and only merges on when the block carries an
 // explicit on flag, so these pin that flag directly on the emitter output: a
 // bare width would validate yet draw no frame. The layout block and the per-app

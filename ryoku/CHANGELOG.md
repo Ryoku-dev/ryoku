@@ -17,6 +17,9 @@
   eases into its edges, and its size follows the part: small on a button or a
   switch, larger on a card or a window. A press still deepens the cut.
   Material, Adwaita and Fluent look as before.
+- **Browsers can set themselves as the default again.** The desktop no longer
+  sets `BROWSER` from the browser shortcut. A value you set yourself is kept.
+  Sign out and back in after updating to clear an old session value.
 - **Cards and the system card show installed memory.** A 32 GiB machine
   showed 33 GB, because memory was counted in decimal gigabytes. Ryoku now
   reads the installed size from the firmware's list of memory modules, so the

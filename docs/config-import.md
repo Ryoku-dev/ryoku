@@ -105,7 +105,7 @@ parse error and Apply refuses that provider until it is excluded or corrected.
 | `layout` gaps, frame and shadow | `desktop.appearance` | Border or focus-ring choice and niri-only frame details also populate `wm.niri` |
 | column widths, centring, tabs, insert hint, struts, background | `wm.niri` | Proportions remain proportional; unsupported fixed widths are preserved |
 | `animations` | `desktop.appearance.animations`, `wm.niri.anim` | Global off/slowdown plus all nine ease, spring or off animation kinds |
-| `environment` | `desktop.env`, `desktop.apps` | `BROWSER` and `TERMINAL` become app roles; other variables remain environment rows |
+| `environment` | `desktop.env`, `desktop.apps.terminal` | `TERMINAL` sets the terminal role. `BROWSER` and all other variables stay in the environment; the browser shortcut is unchanged. |
 | `spawn-at-startup`, `spawn-sh-at-startup` | `desktop.autostart` | Argument-form commands are shell-quoted before entering the neutral command field |
 | `cursor` | `desktop.cursor` | Theme, size, typing hide and inactive timeout |
 | `binds` | `desktop.keybinds`, `desktop.keybindRebinds` | Uses the provider's existing chord and action catalogue; lock/repeat/cooldown metadata is reported as a loss |

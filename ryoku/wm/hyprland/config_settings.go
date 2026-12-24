@@ -60,8 +60,9 @@ func genLua(o Overrides, follow bool) string {
 	if len(o.Env) > 0 {
 		b.WriteString("\n")
 	}
-	if ap := genApps(o); ap != "" {
-		b.WriteString(ap)
+	// The browser role is a launcher command, not a session-wide URL handler.
+	if v := strings.TrimSpace(o.Apps["terminal"]); v != "" {
+		fmt.Fprintf(&b, "hl.env(%s, %s)\n\n", luaStr("TERMINAL"), luaStr(v))
 	}
 	if tm := genTameMaximizeOnOpen(o); tm != "" {
 		b.WriteString(tm)
@@ -97,24 +98,6 @@ func genLua(o Overrides, follow bool) string {
 	if start := genStartHook(o); start != "" {
 		b.WriteString("\n")
 		b.WriteString(start)
-	}
-	return b.String()
-}
-
-// genApps exports env vars for the chosen browser and terminal so the CLI and
-// xdg-open honour the same choice the keybinds launch; a later hl.env wins over
-// env.lua. The editor keeps env.lua's default (a terminal editor wants the bare
-// binary), so it is set through the Environment page instead.
-func genApps(o Overrides) string {
-	var b strings.Builder
-	if v := strings.TrimSpace(o.Apps["browser"]); v != "" {
-		fmt.Fprintf(&b, "hl.env(%s, %s)\n", luaStr("BROWSER"), luaStr(v))
-	}
-	if v := strings.TrimSpace(o.Apps["terminal"]); v != "" {
-		fmt.Fprintf(&b, "hl.env(%s, %s)\n", luaStr("TERMINAL"), luaStr(v))
-	}
-	if b.Len() > 0 {
-		b.WriteString("\n")
 	}
 	return b.String()
 }
