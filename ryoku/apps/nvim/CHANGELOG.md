@@ -16,6 +16,8 @@
   "reload Ryoku theme" keymap (which drove `ryoku-shell`) was removed.
 
 ### Fixed
+- A first start shows that the plugins are downloading instead of an empty
+  window, and opens the file without them when there is no internet (#1285).
 - Config no longer resets on `ryoku update`. The tree is seeded once and then
   left to the user, so edits, added plugins and LazyVim's own state survive
   (delivered by the `ryoku` CLI materialize seed).

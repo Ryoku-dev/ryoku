@@ -1,0 +1,30 @@
+name: Text editor first start
+
+on:
+  pull_request:
+    paths:
+      - 'ryoku/apps/nvim/**'
+      - 'tests/nvim-first-start.sh'
+      - '.github/workflows/nvim-first-start.yml'
+  push:
+    branches:
+      - main
+      - unstable-dev
+    paths:
+      - 'ryoku/apps/nvim/**'
+      - 'tests/nvim-first-start.sh'
+      - '.github/workflows/nvim-first-start.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Neovim
+        run: sudo apt-get update && sudo apt-get install -y neovim
+      - name: Open a file without internet
+        run: tests/nvim-first-start.sh

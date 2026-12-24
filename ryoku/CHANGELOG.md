@@ -3,6 +3,10 @@
 ## Unreleased
 - **Ryoku Account speaks Italian.** The page in Settings was mostly in English
   for Italian users. 39 strings are now reviewed by an Italian speaker.
+- **The text editor says what it is doing on its first start.** It downloads its
+  plugins once, and that was an empty window until it finished. Without internet
+  it quit, so a text file never opened. Now the file opens without the plugins
+  and the next start tries again.
 - **System check speaks Italian.** The page in Settings was mostly in English
   for Italian users, and some of the rest was hard to follow. 52 strings are
   now reviewed by an Italian speaker.

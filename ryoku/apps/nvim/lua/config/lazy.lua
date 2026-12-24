@@ -1,8 +1,13 @@
 local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
 
 if not (vim.uv or vim.loop).fs_stat(lazypath) then
+  -- nothing is drawn while git runs, so a first start looked like a dead window.
+  vim.cmd.redraw()
+  vim.api.nvim_echo({ { "First start: downloading the editor's plugins, this can take a minute" } }, false, {})
+  vim.cmd.redraw()
+
   local lazyrepo = "https://github.com/folke/lazy.nvim.git"
-  local out = vim.fn.system({
+  vim.fn.system({
     "git",
     "clone",
     "--filter=blob:none",
@@ -11,13 +16,12 @@ if not (vim.uv or vim.loop).fs_stat(lazypath) then
     lazypath,
   })
   if vim.v.shell_error ~= 0 then
-    vim.api.nvim_echo({
-      { "Failed to clone lazy.nvim:\n", "ErrorMsg" },
-      { out, "WarningMsg" },
-      { "\nPress any key to exit..." },
-    }, true, {})
-    vim.fn.getchar()
-    os.exit(1)
+    -- offline: open the file in plain Neovim, the next start tries again.
+    vim.fn.delete(lazypath, "rf")
+    vim.schedule(function()
+      vim.notify("Could not download the editor's plugins, the next start tries again", vim.log.levels.WARN)
+    end)
+    return
   end
 end
 
