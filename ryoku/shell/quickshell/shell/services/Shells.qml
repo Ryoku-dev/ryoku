@@ -287,15 +287,10 @@ Singleton {
         };
     }
 
-    // An item owns a surface while it is running, lists it in "owns", and the
-    // shell.json switch it names in "ownsSetting" (if any) is not false. A
-    // kind whose row names the surface in "owns" takes it too while a
-    // contribution of that kind is selected and prepared.
-    function owns(surface) {
+    // Whether the active subshell or bar style itself owns a surface (excluding
+    // standalone kind contributions such as designs.notification).
+    function styleOwns(surface) {
         const name = String(surface || "");
-        if (name !== "" && root.kinds.some(row => String(row?.owns || "") === name
-                && root.selected(row.id) !== null))
-            return true;
         const fullOwns = String(root.subshellEntry) !== "" && root.subshellItem
             && Array.isArray(root.subshellItem.subshellOwns) ? root.subshellItem.subshellOwns : [];
         if (fullOwns.indexOf(name) >= 0) {
@@ -311,6 +306,18 @@ Singleton {
         const switches = root.activeItem.ownsSetting || {};
         const key = String(switches[name] || "");
         return key === "" || Config.value(key) !== false;
+    }
+
+    // An item owns a surface while it is running, lists it in "owns", and the
+    // shell.json switch it names in "ownsSetting" (if any) is not false. A
+    // kind whose row names the surface in "owns" takes it too while a
+    // contribution of that kind is selected and prepared.
+    function owns(surface) {
+        const name = String(surface || "");
+        if (name !== "" && root.kinds.some(row => String(row?.owns || "") === name
+                && root.selected(row.id) !== null))
+            return true;
+        return root.styleOwns(name);
     }
 
     function markBroken(id) {

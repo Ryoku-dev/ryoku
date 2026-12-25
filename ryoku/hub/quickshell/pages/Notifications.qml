@@ -44,19 +44,18 @@ Item {
     }
 
     // who hides Ryoku's notification cards, "" when the shell draws them: the
-    // condition of NotificationColumn's `visible`, so a picked notification card
-    // (drawn in Ryoku's column) counts as shown
+    // condition of NotificationColumn's `visible`, so an active style that owns
+    // notifications wins even when a notification card is also selected
     function bannerOwner() {
-        var card = String(Settings.get("designs.notification") || "");
-        if (ShellIndex.contributions(shells.index, "notification").some(c => c.id === card && c.prepared && c.entry !== ""))
-            return "";
         var full = ShellIndex.item(shells.index, String(Settings.get("subshell") || ""));
         if (full && full.subshellEntry && full.prepared !== false && (full.subshellOwns || []).indexOf("notifications") >= 0) {
             var key = String((full.ownsSetting || {}).notifications || "");
             if (key === "" || Settings.get(key) !== false)
                 return full.name || full.id;
         }
-        return root.styleOwns("notifications") ? root.styleItem.name || root.styleItem.id : "";
+        if (root.styleOwns("notifications"))
+            return root.styleItem.name || root.styleItem.id;
+        return "";
     }
 
     // the connected displays by name, plus a saved one that is unplugged, so the
