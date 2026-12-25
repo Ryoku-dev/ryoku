@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Windows speaks Italian.** The five pages in Settings, from Window behaviour to
+  Hyprdrive, were mostly in English for Italian users, with the options that only
+  niri, Hyprland or Umbriel show. The Umbriel options on the Animations page are
+  in too. 1009 strings are now reviewed by an Italian speaker.
 - **The guide and the docs name the right places again.** They still sent people
   to Settings pages that had moved, such as the bar, the app launcher and
   Desktop add-ons, and to a Store category for bars that is gone. Subshells are
