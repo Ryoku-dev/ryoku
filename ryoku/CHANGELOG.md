@@ -1,6 +1,11 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **The rest of the desktop speaks Italian.** The bar, launcher, lock screen,
+  apps and most of the other pages were still in English or in rough machine
+  wording for Italian users. Agents translated and re-read them in context; the
+  strings an Italian speaker reviewed are left as they wrote them, bar three
+  that did not fit where they are shown.
 - **Desktop speaks Italian.** The nine pages in Settings, from Subshells to
   Game bar, were mostly in English for Italian users. 402 strings are now
   reviewed by an Italian speaker.
