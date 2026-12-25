@@ -1,0 +1,8 @@
+[SddmGreeterTheme]
+Name=MacLock
+Description=Lightweight MacShell (maclock) SDDM login theme
+Author=Ryoku / Savi
+Type=sddm-theme
+MainScript=Main.qml
+ConfigFile=theme.conf
+QtVersion=6

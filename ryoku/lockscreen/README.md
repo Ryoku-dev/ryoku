@@ -51,6 +51,13 @@ niri serve, so the same lock runs on both.
   editions (`fprintd-sleep` in `system/services/manifest.tsv`). The old daemon
   keeps a dead handle to a reader that reset during resume, so every scan after
   wake failed until it idle-exited; the next scan now starts a fresh fprintd.
+- `sddm/maclock/`: lightweight pure-Qt6 SDDM theme porting the MacShell
+  (`maclock`) visual lock screen (Liquid Glass clock, password pill, user
+  avatar, and Restart/Shut Down buttons) without Quickshell dependencies.
+- `sddm/maclock-wallpaper-sync` and `sddm/maclock-wallpaper-sync.{path,service}`:
+  user-space systemd path watcher that syncs `~/.local/state/ryoku-wallpaper`
+  into `/var/cache/maclock-wallpaper/current` (`0644`) whenever the wallpaper
+  changes, so SDDM always renders the current or last-used wallpaper.
 - `README.md`, `CHANGELOG.md` This file and the change log.
 
 ## Two pieces, one theme

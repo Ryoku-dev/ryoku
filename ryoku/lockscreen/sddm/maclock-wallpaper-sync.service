@@ -1,0 +1,6 @@
+[Unit]
+Description=Copy current Ryoku wallpaper to /var/cache/maclock-wallpaper/current
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/maclock-wallpaper-sync

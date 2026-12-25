@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+state_file="${XDG_STATE_HOME:-$HOME/.local/state}/ryoku-wallpaper"
+dest_dir="/var/cache/maclock-wallpaper"
+dest_file="$dest_dir/current"
+
+[[ -r "$state_file" && -d "$dest_dir" && -w "$dest_dir" ]] || exit 0
+
+src="$(head -n 1 "$state_file" | tr -d '\r' | sed 's|^file://||')"
+[[ -n "$src" && -r "$src" ]] || exit 0
+
+tmp="$(mktemp "$dest_dir/.current.XXXXXX")"
+trap 'rm -f "$tmp"' EXIT
+
+case "${src,,}" in
+  *.mp4|*.webm|*.mkv|*.mov)
+    if command -v ffmpeg >/dev/null 2>&1; then
+      ffmpeg -y -loglevel error -i "$src" -vframes 1 -f image2 "$tmp" || exit 0
+    else
+      exit 0
+    fi
+    ;;
+  *)
+    cp -f "$src" "$tmp"
+    ;;
+esac
+
+chmod 0644 "$tmp"
+mv -f "$tmp" "$dest_file"
