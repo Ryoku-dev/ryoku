@@ -10,6 +10,7 @@ import Ryoku.PluginKit
 import Ryoku.Ui.Singletons
 import shell.services
 import "../ask/look"
+import "../../components" as Shared
 
 // A pop-out plugin's home when no frame menus are mounted (Orpheus, Kairos and
 // most Store styles mount none). `ryoku-shell plugin <id>` then opens it in the
@@ -141,7 +142,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-plugin"
             AgentHold { name: "plugin"; held: win.up }
-            WlrLayershell.keyboardFocus: win.up ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: win.up ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
 
             Component.onCompleted: Qt.callLater(function () { win.ready = true; })
             onUpChanged: if (win.up) keys.forceActiveFocus()
@@ -153,6 +154,14 @@ Scope {
                     easing.type: Easing.BezierSpline
                     easing.bezierCurve: win.up ? Look.arrive : Look.leave
                 }
+            }
+
+            // The click-away area ends at this output; the grab hears a click on another.
+            Shared.FocusGrab {
+                id: focusGrab
+                active: win.up && win.backingWindowVisible
+                windows: [win]
+                onCleared: root.hide()
             }
 
             Rectangle {

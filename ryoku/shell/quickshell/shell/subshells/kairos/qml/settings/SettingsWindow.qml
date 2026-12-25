@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 import shell.services
 import Ryoku.Ui.Singletons
+import "../../../../components" as Shared
 import "../kit"
 import "." as S
 
@@ -112,12 +113,20 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "ryoku-kairos-settings"
     AgentHold { name: "settings"; held: root.visible }
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.open ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
 
     Connections {
         target: card.Window.window
         enabled: root.open && !root.shown
         function onFrameSwapped() { root.shown = true; }
+    }
+
+    // The click-away area ends at this output; the grab hears a click on another.
+    Shared.FocusGrab {
+        id: focusGrab
+        active: root.open && root.backingWindowVisible
+        windows: [root]
+        onCleared: root.closeRequested()
     }
 
     MouseArea {

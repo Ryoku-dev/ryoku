@@ -9,6 +9,7 @@ import Ryoku.Ui.Singletons
 import shell.services
 import "bar"
 import "look"
+import "../../components" as Shared
 
 // The Alt+Space bar: a command bar over everything, in the desktop's design. This is the window, its arrival and its clients; the body is
 // bar/BarSurface. mode is where the shell asked it to open: "ask" is the root
@@ -59,7 +60,7 @@ Scope {
         WlrLayershell.namespace: "ryoku-ask"
         AgentHold { name: "ask-" + (root.screen ? root.screen.name : ""); held: panel.visible }
         WlrLayershell.keyboardFocus: !root.active ? WlrKeyboardFocus.None
-            : surface.yieldsKeyboard ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+            : surface.yieldsKeyboard ? WlrKeyboardFocus.OnDemand : focusGrab.keyboardFocus
         mask: Region {
             x: surface.yieldsPointer ? holder.x : 0
             y: surface.yieldsPointer ? holder.y : 0
@@ -76,6 +77,14 @@ Scope {
             enabled: root.active
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onPressed: Qt.callLater(root.requestClose)
+        }
+
+        // The click-away area ends at this output; the grab hears a click on another.
+        Shared.FocusGrab {
+            id: focusGrab
+            active: root.active && !surface.yieldsKeyboard && panel.backingWindowVisible
+            windows: [panel]
+            onCleared: root.requestClose()
         }
 
         FocusScope {

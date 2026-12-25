@@ -12,6 +12,7 @@ import shell.services
 import shell.modules.stage.frame
 import stage as Stage
 import Ryoku.Ui.Singletons
+import "../../../components" as Shared
 import "components" as C
 import "settings" as S
 
@@ -85,7 +86,7 @@ Item {
         Component.onDestruction: Stage.GlobalStates.setBarInset(win.screenName, "kairos", "", 0)
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: island.quickOpen
-            ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
         WlrLayershell.namespace: "ryoku-bar"
         AgentHold { name: "card-" + (win.screen ? win.screen.name : ""); held: island.quickOpen }
 
@@ -103,6 +104,14 @@ Item {
             y: scene.quickOpen ? 0 : Math.round(win.inputRect.y)
             width: scene.quickOpen ? win.width : Math.round(win.inputRect.width)
             height: scene.quickOpen ? win.height : Math.round(win.inputRect.height)
+        }
+
+        // The click-away area ends at this output; the grab hears a click on another.
+        Shared.FocusGrab {
+            id: focusGrab
+            active: scene.quickOpen && win.backingWindowVisible
+            windows: [win]
+            onCleared: scene.quickOpen = false
         }
 
         MouseArea {
