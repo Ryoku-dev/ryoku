@@ -265,7 +265,7 @@ steam	steam	desktop	repo=nonfree
 steamcmd	-	optional	No Void repository package.
 sudo	sudo	system	
 swtpm	swtpm	optional	
-syntax-highlighting	syntax-highlighting	desktop	
+syntax-highlighting	kf6-syntax-highlighting	desktop	
 systemd-libs	-	hyprland	Hyprland is not packaged on Void.
 tesseract	tesseract-ocr	desktop	
 tesseract-data-ara	tesseract-ocr-ara	optional	

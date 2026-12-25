@@ -351,6 +351,13 @@ grep -qxF fish-shell <<< "$desktop" || fail "desktop lane did not translate fish
 grep -qxF ryoku <<< "$desktop" || fail "desktop lane omitted an @repo package"
 grep -qxF gpk <<< "$desktop" || fail "desktop lane omitted the packaged gpk frontend"
 grep -qxF snapper <<< "$desktop" || fail "desktop lane omitted snapper"
+# Void's plain syntax-highlighting is the Qt 5 build. It has no QML module, so
+# every shell part that colours code stays blank with it.
+template_depends=$(bash -c 'source "$1" >/dev/null 2>&1; printf "%s\n" $depends' _ "$SRCPKGS/ryoku-desktop/template")
+for list in "$desktop" "$template_depends"; do
+	grep -qxF kf6-syntax-highlighting <<< "$list" || fail "the Void desktop omits kf6-syntax-highlighting, the Qt 6 build"
+	! grep -qxF syntax-highlighting <<< "$list" || fail "the Void desktop installs the Qt 5 build of syntax-highlighting"
+done
 
 declare -A gaming_void=(
 	[steam]=steam
