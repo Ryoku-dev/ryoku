@@ -32,6 +32,10 @@ ShellRoot {
           values: root.displays, owner: "" },
         { what: "a desktop that is not unpacked", data: { subshell: "packed" }, values: root.displays, owner: "" },
         { what: "a picked card under that bar style", data: { barStyle: "barred", designs: { notification: "paper-card" } },
+          values: root.displays, owner: "Barred" },
+        { what: "a picked card under that full desktop", data: { subshell: "desk", designs: { notification: "paper-card" } },
+          values: root.displays, owner: "Desk" },
+        { what: "a bar style that is not unpacked", data: { barStyle: "packed-bar", designs: { notification: "paper-card" } },
           values: root.displays, owner: "" },
         { what: "a picked card that is not ready", data: { barStyle: "barred", designs: { notification: "boxed-card" } },
           values: root.displays, owner: "Barred" }

@@ -22,10 +22,15 @@ Item {
         page.focusRow(rowId);
     }
 
-    // the bar style in use may draw these overlays itself
+    // the effective bar style in use (falling back when the saved style is
+    // missing, unprepared, or installed without its bar part)
     readonly property var styleItem: {
         var id = String(Settings.get("barStyle") || "") || shells.index.fallback;
-        return ShellIndex.item(shells.index, id);
+        var item = ShellIndex.item(shells.index, id);
+        if (!item || item.prepared === false
+                || (item.parts !== undefined && String(item.entry || "") === ""))
+            return ShellIndex.item(shells.index, shells.index.fallback);
+        return item;
     }
     function styleOwns(surface) {
         var item = root.styleItem;
