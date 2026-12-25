@@ -1,8 +1,9 @@
 # Bars and the frame kit
 
 Open **Ryoku Settings > Appearance > Bar** (`ryoku-shell hub open bar`) to
-search bar designs, inspect their screenshots, install a package and choose its
-bar. **Desktop > Subshells** applies a complete desktop preset instead. The bar,
+choose among the bars on this computer and see their screenshots; **Get more
+bars** there opens RyoStore, which installs new ones. **Ryoku Settings > Desktop >
+Subshells** applies a complete desktop preset instead. The bar,
 dock and app launcher remain independent choices; see [subshells.md](subshells.md).
 
 Ryoku ships Orpheus and Kairos. Optional designs come from RyoStore and stay
@@ -57,7 +58,8 @@ so every card opens, reads, and dismisses the same way.
 Super+Escape opens Quick settings at the top right, under the bar. It is not a frame menu and its
 layout is shared by every subshell and bar style (`shell/modules/sidebar/`, see
 `docs/sidebars.md`). Installed sidebar plugins
-appear under Extensions; placement and enablement live in Ryoku Settings > Apps > Add-ons.
+appear under Extensions; placement and enablement live in Ryoku Settings > Apps >
+Desktop add-ons.
 
 `ryoku-shell menu <id>` opens a catalogued menu on the active monitor;
 `MenuCatalog.js` holds the valid IDs, and anything else is rejected before it

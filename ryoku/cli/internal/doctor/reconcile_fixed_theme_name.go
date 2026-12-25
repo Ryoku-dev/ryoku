@@ -46,7 +46,7 @@ func reconcileFixedThemeName(checkOnly bool) recResult {
 		return okRes(i18n.T("the fixed palette names a colour scheme the shell can apply"))
 	}
 	return warnRes(i18n.T("the fixed palette %q is not a colour scheme the shell can apply"), name).
-		withFix(i18n.T("choose a palette in Ryoku Settings > Style, or in the picker's Fixed palette list"))
+		withFix(i18n.T("choose a palette in Ryoku Settings > Appearance > Style, or in the picker's Fixed palette list"))
 }
 
 func shellThemeNames() (map[string]bool, error) {

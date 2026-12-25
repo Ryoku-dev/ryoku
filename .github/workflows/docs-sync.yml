@@ -34,6 +34,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check the Settings pages and Store commands the text names
+        run: node ryoku/hub/quickshell/registry/doc-paths.test.mjs
+
       - name: Test the link check
         run: bash tests/docs-links.sh
 

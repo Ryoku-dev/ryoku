@@ -136,7 +136,7 @@ if ! $opened; then
 fi
 
 if ! $opened; then
-	notify_failure "No web browser is available. Pick one in Ryoku Settings > Apps > Default apps."
+	notify_failure "No web browser is available. Pick one in Ryoku Settings > Apps > Defaults."
 	exit 1
 fi
 

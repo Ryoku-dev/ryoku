@@ -195,8 +195,8 @@ reads state, a panel that acts on an explicit click, `pkexec` declared in
 
 ## Ryostore
 
-Ryostore is the curated distribution front for plugins, subshells, bar styles,
-and rices; community plugins (not `"official": true`) list under a warning that
+Ryostore is the curated distribution front for plugins, subshells and their
+parts, and rices; community plugins (not `"official": true`) list under a warning that
 Ryoku does not review or maintain them. Git and a local folder remain the open door for
 anything not in the store. `ryostore new` and `ryostore submit` are how a widget,
 bar, dock, launcher or subshell gets listed there. See `docs/plugins.md` in the Ryoku source for the full

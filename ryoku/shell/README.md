@@ -95,7 +95,7 @@ The frame-surface tools use `grim`/`slurp`, `hyprpicker`, `curl`/`jq`, `mpv`,
 (`hyprsunset` on Hyprland, `wlsunset` on niri, reached through the wm seam).
 The ``Super+` `` voice dictation is Ryoku's own `ryoku-dictation`, which
 transcribes on the machine and types into the focused app; pick the model in
-Ryoku Settings > Apps > Voice typing.
+Ryoku Settings > Apps > Voice and agents.
 The keybinds open `kitty` (terminal) and `nautilus` (files). Fonts: JetBrains
 Mono Nerd and Noto; cursor: Bibata. The lock is qylock, from `ryoku/`.
 

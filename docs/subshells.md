@@ -9,12 +9,14 @@ launcher. Users can replace any part without changing the other selections.
 Ryoku ships two subshells, **Orpheus** (`orpheus`) and **Kairos** (`kairos`).
 Everything else lives in the catalogue repo
 [Ryoku-dev/ryostore](https://github.com/Ryoku-dev/ryostore) and
-installs from RyoStore. Complete bundles live under `subshells/`, including
-Gokko, Python, Imi, Shima (`iris`), Nomarchy and Tansu. Independent designs live
-under `barstyles/`: QS Bar, Ricelin, Dynamic Island, Karuma, Orbit,
-Sukunabikona, Chroma and Lumania. Caelestia remains paused and is outside this
-port. Nacre, Obi and Sumi are retired. The category folder decides which one
-an item is; runtime discovery reads the catalogue rather than a list of ids.
+installs from RyoStore. Complete desktops and single parts share one category
+there, `subshells/<id>/`; there is no separate folder for bars. An `item.toml`
+with `[shell] componentsOnly = true` brings parts and no desktop of its own, and
+`standaloneBar = true` offers the item's bar on its own as well. The store's
+[`subshells/registry.json`](https://github.com/Ryoku-dev/ryostore/blob/unstable-dev/subshells/registry.json)
+is the current list, and `ryostore catalog --category subshells` prints it.
+Runtime discovery reads the catalogue rather than a list of ids. Nacre, Obi and
+Sumi are retired.
 
 ## Where items live
 

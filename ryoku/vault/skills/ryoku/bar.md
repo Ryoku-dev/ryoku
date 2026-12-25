@@ -1,60 +1,65 @@
 # Bar styles, subshells and the dock
 
-One shell item draws the bar at a time, and `barStyle` in
-`~/.config/ryoku/shell.json` names it. There are two kinds:
+A **subshell** is a complete desktop: its bar, and as many of its own panels,
+dock, launcher, widgets and settings as it brings. Each part can also be chosen on its
+own, so the bar of one subshell can run beside the dock of another. In
+`~/.config/ryoku/shell.json`, `subshell` names the complete desktop and
+`barStyle` names the item that draws the bar, one at a time.
 
-- A **subshell** is a complete shell look: its bar plus its own panels, quick
-  settings and settings window.
-- A **bar style** is a bar design on Ryoku's own panels.
-
-Ryoku ships two subshells, **Orpheus** (`orpheus`) and **Kairos** (`kairos`).
-The default rice wears Kairos, the Noc rice wears Orpheus, and Orpheus is the
-fallback whenever the selected item cannot load. Every other subshell and bar
-style (QS Bar, Shima, Sumi, Python, Nomarchy and the rest) is a Ryostore item
-the user installs when they want it.
+Ryoku ships two subshells, **Orpheus** (`orpheus`) and **Kairos** (`kairos`). A
+new account starts on Orpheus, which is also the fallback whenever the selected
+item cannot load. Every other one (MacShell, Caelestia, QS Bar, Shima, Python,
+Nomarchy and more) is a Ryostore item the user installs when they want it. The
+store keeps them all in one category, `subshells`, along with items that bring
+only a part, such as a dock or a clock. New ones arrive and names change, so
+read `ryostore catalog --category subshells` instead of trusting a list.
+Sumi, Obi and Nacre are retired.
 
 An installed item that is not in use stays packed as
-`~/.local/share/ryoku/<category>/<id>/bundle.tar.gz` and costs nothing: no QML,
+`~/.local/share/ryoku/subshells/<id>/bundle.tar.gz` and costs nothing: no QML,
 timers or processes of it run. It is unpacked only while it is the active
-`barStyle` or one of its parts (a dock design, a launcher, a desktop widget set)
-is selected. That is also why an item's own IPC target, settings window and
+`subshell` or `barStyle`, or one of its parts (a dock design, a launcher, a
+desktop widget set) is selected. That is also why an item's own IPC target, settings window and
 widgets exist only while it is active.
 
 ## Picking one
 
 GUI first:
 
-- **Ryoku Settings > Desktop > Bar** (`ryoku-shell hub open bar`) lists bar
-  styles and subshells (complete desktops) together under Bar style.
+- **Ryoku Settings > Desktop > Subshells** (`ryoku-shell hub open subshells`)
+  changes the whole desktop: the bar and every part the subshell's own preset
+  names. Its Presets apply one of an item's other looks.
+- **Ryoku Settings > Appearance > Bar** (`ryoku-shell hub open bar`) changes only
+  the bar and leaves the rest as it is. It lists the bars that work on their
+  own; a desktop whose bar does not shows only under Subshells.
+- Every other part has a page too: Dock and App launcher under Appearance,
+  Desktop parts under Desktop.
 
-The gallery shows only the shipped and installed items. A subshell's card says Complete desktop, and
-a card flags an item that uses more resources than the others. Use wears an
-installed item right away (it writes `barStyle`, then runs
-`ryoku-shell shells commit`) and Update refreshes one; Open Ryostore opens the
-store, where new ones are installed. The shell restarts
-under the reload cover.
+The galleries show only what is on this computer. Use wears an item right away,
+under the reload cover, Update refreshes one, and Light, Standard or Heavy says
+what it costs to run. Get more subshells and Get more bars open Ryostore, where
+new ones are installed.
 
-Below the gallery, the Bar page has Show the bar on (turn the bar off on any
-display), This style's options (Open its settings for an item with a settings
-window of its own, only while it is in use, and the built-in editors some bar
-styles use: Sumi's frame and edge bar, Obi's widgets, Nacre's layout), and Parts
-it brings (Dock design and Desktop widgets hand off to the Stage Editor, App
-launcher opens Ryoku Settings > Desktop > App launcher), each naming what
-installed items add.
+Below the gallery, both pages choose which displays show the bar, open the
+settings of the item in use, and list the parts it brings, each leading to the
+page that chooses it.
+**Ryoku Settings > Desktop > Subshell settings** holds the settings every installed
+subshell brings.
 
 From a terminal:
 
 ```bash
-ryostore catalog --category subshells     # shipped and store subshells
-ryostore catalog --category barstyles     # store bar styles
-ryostore install barstyles qsbar          # fetch one; it stays packed until used
-ryoku-shell barstyle qsbar                # select it and restart the shell on it
-ryostore remove barstyles qsbar           # remove it; a selection of it falls back to Orpheus
+ryostore catalog --category subshells     # every subshell, bar and part, with its id
+ryostore install subshells gokko          # fetch one (MacShell); it stays packed until used
+ryoku-shell shells apply gokko            # wear the whole desktop
+ryoku-shell barstyle gokko                # or only its bar
+ryostore remove subshells gokko           # remove it; a selection of it falls back to Orpheus
 ```
 
-`ryoku-shell barstyle <id>` sets `barStyle` and commits. It does not install, so
-install a store item first. `ryoku-shell shells commit` applies a selection that
-was already written (the Bar page's Use runs it after writing `barStyle`) and
+An id is not always the name: MacShell is `gokko`, Shima is `iris` and Morph is
+`sukunabikona`. `ryoku-shell barstyle <id>` sets `barStyle` and commits. It does
+not install, so install a store item first. `ryoku-shell shells commit` applies a
+selection that was already written, and
 `ryoku-shell shells sync` rewrites the shells index. Orpheus and Kairos ship with
 Ryoku and cannot be removed.
 
@@ -92,11 +97,11 @@ While Orpheus is active its settings window also opens with
 Kairos keeps a compact clock island at rest and grows it into music, quick
 settings and its own launcher. While it is active its settings open with
 `ryoku-shell ipc call kairos settings`. Its launcher is a part: pick it on Ryoku
-Settings > Desktop > App launcher (`ryoku-shell hub open launcher`).
+Settings > Appearance > App launcher (`ryoku-shell hub open launcher`).
 
 ## QS Bar
 
-QS Bar (`qsbar`) is a store bar style (`ryostore install barstyles qsbar`). While
+QS Bar (`qsbar`) is a store item (`ryostore install subshells qsbar`). While
 it is active its layout is data in `shell.json` under `qsbar.layout` (ordered id
 lists for left, center and right), it carries **QS Bar Settings** (the bar's
 launcher mark opens it), and it answers on its own IPC target `qsbar`. Nothing of
@@ -140,9 +145,9 @@ active. The full widget table and every call are in the item's README
 Ryoku's own dock is platform: it works under every subshell and bar style,
 unless the active item draws its own. Its GUI is the **Stage Editor**
 (Super+Shift+D, then its Dock section), also reached from Ryoku Settings >
-Desktop > Bar > Parts it brings > Dock design or straight with
+Appearance > Dock (`ryoku-shell hub open dock`) or straight with
 `ryoku-shell ipc call desktop editSection dock ""`. Installed items can add dock
-designs; they show under Parts it brings and in the Stage Editor.
+designs; they show on that page and in the Stage Editor.
 
 ```
 ryoku-shell dock show | dock hide

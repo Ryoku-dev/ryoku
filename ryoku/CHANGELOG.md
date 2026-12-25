@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **The guide and the docs name the right places again.** They still sent people
+  to Settings pages that had moved, such as the bar, the app launcher and
+  Desktop add-ons, and to a Store category for bars that is gone. Subshells are
+  described as they work now, and a check stops the names from drifting again.
 - **Appearance speaks Italian.** The nine pages in Settings, from Style to Lock
   screen, were mostly in English for Italian users, and so were the menu and the
   messages every page shares. 825 strings are now reviewed by an Italian speaker.

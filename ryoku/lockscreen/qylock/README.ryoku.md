@@ -94,7 +94,7 @@ third-party qylock theme.
 
 Face unlock is off by default. On systems where the administrator has installed
 and configured Howdy (`pam_howdy.so`) or FaceLock (`pam_facelock.so`), turn it on
-in Ryoku Settings > Lock screen > Unlocking, or write `on` followed by a newline
+in Ryoku Settings > Appearance > Lock screen > Unlocking, or write `on` followed by a newline
 to `$XDG_CONFIG_HOME/qylock/facelock`, or `~/.config/qylock/facelock` when
 `XDG_CONFIG_HOME` is unset:
 

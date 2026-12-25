@@ -141,7 +141,7 @@ bolted-on instead of native.
 ## The four hosts a user can choose
 
 When a user enables your plugin they pick **one** of these in Ryoku Settings >
-Apps > Add-ons. Your *same* `content/Widget.qml` is used for all four - Ryoku just
+Apps > Desktop add-ons. Your *same* `content/Widget.qml` is used for all four - Ryoku just
 renders it differently.
 
 ### 1. Desktop widget - a tile on the wallpaper
@@ -593,7 +593,7 @@ unsandboxed with your permissions. R1..R11 are what keep it honest.
   installed through Ryostore's transaction so the shell's `discover.sh` loads
   it), or install it from Ryostore itself. Never hand-copy into
   `~/.local/share/ryoku/plugins/`: a folder without a receipt is not loaded.
-- **Enable & place**: Ryoku Settings > Apps > Add-ons. The user toggles it on, picks a
+- **Enable & place**: Ryoku Settings > Apps > Desktop add-ons. The user toggles it on, picks a
   host, and sets the host placement: edge for a frame popout, or order in
   Quick settings > Extensions for a sidebar card. Placement saves to
   `~/.config/ryoku/plugins.json`; the shell watches that file and retunes live -

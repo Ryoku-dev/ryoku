@@ -14,20 +14,22 @@ Each rung is one command, and each answer changes what you do next.
 ryostore catalog            # every category with counts and installedCount
 ```
 
-The catalog is one JSON document: categories (plugins, subshells, bar styles,
-rices, themes, lockscreens, widgets), each with an `installedCount`. Search its
-plugin and widget categories for the thing asked for, and the subshells and bar
-styles when the ask is a whole bar or shell look
-(`ryostore catalog --category subshells`, `--category barstyles`). If it exists:
+The catalog is one JSON document: categories, each with an `installedCount`.
+Most things are in `subshells`, which holds whole desktops and also single bars,
+docks, launchers, lock screens and desktop widgets
+(`ryostore catalog --category subshells`); `plugins` holds shell plugins. If it
+exists:
 
 ```bash
-ryostore install plugins <id>    # or Ryoku Settings > Apps > Add-ons (ryoku-shell hub open add-ons)
-ryostore install barstyles <id>  # a bar style; subshells the same way
+ryostore install subshells <id>  # a desktop, or the item that brings the part
+ryostore install plugins <id>    # then Ryoku Settings > Apps > Desktop add-ons (ryoku-shell hub open add-ons)
 ```
 
 Say where it landed (the bar, the desktop, QS Bar Settings > Community) and
-stop. A subshell or bar style still needs selecting: Ryoku Settings > Desktop > Bar, or
-`ryoku-shell barstyle <id>`. Never rebuild what the store delivers.
+stop. An installed subshell still needs selecting: Ryoku Settings > Desktop >
+Subshells (`ryoku-shell shells apply <id>`) for the whole desktop, Ryoku Settings >
+Appearance > Bar (`ryoku-shell barstyle <id>`) for its bar alone. Never rebuild
+what the store delivers.
 
 ### 2. Is it already on this machine, just hidden?
 

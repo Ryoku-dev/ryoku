@@ -19,7 +19,7 @@
 -- hl.monitor({ output = "HDMI-A-1", mode = "2560x1440@180", position = "2560x0", scale = 1 })
 -- Hyprland only accepts a scale that divides the mode into whole logical pixels
 -- (2560x1080 takes 1, 1.25, 1.6, 2; it rounds 1.5 to the nearest valid one and
--- warns). Ryoku Settings > Displays only offers a panel's valid scales, so prefer
+-- warns). Ryoku Settings > Devices > Displays only offers a panel's valid scales, so prefer
 -- the GUI; a hand-set scale here that does not divide cleanly is snapped.
 
 -- Force a custom modeline when the EDID hides the panel's real native mode. Build

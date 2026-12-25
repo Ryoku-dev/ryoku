@@ -35,7 +35,7 @@ var (
 			ID:          "launchers",
 			Name:        "App launchers",
 			Group:       "wear",
-			Description: "Community launchers for Super+Space. Install here, pick one in Ryoku Settings > Desktop > App launcher.",
+			Description: "Community launchers for Super+Space. Install here, pick one in Ryoku Settings > Appearance > App launcher.",
 		},
 		noun:    "launcher",
 		entry:   "Main.qml",

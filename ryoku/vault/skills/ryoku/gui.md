@@ -38,7 +38,7 @@ same reads and changes as commands, except changes to volumes.
 
 ## The Settings pages
 
-The rail lists nine categories; each holds the pages below, in this order.
+The rail lists these categories; each holds the pages below, in this order.
 `hub open <id>` is shorthand for `ryoku-shell hub open <id>`. The page list, ids,
 search keywords and the alias table for old ids live in
 `ryoku/hub/quickshell/registry/registry.js`; a page's rows are in
@@ -47,36 +47,48 @@ search keywords and the alias table for old ids live in
 
 | Category | Page | `hub open` id | What it owns |
 |---|---|---|---|
+| Ryoku Account | Ryoku Account | `ryoku-account` | signing in to Ryoku Ember, the optional AI behind the assistant, and its usage |
+| Appearance | Style | `style` | the design of Ryoku's apps (Lithic, Material, Adwaita, Fluent) and of the desktop's parts, shared colours, light or dark |
 | Appearance | Wallpaper & colours | `wallpaper-colours` | hands off to the wallpaper picker's Colours tab: palette, light and dark, accent |
+| Appearance | Bar | `bar` | which bar the desktop draws, chosen among the bars on this computer, the displays that show it, and the settings of the one in use |
+| Appearance | Dock | `dock` | the dock: shown or not, its design, its apps |
+| Appearance | App launcher | `launcher` | the Super+Space launcher: which one, how it looks and behaves, favourites, hidden apps |
 | Appearance | Window style | `window-style` | corners, borders, opacity and dimming, blur, shadows, glow, title bars, and blur and dim behind the focused window |
 | Appearance | Fonts & icons | `fonts-icons` | the system font and text size, monospace font, icon theme, cursor theme and size |
 | Appearance | Animations | `animations` | animation curves and speed, wobbly windows, focus flash, reduce motion |
 | Appearance | Lock screen | `lock-screen` | the lock screen's look (its qylock skin) |
-| Desktop | Bar | `bar` | the gallery of bar styles and subshells, the displays that show the bar, the active style's options and its own settings window, and the parts installed items bring (dock designs, desktop widgets, launchers) |
-| Desktop | Desktop & dock | `desktop-dock` | the desktop stage, its widgets and visualizer, the dock, the reload cover |
+| Desktop | Subshells | `subshells` | the complete desktops on this computer and their presets |
+| Desktop | Subshell settings | `subshell-settings` | the settings each installed subshell brings, and resetting them |
+| Desktop | Desktop parts | `parts` | the parts without a page of their own: overview, power menu, shortcuts sheet, recording indicator and the rest |
+| Desktop | Desktop | `desktop-dock` | the desktop stage, its widgets and visualizer, the reload cover |
 | Desktop | Quick settings | `quick-settings` | the Super+Escape panel: its design, sections and toggles |
 | Desktop | Notifications & pop-ups | `notifications` | the notification design, the volume and brightness pop-ups (OSD), do not disturb, a test for each |
 | Desktop | Sounds | `sounds` | desktop sounds and alerts, key sounds |
-| Desktop | App launcher | `launcher` | the Super+Space launcher: which one, how it looks and behaves, favourites, hidden apps |
 | Desktop | Clipboard | `clipboard` | clipboard history and clearing it |
+| Desktop | Game bar | `game-bar` | the overlay opened over a game: its look, its widgets, Discord voice |
 | Windows | Window behaviour | `window-behaviour` | tiling layout, gaps, focus (focus follows mouse), new windows, workspaces, overview, switcher, desktop zoom |
 | Windows | Keyboard shortcuts | `shortcuts` | every shortcut |
 | Windows | App rules | `app-rules` | window rules, layer rules and per-app overrides (gated: window-rules support) |
 | Windows | Window manager | `window-manager` | which window manager runs, switching it, and compositor plugins: status, Rebuild, add from a repository (gated: a backing provider) |
+| Windows | Hyprdrive | `hyprdrive` | the window overview, Mosaic layouts, hot corners and window motion (gated: Hyprdrive support) |
 | Devices | Displays | `displays` | monitors, resolution, refresh rate, scale, arrangement, adaptive sync, HDR, night light, desktop size (gated: monitor config) |
 | Devices | Keyboard | `keyboard` | layout, key repeat, caps lock, compose, num lock, remapping |
 | Devices | Mouse & touchpad | `mouse-touchpad` | pointer speed and acceleration, scrolling, tap, gestures, extra mouse buttons |
 | Connections | Wi-Fi & internet | `wifi` | Wi-Fi, ethernet, hotspot, the Wi-Fi backend, blocking all connections |
+| Connections | Ethernet | `ethernet` | wired adapters, their saved profiles and IP address |
+| Connections | VPN | `vpn` | WireGuard tunnels and NetworkManager VPN profiles: import, edit, switch |
+| Connections | DNS | `dns` | the servers that look up names: the network's own, a public resolver, or your own |
 | Connections | Bluetooth | `bluetooth` | pairing and Bluetooth devices |
 | Connections | Phone | `phone` | the paired Android phone (KDE Connect, mirroring, webcam) |
-| Apps | Default apps | `default-apps` | the browser, terminal, editor, file manager and other default roles |
 | Apps | Ryoku apps | `ryoku-apps` | Install, update or remove optional apps such as Ryotunes, Ryoport and Ryoni. RyoManager and Ryostore come with the desktop. |
+| Apps | Oni Helper | `oni-helper` | where Oni Helper is set up: in Ryoni |
 | Apps | Installed apps | `installed-apps` | app sizes, updates and removal. Opens RyoManager (Storage, Apps) |
+| Apps | Defaults | `default-apps` | the browser, terminal, editor, file manager and other default roles |
 | Apps | At sign-in | `startup-apps` | apps and commands started at sign-in, session variables. Opens RyoManager (Startup) |
 | Apps | Terminal | `terminal` | the login shell, the prompt, the fastfetch splash |
 | Apps | Screen capture | `screen-capture` | screenshots and screen recording |
-| Apps | Voice typing | `voice-typing` | dictation |
-| Apps | Add-ons | `add-ons` | the shell plugins on this computer: turn on, place, configure, update, remove |
+| Apps | Voice and agents | `voice-typing` | voice typing, voice commands, the speech model, and what AI agents may do on this computer |
+| Apps | Desktop add-ons | `add-ons` | the shell plugins on this computer: turn on, place, configure, update, remove |
 | Accounts | Users | `users` | the people on this computer, their pictures and permissions, and profile accounts |
 | Accounts | Sign-in & security | `sign-in` | the keyring, fingerprint, security keys |
 | System | Power & battery | `power` | power mode, battery and charge limit, power saver, the idle timers (dim, lock, screen off, sleep), CPU tuning |
@@ -84,6 +96,7 @@ search keywords and the alias table for old ids live in
 | System | Performance | `performance` | low-power behaviour and unloading the live wallpaper |
 | System | Time & language | `time-language` | language, regional formats, the 24-hour clock, time zone, location, units (weather units too) |
 | System | Backup & import | `backup-import` | importing another config, backup, export and restore |
+| System | System check | `system-check` | looks over the whole desktop and repairs what it can (`ryoku doctor`) |
 | System | About | `about` | version, edition, hardware, the system card, credits |
 | Updates | Updates | `updates` | system updates, what's new, rollback and snapshots |
 
@@ -132,12 +145,13 @@ Quick settings, ryoshot, and Ask are outside Ryoku Settings. Reach them here:
 | Intent | GUI surface | How to open | The command behind it |
 |---|---|---|---|
 | Change wallpaper or theme | Wallpaper picker | Super+W | `ryogami wallpaper ui` (picker), `ryogami wallpaper set\|next\|random` |
-| Pick the subshell or bar style | Ryoku Settings > Appearance > Bar (only the ones on this computer) | `ryoku-shell hub open bar` | `ryoku-shell barstyle <id>` |
+| Pick the subshell, the whole desktop | Ryoku Settings > Desktop > Subshells (only the ones on this computer) | `ryoku-shell hub open subshells` | `ryoku-shell shells apply <id>` |
+| Pick only the bar | Ryoku Settings > Appearance > Bar (only the ones on this computer) | `ryoku-shell hub open bar` | `ryoku-shell barstyle <id>` |
 | Get more subshells, bars, docks, lock screens, colour themes, widgets or terminal greetings | Ryostore, or Open Ryostore on the matching Settings page | `ryostore open` | `ryostore install <category> <id>` |
-| The active item's own settings (bar layout, modules, look) | Its settings window: Ryoku Settings > Desktop > Bar > Open its settings, or the item's own click (Orpheus: left-click its 力 logo) | only while that item is active | the call desktop.md lists for it, e.g. `ryoku-shell ipc call orpheus settings ""`, `ryoku-shell ipc call kairos settings`, `ryoku-shell ipc call qsbar settings ""` |
+| The active item's own settings (bar layout, modules, look) | Its settings window: Settings on its card in Ryoku Settings > Appearance > Bar, or the item's own click (Orpheus: left-click its 力 logo) | only while that item is active | the call desktop.md lists for it, e.g. `ryoku-shell ipc call orpheus settings ""`, `ryoku-shell ipc call kairos settings`, `ryoku-shell ipc call qsbar settings ""` |
 | QS Bar layout and widgets (while QS Bar is active) | QS Bar Settings | the bar's launcher mark, or `ryoku-shell ipc call qsbar settings <route>` | `ryoku-shell ipc call qsbar ...` (see bar.md) |
-| Dock | Stage Editor (Super+Shift+D), Dock section; Ryoku Settings > Desktop > Bar > Parts it brings > Dock design lands there too | `ryoku-shell ipc call desktop editSection dock ""` | `ryoku-shell dock ...` (see bar.md) |
-| Launch an app | App launcher | Super+Space | the shell launcher (Ryoku Settings > Desktop > App launcher tunes it and picks launchers installed items provide) |
+| Dock | Stage Editor (Super+Shift+D), Dock section; Ryoku Settings > Appearance > Dock > Edit the dock lands there too | `ryoku-shell ipc call desktop editSection dock ""` | `ryoku-shell dock ...` (see bar.md) |
+| Launch an app | App launcher | Super+Space | the shell launcher (Ryoku Settings > Appearance > App launcher tunes it and picks launchers installed items provide) |
 | System activity, connections, levels, and session actions | Quick settings (its look is picked in Ryoku Settings > Desktop > Quick settings) | Super+Escape | `ryoku-shell quicksettings` |
 | Screenshots and recordings | ryoshot capture bar | Super+Shift+S | `ryoku-shell screenshot` |
 | Web search and downloads | Quick Ask | Alt+Space | `ryoku-shell ask web`, `ryoku-shell ask downloads` |

@@ -111,8 +111,9 @@ has a page or a picker.
 Two surfaces live outside Ryoku Settings. Wallpaper and theme are the shell
 picker (Super+W, `ryogami wallpaper ui`; Ryoku Settings > Appearance >
 Wallpaper & colours hands off to its Colours tab); the dock is the Stage Editor
-(Super+Shift+D, its Dock section). Which subshell or bar style draws the bar is
-Ryoku Settings > Desktop > Bar, and that item's own layout lives in its own
+(Super+Shift+D, its Dock section). The whole desktop (a subshell) is
+chosen in Ryoku Settings > Desktop > Subshells and only its bar in Ryoku Settings >
+Appearance > Bar; that item's own layout lives in its own
 settings window (Orpheus: left-click its logo; QS Bar: QS Bar Settings), which
 exists only while the item is active. See [`gui.md`](gui.md) for the full
 intent-to-surface map.
@@ -158,8 +159,7 @@ Prefer a command to a file edit; read a command's `--help` before running it.
 
 ```bash
 ryoku --help                              # the ryoku CLI surface
-ryostore catalog --category subshells     # shipped and store subshells
-ryostore catalog --category barstyles     # store bar styles
+ryostore catalog --category subshells     # every subshell, bar and part, with its id
 ryoku-shell dock list                     # the dock state
 ryoku-shell ipc call qsbar catalog        # QS Bar's widgets, only while QS Bar is active
 ryogami wallpaper --help
@@ -205,14 +205,14 @@ When a request would change the system, in order:
 
 ## Example requests
 
-- "Switch to another bar" -> Ryoku Settings > Desktop > Bar
+- "Switch to another bar" -> Ryoku Settings > Appearance > Bar
   (`ryoku-shell hub open bar`), or install it with
-  `ryostore install barstyles <id>` and run `ryoku-shell barstyle <id>`
-- "Try a complete different shell" -> Ryoku Settings > Desktop > Bar, a card
-  marked Complete desktop (`ryoku-shell hub open bar`), or
-  `ryostore install subshells <id>` then `ryoku-shell barstyle <id>`
-- "Open the bar settings" -> Ryoku Settings > Desktop > Bar > Open its settings
-  for the active item, or its own click (Orpheus: left-click the 力 logo);
+  `ryostore install subshells <id>` and run `ryoku-shell barstyle <id>`
+- "Try a complete different shell" -> Ryoku Settings > Desktop > Subshells
+  (`ryoku-shell hub open subshells`), or
+  `ryostore install subshells <id>` then `ryoku-shell shells apply <id>`
+- "Open the bar settings" -> Ryoku Settings > Appearance > Bar, Settings on the
+  active item, or its own click (Orpheus: left-click the 力 logo);
   scripted, the call desktop.md lists for it, e.g.
   `ryoku-shell ipc call orpheus settings ""`
 - "Put the bar at the bottom" (QS Bar active) -> QS Bar Settings > Bar, or
@@ -239,7 +239,7 @@ When a request would change the system, in order:
   (and `battery.lockSec`), then `ryoku-idle apply` re-renders and restarts the
   idle daemon
 - "Add a weather plugin from GitHub" -> `ryoku plugin add <git-url> --bar`
-- "List my installed plugins" -> Ryoku Settings > Apps > Add-ons
+- "List my installed plugins" -> Ryoku Settings > Apps > Desktop add-ons
   (`ryoku-shell hub open add-ons`), or `ryoku plugin list`
 - "Make me a card", "change my card's colours" -> Card Studio
   (`ryoku-shell studio open`); when asked to do it, read `card.md`, then

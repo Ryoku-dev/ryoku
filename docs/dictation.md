@@ -2,7 +2,7 @@
 
 Voice typing is Ryoku's own. `ryoku-dictate` records the microphone, transcribes
 on the machine and types the words into the window that has focus.
-`Super + grave` starts and stops it; Ryoku Settings > Apps > Voice typing
+`Super + grave` starts and stops it; Ryoku Settings > Apps > Voice and agents
 (`ryoku/hub/quickshell/pages/VoiceTyping.qml`, backed by `ryoku-hub dictation`)
 switches it on, chooses the model, and picks the computer that runs it.
 
@@ -124,7 +124,7 @@ pipeline, so the numbers compare.
 | whisper-large-v3-turbo | 886 MB | 2.01% | about 100 |
 
 Updates deliver the engine, not speech models. Every model has an explicit
-**Download** control in Settings > Apps > Voice typing, including Parakeet 110M.
+**Download** control in Ryoku Settings > Apps > Voice and agents, including Parakeet 110M.
 Installed models have **Use** controls, and the selected model is marked
 **In use** under **Engine and model**. A completed, verified download selects
 that model, while an unfinished download leaves the current choice alone.

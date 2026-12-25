@@ -56,10 +56,11 @@ the configured default browser and may access the network.
 ## Settings have clear homes
 
 Use Ryoku Settings for the window manager (Windows), displays and input
-(Devices), power and graphics (System), the lock screen (Appearance), the
-launcher (Desktop), screen capture (Apps), and the rest of the system settings.
+(Devices), power and graphics (System), the lock screen, bar, dock and app
+launcher (Appearance), screen capture (Apps), and the rest of the system settings.
 
-Choose a bar style or subshell in **Ryoku Settings > Desktop > Bar**. The active
+Choose a complete desktop (a subshell) in **Ryoku Settings > Desktop >
+Subshells**, or only its bar in **Ryoku Settings > Appearance > Bar**. The active
 bar's own settings control its layout and widgets; QS Bar Settings applies only
 when QS Bar is active. Configure the dock in **Stage Editor > Dock**.
 

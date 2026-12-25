@@ -247,7 +247,8 @@ func desktopBody() string {
 	body.WriteString("## GUI map\n\n| Want to change | Open | Command |\n|---|---|---|\n")
 	for _, row := range [][3]string{
 		{"Wallpaper and palette", "Wallpaper picker; Ryoku Settings > Appearance > Wallpaper & colours", "`ryogami wallpaper ui`"},
-		{"Bar style", "Ryoku Settings > Desktop > Bar", "`ryoku-shell barstyle <id>`"},
+		{"Whole desktop (subshell)", "Ryoku Settings > Desktop > Subshells", "`ryoku-shell shells apply <id>`"},
+		{"Bar only", "Ryoku Settings > Appearance > Bar", "`ryoku-shell barstyle <id>`"},
 		{"Dock layout", "Stage Editor > Dock", "`ryoku-shell dock list`"},
 		{"Desktop settings", "Ryoku Settings (Super + ,)", "`ryoku-shell hub open <page>[/<setting>]`"},
 	} {
@@ -272,7 +273,7 @@ func desktopBody() string {
 
 func barDockBody() string {
 	var body strings.Builder
-	body.WriteString("\n## Bar and dock\n\nThe active bar style and installed shell items are recorded in `~/.local/state/ryoku/store/shells.json`. Switch styles in Ryoku Settings > Desktop > Bar or with `ryoku-shell barstyle <id>`. The dock is shared by every style and is managed with `ryoku-shell dock show|hide|edge|autohide|pin|unpin|list`.\n")
+	body.WriteString("\n## Bar and dock\n\nThe active bar style and installed shell items are recorded in `~/.local/state/ryoku/store/shells.json`. Switch the whole desktop in Ryoku Settings > Desktop > Subshells or with `ryoku-shell shells apply <id>`, and only the bar in Ryoku Settings > Appearance > Bar or with `ryoku-shell barstyle <id>`. The dock is shared by every style and is managed with `ryoku-shell dock show|hide|edge|autohide|pin|unpin|list`.\n")
 	path := filepath.Join(sys.Xdg("XDG_STATE_HOME", ".local/state"), "ryoku", "store", "shells.json")
 	var index struct {
 		Active string `json:"active"`
