@@ -1,6 +1,11 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **A monitor that reconnects while the screens are idle-off stays dark.**
+  Hyprland brings it back powered on, which lit up the lock screen every few
+  minutes with a monitor that drops its link in standby. `modules/idle.lua` runs
+  `ryoku-idle output-sync` on every hotplug. Covered by
+  `tests/hyprland-idle-hooks.lua`.
 - **Moving onto the other screen no longer focuses a hidden scrolling column
   (#1267).** The scrolling layout keeps a few pixels of the next column on the
   screen edge, and passing over them focused it, so a click on the other screen
