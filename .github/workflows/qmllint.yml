@@ -12,6 +12,8 @@ on:
     paths:
       - '**/*.qml'
       - '**/qmldir'
+      - '**/*.js'
+      - 'tests/qml-engine-lint.sh'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   push:
@@ -21,6 +23,8 @@ on:
     paths:
       - '**/*.qml'
       - '**/qmldir'
+      - '**/*.js'
+      - 'tests/qml-engine-lint.sh'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   workflow_dispatch:
@@ -47,6 +51,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Refuse functions Qt's engine lacks
+        run: tests/qml-engine-lint.sh
 
       # bounded + retried: a stalled apt mirror held this step for over an hour.
       - name: Install Qt QML tooling

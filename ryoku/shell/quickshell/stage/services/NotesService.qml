@@ -717,7 +717,7 @@ Singleton {
         const document = store.documentOf(noteId);
         if (document === null)
             return { ok: false, error: "notReady" };
-        const previous = root.legacyContentOf(noteId, document).trimEnd();
+        const previous = root.legacyContentOf(noteId, document).replace(/\s+$/, "");
         const merged = previous.length > 0 ? `${previous}\n\n${addition}` : addition;
         root.updateTabById(noteId, merged);
         root.rebuildProjection();
