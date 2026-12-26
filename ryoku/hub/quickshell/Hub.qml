@@ -10,6 +10,7 @@ import "Singletons"
 import "components"
 import "components/nav"
 import "components/sheet"
+import "components/ask"
 import "registry/registry.js" as Registry
 import "registry/provider-map.js" as ProviderMap
 import "schema/index.js" as Schemas
@@ -1188,7 +1189,15 @@ FocusScope {
                 onClicked: hub.openDrawer()
             }
 
+            AskButton {
+                hub: hub
+                anchors.right: closeButton.left
+                anchors.rightMargin: 4
+                y: closeButton.y
+            }
+
             IconButton {
+                id: closeButton
                 anchors.right: parent.right
                 anchors.rightMargin: Tone.engraved ? 10 : 12
                 y: Tone.engraved ? 6 : 12

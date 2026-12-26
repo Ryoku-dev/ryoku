@@ -73,3 +73,16 @@ function row(id) {
             return rows[i];
     return null;
 }
+
+// one row for each screen: the page draws them, and the ask desk reads them
+function screenRow(screen, tr) {
+    var name = String(screen.name || "");
+    var model = String(screen.model || "");
+    var label = model.length > 0 ? model : name;
+    return {
+        id: "show-widgets-" + name, section: "widgets", label: label,
+        changeLabel: tr("Widgets on %1").replace("%1", label),
+        detail: tr("%1, %2 × %3").replace("%1", name).replace("%2", screen.width).replace("%3", screen.height),
+        control: "toggle", bind: { store: "settings", key: "displays.widgets." + name, fallback: true }, "default": true
+    };
+}
