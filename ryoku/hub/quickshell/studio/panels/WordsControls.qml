@@ -59,7 +59,7 @@ Column {
             anchorItem: fontPlaque
             opener: fontPlaque
             entries: root.roles.map((r, i) => ({ label: root.roleNames[i], id: I18n.tr("the card's"), role: r }))
-                .concat(Qt.fontFamilies().filter(f => /^[\p{L}\p{N} ._+&'()-]{1,64}$/u.test(f)).map(f => ({ label: f, id: "" })))
+                .concat(Qt.fontFamilies().filter(Studio.fontName).map(f => ({ label: f, id: "" })))
             onChosen: entry => root.edit.set(entry.role ? { font: entry.role, family: "" } : { family: entry.label })
         }
     }
