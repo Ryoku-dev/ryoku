@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Windows speaks Italian.** The five pages in Settings, from Window behaviour to
+  Hyprdrive, were mostly in English for Italian users, with the options that only
+  niri, Hyprland or Umbriel show. The Umbriel options on the Animations page are
+  in too. 1009 strings are now reviewed by an Italian speaker.
 - **Less of Ryoku stays in English.** Widget names, the animation and subshell
   settings, Hyprdrive's shortcuts, the window manager's notes and newer app
   texts had no translation in any language.
