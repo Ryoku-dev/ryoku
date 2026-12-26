@@ -42,11 +42,10 @@ var KINDS = {
     slider: "number", color: "color", text: "text"
 };
 
-// a secret is never read out to a model, and never written by one
-function secret(row) {
-    return row.control === "text" && /password|passphrase|secret|token|api.?key|psk/i.test(
-        [row.id, row.label, row.bind ? row.bind.key : ""].join(" "));
-}
+// free words are never read out to a model nor written by one, whatever their row is called:
+// they can be a password, an address or a command, also in an item nobody has written
+// yet. Only these three of Ryoku's own are open
+var OPEN_TEXT = ["keyboard/keyboard-options", "voice-typing/vt-language", "wifi/hotspot-name"];
 
 // shown, never changed by a plan: who and what may unlock or sign in, what agents may
 // reach, which other device this computer trusts, and switches that could cut the person
@@ -118,12 +117,11 @@ function changeable(row, id) {
     if (id && (SHOW_ONLY.indexOf(id) >= 0 || SHOW_ONLY.indexOf(id.split("/")[0] + "/*") >= 0))
         return false;
     var kind = KINDS[row.control];
-    if (!kind || row.template === true || !row.bind || row.unavailable || secret(row))
+    if (!kind || row.template === true || !row.bind || row.unavailable)
         return false;
     if (BUILT_IN.indexOf(row.bind.store) < 0 && !STORES[row.bind.store])
         return false;
-    // free words a window manager or a Store item reads can be a command or a path
-    if (kind === "text" && (row.provider || row.bind.store === "items") || MANAGER_SHOW_ONLY.indexOf(row.bind.key) >= 0)
+    if (kind === "text" && (row.provider || OPEN_TEXT.indexOf(id) < 0) || MANAGER_SHOW_ONLY.indexOf(row.bind.key) >= 0)
         return false;
     return kind !== "choice" || !!(row.options && row.options.length > 0);
 }
@@ -327,7 +325,10 @@ function shown(row, v, tr) {
         return v === true ? tr("On") : tr("Off");
     case "choice":
         var o = (row.options || []).filter(function (x) { return same(x.value, v); })[0];
-        return o ? tr(o.label) : String(v);
+        // a value written by hand is not one the row offers, so it can be anything
+        return o ? tr(o.label) : v === "" ? "" : tr("Custom");
+    case "color":
+        return v === "" || /^#[0-9a-f]{3,8}$/i.test(v) ? String(v) : tr("Custom");
     case "number":
         return number(row, v, tr);
     }
