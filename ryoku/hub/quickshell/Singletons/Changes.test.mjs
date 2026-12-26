@@ -55,11 +55,11 @@ function settings(values) {
     return root;
 }
 
-const bind = key => ({ store: "settings", key });
-const part = (key, after) => ({ bind: bind(key), after, label: key });
+const bind = (key, store = "settings") => ({ store, key });
+const part = (key, after, store) => ({ bind: bind(key, store), after, label: key });
 let clock = Date.now() - 3600000; // in the past, so two changes made here never count as one drag
 const helper = (s, parts, title) => { s.setMany(parts, "", title, title, () => {}, true); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
-const hand = (s, key, v) => { s.set(bind(key), v, key, ""); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
+const hand = (s, key, v, store) => { s.set(bind(key, store), v, key, ""); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
 
 test("the undo of a helper change leaves a value set by hand since, and says so", () => {
     const values = { speed: "Default" }, s = settings(values);
@@ -130,14 +130,14 @@ test("the undo of an older change by hand leaves what a later change made of it,
 
 test("a change by hand with none after it goes back, also where a store reads in a form of its own", () => {
     const values = { speed: 1, colour: "#fff" }, s = settings(values);
-    const mine = hand(s, "colour", "red");
+    const mine = hand(s, "colour", "red", "page");
     values.colour = "#ff0000";
-    helper(s, [part("speed", 4)], "Speed: 4");
+    helper(s, [part("speed", 4, "page")], "Speed: 4");
     s.undoEntry(mine);
     assert.deepEqual(values, { speed: 4, colour: "#fff" });
     // nor does a later change that was taken back hold it
-    const first = hand(s, "speed", 5);
-    s.undoEntry(helper(s, [part("speed", 6)], "Speed: 6"));
+    const first = hand(s, "speed", 5, "page");
+    s.undoEntry(helper(s, [part("speed", 6, "page")], "Speed: 6"));
     values.speed = "5.0";
     s.undoEntry(first);
     assert.equal(values.speed, 4);
@@ -173,6 +173,26 @@ test("a value another program wrote since stays, however often Undo is pressed",
     assert.equal(values.speed, "Flat");
 });
 
+test("a shell setting changed from outside stays, though Settings heard of it at once", () => {
+    const values = { size: 10, block: { on: true, left: 1 } }, s = settings(values);
+    hand(s, "size", 20);
+    values.size = 30;
+    s.undo("");
+    assert.equal(values.size, 30);
+    assert.deepEqual(s.shown(), ["Changed again since, so left as it is: size."]);
+    // back at the value the change made, or at the one before it, it is ours again
+    const second = hand(s, "size", 40);
+    values.size = 50;
+    values.size = 40;
+    s.undoEntry(second);
+    assert.equal(values.size, 30);
+    // a block of settings is tidied by the shell itself, so what differs there says nothing
+    hand(s, "block", { on: false, left: 1 });
+    values.block = { on: false, left: 1, added: 0 };
+    s.undo("");
+    assert.deepEqual({ ...values.block }, { on: true, left: 1, added: 0 });
+});
+
 test("a helper change leaves alone only what another program wrote", () => {
     const values = { speed: 1, gap: 4 }, s = settings(values);
     const old = helper(s, [part("speed", 2), part("gap", 8)], "2 settings");
@@ -183,13 +203,13 @@ test("a helper change leaves alone only what another program wrote", () => {
 
 test("a store that cannot be read is not taken for a change made elsewhere", () => {
     const values = { mic: true }, s = settings(values);
-    hand(s, "mic", false);
+    hand(s, "mic", false, "bluetooth");
     s.gone = "mic"; // its tool does not answer, so the store no longer knows the value
     s.undo("");
     assert.equal(values.mic, true); // tried: the store itself says why when it cannot
     assert.deepEqual(s.shown(), []);
     // a value another program took away is a change
-    hand(s, "mic", false);
+    hand(s, "mic", false, "bluetooth");
     s.gone = "";
     s.outsider("mic", undefined);
     s.undo("");

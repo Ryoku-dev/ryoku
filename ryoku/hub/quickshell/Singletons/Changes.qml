@@ -516,9 +516,10 @@ Singleton {
     // values an undo found written by another program, by keyOf(): Settings learns of
     // those only when it reads again, and no later undo may write over them either
     property var outside: ({})
-    // the system card's file is watched and read as it is, so there any other value will do
+    // a shell setting is heard of at once, so there any other value will do. So is the system
+    // card, whose maps are read as they are
     function writtenOutside(entry) {
-        if (entry.bind.store === "card")
+        if (entry.bind.store === "card" || entry.bind.store === "settings" && root.changedSince(entry))
             return true;
         var key = root.keyOf(entry.bind);
         return key in root.outside && root.same(root.value(entry.bind), root.outside[key]);
