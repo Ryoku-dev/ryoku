@@ -479,6 +479,9 @@ func askTools() []mcpTool {
 				if err != nil {
 					return nil, err
 				}
+				if show, ok := answer["show"].(map[string]any); ok && askSmall() {
+					show["note"] = i18n.T("This model can show settings, not change them.")
+				}
 				result := plain("The person can now open it.")
 				result["structuredContent"] = map[string]any{"show": answer["show"]}
 				return result, nil
