@@ -22,6 +22,7 @@ import (
 //	desktop get                         effective window-manager store, JSON
 //	desktop defaults                    provider defaults, JSON
 //	desktop save|preview <json>         persist or preview the store
+//	desktop save <json> <paths>         persist only these dotted paths of it
 //	desktop restore                     restore the saved store live
 //	desktop set-rebind <default> <pick> patch one keybind remap
 //	desktop keybind add|remove <keys> <command>  one custom shortcut, for an app's installer
@@ -102,6 +103,13 @@ func runDesktop(args []string) error {
 	case "save":
 		if len(args) < 2 {
 			return fmt.Errorf("desktop save needs a JSON argument")
+		}
+		if len(args) > 2 {
+			var changed []string
+			if err := json.Unmarshal([]byte(args[2]), &changed); err != nil {
+				return fmt.Errorf("parse the changed settings: %w", err)
+			}
+			return saveDesktopChanges(args[1], changed)
 		}
 		return saveDesktop(args[1])
 	case "preview":
@@ -297,7 +305,31 @@ func forwardDraftUnhonored(raw string) error {
 }
 
 // saveDesktop persists the draft the GUI sent and applies it live.
-func saveDesktop(raw string) error {
+func saveDesktop(raw string) error { return saveDesktopChanges(raw, nil) }
+
+// overlayPaths writes the named dotted paths of from over base; one that from
+// does not hold is taken away.
+func overlayPaths(base, from map[string]any, paths []string) {
+	for _, path := range paths {
+		keys := strings.Split(path, ".")
+		last := len(keys) - 1
+		at, source := base, from
+		for _, key := range keys[:last] {
+			at = childMap(at, key)
+			source, _ = source[key].(map[string]any)
+		}
+		if value, held := source[keys[last]]; held {
+			at[keys[last]] = value
+		} else {
+			delete(at, keys[last])
+		}
+	}
+}
+
+// saveDesktopChanges persists raw. With changed, only those dotted paths of it
+// are written over what the store holds now, so a setting another program saved
+// since raw was read is kept.
+func saveDesktopChanges(raw string, changed []string) error {
 	var m map[string]any
 	if err := json.Unmarshal([]byte(raw), &m); err != nil {
 		return fmt.Errorf("parse desktop JSON: %w", err)
@@ -308,6 +340,11 @@ func saveDesktop(raw string) error {
 	return withDesktopLock(func() error {
 		before, _ := effectiveCursor()
 		oldBrowser := browserRole(readJSONMap(desktopStorePath()))
+		if len(changed) > 0 {
+			now := effectiveStore()
+			overlayPaths(now, m, changed)
+			m = now
+		}
 		preview, err := snapshotFiles(desktopPreviewPath())
 		if err != nil {
 			return err
