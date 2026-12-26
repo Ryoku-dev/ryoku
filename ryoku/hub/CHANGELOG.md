@@ -1,6 +1,12 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Game bar adds five Discord voice layouts with live previews.** Settings >
+  Desktop > Game bar adds a **Voice layout** choice (`grid`, `pills`, `strip`,
+  `spotlight`, `roster`) backed by `gamebar.voiceLayout` and a live preview
+  stage that renders the actual widget and all five layout cards. When a
+  Discord call is active it reads the shell bridge's runtime snapshot so real
+  channel names, participants, and cached avatars show live in Settings.
 - **Unlock with your face shows on the Lock screen page even where it cannot run (#1271).**
   Search found the row but the page hid it. It now shows switched off and says it
   needs Howdy or FaceLock set up with an infrared camera.

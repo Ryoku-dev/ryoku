@@ -88,6 +88,7 @@ var (
 	quickSettingsIconVals = []string{"Arch", "Fedora", "Hyprland", "Nix"}
 	orientationValues     = []string{"Horizontal", "Vertical"}
 	voiceAlignValues      = []string{"left", "right"}
+	voiceLayoutValues     = []string{"grid", "pills", "strip", "spotlight", "roster"}
 	locQueryTypeValues    = []string{"Coordinates", "City"}
 	controlSectionIDs     = []string{"connections", "levels", "media", "powerProfile", "vitals", "bottomControls"}
 	controlPositionValues = []string{"top-left", "top-center", "top-right", "center"}
@@ -168,6 +169,7 @@ type gameBarSettings struct {
 	// Voice controls how the Discord card behaves: avatar limit, the fade for
 	// quiet people, and the compact pinned overlay's avatar, names and panel.
 	VoiceAvatars    int     `json:"voiceAvatars"`
+	VoiceLayout     string  `json:"voiceLayout"`
 	VoiceVertical   bool    `json:"voiceVertical"`
 	VoiceAlign      string  `json:"voiceAlign"`
 	VoiceNameChars  int     `json:"voiceNameChars"`
@@ -544,6 +546,7 @@ func defaultSettings() *settings {
 			Damping:         0.58,
 			Mass:            1,
 			VoiceAvatars:    8,
+			VoiceLayout:     "grid",
 			VoiceVertical:   false,
 			VoiceAlign:      "left",
 			VoiceNameChars:  12,
@@ -667,6 +670,7 @@ func (g *gameBarSettings) normalize(v *validator) {
 	v.clampF(&g.Damping, 0.05, 1)
 	v.clampF(&g.Mass, 0.1, 10)
 	v.rangeI("gamebar.voiceAvatars", &g.VoiceAvatars, 1, 8)
+	g.VoiceLayout = v.known("gamebar.voiceLayout", g.VoiceLayout, voiceLayoutValues, "grid")
 	g.VoiceAlign = v.known("gamebar.voiceAlign", g.VoiceAlign, voiceAlignValues, "left")
 	v.rangeI("gamebar.voiceNameChars", &g.VoiceNameChars, 4, 32)
 	v.clampF(&g.VoiceDimOpacity, 0.2, 1)

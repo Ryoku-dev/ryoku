@@ -5,17 +5,18 @@ import Quickshell
 import Quickshell.Io
 import Ryoku.Ui.Singletons
 
-// Game Bar state: whether the strip is up, which monitor it belongs to, the
-// cards on screen, and each card's saved spot and size. All of it persists.
+// Game Bar state: whether the command deck is up, which monitor it belongs to,
+// the cards on screen, arrangement mode, and each card's saved spot and size.
 Singleton {
     id: root
 
-    readonly property var order: ["capture", "performance", "resources", "tasks", "media", "voice", "audio", "gallery"]
+    readonly property var order: [
+        "capture", "performance", "resources", "tasks",
+        "media", "voice", "audio", "gallery",
+        "tactical", "session"
+    ]
     readonly property string defaultCard: "performance"
 
-    // The state file is the shell's own, but it survives edits and older
-    // versions: a value of the wrong shape must read as empty instead of
-    // breaking every card binding that touches it.
     function asList(value) {
         return Array.isArray(value) ? value : [];
     }
@@ -64,6 +65,21 @@ Singleton {
         root.setPinned(id, !root.isPinned(id));
     }
 
+    function unpinAll() {
+        const pinned = root.asList(root.pinned);
+        if (pinned.length === 0)
+            return;
+        if (root.open) {
+            const opened = root.asList(root.opened).slice();
+            for (let i = 0; i < pinned.length; i++) {
+                if (opened.indexOf(pinned[i]) === -1)
+                    opened.push(pinned[i]);
+            }
+            root.opened = opened;
+        }
+        root.pinned = [];
+    }
+
     function closeCard(id) {
         root.opened = root.asList(root.opened).filter(x => x !== id);
         root.pinned = root.asList(root.pinned).filter(x => x !== id);
@@ -80,6 +96,10 @@ Singleton {
 
     function setLayout(list) {
         root.layout = list;
+    }
+
+    function clearLayout() {
+        root.layout = [];
     }
 
     function place(id, x, y, us) {
@@ -138,6 +158,7 @@ Singleton {
             property var sizes: []
             property string monitor: ""
             property int resourceTab: 0
+            property string arrangement: "wings"
         }
     }
 
@@ -148,13 +169,116 @@ Singleton {
     property alias sizes: adapter.sizes
     property alias monitor: adapter.monitor
     property alias resourceTab: adapter.resourceTab
+    property alias arrangement: adapter.arrangement
 
-    // The shell is the only writer, so the file is read once and never watched:
-    // a watch would reload the state just after saving it and could put back a
-    // card the pointer had already turned off.
-    //
-    // A file from before the open set was saved has no cards key, so seed it
-    // once from the pins, or with the card the bar used to open on.
+    // Running SessionCard clock state kept in the singleton so closing/unpinning,
+    // locking the screen, or taking a capture never resets or drops elapsed time.
+    property int sessionMode: 0
+    property bool swRunning: false
+    property real swStartedAt: 0
+    property real swBaseMs: 0
+    property var swSplits: []
+    property int swNextSplit: 1
+
+    property bool cdRunning: false
+    property real cdDeadlineMs: 0
+    property int cdTargetMin: 30
+    property real cdRemainMs: 30 * 60 * 1000
+
+    function sessionElapsed(nowMs) {
+        const now = typeof nowMs === "number" ? nowMs : Date.now();
+        return root.swBaseMs + (root.swRunning ? Math.max(0, now - root.swStartedAt) : 0);
+    }
+
+    function sessionRemain(nowMs) {
+        const now = typeof nowMs === "number" ? nowMs : Date.now();
+        if (!root.cdRunning)
+            return root.cdRemainMs;
+        return Math.max(0, root.cdDeadlineMs - now);
+    }
+
+    function sessionSetMode(mode) {
+        if (mode === root.sessionMode)
+            return;
+        const now = Date.now();
+        if (root.swRunning) {
+            root.swBaseMs = root.sessionElapsed(now);
+            root.swRunning = false;
+        }
+        if (root.cdRunning) {
+            root.cdRemainMs = root.sessionRemain(now);
+            root.cdRunning = false;
+        }
+        root.sessionMode = mode;
+    }
+
+    function sessionToggle() {
+        const now = Date.now();
+        if (root.sessionMode === 0) {
+            if (root.swRunning) {
+                root.swBaseMs = root.sessionElapsed(now);
+                root.swRunning = false;
+            } else {
+                root.swStartedAt = now;
+                root.swRunning = true;
+            }
+        } else {
+            if (root.cdRunning) {
+                root.cdRemainMs = root.sessionRemain(now);
+                root.cdRunning = false;
+            } else {
+                if (root.cdRemainMs <= 0)
+                    root.cdRemainMs = root.cdTargetMin * 60 * 1000;
+                root.cdDeadlineMs = now + root.cdRemainMs;
+                root.cdRunning = true;
+            }
+        }
+    }
+
+    function sessionReset() {
+        if (root.sessionMode === 0) {
+            root.swRunning = false;
+            root.swBaseMs = 0;
+            root.swStartedAt = 0;
+            root.swSplits = [];
+            root.swNextSplit = 1;
+        } else {
+            root.cdRunning = false;
+            root.cdDeadlineMs = 0;
+            root.cdRemainMs = root.cdTargetMin * 60 * 1000;
+        }
+    }
+
+    function sessionSplit() {
+        if (root.sessionMode !== 0)
+            return;
+        const cur = root.sessionElapsed(Date.now());
+        if (cur <= 0)
+            return;
+        const prev = root.swSplits.length > 0 ? root.swSplits[0].ms : 0;
+        const entry = {
+            n: root.swNextSplit,
+            ms: cur,
+            delta: cur - prev
+        };
+        root.swNextSplit++;
+        root.swSplits = [entry].concat(root.swSplits).slice(0, 6);
+    }
+
+    function sessionPickMinutes(mins) {
+        root.cdRunning = false;
+        root.cdDeadlineMs = 0;
+        root.cdTargetMin = mins;
+        root.cdRemainMs = mins * 60 * 1000;
+    }
+
+    function sessionTick(nowMs) {
+        if (root.cdRunning && root.sessionRemain(nowMs) <= 0) {
+            root.cdRemainMs = 0;
+            root.cdRunning = false;
+        }
+    }
+
     Component.onCompleted: {
         let saved = null;
         try {
@@ -162,7 +286,6 @@ Singleton {
         } catch (e) {
             saved = null;
         }
-        // JsonAdapter hands nested lists back as QML sequences, which asList rejects
         if (saved && typeof saved === "object") {
             const lists = ["pinned", "cards", "layout", "sizes"];
             for (let i = 0; i < lists.length; i++) {

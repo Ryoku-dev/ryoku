@@ -1,6 +1,18 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The Game Bar is reworked across all four styles, with resizable widgets and
+  a reliable Discord Voice overlay.** Each design (`lithic`, `material`,
+  `adwaita`, `fluent`) now renders its own Command Deck, Stage, and card chrome
+  (with opaque Fluent acrylic), alongside two new widgets (**Tactical** and
+  **Session**), **Wings**, **Grid**, and **Focus** arrangements, and
+  viewport-clamped scaling across `gamebar.scale` (0.5 to 2.0) and manual
+  resizes. Discord Voice stays mounted through OAuth instead of unloading mid
+  confirmation (60 s timeout, passive click-through banner, Cancel action),
+  caches participant avatars locally in `~/.cache/ryoku/discord-avatars/` and
+  clips with `ClippingRectangle` so profile pictures survive sparse RPC updates
+  and style or layout switches, and adds five layouts (`grid`, `pills`, `strip`,
+  `spotlight`, `roster`) via `gamebar.voiceLayout`.
 - **Intel GPUs show their real load and their power draw (#1249).** An Arc card
   read a constant 100% and 0 W, and a card on the xe driver showed no load. The
   load now comes from the engine time of each program using the GPU, and the

@@ -20,6 +20,7 @@ function g(key, fallback) {
 }
 
 var on = { bind: g("enabled", true), is: [true] };
+var orientedLayout = { bind: g("voiceLayout", "grid"), is: ["grid", "pills"] };
 var verticalOn = { bind: g("voiceVertical", true), is: [true] };
 var snapOn = { bind: g("snap", true), is: [true] };
 var guidesOn = { bind: g("guideGrid", true), is: [true] };
@@ -100,6 +101,17 @@ var rows = [
       control: "slider", min: 0.1, max: 10, step: 0.1, changeLabel: "Game bar settle weight",
       bind: g("mass", 1), "default": 1, when: on },
 
+    { id: "voice-layout", section: "voice", label: "Voice layout",
+      detail: "How people in the call are arranged in the voice widget and pinned overlay",
+      keywords: ["discord", "voice", "layout", "style", "grid", "pills", "strip", "spotlight", "roster", "compact"],
+      control: "segmented", options: [
+          { label: "Grid", value: "grid" },
+          { label: "Pills", value: "pills" },
+          { label: "Strip", value: "strip" },
+          { label: "Spotlight", value: "spotlight" },
+          { label: "Roster", value: "roster" }
+      ], changeLabel: "Game bar voice layout",
+      bind: g("voiceLayout", "grid"), "default": "grid", when: on },
     { id: "voice-avatars", section: "voice", label: "People shown",
       detail: "How many people in the call the voice widget shows",
       keywords: ["discord", "voice", "call", "participants", "avatars", "limit"],
@@ -111,7 +123,8 @@ var rows = [
       control: "segmented", options: [
           { label: "Horizontal", value: false }, { label: "Vertical", value: true }
       ], changeLabel: "Game bar avatar layout",
-      bind: g("voiceVertical", false), "default": false, when: on },
+      bind: g("voiceVertical", false), "default": false,
+      whenAll: [on], when: orientedLayout },
     { id: "voice-align", section: "voice", label: "Avatar alignment",
       detail: "Where the avatars sit inside the widget",
       keywords: ["discord", "voice", "align", "alignment", "left", "right", "avatars"],
@@ -119,7 +132,7 @@ var rows = [
           { label: "Left", value: "left" }, { label: "Right", value: "right" }
       ], changeLabel: "Game bar avatar alignment",
       bind: g("voiceAlign", "left"), "default": "left",
-      whenAll: [on, verticalOn], when: verticalOn },
+      whenAll: [on, orientedLayout], when: verticalOn },
     { id: "voice-name-chars", section: "voice", label: "Name length",
       detail: "How many characters of a name to show before adding three dots",
       keywords: ["discord", "voice", "name", "characters", "length", "truncate", "dots"],
@@ -177,8 +190,20 @@ function adapt(rows, value) {
         }
         if (flat.id !== "voice-names")
             return flat;
-        // The name sits below a horizontal row and beside a vertical stack, so
-        // the row's wording follows the layout the user can see on screen.
+        // The name placement follows the chosen voice layout and orientation.
+        var layout = value(g("voiceLayout", "grid")) || "grid";
+        if (layout === "strip") {
+            return Object.assign({}, flat, {
+                label: "Show active speaker name",
+                detail: "Show the active speaker's name pill beside the avatars in the pinned strip"
+            });
+        }
+        if (layout !== "grid") {
+            return Object.assign({}, flat, {
+                label: "Show participant names",
+                detail: "Show each person's name in the pinned voice overlay"
+            });
+        }
         var vertical = value(g("voiceVertical", false)) === true;
         return Object.assign({}, flat, {
             label: vertical ? "Names beside pictures" : "Names under pictures",

@@ -11,8 +11,6 @@ import "cards"
 import "recording.js" as Recording
 import "discordVoice/layout.js" as VoiceLayout
 
-// One passive overlay per output, above a fullscreen game. Only the strip and
-// the widgets take the pointer; the rest falls through. No keyboard focus.
 PanelWindow {
     id: win
 
@@ -24,21 +22,19 @@ PanelWindow {
     readonly property int fadeMs: Motion.dur(win.cfg.fade)
 
     readonly property var catalogue: [
-        { id: "capture", label: I18n.tr("Capture"), symbol: "photo_camera" },
-        { id: "performance", label: I18n.tr("Performance"), symbol: "speed" },
-        { id: "resources", label: I18n.tr("Resources"), symbol: "monitoring" },
-        { id: "tasks", label: I18n.tr("Tasks"), symbol: "checklist" },
-        { id: "media", label: I18n.tr("Media"), symbol: "music_note" },
-        { id: "voice", label: I18n.tr("Voice"), symbol: "headset_mic", glyph: "discord", minimal: true },
-        { id: "audio", label: I18n.tr("Audio"), symbol: "volume_up" },
-        { id: "gallery", label: I18n.tr("Gallery"), symbol: "photo_library" }
+        { id: "capture", label: I18n.tr("Capture"), gloss: "記録", symbol: "photo_camera" },
+        { id: "performance", label: I18n.tr("Performance"), gloss: "性能", symbol: "speed" },
+        { id: "resources", label: I18n.tr("Resources"), gloss: "資源", symbol: "monitoring" },
+        { id: "tasks", label: I18n.tr("Tasks"), gloss: "任務", symbol: "checklist" },
+        { id: "media", label: I18n.tr("Media"), gloss: "音楽", symbol: "music_note" },
+        { id: "voice", label: I18n.tr("Voice"), gloss: "通話", symbol: "headset_mic", glyph: "discord", minimal: true },
+        { id: "audio", label: I18n.tr("Audio"), gloss: "音響", symbol: "volume_up" },
+        { id: "gallery", label: I18n.tr("Gallery"), gloss: "画廊", symbol: "photo_library" },
+        { id: "tactical", label: I18n.tr("Tactical"), gloss: "戦術", symbol: "tune" },
+        { id: "session", label: I18n.tr("Session"), gloss: "時計", symbol: "timer" }
     ]
 
     readonly property var cards: GameBarStore.visibleCards
-    // A saved monitor that is no longer connected (unplugged, or gone before a
-    // restart) must not hide pinned cards: follow the focused output instead.
-    // While the output list is still empty at startup, trust the saved name so
-    // the cards do not flash on the wrong screen before it loads.
     readonly property bool mine: {
         const saved = GameBarStore.monitor;
         if (saved.length === 0)
@@ -50,16 +46,27 @@ PanelWindow {
     readonly property bool active: win.cfg.enabled && win.mine
         && (GameBarStore.open || GameBarStore.pinned.length > 0)
 
-    // Placement uses the widest and tallest so a grid never overlaps.
+    readonly property string displaySummary: {
+        if (win.mon.length === 0)
+            return "";
+        const out = Wm.outputByName(win.mon);
+        if (!out)
+            return win.mon;
+        const sc = out.scale > 0 ? out.scale : 1;
+        return win.mon + " · " + Math.round(out.width * sc) + "×" + Math.round(out.height * sc);
+    }
+
     readonly property var cardSizes: ({
-        capture: { w: 350, h: 240 },
-        performance: { w: 340, h: 356 },
-        resources: { w: 350, h: 200 },
-        tasks: { w: 350, h: 270 },
-        media: { w: 358, h: 235 },
-        voice: { w: 358, h: 336 },
-        audio: { w: 350, h: 282 },
-        gallery: { w: 350, h: 290 }
+        capture: { w: 336, h: 274 },
+        performance: { w: 344, h: 374 },
+        resources: { w: 344, h: 234 },
+        tasks: { w: 344, h: 304 },
+        media: { w: 344, h: 264 },
+        voice: { w: 348, h: 336 },
+        audio: { w: 344, h: 294 },
+        gallery: { w: 344, h: 304 },
+        tactical: { w: 344, h: 340 },
+        session: { w: 344, h: 314 }
     })
     property var cardPreferred: ({})
 
@@ -71,22 +78,13 @@ PanelWindow {
         win.cardPreferred = next;
     }
 
-    function extentFor(id) {
-        const size = win.sizeFor(id);
-        const preferred = win.cardPreferred[id] || 0;
-        if (preferred <= size.h)
-            return size;
-        return { w: size.w, h: Math.max(size.h, Math.min(preferred, win.height - win.us)) };
-    }
-
-    readonly property real maxCardW: 358 * win.us
-    readonly property real maxCardH: 356 * win.us
-    readonly property real gap: 12 * win.us
+    readonly property real gap: 10 * win.us
     readonly property real gridStep: win.cfg.snapGrid * win.us
     readonly property real gridLine: win.cfg.gridStep * win.us
-    readonly property real topPad: 56 * win.us
     readonly property real sidePad: 16 * win.us
-    readonly property real stripH: 48 * win.us
+    readonly property real safeTop: deck.topReserve
+    readonly property real safeBottom: Math.max(win.safeTop + 200 * win.us,
+        win.height - deck.bottomReserve)
 
     function symbolFor(id) {
         for (let i = 0; i < win.catalogue.length; i++) {
@@ -96,11 +94,17 @@ PanelWindow {
         return "";
     }
 
-    // Only cards that can resize carry limits; the rest keep their drawn size.
     readonly property var cardLimits: ({
-        voice: { minW: 280, minH: 240, maxW: 1100, maxH: 640 },
-        media: { minW: 300, minH: 200, maxW: 640, maxH: 560 },
-        audio: { minW: 300, minH: 240, maxW: 640, maxH: 640 }
+        capture: { minW: 260, minH: 215, maxW: 680, maxH: 520 },
+        performance: { minW: 280, minH: 260, maxW: 780, maxH: 660 },
+        resources: { minW: 260, minH: 195, maxW: 780, maxH: 580 },
+        tasks: { minW: 280, minH: 210, maxW: 680, maxH: 660 },
+        media: { minW: 270, minH: 195, maxW: 740, maxH: 600 },
+        voice: { minW: 260, minH: 210, maxW: 1100, maxH: 720 },
+        audio: { minW: 280, minH: 220, maxW: 760, maxH: 720 },
+        gallery: { minW: 260, minH: 220, maxW: 880, maxH: 700 },
+        tactical: { minW: 280, minH: 230, maxW: 680, maxH: 580 },
+        session: { minW: 270, minH: 240, maxW: 700, maxH: 580 }
     })
 
     function glyphFor(id) {
@@ -113,22 +117,25 @@ PanelWindow {
 
     function limitsFor(id) {
         const base = win.cardLimits[id] || { minW: 220, minH: 160, maxW: 800, maxH: 700 };
+        const screenW = Math.max(240, Math.floor((win.width - win.sidePad * 2) / Math.max(0.25, win.us)));
+        const screenH = Math.max(180, Math.floor((win.safeBottom - win.safeTop) / Math.max(0.25, win.us)));
+        const minW = Math.min(base.minW, screenW);
+        const minH = Math.min(base.minH, screenH);
+        let maxW = Math.max(minW, Math.min(base.maxW, screenW));
+        const maxH = Math.max(minH, Math.min(base.maxH, screenH));
         if (id !== "voice")
-            return base;
-        // A horizontal card can spread across the output. A vertical stack
-        // only needs one column, so cap it at the avatar plus the widest name
-        // the current settings can draw, with padding and spacing.
-        var wanted = base.maxW;
-        if (win.cfg.voiceVertical !== false) {
+            return { minW: minW, minH: minH, maxW: maxW, maxH: maxH };
+        const vLayout = VoiceLayout.normalizeLayout(win.cfg.voiceLayout);
+        if (VoiceLayout.layoutUsesVertical(vLayout) && win.cfg.voiceVertical !== false) {
             const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
             const gap = VoiceLayout.NAME_GAP;
             const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
-            const cell = VoiceLayout.cell(avatar, true, win.voiceNameSide(), gap, chars);
-            wanted = cell + 32 + 4;
+            const cell = vLayout === "pills"
+                ? VoiceLayout.pillWidth(avatar, true, chars)
+                : VoiceLayout.cell(avatar, true, win.voiceNameSide(), gap, chars);
+            maxW = Math.max(minW, Math.min(cell + 40, maxW));
         }
-        const screenW = Math.floor((win.width - win.sidePad * 2) / win.us);
-        return { minW: base.minW, minH: base.minH, maxH: base.maxH,
-            maxW: Math.max(base.minW, Math.min(wanted, screenW)) };
+        return { minW: minW, minH: minH, maxW: maxW, maxH: maxH };
     }
 
     function minimalCard(id) {
@@ -139,74 +146,95 @@ PanelWindow {
         return false;
     }
 
-    // Must match VoiceCard.namePosition: horizontal puts names below, and a
-    // vertical stack puts them opposite the aligned avatars.
     function voiceNameSide() {
-        if (win.cfg.voiceVertical === false)
+        const vLayout = VoiceLayout.normalizeLayout(win.cfg.voiceLayout);
+        if (!VoiceLayout.layoutUsesVertical(vLayout) || win.cfg.voiceVertical === false)
             return "below";
         return (win.cfg.voiceAlign || "left") === "right" ? "left" : "right";
     }
 
-    // How many avatars fit below the strip. Each surface has its own avatar
-    // size, chrome and row spacing, so the cap is calculated per surface.
     function voiceAvatarLimit(avatar, chrome, spacing, cols) {
         const want = Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8));
         const gap = VoiceLayout.NAME_GAP;
         const rowH = VoiceLayout.rowHeight(avatar, true, win.voiceNameSide(), gap);
-        const available = Math.max(rowH, (win.height - win.topPad - win.gap * 2) / win.us);
+        const available = Math.max(rowH, (win.height - win.safeTop - win.gap * 2) / Math.max(0.25, win.us));
         return Math.max(1, Math.min(want, cols * VoiceLayout.maxRows(chrome, rowH, spacing, available)));
     }
 
-    // While a card is being resized the live width is the one it actually has.
-    // The content floor follows that width, so the avatar limits must too.
-    function voiceLimitWidth() {
-        return (win.resizeCard === "voice" ? win.liveW : win.fullSizeFor("voice").w) / win.us;
-    }
+    // Reactive property so VoiceCard's compact grid never goes stale on resize or config change
+    readonly property real voiceFullWidthLogical: (win.resizeCard === "voice" ? win.liveW : win.fullSizeFor("voice").w) / Math.max(0.25, win.us)
 
     function voiceOpenAvatarLimit(width) {
+        const want = Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8));
+        const vLayout = VoiceLayout.normalizeLayout(win.cfg.voiceLayout);
+        if (vLayout !== "grid")
+            return want;
         const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
         const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
         const cell = VoiceLayout.cell(avatar, true, win.voiceNameSide(), gap, chars);
-        const stageW = Math.max(0, width - 32);
+        const stageW = Math.max(0, width - 36);
         const cols = win.cfg.voiceVertical === false
             ? Math.max(1, Math.min(8, Math.floor((stageW + 4) / (cell + 4)))) : 1;
-        return win.voiceAvatarLimit(avatar, 46 + 56 + 8 + 4 + 56 + 24, 4, cols);
+        return win.voiceAvatarLimit(avatar, 54 + 54 + 8 + 8 + 44 + 28, 4, cols);
     }
 
     function voicePinnedAvatarLimit(width) {
+        const want = Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8));
+        const vLayout = VoiceLayout.normalizeLayout(win.cfg.voiceLayout);
         const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
+        const available = Math.max(80, (win.height - win.gap * 2) / Math.max(0.25, win.us));
+        if (vLayout === "strip")
+            return want;
+        if (vLayout === "spotlight")
+            return want;
+        if (vLayout === "roster")
+            return Math.max(1, Math.min(want, VoiceLayout.maxRows(VoiceLayout.PAD * 2 + VoiceLayout.HEADER + VoiceLayout.GAP,
+                VoiceLayout.rosterRowHeight(avatar), 5, available)));
+        if (vLayout === "pills") {
+            const cols = VoiceLayout.pillColumns(width, want, avatar, win.cfg.voiceNames !== false,
+                win.cfg.voiceVertical !== false, typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12);
+            return Math.max(1, Math.min(want, cols * VoiceLayout.maxRows(VoiceLayout.PAD * 2 + VoiceLayout.HEADER + VoiceLayout.GAP,
+                VoiceLayout.pillHeight(avatar), 6, available)));
+        }
         const names = win.cfg.voiceNames !== false;
         const vertical = win.cfg.voiceVertical !== false;
         const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
-        const cols = VoiceLayout.columns(width, Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8)),
+        const cols = VoiceLayout.columns(width, want,
             avatar, names, vertical, win.voiceNameSide(), gap, chars);
         return win.voiceAvatarLimit(avatar, VoiceLayout.PAD * 2 + VoiceLayout.HEADER + VoiceLayout.GAP,
             VoiceLayout.SPACE, cols);
     }
 
-    // A pinned minimal card shrinks to what it draws, so it can meet a screen
-    // edge instead of stopping where the full card would.
     function compactSizeFor(id) {
         if (!win.minimalCard(id))
             return null;
+        const vLayout = VoiceLayout.normalizeLayout(win.cfg.voiceLayout);
         const avatars = Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8));
-        const fullWidth = win.voiceLimitWidth();
+        const fullWidth = win.voiceFullWidthLogical;
         const count = Math.min(avatars, DiscordVoice.participantCount,
             win.voicePinnedAvatarLimit(fullWidth));
         const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
         const names = win.cfg.voiceNames !== false;
-        const vertical = win.cfg.voiceVertical !== false;
+        const vertical = VoiceLayout.layoutUsesVertical(vLayout) && win.cfg.voiceVertical !== false;
         const namePosition = win.voiceNameSide();
         const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
-        return VoiceLayout.size(fullWidth, count, avatar, names, vertical, namePosition, gap, chars);
+        const controls = win.cfg.voiceControls !== false;
+        const raw = VoiceLayout.sizeForLayout(vLayout, fullWidth, count, avatar, names, vertical, namePosition, gap, chars, controls);
+        const maxLogicalW = Math.max(240, Math.floor((win.width - win.sidePad * 2) / Math.max(0.25, win.us)));
+        const maxLogicalH = Math.max(80, Math.floor((win.height - win.gap * 2) / Math.max(0.25, win.us)));
+        return {
+            w: Math.min(maxLogicalW, raw.w),
+            h: Math.min(maxLogicalH, raw.h)
+        };
     }
 
-    // The smallest size the open Voice card can take without its contents
-    // touching. Both the saved size and a live resize are floored by this.
     function voiceContentSize(width) {
+        const vLayout = VoiceLayout.normalizeLayout(win.cfg.voiceLayout);
+        if (vLayout !== "grid")
+            return { w: 260, h: 210 };
         const count = Math.min(Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8)),
             DiscordVoice.participantCount, win.voiceOpenAvatarLimit(width));
         const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
@@ -214,35 +242,49 @@ PanelWindow {
         const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
         const cell = VoiceLayout.cell(avatar, true, pos, gap, chars);
-        const stageW = Math.max(0, width - 32);
+        const stageW = Math.max(0, width - 36);
         const cols = win.cfg.voiceVertical !== false ? 1
             : Math.max(1, Math.min(8, Math.floor((stageW + 4) / (cell + 4))));
         const rows = Math.ceil(count / cols);
         const gridH = rows * VoiceLayout.rowHeight(avatar, true, pos, gap) + Math.max(0, rows - 1) * 4;
         return {
-            // Card padding plus one avatar spacing on each side.
-            w: Math.max(280, cols * cell + (cols - 1) * 4 + 32 + 4),
-            // title area + header + stage margins + grid + footer + bottom pad
-            h: Math.max(240, 46 + 56 + 8 + gridH + 4 + 56 + 24)
+            w: Math.max(260, cols * cell + (cols - 1) * 4 + 36 + 4),
+            h: Math.max(210, 54 + 54 + 8 + gridH + 8 + 44 + 28)
         };
     }
 
     function fullSizeFor(id) {
-        const e = win.cardSizes[id] || { w: 320, h: 300 };
+        const e = win.cardSizes[id] || { w: 344, h: 300 };
         const saved = GameBarStore.sizeFor(id);
         const lim = win.limitsFor(id);
         let w = Math.max(lim.minW, Math.min(lim.maxW,
             saved && typeof saved.w === "number" ? saved.w : e.w));
         let h = Math.max(lim.minH, Math.min(lim.maxH,
             saved && typeof saved.h === "number" ? saved.h : e.h));
-        if (id === "voice") {
+        if (id === "voice" && saved === null) {
             const floor = win.voiceContentSize(w);
-            w = Math.max(w, Math.min(Math.max(lim.maxW, floor.w), floor.w));
-            // A full vertical stack needs more height than the old max; never
-            // cap the content floor or the last rows spill out of the card.
-            h = Math.max(h, floor.h);
+            w = Math.min(lim.maxW, Math.max(w, floor.w));
+            h = Math.min(lim.maxH, Math.max(h, floor.h));
         }
-        return { w: w * win.us, h: h * win.us };
+        const availW = Math.max(220, win.width - win.sidePad * 2);
+        const availH = Math.max(180, win.safeBottom - win.safeTop);
+        return {
+            w: Math.min(availW, Math.round(w * win.us)),
+            h: Math.min(availH, Math.round(h * win.us))
+        };
+    }
+
+    function extentFor(id) {
+        const size = win.sizeFor(id);
+        // Never let a card's preferredHeight fight a compact pinned overlay or manual resize!
+        if (!GameBarStore.open && GameBarStore.isPinned(id) && win.minimalCard(id))
+            return size;
+        if (id === win.resizeCard || GameBarStore.sizeFor(id) !== null)
+            return size;
+        const preferred = win.cardPreferred[id] || 0;
+        if (preferred <= size.h)
+            return size;
+        return { w: size.w, h: Math.max(size.h, Math.min(preferred, win.height - win.us)) };
     }
 
     function sizeFor(id) {
@@ -262,25 +304,24 @@ PanelWindow {
 
     property bool suppressed: false
     property bool sawSelecting: false
-    // The visibility hold and the recording lifecycle are separate: reopening
-    // the bar during a recording releases only the hold, so the end of the
-    // recording can still restore the state it had before it started.
     property bool hidingForRecording: false
     property bool recordingCycle: false
     property bool reopenAfterRecording: false
 
-    // A pinned card outlives the strip: the strip leaves, the cards stay. During
-    // a full close the strip is held for the fade-out and then reset.
     property bool stripUp: GameBarStore.open
 
-    // Free placement. liveX/liveY hold the dragged card's spot so only that
-    // slot repaints; GameBarStore keeps the settled spot across reloads.
+    // Free placement & live magnetic snap sightlines
     property real liveX: 0
     property real liveY: 0
     property string dragCard: ""
     property string settlingCard: ""
+    property bool settlingAll: false
+    property string frontCard: ""
     property real dragFromX: 0
     property real dragFromY: 0
+    property real liveSnapX: -1
+    property real liveSnapY: -1
+    property rect liveSnapRect: Qt.rect(0, 0, 0, 0)
 
     property real liveW: 0
     property real liveH: 0
@@ -305,24 +346,29 @@ PanelWindow {
         return win.clampTo(win.extentFor(id), x, y);
     }
 
-    // With snapping on, a released card settles onto the nearest edge or centre
-    // line; otherwise it stays where it was let go.
-    function snapPosition(id, x, y) {
+    // Computes snapped position AND the exact visual alignment guide lines
+    // (lineX / lineY >= 0 when magnetically locked to a screen/card axis).
+    function snapAnalysis(id, x, y) {
         const size = win.extentFor(id);
-        if (!win.cfg.snap)
-            return win.clampPos(id, x, y);
+        if (!win.cfg.snap) {
+            const c = win.clampPos(id, x, y);
+            return { x: c.x, y: c.y, lineX: -1, lineY: -1 };
+        }
 
         const reach = win.cfg.snapReach * win.us;
-        const xs = [
-            0,
-            Math.round((win.width - size.w) / 2),
-            win.width - size.w
+        const xTargets = [
+            { pos: win.sidePad, line: win.sidePad },
+            { pos: 0, line: 0 },
+            { pos: Math.round((win.width - size.w) / 2), line: Math.round(win.width / 2) },
+            { pos: win.width - win.sidePad - size.w, line: win.width - win.sidePad },
+            { pos: win.width - size.w, line: win.width - 1 }
         ];
-        const ys = [
-            0,
-            Math.round((win.height - size.h) / 2),
-            win.topPad + win.stripH + win.gap,
-            win.height - size.h
+        const yTargets = [
+            { pos: win.safeTop, line: win.safeTop },
+            { pos: 0, line: 0 },
+            { pos: Math.round((win.height - size.h) / 2), line: Math.round(win.height / 2) },
+            { pos: win.safeBottom - size.h, line: win.safeBottom },
+            { pos: win.height - size.h, line: win.height - 1 }
         ];
 
         for (let i = 0; i < win.shownCards.length; i++) {
@@ -331,71 +377,218 @@ PanelWindow {
                 continue;
             const o = win.positionFor(other);
             const os = win.extentFor(other);
-            xs.push(o.x, o.x + os.w, o.x - size.w, o.x + os.w - size.w);
-            ys.push(o.y, o.y + os.h, o.y - size.h, o.y + os.h - size.h);
+            xTargets.push(
+                { pos: o.x, line: o.x },
+                { pos: o.x + os.w + win.gap, line: o.x + os.w },
+                { pos: o.x - size.w - win.gap, line: o.x },
+                { pos: o.x + os.w - size.w, line: o.x + os.w }
+            );
+            yTargets.push(
+                { pos: o.y, line: o.y },
+                { pos: o.y + os.h + win.gap, line: o.y + os.h },
+                { pos: o.y - size.h - win.gap, line: o.y },
+                { pos: o.y + os.h - size.h, line: o.y + os.h }
+            );
         }
 
         let sx = x;
         let sy = y;
         let dx = reach;
         let dy = reach;
-        let foundX = false;
-        let foundY = false;
-        for (let i = 0; i < xs.length; i++) {
-            const d = Math.abs(x - xs[i]);
+        let lineX = -1;
+        let lineY = -1;
+
+        for (let i = 0; i < xTargets.length; i++) {
+            const d = Math.abs(x - xTargets[i].pos);
             if (d <= dx) {
                 dx = d;
-                sx = xs[i];
-                foundX = true;
+                sx = xTargets[i].pos;
+                lineX = xTargets[i].line;
             }
         }
-        for (let i = 0; i < ys.length; i++) {
-            const d = Math.abs(y - ys[i]);
+        for (let i = 0; i < yTargets.length; i++) {
+            const d = Math.abs(y - yTargets[i].pos);
             if (d <= dy) {
                 dy = d;
-                sy = ys[i];
-                foundY = true;
+                sy = yTargets[i].pos;
+                lineY = yTargets[i].line;
             }
         }
 
-        if (!foundX && win.gridStep > 0)
+        if (lineX < 0 && win.gridStep > 0)
             sx = Math.round(x / win.gridStep) * win.gridStep;
-        if (!foundY && win.gridStep > 0)
+        if (lineY < 0 && win.gridStep > 0)
             sy = Math.round(y / win.gridStep) * win.gridStep;
 
-        return win.clampPos(id, sx, sy);
+        const clamped = win.clampPos(id, sx, sy);
+        return { x: clamped.x, y: clamped.y, lineX: lineX, lineY: lineY };
     }
 
-    function defaultPosFor(id, size) {
-        const list = win.shownCards;
-        const i = Math.max(0, list.indexOf(id));
-        const n = Math.max(1, list.length);
-        const cols = Math.min(4, Math.max(1, Math.floor(
-            (win.width - win.sidePad * 2 + win.gap) / (win.maxCardW + win.gap))));
-        const used = Math.min(n, cols);
-        const gridW = used * win.maxCardW + Math.max(0, used - 1) * win.gap;
-        const col = i % cols;
-        const row = Math.floor(i / cols);
-        const x = (win.width - gridW) / 2 + col * (win.maxCardW + win.gap);
-        const y = win.topPad + win.stripH + win.gap + row * (win.maxCardH + win.gap);
-        return win.clampTo(size, x, y);
+    // Column-packed arrangement solver supporting Wings (flank columns keeping
+    // center game view clear), Grid (balanced center layout), and Focus
+    // (right-flank HUD stack). Never overlaps cards in 1440x900+.
+    readonly property var autoPositions: {
+        const list = win.shownCards || [];
+        const map = {};
+        if (list.length === 0 || win.width <= 0 || win.height <= 0)
+            return map;
+
+        const preset = GameBarStore.arrangement || "wings";
+        const usableH = Math.max(240 * win.us, win.safeBottom - win.safeTop);
+        const usableW = Math.max(300 * win.us, win.width - win.sidePad * 2);
+
+        // Pack cards into vertical columns respecting both usableH and actual column widths
+        const cols = [];
+        let usedW = 0;
+        for (let i = 0; i < list.length; i++) {
+            const id = list[i];
+            const ext = win.extentFor(id);
+            let placed = false;
+            for (let c = 0; c < cols.length; c++) {
+                const nextY = cols[c].y + (cols[c].items.length > 0 ? win.gap : 0);
+                const growth = Math.max(0, ext.w - cols[c].w);
+                if (nextY + ext.h <= win.safeTop + usableH && usedW + growth <= usableW) {
+                    cols[c].items.push({ id: id, w: ext.w, h: ext.h, y: nextY });
+                    cols[c].y = nextY + ext.h;
+                    cols[c].w += growth;
+                    usedW += growth;
+                    placed = true;
+                    break;
+                }
+            }
+            if (!placed) {
+                const newColCost = ext.w + (cols.length > 0 ? win.gap : 0);
+                if (cols.length < 4 && usedW + newColCost <= usableW) {
+                    cols.push({
+                        w: ext.w,
+                        y: win.safeTop + ext.h,
+                        items: [{ id: id, w: ext.w, h: ext.h, y: win.safeTop }]
+                    });
+                    usedW += newColCost;
+                } else {
+                    // Pick shortest column when monitor width or height cannot fit another column
+                    let best = 0;
+                    for (let c = 1; c < cols.length; c++) {
+                        if (cols[c].y < cols[best].y)
+                            best = c;
+                    }
+                    if (cols.length === 0) {
+                        cols.push({
+                            w: ext.w,
+                            y: win.safeTop + ext.h,
+                            items: [{ id: id, w: ext.w, h: ext.h, y: win.safeTop }]
+                        });
+                        usedW = ext.w;
+                    } else {
+                        const nextY = cols[best].y + win.gap;
+                        const growth = Math.max(0, ext.w - cols[best].w);
+                        cols[best].items.push({ id: id, w: ext.w, h: ext.h, y: nextY });
+                        cols[best].y = nextY + ext.h;
+                        cols[best].w += growth;
+                        usedW += growth;
+                    }
+                }
+            }
+        }
+
+        // Assign column X coordinates according to preset
+        const colX = [];
+        if (preset === "wings") {
+            // Alternate outer-left, outer-right, inner-left, inner-right
+            let leftCursor = win.sidePad;
+            let rightCursor = win.width - win.sidePad;
+            for (let c = 0; c < cols.length; c++) {
+                if (c % 2 === 0) {
+                    colX.push(leftCursor);
+                    leftCursor += cols[c].w + win.gap;
+                } else {
+                    rightCursor -= cols[c].w;
+                    colX.push(rightCursor);
+                    rightCursor -= win.gap;
+                }
+            }
+        } else if (preset === "focus") {
+            // Stack from right flank inward
+            let rightCursor = win.width - win.sidePad;
+            for (let c = 0; c < cols.length; c++) {
+                rightCursor -= cols[c].w;
+                colX.push(rightCursor);
+                rightCursor -= win.gap;
+            }
+        } else {
+            // Centered Grid
+            let totalW = 0;
+            for (let c = 0; c < cols.length; c++)
+                totalW += cols[c].w + (c > 0 ? win.gap : 0);
+            let cursor = Math.max(win.sidePad, Math.round((win.width - totalW) / 2));
+            for (let c = 0; c < cols.length; c++) {
+                colX.push(cursor);
+                cursor += cols[c].w + win.gap;
+            }
+        }
+
+        for (let c = 0; c < cols.length; c++) {
+            for (let j = 0; j < cols[c].items.length; j++) {
+                const it = cols[c].items[j];
+                map[it.id] = win.clampTo({ w: it.w, h: it.h }, colX[c], it.y);
+            }
+        }
+        return map;
+    }
+
+    function applyArrangement(preset) {
+        GameBarStore.arrangement = preset;
+        win.settlingCard = "";
+        win.settlingAll = true;
+        GameBarStore.clearLayout();
+        settleTimer.restart();
     }
 
     function defaultPos(id) {
-        return win.defaultPosFor(id, win.extentFor(id));
+        const p = win.autoPositions[id];
+        if (p)
+            return p;
+        return win.clampTo(win.extentFor(id), win.sidePad, win.safeTop);
     }
 
-    // The pinned card is placed against its full frame. When it shrinks, anchor
-    // the compact panel to the screen edge the full card sits against, or centre
-    // it on the full card when that is floating clear of every edge.
+    // Smart edge-anchored compact placement: when a pinned minimal card (Voice)
+    // shrinks after the bar closes, keep it locked to whichever screen half/edge
+    // its full card sat against so it never jumps across the screen or drifts
+    // away from its corner as participants join or leave.
     function compactPositionFor(id) {
         const saved = GameBarStore.positionFor(id);
-        if (!saved || typeof saved.x !== "number" || typeof saved.y !== "number")
-            return win.defaultPosFor(id, win.sizeFor(id));
-        // Keep the panel at the card's saved spot. Anchoring it to the card's
-        // edge made it jump sideways when a layout change altered its size.
-        const k = typeof saved.us === "number" && saved.us > 0 ? win.us / saved.us : 1;
-        return win.clampPos(id, saved.x * k, saved.y * k);
+        const full = win.fullSizeFor(id);
+        const compact = win.sizeFor(id);
+        let fx, fy;
+        if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
+            const k = typeof saved.us === "number" && saved.us > 0 ? win.us / saved.us : 1;
+            fx = saved.x * k;
+            fy = saved.y * k;
+        } else {
+            const d = win.defaultPos(id);
+            fx = d.x;
+            fy = d.y;
+        }
+        const rightHalf = (fx + full.w / 2) > (win.width / 2);
+        const nearBottom = (fy + full.h) >= (win.height - 96 * win.us);
+        const cx = rightHalf ? (fx + full.w - compact.w) : fx;
+        const cy = nearBottom ? (fy + full.h - compact.h) : fy;
+        return win.clampTo(compact, cx, cy);
+    }
+
+    // Lock the current visual position of any pinned card into GameBarStore so
+    // closing the bar (which removes unpinned cards from autoPositions) never
+    // teleports a pinned card to column 0!
+    function anchorPinnedCards() {
+        const pins = GameBarStore.asList(GameBarStore.pinned);
+        for (let i = 0; i < pins.length; i++) {
+            const id = pins[i];
+            if (GameBarStore.positionFor(id) !== null)
+                continue;
+            const p = win.autoPositions[id];
+            if (p)
+                GameBarStore.place(id, p.x, p.y, win.us);
+        }
     }
 
     function positionFor(id) {
@@ -414,14 +607,17 @@ PanelWindow {
 
     function beginDrag(id) {
         const p = win.positionFor(id);
-        // A recent drop still has its spring armed; grabbing again must not
-        // drag through the settle animation.
         win.settlingCard = "";
+        win.settlingAll = false;
         settleTimer.stop();
         win.liveX = p.x;
         win.liveY = p.y;
         win.dragFromX = p.x;
         win.dragFromY = p.y;
+        win.liveSnapX = -1;
+        win.liveSnapY = -1;
+        win.liveSnapRect = Qt.rect(0, 0, 0, 0);
+        win.frontCard = id;
         win.dragCard = id;
     }
 
@@ -431,15 +627,23 @@ PanelWindow {
         const p = win.clampPos(id, win.dragFromX + dx, win.dragFromY + dy);
         win.liveX = p.x;
         win.liveY = p.y;
+        const snap = win.snapAnalysis(id, p.x, p.y);
+        const ext = win.extentFor(id);
+        win.liveSnapX = snap.lineX;
+        win.liveSnapY = snap.lineY;
+        win.liveSnapRect = Qt.rect(snap.x, snap.y, ext.w, ext.h);
     }
 
     function endDrag(id) {
         if (win.dragCard !== id)
             return;
-        const settled = win.snapPosition(id, win.liveX, win.liveY);
-        // Store the settled spot while liveX/liveY still pin the card, then
-        // clear the drag so the slot's spring animates into place.
-        GameBarStore.place(id, settled.x, settled.y, win.us);
+        const snap = win.snapAnalysis(id, win.liveX, win.liveY);
+        GameBarStore.place(id, snap.x, snap.y, win.us);
+        if (snap.lineX >= 0 || snap.lineY >= 0)
+            stageLayer.pulse(snap.lineX, snap.lineY);
+        win.liveSnapX = -1;
+        win.liveSnapY = -1;
+        win.liveSnapRect = Qt.rect(0, 0, 0, 0);
         win.settlingCard = id;
         settleTimer.restart();
         win.dragCard = "";
@@ -448,11 +652,13 @@ PanelWindow {
     function beginResize(id) {
         const size = win.extentFor(id);
         win.settlingCard = "";
+        win.settlingAll = false;
         settleTimer.stop();
         win.liveW = size.w;
         win.liveH = size.h;
         win.resizeFromW = size.w;
         win.resizeFromH = size.h;
+        win.frontCard = id;
         win.resizeCard = id;
     }
 
@@ -478,8 +684,6 @@ PanelWindow {
             return;
         GameBarStore.resize(id, win.liveW / win.us, win.liveH / win.us);
         win.resizeCard = "";
-        // positionFor() clamps, so compare the clamped spot with the stored one
-        // to persist the nudge a larger card needs at a screen edge.
         const saved = GameBarStore.positionFor(id);
         if (saved && typeof saved.x === "number" && typeof saved.y === "number") {
             const k = typeof saved.us === "number" && saved.us > 0 ? win.us / saved.us : 1;
@@ -492,15 +696,19 @@ PanelWindow {
     Connections {
         target: GameBarStore
         function onOpenChanged() {
-            if (GameBarStore.open)
+            if (GameBarStore.open) {
                 win.stripUp = true;
-            else if (GameBarStore.pinned.length > 0)
+            } else if (GameBarStore.pinned.length > 0) {
+                win.anchorPinnedCards();
                 win.stripUp = false;
+            }
+        }
+        function onPinnedChanged() {
+            if (GameBarStore.open)
+                win.anchorPinnedCards();
         }
     }
 
-    // Turning it off in the Hub closes it at once, leaving nothing the shortcut
-    // and the strip can no longer reach.
     Connections {
         target: Config
         function onGamebarChanged() {
@@ -518,7 +726,6 @@ PanelWindow {
             exitTimer.restart();
         }
     }
-    // A transient deactivation during startup must not latch the surface off.
     onWantedChanged: {
         if (!win.wanted)
             return;
@@ -528,6 +735,7 @@ PanelWindow {
             win.shownCards = win.cards;
     }
     onCardsChanged: if (win.active) win.shownCards = win.cards
+
     function migrateLayout() {
         const list = GameBarStore.layout;
         const out = [];
@@ -559,20 +767,13 @@ PanelWindow {
     }
 
     readonly property bool wanted: win.active && !win.suppressed
-    // Input follows the open state, not the fade: a closing bar hands the
-    // pointer back at once while the strip may still be fading out. A pinned
-    // card left after close takes nothing.
-    // Leave the voice bridge alive while the user confirms inside Discord.
-    readonly property bool authorizing: DiscordVoice.status === "authorizing"
+    readonly property bool authorizing: DiscordVoice.status === "authorizing" || DiscordVoice.authHold
     readonly property bool takingInput: win.wanted && GameBarStore.open && !win.authorizing
-    // the loader keeps the surface through a fade and a recording it must restore
-    readonly property bool holding: win.live || win.recordingCycle || win.suppressed
+    readonly property bool holding: win.live || win.recordingCycle || win.suppressed || win.authorizing
 
     screen: modelData
-    visible: win.live && !win.suppressed && !win.authorizing
+    visible: win.live && !win.suppressed
     color: "transparent"
-    // A negative exclusive zone makes the surface span the whole output, over
-    // the bar and the dock.
     exclusiveZone: -1
     exclusionMode: ExclusionMode.Normal
     anchors { top: true; left: true; right: true; bottom: true }
@@ -581,18 +782,19 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     mask: Region {
-        x: 0; y: 0
-        width: win.takingInput ? win.width : 0
-        height: win.takingInput ? win.height : 0
+        x: win.takingInput ? 0 : (authBanner.visible ? authBanner.x : 0)
+        y: win.takingInput ? 0 : (authBanner.visible ? authBanner.y : 0)
+        width: win.takingInput ? win.width : (authBanner.visible ? authBanner.width : 0)
+        height: win.takingInput ? win.height : (authBanner.visible ? authBanner.height : 0)
     }
 
-    // Opening fades in once the surface is mapped instead of popping on.
     property bool faded: false
     property real reveal: win.faded && win.wanted ? 1 : 0
     Behavior on reveal {
         NumberAnimation {
             duration: win.fadeMs
-            easing.type: Motion.rowRevealCurve
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: Lithic.curveTint
         }
     }
 
@@ -607,7 +809,7 @@ PanelWindow {
 
     Timer {
         id: fadeIn
-        interval: 40
+        interval: 32
         onTriggered: win.faded = true
     }
 
@@ -626,62 +828,33 @@ PanelWindow {
         }
     }
 
-    Rectangle {
-        id: scrim
+    // Style-native Stage (backdrop scrim, drafting rulers / crop marks / snap ghost)
+    GameBarStage {
+        id: stageLayer
         anchors.fill: parent
-        color: Qt.rgba(GameBarTone.scrim.r, GameBarTone.scrim.g, GameBarTone.scrim.b, win.cfg.dim)
-        opacity: (win.stripUp ? 1 : 0) * win.reveal
-
-        Behavior on opacity {
-            NumberAnimation {
-                duration: win.fadeMs
-                easing.type: Motion.rowRevealCurve
-            }
-        }
+        s: win.us
+        reveal: win.authorizing ? 0 : win.reveal
+        stripUp: win.stripUp && !win.authorizing
+        dim: win.cfg.dim
+        fadeMs: win.fadeMs
+        dragging: win.dragCard !== "" && win.cfg.snap
+        showGrid: win.cfg.guideGrid
+        gridStep: win.gridLine
+        gridAlpha: win.cfg.gridAlpha
+        snapLineX: win.liveSnapX
+        snapLineY: win.liveSnapY
+        snapPreview: win.liveSnapRect
     }
 
-    // The guide grid appears only while a dragged card can snap.
-    Item {
-        id: grid
-        anchors.fill: parent
-        visible: win.dragCard !== "" && win.cfg.snap && win.cfg.guideGrid
-        opacity: win.reveal
-
-        readonly property color line: Lithic.alpha(Lithic.fg3, win.cfg.gridAlpha)
-
-        Repeater {
-            model: grid.visible && win.gridLine > 0 ? Math.ceil(win.width / win.gridLine) + 1 : 0
-
-            delegate: Rectangle {
-                required property int index
-                x: index * win.gridLine
-                width: 1
-                height: grid.height
-                color: grid.line
-            }
-        }
-
-        Repeater {
-            model: grid.visible && win.gridLine > 0 ? Math.ceil(win.height / win.gridLine) + 1 : 0
-
-            delegate: Rectangle {
-                required property int index
-                y: index * win.gridLine
-                width: grid.width
-                height: 1
-                color: grid.line
-            }
-        }
-    }
-
-    // Cards paint under the strip, and each keeps one slot for the surface's
-    // life so switching widgets on never re-creates the ones already up.
+    // Cards paint under the masthead and footer; each keeps one slot for the
+    // surface's life so toggling another card never recreates active ones.
     Repeater {
         model: win.catalogue
 
         delegate: Item {
             id: slot
             required property var modelData
+            required property int index
 
             readonly property string cardId: slot.modelData.id
             readonly property bool on: win.shown(slot.cardId)
@@ -697,14 +870,17 @@ PanelWindow {
             height: size.h
             x: slot.pos.x
             y: slot.pos.y
-            opacity: win.reveal
-            // Closed with pins up, a card is a picture: no hover, no drag, no
-            // cursor change, and the empty mask hands the pointer to the game.
-            enabled: win.stripUp
+            z: win.dragCard === slot.cardId || win.resizeCard === slot.cardId ? 30
+                : (win.frontCard === slot.cardId ? 20 : 10)
+            opacity: win.authorizing ? 0 : win.reveal
+            enabled: win.stripUp && !win.authorizing
+            Behavior on opacity {
+                NumberAnimation { duration: GameBarTone.dur(160); easing.type: Easing.OutCubic }
+            }
 
-            // The spring belongs to a drop only; a reflow places cards at once.
             Behavior on x {
-                enabled: !Motion.reduce && win.settlingCard === slot.cardId
+                enabled: !Motion.reduce && !Lithic.reduceMotion
+                    && (win.settlingAll || win.settlingCard === slot.cardId)
                 SpringAnimation {
                     spring: win.cfg.spring
                     damping: win.cfg.damping
@@ -713,7 +889,8 @@ PanelWindow {
                 }
             }
             Behavior on y {
-                enabled: !Motion.reduce && win.settlingCard === slot.cardId
+                enabled: !Motion.reduce && !Lithic.reduceMotion
+                    && (win.settlingAll || win.settlingCard === slot.cardId)
                 SpringAnimation {
                     spring: win.cfg.spring
                     damping: win.cfg.damping
@@ -727,6 +904,10 @@ PanelWindow {
                 anchors.fill: parent
                 active: slot.on && win.live
                 sourceComponent: win.componentFor(slot.cardId)
+                onLoaded: {
+                    if (item && item.appearIndex !== undefined)
+                        item.appearIndex = Math.max(0, win.shownCards.indexOf(slot.cardId));
+                }
             }
         }
     }
@@ -734,27 +915,75 @@ PanelWindow {
     Timer {
         id: settleTimer
         interval: 900
-        onTriggered: win.settlingCard = ""
+        onTriggered: {
+            win.settlingCard = "";
+            win.settlingAll = false;
+        }
     }
 
-    GameBarStrip {
-        id: strip
+    // Style-dispatched Command Deck (each design owns its edge, silhouette & motion)
+    GameBarDeck {
+        id: deck
+        anchors.fill: parent
+        z: 40
         s: win.us
         visible: win.live
-        enabled: win.stripUp
-        x: Math.round((win.width - width) / 2)
-        y: win.topPad
-        opacity: win.stripUp ? win.reveal : 0
+        shown: win.stripUp && win.faded && win.wanted && !win.authorizing
         cards: win.catalogue
         activeIds: win.shownCards
         snapping: win.cfg.snap
+        arrangement: GameBarStore.arrangement
+        displaySummary: win.displaySummary
+        pinnedCount: GameBarStore.asList(GameBarStore.pinned).length
         onPicked: id => GameBarStore.toggleCard(id)
         onSnapToggled: Config.setGameBar("snap", !win.cfg.snap)
+        onArrangeRequested: preset => win.applyArrangement(preset)
+        onUnpinRequested: GameBarStore.unpinAll()
+        onSettingsRequested: {
+            GameBarStore.closeBar();
+            Bus.run("hub open game-bar");
+        }
+        onCloseRequested: GameBarStore.closeBar()
+    }
 
-        Behavior on opacity {
-            NumberAnimation {
-                duration: win.fadeMs
-                easing.type: Motion.rowRevealCurve
+    // keep mounted during oauth or the whole surface tears down mid-click
+    CutRect {
+        id: authBanner
+        readonly property real lithicScale: win.us
+        visible: win.live && win.authorizing
+        z: 50
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.round(18 * win.us)
+        width: authRow.implicitWidth + Math.round(24 * win.us)
+        height: Math.round(42 * win.us)
+        part: "pane"
+        fill: GameBarTone.overlay
+        strokeColor: GameBarTone.select
+        strokeWidth: LithicTokens.size.hairline
+
+        Row {
+            id: authRow
+            anchors.centerIn: parent
+            spacing: Math.round(10 * win.us)
+
+            Flake {
+                anchors.verticalCenter: parent.verticalCenter
+                tone: "becoming"
+            }
+
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: I18n.tr("Confirm Discord authorization in the Discord window")
+                typeRole: "label"
+                ink: GameBarTone.ink
+            }
+
+            Plaque {
+                anchors.verticalCenter: parent.verticalCenter
+                small: true
+                kind: "quiet"
+                text: I18n.tr("Cancel")
+                onClicked: DiscordVoice.cancelAuthorize()
             }
         }
     }
@@ -769,24 +998,18 @@ PanelWindow {
         case "voice": return voiceComp;
         case "audio": return audioComp;
         case "gallery": return galleryComp;
+        case "tactical": return tacticalComp;
+        case "session": return sessionComp;
         }
         return null;
     }
 
-    // The bar must not be in its own capture: unmap the surface, run the
-    // existing shot path, and restore after the selection overlay finishes.
     function shoot(mode) {
         if (Capture.selecting !== "")
             return;
         restoreDelay.stop();
-        // The recording watcher keeps running: a shot taken during the countdown
-        // must still end the cycle when that countdown is cancelled. It stops
-        // itself as soon as the recorder is actually active.
         win.sawSelecting = false;
         win.suppressed = true;
-        // A shot taken during a take must not put the bar back into the rest of
-        // the recording. Hold it until the take ends; opening the bar again is
-        // the explicit request to show it.
         if (win.recordingCycle) {
             win.hidingForRecording = true;
             if (GameBarStore.open)
@@ -823,8 +1046,6 @@ PanelWindow {
         win.recordingCycle = plan.cycle;
         win.hidingForRecording = plan.hold;
         recordStartFallback.stop();
-        // Restore the pre-recording state, even when the bar was reopened while
-        // the recording ran.
         if (plan.openBar)
             GameBarStore.openBar(GameBarStore.monitor);
         else if (plan.closeBar)
@@ -833,10 +1054,6 @@ PanelWindow {
         win.restoreAfter(900);
     }
 
-    // The shortcut must still reach the Capture card while a recording runs:
-    // opening the bar is an explicit choice to show it in the capture. Only the
-    // hold is released; the fallback keeps watching so a cancelled countdown
-    // still ends the cycle.
     function releaseRecordingHold() {
         if (!Recording.release(win.hidingForRecording, win.recordingCycle))
             return;
@@ -850,9 +1067,6 @@ PanelWindow {
         restoreDelay.restart();
     }
 
-    // Follow the selection overlay itself instead of polling for it: a fast
-    // click can open and close the overlay between two timer ticks, and a
-    // selection that never reaches the source must not leave the bar hidden.
     Connections {
         target: Capture
         function onSelectingChanged() {
@@ -869,8 +1083,6 @@ PanelWindow {
         }
     }
 
-    // Opening the bar during a recording is an explicit request for the Capture
-    // card, so let go of the hold instead of keeping the surface unreachable.
     Connections {
         target: GameBarStore
         function onOpenChanged() {
@@ -879,9 +1091,6 @@ PanelWindow {
         }
     }
 
-    // A running capture would otherwise record the bar: hold suppression until
-    // Recorder reports the capture ended. The fallback keeps checking so a
-    // cancelled countdown cannot leave the bar hidden.
     Connections {
         target: Recorder
         function onAnyActiveChanged() {
@@ -911,9 +1120,6 @@ PanelWindow {
 
     Timer {
         id: restoreDelay
-        // A shot hides the surface briefly. Put it back the way the recording
-        // cycle had it: hidden while the recording hold is up, visible when the
-        // shortcut reopened the bar during the take.
         onTriggered: win.suppressed = win.hidingForRecording
     }
 
@@ -940,8 +1146,8 @@ PanelWindow {
     Component {
         id: voiceComp
         VoiceCard { s: win.us; host: win; cardId: "voice"; minimalWhenPinned: win.minimalCard("voice")
-            visibleAvatars: win.voiceOpenAvatarLimit(win.voiceLimitWidth())
-            miniVisibleAvatars: win.voicePinnedAvatarLimit(win.voiceLimitWidth()) }
+            visibleAvatars: win.voiceOpenAvatarLimit(win.voiceFullWidthLogical)
+            miniVisibleAvatars: win.voicePinnedAvatarLimit(win.voiceFullWidthLogical) }
     }
     Component {
         id: audioComp
@@ -950,5 +1156,13 @@ PanelWindow {
     Component {
         id: galleryComp
         GalleryCard { s: win.us; host: win; cardId: "gallery" }
+    }
+    Component {
+        id: tacticalComp
+        TacticalCard { s: win.us; host: win; cardId: "tactical" }
+    }
+    Component {
+        id: sessionComp
+        SessionCard { s: win.us; host: win; cardId: "session" }
     }
 }

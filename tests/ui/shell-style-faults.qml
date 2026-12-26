@@ -199,7 +199,7 @@ ShellRoot {
         { name: "kit-phone", component: kitPhone }, { name: "kit-devtools", component: kitDevtools },
         { name: "kit-typing", component: kitTyping },
         { name: "gamebar", component: gamebar },
-        { name: "gamebar-more", component: gamebar, act: () => GameBarStore.opened = ["tasks", "audio", "performance"] },
+        { name: "gamebar-more", component: gamebar, act: () => GameBarStore.opened = ["tasks", "audio", "performance", "tactical", "session"] },
         { name: "power", component: power },
         { name: "polkit", component: polkit }, { name: "confirm", component: confirm },
         { name: "ask", component: ask }, { name: "ask-web", component: web },
