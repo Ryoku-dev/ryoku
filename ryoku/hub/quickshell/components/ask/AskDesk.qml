@@ -350,12 +350,16 @@ Scope {
 
     // not "show": `qs ipc` takes that word for itself
     function card(id) {
-        var e = desk.entries().find(x => x.id === id);
+        var all = desk.entries();
+        // models also give the name they read in a result instead of its id
+        var e = all.find(x => x.id === id) || all.find(x => Desk.called(id, [x.name]));
         if (!e) {
-            // a page by its id or an old name
+            // a page by its id, an old name or its title
             var pageId = id.indexOf("/") < 0 ? Registry.resolve(id) : "";
+            if (pageId === "")
+                pageId = Registry.allPageIds().find(p => Desk.called(id, [Registry.page(p).title, I18n.tr(Registry.page(p).title)])) || "";
             if (pageId === "" || !desk.hub.pageAvailable(pageId))
-                return JSON.stringify({ error: "There is no setting or page `" + id + "`. Search again with settings_find." });
+                return JSON.stringify({ error: "There is no setting or page `" + id + "`. Give the id of the nearest result of settings_find." });
             e = Desk.entry(pageId, Registry.page(pageId), null, "", desk.tr);
         }
         var where = e.id === e.pageId ? I18n.tr(Registry.category(Registry.page(e.pageId).category).label)

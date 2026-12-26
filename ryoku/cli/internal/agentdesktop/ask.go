@@ -176,8 +176,8 @@ func askInstructions(ctx context.Context, given string) string {
 		}
 	}
 	b.WriteString("Steps: call settings_find, then call settings_plan once with everything to change. " +
-		"The person sees the plan and says yes or no. If no setting fits, say so plainly, name the nearest page " +
-		"and use settings_show on it (it takes a page id too). Never say a change was made.")
+		"The person sees the plan and says yes or no. If no setting fits, call settings_show with " +
+		"the id of the nearest result, then say plainly that there is no such setting. Never say a change was made.")
 	return b.String()
 }
 
