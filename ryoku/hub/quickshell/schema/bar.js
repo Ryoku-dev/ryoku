@@ -108,3 +108,16 @@ var related = [
     "displays",
     "performance"
 ];
+
+// one row for each screen: the page draws them, and the ask desk reads them
+function screenRow(screen, tr) {
+    var name = String(screen.name || "");
+    var model = String(screen.model || "");
+    var label = model.length > 0 ? model : name;
+    return {
+        id: "show-bar-" + name, section: "displays", label: label,
+        changeLabel: tr("Bar on %1").replace("%1", label),
+        detail: tr("%1, %2 × %3").replace("%1", name).replace("%2", screen.width).replace("%3", screen.height),
+        control: "toggle", bind: { store: "settings", key: "displays.bar." + name, fallback: true }, "default": true
+    };
+}

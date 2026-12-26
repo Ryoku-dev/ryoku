@@ -5,6 +5,7 @@ import Lithic
 import Ryoku.Ui as RyokuUi
 import Ryoku.Ui.Singletons
 import "Singletons"
+import "components/ask"
 
 // the Settings window and its wiring; shell.qml loads it by file URL
 Scope {
@@ -92,6 +93,24 @@ Scope {
         target: "users"
         enabled: !hub.quitting
         function fromProfile(id: string): void { hub.openUsersProfile(id); }
+    }
+    AskDesk {
+        id: desk
+        hub: hub
+    }
+    // `ryoku agent settings` reads and plans here; see the desk
+    RyokuUi.BusIpcHandler {
+        target: "ask"
+        enabled: !hub.quitting
+        function find(query: string): string { return desk.find(query); }
+        function plan(json: string): string { return desk.plan(json); }
+        function apply(id: string): string { return desk.apply(id); }
+        function drop(id: string): string { return desk.drop(id); }
+        function undo(receipt: string): string { return desk.undo(receipt); }
+        function job(id: string): string { return desk.job(id); }
+        function context(): string { return desk.context(); }
+        function show(id: string): string { return desk.show(id); }
+        function open(target: string): string { return desk.open(target); }
     }
     RyokuUi.BusIpcHandler {
         target: "hub"

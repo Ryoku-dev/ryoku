@@ -15,7 +15,7 @@ Item {
 
     Label {
         x: root.hub.wide ? 28 : 56
-        width: root.width - x - 56
+        width: root.width - x - 96
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.scrolled ? 0 : 6
         opacity: root.scrolled ? 1 : 0

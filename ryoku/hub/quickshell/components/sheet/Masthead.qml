@@ -14,8 +14,8 @@ Item {
     required property var hub
     // how far the page is read, 0..1, or -1 for a page that does not scroll
     property real progress: -1
-    // room kept at the right end for the window's close button
-    property real endRoom: 48
+    // room kept at the right end for the window's ask and close buttons
+    property real endRoom: 84
 
     readonly property var page: Registry.page(root.hub.pageId)
     readonly property string number: Numbering.pageNumber(root.hub.pageId, root.hub.gate)

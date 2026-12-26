@@ -17,19 +17,7 @@ Item {
     property string pendingRow: ""
     property Item reloadBody: null
 
-    function screenRow(screen) {
-        var name = String(screen.name || "");
-        var model = String(screen.model || "");
-        var label = model.length > 0 ? model : name;
-        return {
-            id: "show-widgets-" + name, section: "widgets", label: label,
-            changeLabel: I18n.tr("Widgets on %1").arg(label),
-            detail: I18n.tr("%1, %2 × %3").arg(name).arg(screen.width).arg(screen.height),
-            control: "toggle", bind: { store: "settings", key: "displays.widgets." + name, fallback: true }, "default": true
-        };
-    }
-
-    readonly property var displayRows: Quickshell.screens.filter(s => String(s.name || "") !== "").map(s => root.screenRow(s))
+    readonly property var displayRows: Quickshell.screens.filter(s => String(s.name || "") !== "").map(s => Schema.screenRow(s, x => I18n.tr(x)))
 
     readonly property var schema: ({
         title: Schema.title,

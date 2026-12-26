@@ -1,0 +1,304 @@
+.pragma library
+
+// What the ask desk decides without a window: which rows a question means, how a
+// value is read from a person or a model, and what a plan says. The QML side
+// (AskDesk.qml) reads the rows and writes through Changes.
+
+var MAX_HITS = 10;
+var MAX_CHANGES = 20;
+
+// store name -> its file under components/, for a store no page has opened yet.
+// "settings", "desktop" and "command" are built into Changes.
+var STORES = {
+    "animations": "animations/PresetStore.qml",
+    "app-rules": "app-rules/RuleStore.qml",
+    "bluetooth": "bluetooth/BluetoothStore.qml",
+    "colours": "style/ColourStore.qml",
+    "dictation": "voice-typing/DictationStore.qml",
+    "dnd": "notifications/DndStore.qml",
+    "items": "shells/ItemStore.qml",
+    "keyboard": "keyboard/KeyboardStore.qml",
+    "keypress": "screen-capture/KeypressStore.qml",
+    "launcher": "launcher/LauncherStore.qml",
+    "lockprompt": "lock-screen/LockPromptStore.qml",
+    "mouse-touchpad": "mouse-touchpad/MouseStore.qml",
+    "nightlight": "displays/NightLightStore.qml",
+    "outputtiling": "window-behaviour/OutputTilingStore.qml",
+    "performance": "performance/PerformanceStore.qml",
+    "phone": "phone/PhoneStore.qml",
+    "powermode": "power/PowerModeStore.qml",
+    "quicksettings": "quick-settings/QuickSettingsStore.qml",
+    "recording": "screen-capture/RecordingStore.qml",
+    "ryoshot": "screen-capture/RyoshotStore.qml",
+    "signin": "sign-in/SignInStore.qml",
+    "terminal": "terminal/TerminalStore.qml",
+    "updates": "updates/UpdatesStore.qml",
+    "wifi": "wifi/WifiStore.qml"
+};
+var BUILT_IN = ["settings", "desktop", "command"];
+
+var KINDS = {
+    toggle: "bool", segmented: "choice", picker: "choice", stepper: "number",
+    slider: "number", color: "color", text: "text"
+};
+
+// a secret is never read out to a model, and never written by one
+function secret(row) {
+    return /password|passphrase|secret|token|api.?key|psk/i.test(
+        [row.id, row.label, row.bind ? row.bind.key : ""].join(" "));
+}
+
+// whether a plan may change this row; a choice needs its options in the schema
+function changeable(row) {
+    var kind = KINDS[row.control];
+    if (!kind || row.template === true || !row.bind || row.unavailable || secret(row))
+        return false;
+    if (BUILT_IN.indexOf(row.bind.store) < 0 && !STORES[row.bind.store])
+        return false;
+    return kind !== "choice" || !!(row.options && row.options.length > 0);
+}
+
+var STOP = ("a an the my your on of to in is it for and or me i we please can you turn set make change "
+    + "want hide show enable disable switch put off with this that").split(" ");
+
+function tokens(text) {
+    return String(text || "").toLowerCase().split(/[\s_\-.\/,;:()'"!?›]+/).filter(function (w) { return w.length > 0; });
+}
+
+function words(query) {
+    var all = tokens(query);
+    var kept = all.filter(function (w) { return STOP.indexOf(w) < 0; });
+    return kept.length > 0 ? kept : all;
+}
+
+function stem(w) {
+    return w.length > 3 && w.charAt(w.length - 1) === "s" ? w.slice(0, -1) : w;
+}
+
+function wordScore(fields, word, synonyms) {
+    var variants = [word].concat(tokens(synonyms && synonyms.hasOwnProperty(word) ? synonyms[word] : ""));
+    var best = 0;
+    variants.forEach(function (v, i) {
+        var s = stem(v);
+        fields.forEach(function (f) {
+            var hit = 0;
+            f.tokens.forEach(function (t) {
+                if (t === v)
+                    hit = 1;
+                else if (hit < 0.7 && s.length >= 3 && t.indexOf(s) === 0)
+                    hit = 0.7;
+            });
+            best = Math.max(best, hit * f.weight * (i === 0 ? 1 : 0.6));
+        });
+    });
+    return best;
+}
+
+// entries: {label, keywords, section, page, detail, change}. Rows that hold every
+// word come first; with fewer than three of those, rows holding any word follow.
+function rank(entries, query, synonyms) {
+    var wanted = words(query);
+    var scored = [];
+    entries.forEach(function (e, order) {
+        var fields = [
+            { tokens: tokens(e.label), weight: 4 }, { tokens: tokens(e.keywords), weight: 3 },
+            { tokens: tokens(e.section + " " + e.page), weight: 2 }, { tokens: tokens(e.detail), weight: 1 }
+        ];
+        var total = 0, matched = 0;
+        wanted.forEach(function (w) {
+            var s = wordScore(fields, w, synonyms);
+            total += s;
+            matched += s > 0 ? 1 : 0;
+        });
+        if (matched > 0)
+            scored.push({ entry: e, matched: matched, total: total + (e.change ? 0.5 : 0), order: order });
+    });
+    var best = function (a, b) { return b.matched - a.matched || b.total - a.total || a.order - b.order; };
+    var all = scored.filter(function (s) { return s.matched === wanted.length; }).sort(best);
+    if (all.length < 3)
+        all = scored.sort(best);
+    return all.slice(0, MAX_HITS).map(function (s) { return s.entry; });
+}
+
+function same(a, b) {
+    if (typeof a === "number" && typeof b === "number")
+        return Math.abs(a - b) < 1e-9;
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function norm(v) {
+    return String(v).trim().toLowerCase();
+}
+
+function range(row) {
+    return {
+        min: row.min !== undefined ? row.min : 0,
+        max: row.max !== undefined ? row.max : row.control === "slider" ? 1 : 100,
+        step: row.step !== undefined ? row.step : row.control === "stepper" ? 1 : 0
+    };
+}
+
+// a number the way its row shows it
+function number(row, v, tr) {
+    if (row.pct)
+        return Math.round(Number(v) * 100) + "%";
+    var n = Number(v);
+    var digits = row.step !== undefined && row.step < 0.01 ? 3 : 2;
+    var text = Math.floor(n) === n ? String(n) : n.toFixed(digits).replace(/0+$/, "").replace(/\.$/, "");
+    if (!row.unit)
+        return text;
+    return row.unit === "%" ? text + "%" : text + " " + (row.unit === "chars" ? tr("chars") : row.unit);
+}
+
+function shown(row, v, tr) {
+    if (v === undefined || v === null)
+        return "";
+    switch (KINDS[row.control]) {
+    case "bool":
+        return v === true ? tr("On") : tr("Off");
+    case "choice":
+        var o = (row.options || []).filter(function (x) { return same(x.value, v); })[0];
+        return o ? tr(o.label) : String(v);
+    case "number":
+        return number(row, v, tr);
+    }
+    return typeof v === "object" ? "" : String(v);
+}
+
+function takes(row, tr) {
+    switch (KINDS[row.control]) {
+    case "bool":
+        return tr("On") + ", " + tr("Off");
+    case "choice":
+        return (row.options || []).map(function (o) { return tr(o.label); }).join(", ");
+    case "number":
+        var r = range(row);
+        return number(row, r.min, tr) + " to " + number(row, r.max, tr)
+            + (r.step > 0 ? ", step " + number(row, r.step, tr) : "");
+    case "color":
+        return "#rrggbb";
+    }
+    return "text";
+}
+
+// -> {value} or {error}; the error names what the row takes
+function readValue(row, raw, tr) {
+    var kind = KINDS[row.control];
+    var name = tr(row.changeLabel || row.label);
+    var bad = { error: name + " takes " + takes(row, tr) + "." };
+    if (raw === undefined || raw === null || typeof raw === "object")
+        return bad;
+    if (kind === "bool") {
+        var s = norm(raw);
+        if (raw === true || ["true", "on", "yes", "enabled", "show", "shown", "1", norm(tr("On"))].indexOf(s) >= 0)
+            return { value: true };
+        if (raw === false || ["false", "off", "no", "disabled", "hide", "hidden", "0", norm(tr("Off"))].indexOf(s) >= 0)
+            return { value: false };
+        return bad;
+    }
+    if (kind === "choice") {
+        var o = (row.options || []).filter(function (x) {
+            return norm(x.label) === norm(raw) || norm(tr(x.label)) === norm(raw) || norm(x.value) === norm(raw);
+        })[0];
+        return o ? { value: o.value } : bad;
+    }
+    if (kind === "number") {
+        var m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(\D*?)\s*$/.exec(String(raw));
+        if (!m || (m[2] !== "" && m[2] !== "%" && norm(m[2]) !== norm(row.unit || "")))
+            return bad;
+        var r = range(row);
+        var n = Number(m[1].replace(",", "."));
+        if (row.pct && (m[2] === "%" || n > r.max))
+            n /= 100;
+        if (n < r.min - 1e-9 || n > r.max + 1e-9)
+            return bad;
+        if (r.step > 0)
+            n = r.min + Math.round((n - r.min) / r.step) * r.step;
+        return { value: Math.round(Math.min(r.max, n) * 1000000) / 1000000 };
+    }
+    var text = String(raw);
+    if (kind === "color")
+        return /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(text.trim()) ? { value: text.trim().toLowerCase() } : bad;
+    return text.length <= 200 && text.indexOf("\n") < 0 ? { value: text } : bad;
+}
+
+// lookup(id) -> null or {row, label, value, change, note}
+// -> {parts, rows, notes}, or {say} when nothing would change, or {error}
+function plan(input, lookup, tr) {
+    var changes = input && input.changes;
+    if (!Array.isArray(changes) || changes.length === 0 || !String(input.title || "").trim())
+        return { error: "Give a title and at least one change as {id, value}." };
+    if (changes.length > MAX_CHANGES)
+        return { error: "That is too much for one plan. Change at most " + MAX_CHANGES + " settings." };
+    var parts = [], rows = [], notes = [], already = [], seen = {};
+    for (var i = 0; i < changes.length; i++) {
+        var id = String(changes[i] && changes[i].id || "");
+        var info = lookup(id);
+        if (!info)
+            return { error: "There is no setting `" + id + "`. Search again with settings_find." };
+        if (seen[id])
+            return { error: "Name each setting once: `" + id + "` is there twice." };
+        seen[id] = true;
+        if (!info.change)
+            return { error: info.label + " cannot be changed from here. Use settings_show to take the person to it." };
+        var read = readValue(info.row, changes[i].value, tr);
+        if (read.error)
+            return read;
+        var now = KINDS[info.row.control] === "bool" ? info.value === true : info.value;
+        if (same(now, read.value)) {
+            already.push(tr("%1 is already %2.").replace("%1", info.label).replace("%2", shown(info.row, now, tr)));
+            continue;
+        }
+        parts.push({ id: id, bind: info.row.bind, label: info.label, from: info.value, to: read.value });
+        rows.push({ label: info.label, from: shown(info.row, now, tr), to: shown(info.row, read.value, tr) });
+        if (info.note && notes.indexOf(info.note) < 0)
+            notes.push(info.note);
+    }
+    if (parts.length === 0)
+        return { say: already.join(" ") };
+    return { parts: parts, rows: rows, notes: notes };
+}
+
+// which parts of an apply can still be put back: a value changed again since is
+// the person's own and stays; one already back at its old value needs nothing
+function putBack(parts, value) {
+    var back = [], kept = [];
+    parts.forEach(function (p) {
+        var now = value(p.bind);
+        if (same(now, p.to))
+            back.push(p);
+        else if (!same(now, p.from))
+            kept.push(p);
+    });
+    return { back: back, kept: kept };
+}
+
+// left to right, then top to bottom: "second screen" is number 2
+function screens(list) {
+    return Array.prototype.slice.call(list).filter(function (s) { return String(s.name || "") !== ""; })
+        .sort(function (a, b) { return a.x - b.x || a.y - b.y; })
+        .map(function (s, i) {
+            return {
+                n: i + 1, name: String(s.name), model: String(s.model || ""), width: s.width, height: s.height,
+                x: s.x, y: s.y, builtin: /^(eDP|LVDS|DSI)/i.test(String(s.name))
+            };
+        });
+}
+
+var ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth"];
+
+function screenWords(s) {
+    return ["screen " + s.n, (ORDINALS[s.n - 1] || "") + " screen", "monitor", "display", s.name,
+        s.builtin ? "built-in laptop" : "external"].join(" ");
+}
+
+// where the person is, as the ask bubble is opened with it
+function context(pageId, pageTitle, list, button) {
+    var out = {
+        where: String(pageTitle).slice(0, 80), about: "", question: "",
+        data: { page: pageId, screens: screens(list) }
+    };
+    if (button)
+        out.button = button;
+    return out;
+}
