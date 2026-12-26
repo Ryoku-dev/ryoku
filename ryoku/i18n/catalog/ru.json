@@ -5170,6 +5170,7 @@
   "Could not change the network kill switch.": "Не удалось изменить сетевой выключатель.",
   "Could not change wallpaper audio.": "Не удалось изменить звук обоев.",
   "Could not change wallpaper playback.": "Не удалось изменить воспроизведение обоев.",
+  "Could not check for Oni Helper. Looking again.": "Не удалось проверить Oni Helper. Проверяем ещё раз.",
   "Could not check for add-on updates (exit %1).": "Не удалось проверить обновления дополнений (код %1).",
   "Could not check for add-on updates: the answer came back damaged.": "Не удалось проверить обновления дополнений: ответ повреждён.",
   "Could not check for updates": "Не удалось проверить обновления",

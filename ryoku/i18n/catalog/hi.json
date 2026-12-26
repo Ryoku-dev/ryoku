@@ -6170,6 +6170,7 @@
   "Could not change the network kill switch.": "नेटवर्क किल स्विच नहीं बदल सके",
   "Could not change wallpaper audio.": "वॉलपेपर ऑडियो नहीं बदल सका।",
   "Could not change wallpaper playback.": "वॉलपेपर प्लेबैक नहीं बदल सका।",
+  "Could not check for Oni Helper. Looking again.": "Oni Helper की जाँच नहीं हो सकी। फिर से देखा जा रहा है।",
   "Could not check for add-on updates (exit %1).": "ऐड-ऑन अपडेट जाँचे नहीं जा सके (exit %1)।",
   "Could not check for add-on updates: the answer came back damaged.": "ऐड-ऑन अपडेट जाँचे नहीं जा सके: जवाब ख़राब मिला।",
   "Could not check for updates": "अपडेट जाँचे नहीं जा सके",

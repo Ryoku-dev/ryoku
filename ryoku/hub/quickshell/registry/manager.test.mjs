@@ -58,6 +58,22 @@ test("the Oni Helper page says what is missing and the one step that brings it",
     assert.deepEqual(said(row(false, false)), ["Oni Helper is not installed. Install Ryoni first, then Oni Helper from it.", "Install Ryoni", "link"]);
     assert.deepEqual(said(row(false, true)), ["Install Ryoni to open Oni Helper settings.", "Install Ryoni", "link"]);
     const page = fs.readFileSync(new URL("../pages/OniHelper.qml", import.meta.url), "utf8");
-    assert.match(page, /command -v ryoku-ryoni; command -v oni-helper/);
     assert.match(page, /onWindowActiveChanged: if \(root\.windowActive\) root\.look\(\)/);
+
+    // the page's own look, over answers of the shell
+    const root = { ryoni: false, helper: false, known: false, loaded: false }, again = { runs: 0, restart() { this.runs++; } };
+    let answer;
+    const look = vm.runInNewContext("(" + page.match(/ {4}(function look\(\) \{[^]*?\n {4}\})/)[1] + ")", { root, again, Changes: { run: (argv, done) => {
+        assert.equal(argv[2], "command -v ryoku-ryoni; command -v oni-helper; true");
+        done(...answer);
+    } } });
+    const seen = () => [root.loaded, root.known, root.ryoni, root.helper, again.runs];
+    answer = [false, ""]; look();
+    assert.deepEqual(seen(), [true, false, false, false, 1]);
+    answer = [true, "/usr/bin/ryoku-ryoni\n/usr/bin/oni-helper\n"]; look();
+    assert.deepEqual(seen(), [true, true, true, true, 1]);
+    answer = [false, ""]; look();
+    assert.deepEqual(seen(), [true, true, true, true, 2], "a failed look forgot what an earlier one found");
+    assert.match(page, /root\.known \? Schema\.state\(root\.ryoni, root\.helper\) : Schema\.unknown/);
+    assert.deepEqual(said(Object.assign({}, schema.rows[0], schema.unknown)), ["Could not check for Oni Helper. Looking again.", "Open in Ryoni", "action"]);
 });

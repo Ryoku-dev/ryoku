@@ -31,4 +31,7 @@ function state(ryoni, helper) {
                  : "Oni Helper is not installed. Install Ryoni first, then Oni Helper from it." };
 }
 
+// The look itself failed. Ryoni says the rest, if it is there
+var unknown = { detail: "Could not check for Oni Helper. Looking again." };
+
 var related = ["ryoku-apps"];

@@ -6189,6 +6189,7 @@
   "Could not change the network kill switch.": "Impossible de changer le coupe-circuit réseau.",
   "Could not change wallpaper audio.": "Impossible de modifier l'audio du fond d'écran.",
   "Could not change wallpaper playback.": "Impossible de modifier la lecture du fond d'écran.",
+  "Could not check for Oni Helper. Looking again.": "Impossible de vérifier Oni Helper. Nouvelle vérification en cours.",
   "Could not check for add-on updates (exit %1).": "Impossible de chercher les mises à jour d’extensions (code %1).",
   "Could not check for add-on updates: the answer came back damaged.": "Impossible de chercher les mises à jour d’extensions : la réponse est abîmée.",
   "Could not check for updates": "Impossible de rechercher des mises à jour",
