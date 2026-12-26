@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -40,5 +41,30 @@ func TestUsageNamesEveryBrowserVerb(t *testing.T) {
 	}
 	if !strings.Contains(line, "status|install|remove firefox|zen") {
 		t.Fatalf("browser usage line = %q", line)
+	}
+}
+
+// deploy.sh calls `ryoku apps update` by name when an older ryoku runs it: it is
+// the only way a PC gets its apps that has never moved them.
+func TestAppsUpdateFetchesTheListAndMovesTheApps(t *testing.T) {
+	bin := t.TempDir()
+	calls := filepath.Join(bin, "calls")
+	for name, body := range map[string]string{
+		"pacman":     "#!/bin/sh\necho \"$*\" >>" + calls + "\n[ \"$1\" != -Q ]\n",
+		"ryoku-host": "#!/bin/sh\necho \"$*\" >>" + calls + "\n",
+		"sudo":       "#!/bin/sh\nexec \"$@\"\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	t.Setenv("RYOKU_HOST_PKGMGR", "pacman")
+	args := os.Args
+	defer func() { os.Args = args }()
+	os.Args = []string{"ryoku", "apps", "update"}
+	main()
+	if ran, _ := os.ReadFile(calls); !strings.Contains(string(ran), "repo sync") || !strings.Contains(string(ran), "-Q ryofiles") {
+		t.Fatalf("`ryoku apps update` ran:\n%s", ran)
 	}
 }

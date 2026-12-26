@@ -11,7 +11,7 @@ section=$(sed -n '/^# Packaged externals on a checkout box/,/^piece config /{/^p
 [[ $section == *'apps update'* ]] || fail "deploy.sh's package section does not move the Ryoku apps"
 mkdir -p "$work/bin" "$work/home"
 for tool in ryoku ryoku-host; do
-  printf '#!/bin/bash\necho "%s $*" >>"%s/calls"\n[[ "$*" != "repo channel" ]] || cat "%s/channel" 2>/dev/null\n' "$tool" "$work" "$work" >"$work/bin/$tool"
+  printf '#!/bin/bash\necho "%s $*" >>"%s/calls"\n[[ "$*" != "repo channel" ]] || cat "%s/channel" 2>/dev/null\n[[ "$*" != "apps update" || ! -e "%s/broken" ]]\n' "$tool" "$work" "$work" "$work" >"$work/bin/$tool"
 done
 printf '#!/bin/bash\nexec "$@"\n' >"$work/bin/sudo"
 printf '#!/bin/bash\n[[ $1 != -Q ]] || echo "$2 1-1"\n' >"$work/bin/pacman"
@@ -35,6 +35,10 @@ grep -q '/channels/testing/' "$work/pacman.conf" || fail "[ryoku] was not pointe
 [[ $(tail -1 "$work/calls") == 'ryoku apps update' ]] || fail "an older ryoku's update leaves the apps behind: $(cat "$work/calls")"
 run pacman unstable-dev RYOKU_UPDATE_APPS=1
 ! grep -q 'ryoku apps update' "$work/calls" || fail "a newer ryoku moves the apps itself; deploy.sh did it as well"
+
+# apps that cannot move do not end the deploy
+touch "$work/broken"; run pacman unstable-dev; rm "$work/broken"
+grep -q 'the Ryoku apps stay as they are' "$work/out" || fail "nothing says that the apps stayed"
 
 # Fedora: the switch points the RPM repository at the track and back. Without
 # pacman on the PC, or the first branch would run.

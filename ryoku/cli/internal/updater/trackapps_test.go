@@ -108,6 +108,51 @@ func TestUpdateAppsMovesWhatTheSourceBuildDoesNotLay(t *testing.T) {
 	}
 }
 
+// The whole update on a source box: it tells deploy.sh to leave the apps to it,
+// moves them itself, and counts neither them nor the desktop as waiting.
+func TestUpdateOnASourceBoxMovesTheApps(t *testing.T) {
+	private := os.Getenv("PATH")
+	chooseApps(t, `{}`)
+	dir, versions := trackBox(t,
+		map[string]string{"ryofiles": "1-1", "ryoku-desktop": "1-1"}, map[string]string{"ryofiles": "1-1", "ryoku-desktop": "1-1"},
+		map[string]string{"ryofiles": "2-1", "ryoku-desktop": "2-1"})
+	t.Setenv("PATH", filepath.Join(dir, "bin")+":"+private)
+	origin, work := filepath.Join(dir, "origin.git"), filepath.Join(dir, "work")
+	mustGit(t, "", "init", "--bare", "-b", "main", origin)
+	mustGit(t, "", "clone", origin, work)
+	deploy, doctor := filepath.Join(work, "ryoku", "shell", "deploy.sh"), filepath.Join(dir, ".local", "bin", "ryoku")
+	writeFile(t, deploy, "#!/bin/sh\necho \"$RYOKU_UPDATE_APPS\" >"+dir+"/told\n")
+	writeFile(t, doctor, "#!/bin/sh\n")
+	for _, script := range []string{deploy, doctor} {
+		if err := os.Chmod(script, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustGit(t, work, "add", "-A")
+	mustGit(t, work, "commit", "-m", "seed with deploy stub")
+	mustGit(t, work, "push", "origin", "main")
+	t.Setenv("RYOKU_REPO", work)
+	t.Setenv("RYOKU_CHANNEL", "main")
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv(appsUpdatedEnv, "")
+	t.Setenv("RYOKU_UPDATE_PROGRESS", "")
+
+	var err error
+	said := captureUpdaterOutput(t, func() { err = Update([]string{"--force", "--verbose"}) })
+	if err != nil {
+		t.Fatalf("Update: %v\n%s", err, said)
+	}
+	if got := versions(); got["ryofiles"] != "2-1" || got["ryoku-desktop"] != "1-1" {
+		t.Errorf("after the update: %v\n%s", got, said)
+	}
+	if told, _ := os.ReadFile(filepath.Join(dir, "told")); string(told) != "1\n" {
+		t.Errorf("deploy.sh was told %q and moves the apps as well", told)
+	}
+	if !strings.Contains(said, "1 system package(s) waiting") {
+		t.Errorf("only linux waits; said:\n%s", said)
+	}
+}
+
 // After an update the list is fresh and the desktop's packages trail the
 // checkout, but only what the distribution has is said to wait for it.
 func TestTheDesktopsPackagesAreNotSaidToWait(t *testing.T) {
