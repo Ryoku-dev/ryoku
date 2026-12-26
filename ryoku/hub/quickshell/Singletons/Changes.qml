@@ -479,6 +479,16 @@ Singleton {
         return root.undoStack.some(e => e.at > entry.at && (e.parts || [e]).some(p => root.keyOf(p.bind) === key));
     }
 
+    // undos asked for, the first of them under way
+    property var undoing: []
+    // values an undo found written by another program, by keyOf(): Settings learns of
+    // those only when it reads again, and no later undo may write over them either
+    property var outside: ({})
+    function writtenOutside(entry) {
+        var key = root.keyOf(entry.bind);
+        return key in root.outside && root.same(root.value(entry.bind), root.outside[key]);
+    }
+
     function isMap(v) {
         return v !== null && typeof v === "object" && !Array.isArray(v);
     }
@@ -492,9 +502,41 @@ Singleton {
         var match = function (e) {
             return e === given || (e.at === given.at && root.sameSetting(e, given) && e.notice === given.notice && root.same(e.after, given.after));
         };
+        // pressed twice before it was done
+        if (!settled && root.undoing.some(u => match(u.entry)))
+            return;
         var entry = root.undoStack.find(match) || root.recent.find(match) || given;
         root.undoStack = root.undoStack.filter(function (e) { return e !== entry; });
         root.recent = root.recent.filter(function (e) { return e !== entry; });
+        root.undoing = root.undoing.concat([{ entry: entry, settled: settled }]);
+        if (root.undoing.length === 1)
+            root.undoNext();
+    }
+
+    // one at a time, each after its values were read again. While a write of our own is
+    // still out a read could give the value before it, so then it goes by what is known
+    function undoNext() {
+        var next = root.undoing[0];
+        if (!next)
+            return;
+        var binds = root.writing ? [] : (next.entry.parts || [next.entry]).map(p => p.bind);
+        var known = binds.map(b => root.clone(root.value(b)));
+        root.readAgain(binds, function () {
+            binds.forEach(function (b, i) {
+                var now = root.value(b);
+                if (!root.same(now, known[i]))
+                    root.outside[root.keyOf(b)] = root.clone(now);
+            });
+            try {
+                root.putBack(next.entry, next.settled);
+            } finally {
+                root.undoing = root.undoing.slice(1);
+            }
+            root.undoNext();
+        });
+    }
+
+    function putBack(entry, settled) {
         // a page reset is several settings written at once; undo puts each back
         if (entry.parts) {
             var spared = entry.apart ? entry.parts.filter(root.changedSince) : [];
@@ -513,7 +555,7 @@ Singleton {
                 root.spared(spared.map(p => p.label));
             return;
         }
-        if (root.writtenSince(entry) && root.changedSince(entry)) {
+        if ((root.writtenSince(entry) || root.writtenOutside(entry)) && root.changedSince(entry)) {
             root.undone(entry);
             root.spared([entry.label]);
             return;
@@ -1073,7 +1115,8 @@ Singleton {
 
     // quit path: send everything pending, then call back once it settled; a
     // page store may offer flush() and an unsettled flag (touch() when it settles)
-    readonly property bool unsettled: {
+    readonly property bool unsettled: root.writing || root.undoing.length > 0
+    readonly property bool writing: {
         root.revision;
         return Settings.writesUnsettled || root.saving || saveDelay.running
             || Object.keys(root.desktopPending).length > 0 || root.commandsInFlight > 0
