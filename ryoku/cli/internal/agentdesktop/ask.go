@@ -87,7 +87,7 @@ func askDesk(ctx context.Context, function string, args ...string) (map[string]a
 }
 
 func runAsk(args []string, in io.Reader, out io.Writer) error {
-	usage := errors.New("usage: ryoku agent settings context|mcp|apply <plan>|drop <plan>|undo <receipt>|open <target>")
+	usage := errors.New("usage: ryoku agent settings context|mcp|apply <plan>|drop <plan>|undo <receipt>|show <receipt>|open <target>")
 	if len(args) == 0 {
 		return usage
 	}
@@ -128,6 +128,12 @@ func runAsk(args []string, in io.Reader, out io.Writer) error {
 			return fmt.Errorf("%v", answer["said"])
 		}
 		return nil
+	case "show":
+		answer, err := askShow(ctx, args[0])
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(answer)
 	case "drop":
 		// a window that closed took its plans with it
 		_, _ = askDesk(ctx, "drop", args[0])
@@ -165,6 +171,31 @@ func askApply(ctx context.Context, plan string) map[string]any {
 		}
 	}
 	return answer
+}
+
+// askShow says what putting a change back would do now. It changes nothing and opens nothing.
+func askShow(ctx context.Context, receipt string) (map[string]any, error) {
+	path, err := receiptPath(receipt)
+	if err != nil {
+		return nil, err
+	}
+	back, err := os.ReadFile(path)
+	if err != nil {
+		return nil, errors.New(i18n.T("This can no longer be put back from here."))
+	}
+	way, err := askDesk(ctx, "way", string(back))
+	if err != nil {
+		return nil, err
+	}
+	rows, held := way["rows"].([]any)
+	if !held {
+		return nil, fmt.Errorf("%v", way["said"])
+	}
+	state := "done"
+	if len(rows) == 0 && way["note"] == "" {
+		state = "back"
+	}
+	return map[string]any{"id": receipt, "state": state, "way": way}, nil
 }
 
 // askUndo puts a change back, opening Settings on its page when it is closed.
@@ -323,21 +354,39 @@ func askInstructions(ctx context.Context, given string) string {
 // small, and a small one plans the wrong setting too often to be let near it.
 func askSmall() bool { return os.Getenv("RYOKU_ASK_SMALL") == "1" }
 
-var askPathPart = regexp.MustCompile("/[^/\\s:;,!?|'\"`()<>\\[\\]{}]+")
+const askPath = "[^\\s:;,!?|'\"`()<>\\[\\]{}]*"
 
-// askHomeless is homeless of the Settings desk (desk.js): the home folder is "~", and
-// so is every folder named after the account, as those of plugged-in disks.
+// the start of a longer name is another name
+var askLonger = regexp.MustCompile(`^(?:[\w\-\x{c0}-\x{1fff}\x{2070}-\x{2fff}\x{3040}-\x{fefe}]|\.\w)`)
+var askNameEnd = regexp.MustCompile(`[\w.\-\x{c0}-\x{1fff}]$`)
+
+// askHomeless is homeless of the Settings desk (desk.js), which says what it leaves alone.
 func askHomeless(value, home string) string {
+	home = strings.TrimRight(home, "/")
 	if len(home) < 2 {
 		return value
 	}
-	name := "/" + filepath.Base(home)
-	return askPathPart.ReplaceAllStringFunc(strings.ReplaceAll(value, home, "~"), func(part string) string {
-		if strings.TrimRight(part, ".…") != name {
-			return part
+	found := regexp.MustCompile("(?i)(https?://[^\\s;,!?|'\"`()<>\\[\\]{}=&#]+|~/" + askPath + ")|(" + regexp.QuoteMeta(home) +
+		"|/(?:home|media|mnt|users|mail|AccountsService/icons)/" + regexp.QuoteMeta(filepath.Base(home)) + `)(@[\w-]+(?:\.[\w-]+)*)?(/` + askPath + ")?")
+	var b strings.Builder
+	last := 0
+	for _, m := range found.FindAllStringSubmatchIndex(value, -1) {
+		if m[4] < 0 || m[8] < 0 && askLonger.MatchString(value[m[1]:]) {
+			continue
 		}
-		return "/~" + part[len(name):]
-	})
+		b.WriteString(value[last:m[0]])
+		last = m[1]
+		gone, rest := value[m[4]:m[5]], ""
+		if m[8] >= 0 {
+			rest = value[m[8]:m[9]]
+		}
+		if gone == home && !askNameEnd.MatchString(value[:m[0]]) {
+			b.WriteString("~" + rest)
+		} else {
+			b.WriteString(gone[:strings.LastIndex(gone, "/")] + "/~" + askHomeless(rest, home))
+		}
+	}
+	return b.String() + value[last:]
 }
 
 func askTools() []mcpTool {

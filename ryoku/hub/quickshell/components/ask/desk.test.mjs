@@ -243,6 +243,11 @@ test("a row that opens the computer up, sends words away or deletes a way back i
     assert.deepEqual(toggled("voice-typing/vt-wake", false, "on"), [["microphone"], []]);
     assert.deepEqual(toggled("wifi/wifi-on", true, "off"), [["network"], []]);
     assert.deepEqual(toggled("keyboard/swap-alt-super", true, "off"), [["keys"], ["keys"]]);
+    // a put back is warned about by what is true when it is asked for: the voice went online since
+    const back = voice => plain(desk.backNow([{ id: "voice-typing/vt-speak", row: { control: "toggle" }, label: "Read answers aloud", from: true, to: false }],
+        id => id === "voice-typing/vt-tts" ? voice : undefined, tr));
+    assert.deepEqual(back("piper"), { rows: [{ label: "Read answers aloud", from: "Off", to: "On" }], warnings: [] });
+    assert.deepEqual(back("openai").warnings, ["online"]);
     // every warning has its sentence
     const qml = source("AskDesk.qml");
     for (const w of [...Object.values(desk.WARNINGS), ...Object.values(desk.MANAGER_WARNINGS)])
@@ -371,9 +376,25 @@ const paths = [
     ["mount /run/media/marta: busy", "mount /run/media/~: busy"],
     ["/run/media/marta", "/run/media/~"],
     ["It is at /run/media/marta.", "It is at /run/media/~."],
-    ["open '/mnt/marta' (/media/marta/marta)", "open '/mnt/~' (/media/~/~)"],
+    ["open '/mnt/marta' (/media/marta/marta)", "open '/mnt/~' (/media/~/marta)"],
     ["/run/media/martas/x /run/media/marta-2 /run/media/marta.old", "/run/media/martas/x /run/media/marta-2 /run/media/marta.old"],
     ["marta 1/2", "marta 1/2"],
+    ["/home/marta/a /home/marta", "~/a ~"],
+    ["~/marta/x ~/Backup/marta ~/media/marta", "~/marta/x ~/Backup/marta ~/media/marta"],
+    ["/home/marta/media/marta/x", "~/media/marta/x"],
+    ["https://example.org/home/marta/page", "https://example.org/home/marta/page"],
+    ["https://example.org/?f=/home/marta/x", "https://example.org/?f=~/x"],
+    ["file:///home/marta/a", "file://~/a"],
+    ["/usr/share/marta a/marta", "/usr/share/marta a/marta"],
+    ["/home/marta2/x /home/martaé /home/marta.old", "/home/marta2/x /home/martaé /home/marta.old"],
+    ["/media/marta@pc /media/marta@pc.lan/x", "/media/~ /media/~/x"],
+    ["/run/media/Marta/x /HOME/MARTA/x", "/run/media/~/x /HOME/~/x"],
+    ["/home/marta=1 /home/marta%20 /home/marta# /home/marta* /home/marta&", "~=1 ~%20 ~# ~* ~&"],
+    ["PATH=/home/marta/bin:/home/marta/b…", "PATH=~/bin:~/b…"],
+    ["/home/marta…", "~…"],
+    ["/.snapshots/3/snapshot/home/marta/x", "/.snapshots/3/snapshot/home/~/x"],
+    ["/run/media/marta/STICK/home/marta/x", "/run/media/~/STICK/home/~/x"],
+    ["/var/home/marta", "/var/home/~"],
 ];
 
 test("what is said holds no home folder", () => {

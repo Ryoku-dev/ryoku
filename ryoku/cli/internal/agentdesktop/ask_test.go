@@ -218,8 +218,23 @@ func TestAskPutBackOutlivesSettings(t *testing.T) {
 		t.Fatalf("%v %v", info, err)
 	}
 
-	// closed, and it does not open: the receipt is still good
+	// what a put back would do now is asked of the window, and changes nothing
 	fake := os.Getenv("FAKE")
+	for desk, want := range map[string]string{
+		`{"rows":[{"label":"Dock","from":"On","to":"Off"}],"note":"","warn":false}`: `"state":"done","way":{"note":"","rows":[{`,
+		`{"rows":[],"note":"","warn":false}`:                                        `"state":"back"`,
+		`{"rows":[],"note":"Changed again since.","warn":false}`:                    `"state":"done"`,
+		`{"ok":false,"code":"failed","said":"Not there right now."}`:                "",
+	} {
+		if err := os.WriteFile(filepath.Join(fake, "way"), []byte(desk), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err = ask(t, "", "show", done.Undo); (err == nil) != (want != "") || !strings.Contains(out, want) {
+			t.Fatalf("show: %s %v", out, err)
+		}
+	}
+
+	// closed, and it does not open: the receipt is still good
 	if out, err = ask(t, "", "undo", done.Undo); err == nil || !strings.Contains(out, `"undo":"`+done.Undo+`"`) {
 		t.Fatalf("%s %v", out, err)
 	}
@@ -296,10 +311,25 @@ func TestAskHomeless(t *testing.T) {
 		"mount /run/media/marta: busy":                                "mount /run/media/~: busy",
 		"/run/media/marta":                                            "/run/media/~",
 		"It is at /run/media/marta.":                                  "It is at /run/media/~.",
-		"open '/mnt/marta' (/media/marta/marta)":                      "open '/mnt/~' (/media/~/~)",
+		"open '/mnt/marta' (/media/marta/marta)":                      "open '/mnt/~' (/media/~/marta)",
 		"/run/media/martas/x /run/media/marta-2 /run/media/marta.old": "/run/media/martas/x /run/media/marta-2 /run/media/marta.old",
-		"marta 1/2":                 "marta 1/2",
-		"/home/marta/a /home/marta": "~/a ~",
+		"marta 1/2":                                                           "marta 1/2",
+		"/home/marta/a /home/marta":                                           "~/a ~",
+		"~/marta/x ~/Backup/marta ~/media/marta":                              "~/marta/x ~/Backup/marta ~/media/marta",
+		"/home/marta/media/marta/x":                                           "~/media/marta/x",
+		"https://example.org/home/marta/page":                                 "https://example.org/home/marta/page",
+		"https://example.org/?f=/home/marta/x":                                "https://example.org/?f=~/x",
+		"file:///home/marta/a":                                                "file://~/a",
+		"/usr/share/marta a/marta":                                            "/usr/share/marta a/marta",
+		"/home/marta2/x /home/martaé /home/marta.old":                         "/home/marta2/x /home/martaé /home/marta.old",
+		"/media/marta@pc /media/marta@pc.lan/x":                               "/media/~ /media/~/x",
+		"/run/media/Marta/x /HOME/MARTA/x":                                    "/run/media/~/x /HOME/~/x",
+		"/home/marta=1 /home/marta%20 /home/marta# /home/marta* /home/marta&": "~=1 ~%20 ~# ~* ~&",
+		"PATH=/home/marta/bin:/home/marta/b…":                                 "PATH=~/bin:~/b…",
+		"/home/marta…":                                                        "~…",
+		"/.snapshots/3/snapshot/home/marta/x":                                 "/.snapshots/3/snapshot/home/~/x",
+		"/run/media/marta/STICK/home/marta/x":                                 "/run/media/~/STICK/home/~/x",
+		"/var/home/marta":                                                     "/var/home/~",
 	} {
 		if got := askHomeless(said, "/home/marta"); got != clean {
 			t.Errorf("%q became %q, want %q", said, got, clean)

@@ -412,6 +412,11 @@ function readValue(row, raw, tr) {
     return text.length <= 200 && text.indexOf("\n") < 0 ? { value: text } : bad;
 }
 
+// a value taken from another setting: the way back is to follow it again, not to keep this value
+function following(value, name, tr) {
+    return !name ? value : tr("%1, follows %2").replace(/%([12])/g, function (_, n) { return n === "1" ? value : name; });
+}
+
 // lookup(id) -> null or {row, label, value, change, note, follows (the setting it takes its value from until it has its own)}
 // -> {title, parts, rows, notes, warnings, back (the warnings of taking it back)}, or {say} when nothing would change, or {error}
 function plan(input, lookup, tr) {
@@ -441,11 +446,7 @@ function plan(input, lookup, tr) {
         }
         parts.push({ id: id, bind: info.row.bind, label: info.label, from: info.value, to: read.value,
             toText: shown(info.row, read.value, tr) });
-        var from = shown(info.row, now, tr);
-        // the way back is to follow again, not to keep this value
-        if (info.follows)
-            from = tr("%1, follows %2").replace("%2", function () { return info.follows; }).replace("%1", function () { return shown(info.row, now, tr); });
-        rows.push({ label: info.label, from: from, to: shown(info.row, read.value, tr) });
+        rows.push({ label: info.label, from: following(shown(info.row, now, tr), info.follows, tr), to: shown(info.row, read.value, tr) });
         if (info.note && notes.indexOf(info.note) < 0)
             notes.push(info.note);
         var other = function (id) {
@@ -468,6 +469,23 @@ function plan(input, lookup, tr) {
     return { title: clip(title, 80), parts: parts, rows: rows, notes: notes, warnings: warnings, back: back };
 }
 
+// what putting these parts back does now, as a plan says it. Everything else stays as it is now,
+// so a warning that hangs on another row follows what that row says today
+function backNow(parts, value, tr) {
+    var after = function (id) {
+        var p = parts.filter(function (p) { return p.id === id; })[0];
+        return p ? p.from : value(id);
+    };
+    var warnings = [];
+    var rows = parts.map(function (p) {
+        var warn = warning(p.id, p.from, p.to, p.row, after);
+        if (warn && warnings.indexOf(warn) < 0)
+            warnings.push(warn);
+        return { label: p.label, from: shown(p.row, p.to, tr), to: following(shown(p.row, p.from, tr), p.follows, tr) };
+    });
+    return { rows: rows, warnings: warnings };
+}
+
 // what became of each part once its write is over: only a value that reads as
 // asked, with no error, took
 function outcome(parts, value, error) {
@@ -483,14 +501,25 @@ function outcome(parts, value, error) {
     return { took: took, failed: failed, why: why };
 }
 
-// the home folder is "~", and so is every folder named after the account, as those of
-// plugged-in disks: a path is read part by part, whatever stands before or after it
+// The home folder is "~", and so is the folder the system names after the account on a disk or in
+// another home. A folder the person called the same, below "~/" or in a web address, keeps its name:
+// without it the model could not find it. The same in ask.go, and in context.ts of Ryoni.
 function homeless(text, home) {
-    if (!home || home.length < 2)
-        return String(text);
-    var name = home.replace(/\/+$/, "").split("/").pop();
-    return String(text).split(home).join("~").replace(/\/([^\/\s:;,!?|'"`()<>\[\]{}]+)/g, function (whole, part) {
-        return part.replace(/[.…]+$/, "") === name ? "/~" + part.slice(name.length) : whole;
+    text = String(text);
+    home = String(home || "").replace(/\/+$/, "");
+    if (home.length < 2)
+        return text;
+    var literal = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
+    var part = "[^\\s:;,!?|'\"`()<>\\[\\]{}]*";
+    var re = new RegExp("(https?://[^\\s;,!?|'\"`()<>\\[\\]{}=&#]+|~/" + part + ")|(" + literal(home)
+        + "|/(?:home|media|mnt|users|mail|AccountsService/icons)/" + literal(home.split("/").pop()) + ")(@[\\w-]+(?:\\.[\\w-]+)*)?(/" + part + ")?", "gi");
+    return text.replace(re, function (whole, keep, gone, host, rest, at) {
+        // the start of a longer name is another name
+        if (keep || !rest && /^(?:[\w\-\u00c0-\u1fff\u2070-\u2fff\u3040-\ufefe]|\.\w)/.test(text.slice(at + whole.length)))
+            return whole;
+        if (gone === home && !/[\w.\-\u00c0-\u1fff]/.test(text.charAt(at - 1)))
+            return "~" + (rest || "");
+        return gone.slice(0, gone.lastIndexOf("/")) + "/~" + homeless(rest || "", home);
     });
 }
 

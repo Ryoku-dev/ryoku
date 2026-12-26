@@ -241,20 +241,7 @@ Scope {
         });
     }
 
-    function keep(input, all) {
-        var made = Desk.plan(input, id => {
-            var e = all.find(x => x.id === id);
-            if (!e)
-                return null;
-            var value = desk.current(e);
-            var other = e.row.bind && e.row.bind.follow;
-            var followed = other && Changes.beforeOf(e.row.bind) === undefined
-                ? all.find(x => x.row.bind && x.row.bind.store === other.store && x.row.bind.key === other.key) : null;
-            return { row: e.row, label: e.name, value: value, change: value !== undefined, note: desk.note(e, all), pageId: e.pageId,
-                     follows: followed ? followed.name : "" };
-        }, desk.tr);
-        if (!made.parts)
-            return made;
+    function warned(ids) {
         var warnings = {
             network: I18n.tr("You may lose the connection."),
             hotspot: I18n.tr("This opens a network others nearby can join, and your own Wi-Fi may disconnect."),
@@ -271,8 +258,29 @@ Scope {
             unlock: I18n.tr("The phone can then be unlocked from this computer."),
             sharing: I18n.tr("Screen sharing then starts without asking you.")
         };
+        return ids.map(w => warnings[w]).join(" ");
+    }
+
+    // the name of the setting a row takes its value from until it has its own
+    function followed(e, all) {
+        var other = e.row.bind && e.row.bind.follow;
+        var found = other && all.find(x => x.row.bind && x.row.bind.store === other.store && x.row.bind.key === other.key);
+        return found ? found.name : "";
+    }
+
+    function keep(input, all) {
+        var made = Desk.plan(input, id => {
+            var e = all.find(x => x.id === id);
+            if (!e)
+                return null;
+            var value = desk.current(e);
+            return { row: e.row, label: e.name, value: value, change: value !== undefined, note: desk.note(e, all), pageId: e.pageId,
+                     follows: e.row.bind && Changes.beforeOf(e.row.bind) === undefined ? desk.followed(e, all) : "" };
+        }, desk.tr);
+        if (!made.parts)
+            return made;
         // a warning is never cut short: a plan with more of them than fit is asked for in parts
-        var warned = made.warnings.map(w => warnings[w]).join(" ");
+        var warned = desk.warned(made.warnings);
         if (warned.length > 300)
             return { error: "These settings need more warnings than one plan has room for. Plan fewer of them at once." };
         var now = Date.now();
@@ -283,7 +291,7 @@ Scope {
         desk.plans[id] = { parts: made.parts, title: made.title, page: made.parts[0].id.split("/")[0], at: now };
         return { plan: { id: id, title: made.title, yes: I18n.tr("Change"), rows: made.rows, total: made.rows.length,
                          note: Desk.clip([warned].concat(made.notes).join(" "), 300), warn: warned !== "", drawn: false,
-                         back: made.back.map(w => warnings[w]).join(" ") } };
+                         back: desk.warned(made.back) } };
     }
 
     // said reaches the person and then the model: no home folder, which names the account
@@ -389,53 +397,79 @@ Scope {
         return JSON.stringify({ ok: true });
     }
 
-    // json is the `back` of an apply, maybe one from before this window opened
-    function undo(json) {
+    // json is the `back` of an apply, maybe one from before this window opened. Answers a step: undefined
+    // while it reads, then {over: why nothing can go back} or {receipt, all, back, left (what stays, in words)}
+    function findBack(json) {
         var r = null;
         try {
             r = JSON.parse(json);
         } catch (e) {}
         if (!r || !Array.isArray(r.parts))
-            return JSON.stringify(desk.result(false, "gone", I18n.tr("This can no longer be put back from here.")));
-        var parts = null, since = 0, read = null, split = null, over = null, left = "";
-        return desk.start(age => {
+            return () => ({ over: desk.result(false, "gone", I18n.tr("This can no longer be put back from here.")) });
+        var all = null, parts = [], since = 0, read = null;
+        return age => {
             if (!desk.ready(age))
                 return undefined;
-            if (!parts) {
-                var all = desk.entries();
-                parts = [];
+            if (!all) {
+                all = desk.entries();
                 r.parts.forEach(p => {
                     var e = all.find(x => x.id === p.id && x.change);
                     if (!e)
                         return;
                     desk.load(e);
-                    parts.push({ entry: e, bind: e.row.bind, label: p.label, from: p.from, to: p.to, follows: p.follows === true });
+                    parts.push({ entry: e, id: e.id, row: e.row, bind: e.row.bind, label: p.label, from: p.from, to: p.to, follows: p.follows === true });
                 });
                 since = age;
             }
             // a display that is unplugged now takes its row along; the receipt has to wait for it
             if (parts.length < r.parts.length)
-                return desk.result(false, "failed", I18n.tr("Not put back: the setting is not there right now. Try again when it is."));
+                return { over: desk.result(false, "failed", I18n.tr("Not put back: the setting is not there right now. Try again when it is.")) };
             if (!read) {
                 if (desk.unread(parts.map(p => p.entry)) && age - since < 5000)
                     return undefined;
                 read = desk.reader(parts.map(p => p.bind));
             }
-            if (!over) {
-                var got = read(age);
-                if (got === undefined)
-                    return undefined;
-                if (!got)
-                    return desk.result(false, "failed", desk.unreadable());
-                split = Desk.putBack(parts, b => Changes.value(b));
-                if (split.kept.length > 0)
-                    left = I18n.tr("Changed again since, so left as it is: %1.").replace("%1", desk.names(split.kept));
-                if (split.back.length === 0)
-                    return desk.result(true, "", left || I18n.tr("It is already as it was."));
-                over = desk.settle(split.back.map(p => p.bind), ended => {
+            var got = read(age);
+            if (got === undefined)
+                return undefined;
+            if (!got)
+                return { over: desk.result(false, "failed", desk.unreadable()) };
+            var split = Desk.putBack(parts, b => Changes.value(b));
+            return { receipt: r, all: all, back: split.back,
+                     left: split.kept.length > 0 ? I18n.tr("Changed again since, so left as it is: %1.").replace("%1", desk.names(split.kept)) : "" };
+        };
+    }
+
+    // what undo would do now, for the card that asks for the yes; it changes nothing
+    function way(json) {
+        var find = desk.findBack(json);
+        return desk.start(age => {
+            var found = find(age);
+            if (!found || found.over)
+                return found && found.over;
+            var made = Desk.backNow(found.back.map(p => p.follows ? Object.assign({}, p, { from: Changes.value(p.bind.follow), follows: desk.followed(p.entry, found.all) }) : p), id => {
+                var e = found.all.find(x => x.id === id);
+                return e ? desk.current(e) : undefined;
+            }, desk.tr);
+            return { rows: made.rows, warn: made.warnings.length > 0, note: [desk.warned(made.warnings), found.left].filter(s => s !== "").join(" ") };
+        });
+    }
+
+    function undo(json) {
+        var find = desk.findBack(json), found = null, over = null;
+        return desk.start(age => {
+            if (!found) {
+                var now = find(age);
+                if (!now || now.over)
+                    return now && now.over;
+                found = now;
+                if (found.back.length === 0)
+                    return desk.result(true, "", found.left || I18n.tr("It is already as it was."));
+                var r = found.receipt;
+                over = desk.settle(found.back.map(p => p.bind), ended => {
                     desk.forget(r.at);
-                    Changes.undoEntry({ bind: split.back[0].bind, before: undefined, after: undefined, label: r.label, page: r.page, notice: "", at: r.at,
-                        parts: split.back.map(p => ({ bind: p.bind, label: p.label, before: p.follows ? undefined : p.from, after: p.to })) }, ended);
+                    Changes.undoEntry({ bind: found.back[0].bind, before: undefined, after: undefined, label: r.label, page: r.page, notice: "", at: r.at,
+                        parts: found.back.map(p => ({ bind: p.bind, label: p.label, before: p.follows ? undefined : p.from, after: p.to })) }, ended);
                 });
             }
             var known = over(age);
@@ -443,10 +477,10 @@ Scope {
                 return undefined;
             if (!known)
                 return desk.result(false, "failed", desk.unsure());
-            var now = Desk.outcome(split.back.map(p => ({ bind: p.bind, label: p.label, from: p.to, to: p.follows ? Changes.value(p.bind.follow) : p.from })), b => Changes.value(b), b => Changes.error(b));
-            if (now.failed.length > 0)
-                return desk.result(false, "failed", I18n.tr("Not put back: %1.").replace("%1", desk.names(now.failed)) + " " + now.why);
-            return desk.result(true, "", [I18n.tr("Put back"), left].join(left ? ". " : ""));
+            var done = Desk.outcome(found.back.map(p => ({ bind: p.bind, label: p.label, from: p.to, to: p.follows ? Changes.value(p.bind.follow) : p.from })), b => Changes.value(b), b => Changes.error(b));
+            if (done.failed.length > 0)
+                return desk.result(false, "failed", I18n.tr("Not put back: %1.").replace("%1", desk.names(done.failed)) + " " + done.why);
+            return desk.result(true, "", [I18n.tr("Put back"), found.left].join(found.left ? ". " : ""));
         });
     }
 

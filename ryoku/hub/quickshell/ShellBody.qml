@@ -107,6 +107,7 @@ Scope {
         function apply(id: string): string { return desk.apply(id); }
         function drop(id: string): string { return desk.drop(id); }
         function undo(receipt: string): string { return desk.undo(receipt); }
+        function way(receipt: string): string { return desk.way(receipt); }
         function job(id: string): string { return desk.job(id); }
         function context(): string { return desk.context(); }
         function card(id: string): string { return desk.card(id); }
