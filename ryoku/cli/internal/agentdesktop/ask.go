@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -302,6 +303,13 @@ func askInstructions(ctx context.Context, given string) string {
 			fmt.Fprintf(&b, ", %dx%d at %d,%d\n", s.Width, s.Height, s.X, s.Y)
 		}
 	}
+	if askSmall() {
+		b.WriteString("You cannot change settings; the person does that on the page you open for them. " +
+			"Steps: call settings_find, then call settings_show with the id of the one that fits best, then say in one sentence " +
+			"where it is and what to set it to. Only when no result is what they asked for, say plainly that there is no such setting. " +
+			"Never say a change was made.")
+		return b.String()
+	}
 	b.WriteString("Steps: call settings_find, then call settings_plan once with everything they asked for and nothing more. " +
 		"The person sees the plan and says yes or no. A result with change false does exist, but the person sets it " +
 		"on its page: call settings_show with its id and say where it is, never that it is missing. " +
@@ -309,6 +317,10 @@ func askInstructions(ctx context.Context, given string) string {
 		"use settings_show then only if a result helps with it. Never say a change was made.")
 	return b.String()
 }
+
+// askSmall: Ryoni says the model runs on this computer or at home. Those are mostly
+// small, and a small one plans the wrong setting too often to be let near it.
+func askSmall() bool { return os.Getenv("RYOKU_ASK_SMALL") == "1" }
 
 func askTools() []mcpTool {
 	// a value or a reason can be a path, and the home folder holds the account's name
@@ -353,7 +365,7 @@ func askTools() []mcpTool {
 		"id":    prop("string", "The setting's id from settings_find."),
 		"value": map[string]any{"type": []string{"string", "number", "boolean"}, "description": "The new value, as the setting's `takes` lists it."},
 	}}
-	return []mcpTool{
+	tools := []mcpTool{
 		{
 			Name: "settings_find", Title: "Find settings",
 			Description: "Find settings by words. Each hit has its id, its value now and what it takes; change false means the person sets it on its page.",
@@ -409,4 +421,8 @@ func askTools() []mcpTool {
 			},
 		},
 	}
+	if askSmall() {
+		tools = slices.DeleteFunc(tools, func(t mcpTool) bool { return t.Name == "settings_plan" })
+	}
+	return tools
 }

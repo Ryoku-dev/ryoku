@@ -147,8 +147,16 @@ Scope {
             Changes.ensureStore(store, Qt.resolvedUrl("../" + Desk.STORES[store]));
     }
 
+    // the value a row has now. A store the daemon feeds holds only defaults until its first frame
+    function current(entry) {
+        if (!entry.change)
+            return undefined;
+        var store = Changes.stores[entry.row.bind.store];
+        return store && store.feed && !store.feed.data ? undefined : Changes.value(entry.row.bind);
+    }
+
     function unread(list) {
-        return list.some(e => e.change && Changes.value(e.row.bind) === undefined);
+        return list.some(e => e.change && desk.current(e) === undefined);
     }
 
     function hit(e, all, query) {
@@ -158,7 +166,7 @@ Scope {
         var also = Desk.met(e.row.keywords, query, desk.hub.synonyms);
         if (also.length > 0)
             out.about = also.join(", ");
-        var value = e.change ? Changes.value(e.row.bind) : undefined;
+        var value = desk.current(e);
         if (value === undefined)
             return out;
         out.change = true;
@@ -237,7 +245,7 @@ Scope {
             var e = all.find(x => x.id === id);
             if (!e)
                 return null;
-            var value = e.change ? Changes.value(e.row.bind) : undefined;
+            var value = desk.current(e);
             return { row: e.row, label: e.name, value: value, change: value !== undefined, note: desk.note(e, all), pageId: e.pageId };
         }, desk.tr);
         if (!made.parts)
@@ -247,6 +255,7 @@ Scope {
             hotspot: I18n.tr("This opens a network others nearby can join, and your own Wi-Fi may disconnect."),
             bluetooth: I18n.tr("Bluetooth keyboards and mice stop working."),
             keys: I18n.tr("Keys or buttons change at once."),
+            voice: I18n.tr("What you say may go to the online services chosen on the Voice typing page."),
             online: I18n.tr("Words or your voice leave this computer for an online service."),
             microphone: I18n.tr("The microphone listens without you pressing anything."),
             recorded: I18n.tr("Recordings also hold what the microphone hears."),
@@ -398,8 +407,9 @@ Scope {
                 });
                 since = age;
             }
+            // a display that is unplugged now takes its row along; the receipt has to wait for it
             if (parts.length < r.parts.length)
-                return desk.result(false, "gone", I18n.tr("This can no longer be put back from here."));
+                return desk.result(false, "failed", I18n.tr("Not put back: the setting is not there right now. Try again when it is."));
             if (!read) {
                 if (desk.unread(parts.map(p => p.entry)) && age - since < 5000)
                     return undefined;

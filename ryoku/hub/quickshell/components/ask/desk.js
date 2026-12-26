@@ -57,9 +57,12 @@ var SHOW_ONLY = [
     "wifi/wifi-backend"
 ];
 
+// the same for a window manager's own rows, by the key they are stored under
+var MANAGER_SHOW_ONLY = ["wm.umbriel.x11InputAllow", "wm.umbriel.touchEnabled", "wm.umbriel.tabletEnabled"];
+
 // changed only with a warning in the plan: which one, and the values that need it
 var WARNINGS = {
-    "wifi/wifi-on": { warn: "network" },
+    "wifi/wifi-on": { warn: "network", to: false },
     "wifi/hotspot-on": { warn: "hotspot", to: true },
     "bluetooth/bluetooth-on": { warn: "bluetooth", to: false },
     "mouse-touchpad/left-handed": { warn: "keys" },
@@ -67,6 +70,8 @@ var WARNINGS = {
     "keyboard/caps-lock": { warn: "keys" },
     "keyboard/keyboard-options": { warn: "keys" },
     "displays/brightness-zero-off": { warn: "keys" },
+    "voice-typing/vt-enabled": { warn: "voice", to: true },
+    "voice-typing/vt-action": { warn: "online", to: "control" },
     "voice-typing/vt-stt": { warn: "online", not: "local" },
     "voice-typing/vt-tts": { warn: "online", not: "piper" },
     "voice-typing/vt-decide": { warn: "online" },
@@ -81,8 +86,8 @@ var WARNINGS = {
     "phone/auto-unlock": { warn: "unlock", to: true }
 };
 
-// the same for the window manager's own rows, by the key they are stored under
 var MANAGER_WARNINGS = {
+    "wm.niri.modKey": { warn: "keys" },
     "wm.hyprland.plugins.hyprdrive.enabled": { warn: "keys", to: true },
     "wm.hyprland.plugins.hyprdrive.config.hyprdrive:search:dictionary": { warn: "online", to: true },
     "wm.hyprland.plugins.hyprdrive.config.hyprdrive:search:translate": { warn: "online", to: true },
@@ -118,7 +123,7 @@ function changeable(row, id) {
     if (BUILT_IN.indexOf(row.bind.store) < 0 && !STORES[row.bind.store])
         return false;
     // free words a window manager or a Store item reads can be a command or a path
-    if (kind === "text" && (row.provider || row.bind.store === "items"))
+    if (kind === "text" && (row.provider || row.bind.store === "items") || MANAGER_SHOW_ONLY.indexOf(row.bind.key) >= 0)
         return false;
     return kind !== "choice" || !!(row.options && row.options.length > 0);
 }
