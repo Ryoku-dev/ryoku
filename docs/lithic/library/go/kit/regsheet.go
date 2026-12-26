@@ -85,35 +85,37 @@ func recordRegSheet(gtx layout.Context, key regKey) *regSheet {
 	dotInk, plusInk, crossInk := regInks(key)
 	width, height := key.size.X, key.size.Y
 
-	var dots, pluses clip.Path
-	dots.Begin(ops)
+	// a path per row and per cross: one path over the sheet would cost a mask of the window
 	for gy := 1; cell > 0 && gy*cell < height; gy++ {
+		var dots clip.Path
+		dots.Begin(ops)
 		for gx := 1; gx*cell < width; gx++ {
 			x, y := gx*cell, gy*cell
 			if gx%regEvery != 0 || gy%regEvery != 0 {
 				addRect(&dots, image.Rect(x, y, x+hair, y+hair))
 			}
 		}
+		fillPath(ops, dots.End(), dotInk)
 	}
-	fillPath(ops, dots.End(), dotInk)
 
-	pluses.Begin(ops)
 	for gy := regEvery; cell > 0 && gy*cell < height; gy += regEvery {
+		var pluses clip.Path
+		pluses.Begin(ops)
 		for gx := regEvery; gx*cell < width; gx += regEvery {
 			x, y := gx*cell, gy*cell
 			addRect(&pluses, image.Rect(x-plusArm, y, x+plusArm+hair, y+hair))
 			addRect(&pluses, image.Rect(x, y-plusArm, x+hair, y+plusArm+hair))
 		}
+		fillPath(ops, pluses.End(), plusInk)
 	}
-	fillPath(ops, pluses.End(), plusInk)
 
-	var crosses clip.Path
-	crosses.Begin(ops)
 	for _, at := range [4]image.Point{{margin, margin}, {width - margin, margin}, {margin, height - margin}, {width - margin, height - margin}} {
-		addRect(&crosses, image.Rect(at.X-crossArm, at.Y, at.X+crossArm+hair, at.Y+hair))
-		addRect(&crosses, image.Rect(at.X, at.Y-crossArm, at.X+hair, at.Y+crossArm+hair))
+		var cross clip.Path
+		cross.Begin(ops)
+		addRect(&cross, image.Rect(at.X-crossArm, at.Y, at.X+crossArm+hair, at.Y+hair))
+		addRect(&cross, image.Rect(at.X, at.Y-crossArm, at.X+hair, at.Y+crossArm+hair))
+		fillPath(ops, cross.End(), crossInk)
 	}
-	fillPath(ops, crosses.End(), crossInk)
 	sheet.call = macro.Stop()
 	return sheet
 }

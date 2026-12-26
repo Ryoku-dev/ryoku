@@ -171,6 +171,14 @@ Keep these Gio details in mind:
   specimen bounds.
 - `select` is a Go keyword. Use names such as `selected`, `selection`, or
   `choose` in application code.
+- Gio gives every path a mask as big as its bounding box, each frame, however
+  little it covers. The kit's fills and strokes (`Fill`, `Stroke`, `FillPart`,
+  `StrokePart`, `FillCut`, `StrokeCut` and their variants) draw a large shape as
+  its four corners and plain rects, so prefer them to a `clip.Outline` of your
+  own on anything panel sized. A `Shape` used as a clip is still one mask, and so
+  is everything painted inside it.
+- A large fill in an ink that is neither opaque nor faint stays one path: under a
+  scale or a fraction of a pixel, the joins of its pieces would show.
 
 ## Parts in the four designs
 

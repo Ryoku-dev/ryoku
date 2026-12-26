@@ -97,8 +97,8 @@ type EdgeLight struct {
 
 // Layout lights the outline of bounds, cut by corner at every corner. Draw it after the plane.
 func (e *EdgeLight) Layout(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, corner float32) {
-	e.Along(gtx, th, bounds, func() clip.Op {
-		cut, line := int(partCorner(gtx, th, corner, bounds)+.5), max(1, dp(gtx, tokens.SizeEdgeLightLine))
+	cut, line := int(partCorner(gtx, th, corner, bounds)+.5), max(1, dp(gtx, tokens.SizeEdgeLightLine))
+	e.along(gtx, th, bounds, cutReach(cut)+float32(line), func() clip.Op {
 		inner := insetCut(cut, line)
 		var path clip.Path
 		path.Begin(gtx.Ops)
@@ -111,6 +111,11 @@ func (e *EdgeLight) Layout(gtx layout.Context, th *theme.Theme, bounds image.Rec
 // Along lights an outline of the app's own drawing inside bounds, for a plane that is not a
 // plain cut rectangle.
 func (e *EdgeLight) Along(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, outline func() clip.Op) {
+	e.along(gtx, th, bounds, halfSide(bounds), outline)
+}
+
+// along is Along for an outline that runs no deeper than depth pixels inside bounds.
+func (e *EdgeLight) along(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, depth float32, outline func() clip.Op) {
 	spec := th.Spec()
 	if spec.Size.EdgeLight <= 0 || bounds.Empty() {
 		return
@@ -139,7 +144,9 @@ func (e *EdgeLight) Along(gtx layout.Context, th *theme.Theme, bounds image.Rect
 		target = 1
 	}
 	on := e.on.to(gtx, th, target, design.Spring{}, th.Motion.HoverIn)
-	if on <= 0 {
+	// from the middle of a large pane no light reaches the line, and its masks are not free
+	inside := min(e.at.X-float32(bounds.Min.X), float32(bounds.Max.X)-e.at.X, e.at.Y-float32(bounds.Min.Y), float32(bounds.Max.Y)-e.at.Y)
+	if on <= 0 || inside > reach+depth {
 		return
 	}
 	defer outline().Push(gtx.Ops).Pop()

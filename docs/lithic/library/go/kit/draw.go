@@ -48,8 +48,18 @@ func FillCutCorners(ops *op.Ops, bounds image.Rectangle, northwest, northeast, s
 	if bounds.Empty() || ink.A == 0 {
 		return
 	}
-	paint.FillShape(ops, ink, clip.Outline{Path: CutPath(ops, bounds, northwest, northeast, southeast, southwest)}.Op())
+	deepest := max(northwest, northeast, southeast, southwest)
+	if deepest <= 0 {
+		plainRect(ops, bounds, ink)
+		return
+	}
+	shape := clip.Outline{Path: CutPath(ops, bounds, northwest, northeast, southeast, southwest)}.Op()
+	if !splitFill(ops, bounds, cutReach(deepest), ink, shape) {
+		paint.FillShape(ops, ink, shape)
+	}
 }
+
+func cutReach(cut int) float32 { return float32(spatial.Reach(float64(max(0, cut)))) }
 
 // FillCutTop fills a rectangle whose top corners alone are cut.
 func FillCutTop(ops *op.Ops, bounds image.Rectangle, cut int, ink color.NRGBA) {
@@ -74,7 +84,10 @@ func StrokeCutCorners(ops *op.Ops, bounds image.Rectangle, northwest, northeast,
 	if innerBounds := bounds.Inset(width); !innerBounds.Empty() {
 		inner = cutOutline(innerBounds, insetCut(northwest, width), insetCut(northeast, width), insetCut(southeast, width), insetCut(southwest, width))
 	}
-	strokeSpatial(ops, cutOutline(bounds, northwest, northeast, southeast, southwest), inner, f32.Point{}, ink)
+	ring := spatialRing(ops, cutOutline(bounds, northwest, northeast, southeast, southwest), inner, f32.Point{})
+	if !splitStroke(ops, bounds, cutReach(max(northwest, northeast, southeast, southwest)), width, ink, ring) {
+		paint.FillShape(ops, ink, ring)
+	}
 }
 
 // Slab paints a cut background behind widget.

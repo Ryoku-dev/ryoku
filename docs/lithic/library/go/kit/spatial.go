@@ -119,11 +119,16 @@ func strokeSpatial(ops *op.Ops, outer, inner spatial.Path, at f32.Point, ink col
 	if len(outer) == 0 || ink.A == 0 {
 		return
 	}
+	paint.FillShape(ops, ink, spatialRing(ops, outer, inner, at))
+}
+
+// spatialRing is the band between outer and inner.
+func spatialRing(ops *op.Ops, outer, inner spatial.Path, at f32.Point) clip.Op {
 	var path clip.Path
 	path.Begin(ops)
 	appendSpatial(&path, outer, at, false)
 	appendSpatial(&path, inner, at, true)
-	paint.FillShape(ops, ink, clip.Outline{Path: path.End()}.Op())
+	return clip.Outline{Path: path.End()}.Op()
 }
 
 // designCorners turns a cut of box into the corners th's design draws: the cut itself in
