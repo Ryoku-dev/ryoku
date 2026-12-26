@@ -1,6 +1,9 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The package's closing note names `ryoku update`.** On Arch and Void it named
+  only `ryoku materialize`, which lays the configs and does not carry settings
+  over after an upgrade.
 - **A new offline NixOS ISO reaches iso.ryoku.dev sooner.** GitHub skipped most of
   the three-hourly checks, so a finished ISO could wait most of a day.
 - **A source checkout builds the Store app only when it changed (#1269).** Every
