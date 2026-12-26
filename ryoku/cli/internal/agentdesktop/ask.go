@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -322,17 +323,27 @@ func askInstructions(ctx context.Context, given string) string {
 // small, and a small one plans the wrong setting too often to be let near it.
 func askSmall() bool { return os.Getenv("RYOKU_ASK_SMALL") == "1" }
 
+var askPathPart = regexp.MustCompile("/[^/\\s:;,!?|'\"`()<>\\[\\]{}]+")
+
+// askHomeless is homeless of the Settings desk (desk.js): the home folder is "~", and
+// so is every folder named after the account, as those of plugged-in disks.
+func askHomeless(value, home string) string {
+	if len(home) < 2 {
+		return value
+	}
+	name := "/" + filepath.Base(home)
+	return askPathPart.ReplaceAllStringFunc(strings.ReplaceAll(value, home, "~"), func(part string) string {
+		if strings.TrimRight(part, ".…") != name {
+			return part
+		}
+		return "/~" + part[len(name):]
+	})
+}
+
 func askTools() []mcpTool {
 	// a value or a reason can be a path, and the home folder holds the account's name
 	home, _ := os.UserHomeDir()
-	homeless := func(value string) string {
-		if len(home) > 1 {
-			value = strings.ReplaceAll(value, home, "~")
-			// a plugged-in disk is mounted under the account's name
-			value = strings.ReplaceAll(value, "/media/"+filepath.Base(home)+"/", "/media/~/")
-		}
-		return value
-	}
+	homeless := func(value string) string { return askHomeless(value, home) }
 	plain := func(value string) map[string]any {
 		return map[string]any{"content": text(homeless(value)), "isError": false}
 	}

@@ -285,3 +285,20 @@ func TestAskGivesASmallModelNoPlan(t *testing.T) {
 		t.Errorf("a small model was offered a plan: %s", all)
 	}
 }
+
+// the same list is in desk.test.mjs
+func TestAskHomeless(t *testing.T) {
+	for said, clean := range map[string]string{
+		"mount /run/media/marta: busy":                                "mount /run/media/~: busy",
+		"/run/media/marta":                                            "/run/media/~",
+		"It is at /run/media/marta.":                                  "It is at /run/media/~.",
+		"open '/mnt/marta' (/media/marta/marta)":                      "open '/mnt/~' (/media/~/~)",
+		"/run/media/martas/x /run/media/marta-2 /run/media/marta.old": "/run/media/martas/x /run/media/marta-2 /run/media/marta.old",
+		"marta 1/2":                 "marta 1/2",
+		"/home/marta/a /home/marta": "~/a ~",
+	} {
+		if got := askHomeless(said, "/home/marta"); got != clean {
+			t.Errorf("%q became %q, want %q", said, got, clean)
+		}
+	}
+}

@@ -471,11 +471,15 @@ function outcome(parts, value, error) {
     return { took: took, failed: failed, why: why };
 }
 
-// the person's home folder holds the account's name, and so does the folder of a plugged-in disk
+// the home folder is "~", and so is every folder named after the account, as those of
+// plugged-in disks: a path is read part by part, whatever stands before or after it
 function homeless(text, home) {
     if (!home || home.length < 2)
         return String(text);
-    return String(text).split(home).join("~").split("/media/" + home.split("/").pop() + "/").join("/media/~/");
+    var name = home.replace(/\/+$/, "").split("/").pop();
+    return String(text).split(home).join("~").replace(/\/([^\/\s:;,!?|'"`()<>\[\]{}]+)/g, function (whole, part) {
+        return part.replace(/[.…]+$/, "") === name ? "/~" + part.slice(name.length) : whole;
+    });
 }
 
 // which parts of an apply can still be put back: a value changed again since is

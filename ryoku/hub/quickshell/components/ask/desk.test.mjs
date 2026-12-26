@@ -349,10 +349,22 @@ test("only a value that reads as asked is told as changed", () => {
     assert.equal(got.why, "The radio refused.");
 });
 
+// the same list is in ask_test.go
+const paths = [
+    ["mount /run/media/marta: busy", "mount /run/media/~: busy"],
+    ["/run/media/marta", "/run/media/~"],
+    ["It is at /run/media/marta.", "It is at /run/media/~."],
+    ["open '/mnt/marta' (/media/marta/marta)", "open '/mnt/~' (/media/~/~)"],
+    ["/run/media/martas/x /run/media/marta-2 /run/media/marta.old", "/run/media/martas/x /run/media/marta-2 /run/media/marta.old"],
+    ["marta 1/2", "marta 1/2"],
+];
+
 test("what is said holds no home folder", () => {
     assert.equal(desk.homeless("open /home/marta/.config/x: denied, /home/marta", "/home/marta"), "open ~/.config/x: denied, ~");
     assert.equal(desk.homeless("a/b", ""), "a/b");
     assert.equal(desk.homeless("/run/media/marta/disk/a: denied", "/home/marta"), "/run/media/~/disk/a: denied");
+    for (const [said, clean] of paths)
+        assert.equal(desk.homeless(said, "/home/marta"), clean);
 });
 
 test("the button hands its context over on stdin", () => {
