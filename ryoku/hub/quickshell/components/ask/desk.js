@@ -180,6 +180,11 @@ function entry(pageId, page, row, sectionTitle, tr) {
     };
 }
 
+function called(given, names) {
+    var wanted = norm(given);
+    return wanted !== "" && names.some(function (n) { return norm(n) === wanted; });
+}
+
 // two rows with one name are told apart by their section, or by the page when
 // the section does not do it
 function distinct(entries) {

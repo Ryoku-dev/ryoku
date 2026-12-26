@@ -261,3 +261,9 @@ test("the button hands its context over on stdin", () => {
     fs.rmSync(dir, { recursive: true });
     assert.equal(String(out), 'ask settings\n{"where":"Bar"}');
 });
+
+test("a setting or page is found by the name a model read, whatever its case", () => {
+    assert.ok(desk.called(" dim the Keyboard light", ["Dim the keyboard light"]));
+    assert.ok(!desk.called("", [""]));
+    assert.ok(!desk.called("Dim", ["Dim the keyboard light"]));
+});
