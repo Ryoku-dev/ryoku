@@ -194,7 +194,7 @@ var catalogue = []CatalogBind{
 	{ID: "column.previousTab", Category: "Windows", Label: "Previous tab", Hint: "Focus the previous window in the group", Chord: "SUPER + SHIFT + bracketleft", Kind: BindWM},
 	{ID: "column.nextTab", Category: "Windows", Label: "Next tab", Hint: "Focus the next window in the group", Chord: "SUPER + SHIFT + bracketright", Kind: BindWM},
 	{ID: "column.maximize", Category: "Windows", Label: "Maximise", Hint: "Fill the screen width, keeping gaps and bar", Chord: "SUPER + D", Kind: BindWM},
-	{ID: "column.center", Category: "Windows", Label: "Centre", Hint: "Centre the focused window on screen", Chord: "SUPER + C", Kind: BindWM},
+	{ID: "column.center", Category: "Windows", Label: "Centre window", Hint: "Centre the focused window on screen", Chord: "SUPER + C", Kind: BindWM},
 	{ID: "window.focusPrevious", Category: "Windows", Label: "Last window", Hint: "Switch to the previously focused window", Chord: "ALT + Tab", Kind: BindWM},
 
 	// Focus

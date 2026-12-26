@@ -116,7 +116,7 @@ QtObject {
         case "night": return Nightlight.on ? Nightlight.temperature + " K" : off;
         case "power": return spec.profileLabel(spec.profile);
         case "mic": return Toggles.micMuted ? I18n.tr("Muted") : on;
-        case "record": return Recorder.active ? Recorder.elapsedText : I18n.tr("Start");
+        case "record": return Recorder.active ? Recorder.elapsedText : I18n.tr("Record");
         case "shot": return I18n.tr("Select an area");
         case "clipboard": return I18n.tr("History");
         case "wallpaper": return I18n.tr("Pick a wallpaper");

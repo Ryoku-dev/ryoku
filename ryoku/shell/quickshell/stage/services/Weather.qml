@@ -66,7 +66,7 @@ Singleton {
 
     function getWeatherDescription(code) {
         const descriptions = ({
-            "113": Translation.tr("Clear"),
+            "113": Translation.tr("Clear sky"),
             "116": Translation.tr("Partly Cloudy"),
             "119": Translation.tr("Cloudy"),
             "122": Translation.tr("Overcast"),

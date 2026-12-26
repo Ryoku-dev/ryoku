@@ -305,7 +305,7 @@ Item {
     }
     function weatherLabel(t) {
         switch (t) {
-            case "clear": return I18n.tr("Clear")
+            case "clear": return I18n.tr("Clear sky")
             case "sunny": return I18n.tr("Sunny")
             case "cloudy": return I18n.tr("Cloudy")
             case "rainy": return I18n.tr("Rainy")

@@ -133,7 +133,7 @@ SettingRow {
         kind: "quiet"
         small: true
         enabled: row.host.ready
-        text: row.swapWith ? I18n.tr("Swap") : row.off ? I18n.tr("Turn on") : I18n.tr("Turn off")
+        text: row.swapWith ? I18n.tr("Swap keys") : row.off ? I18n.tr("Turn on") : I18n.tr("Turn off")
         accessibleName: row.swapWith ? I18n.tr("Swap keys with %1").arg(I18n.tr(row.swapWith.label))
                       : (row.off ? I18n.tr("Turn on %1") : I18n.tr("Turn off %1")).arg(I18n.tr(row.bind.label))
         onClicked: {

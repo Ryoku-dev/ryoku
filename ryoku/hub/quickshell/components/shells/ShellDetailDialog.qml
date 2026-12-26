@@ -138,7 +138,7 @@ PictureDialog {
         else if (card.installedVersion)
             out.push({ key: I18n.tr("Version"), value: I18n.tr("%1 from Ryostore").arg(card.installedVersion) });
         if (card.resourceTier)
-            out.push({ key: I18n.tr("Cost"), value: card.resourceTier === "light" ? I18n.tr("Light") : card.resourceTier === "heavy" ? I18n.tr("Heavy") : I18n.tr("Standard") });
+            out.push({ key: I18n.tr("Cost"), value: card.resourceTier === "light" ? I18n.tr("Lightweight") : card.resourceTier === "heavy" ? I18n.tr("Heavy") : I18n.tr("Standard") });
         return out;
     }
 }
