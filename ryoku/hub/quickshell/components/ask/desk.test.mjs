@@ -324,8 +324,10 @@ test("said, note and title are one line of whole words", () => {
     const names = Array.from({ length: 12 }, (_, i) => "Setting number " + (i + 1));
     assert.match(desk.listed(names, tr), /Setting number 5 and 7 more$/);
     assert.equal(desk.listed(["A", "B"], tr), "A, B");
-    assert.equal(desk.plan({ title: "Hide\n  the bar", changes: [{ id: "a/speed", value: 2 }] }, lookup, tr).title, "Hide the bar");
-    assert.match(desk.plan({ title: " \n ", changes: [{ id: "a/speed", value: 2 }] }, lookup, tr).error, /title/);
+    // the title names the rows, whatever the model wrote
+    const made = desk.plan({ title: "Make the \u202etext bigger", changes: [{ id: "a/speed", value: 2 }] }, lookup, tr);
+    assert.equal(made.title, "Change " + made.rows[0].label);
+    assert.ok(desk.plan({ changes: [{ id: "a/speed", value: 2 }] }, lookup, tr).parts);
 });
 
 test("a result says which of its search words the question met", () => {

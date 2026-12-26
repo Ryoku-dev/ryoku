@@ -386,8 +386,7 @@ func askTools() []mcpTool {
 		{
 			Name: "settings_plan", Title: "Plan a change",
 			Description: "Show the person a plan of changes. Nothing changes until they say yes. Call once, with every change.",
-			InputSchema: schema([]string{"title", "changes"}, map[string]any{
-				"title":   prop("string", "What will happen, in plain words, at most 80 characters."),
+			InputSchema: schema([]string{"changes"}, map[string]any{
 				"changes": map[string]any{"type": "array", "items": change, "description": "At most 20."},
 			}),
 			Annotations: hints(true, false),

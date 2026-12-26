@@ -216,7 +216,7 @@ Scope {
         try {
             input = JSON.parse(json);
         } catch (e) {
-            return JSON.stringify({ error: "Give a title and a list of changes as {id, value}." });
+            return JSON.stringify({ error: "Give a list of changes as {id, value}." });
         }
         var all = null, wanted = [], since = 0, read = null;
         return desk.start(age => {

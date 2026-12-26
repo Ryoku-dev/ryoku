@@ -411,8 +411,8 @@ function readValue(row, raw, tr) {
 // -> {title, parts, rows, notes, warnings}, or {say} when nothing would change, or {error}
 function plan(input, lookup, tr) {
     var changes = input && input.changes;
-    if (!Array.isArray(changes) || changes.length === 0 || !clip(input.title, 80))
-        return { error: "Give a title and at least one change as {id, value}." };
+    if (!Array.isArray(changes) || changes.length === 0)
+        return { error: "Give at least one change as {id, value}." };
     if (changes.length > MAX_CHANGES)
         return { error: "That is too much for one plan. Change at most " + MAX_CHANGES + " settings." };
     var parts = [], rows = [], notes = [], warnings = [], already = [], seen = {};
@@ -445,7 +445,9 @@ function plan(input, lookup, tr) {
     }
     if (parts.length === 0)
         return { say: clip(already.join(" "), 300) };
-    return { title: clip(input.title, 80), parts: parts, rows: rows, notes: notes, warnings: warnings };
+    // from the rows and never the model's words: it is what the person says yes to
+    var title = tr("Change %1").replace("%1", function () { return listed(rows.map(function (r) { return r.label; }), tr); });
+    return { title: clip(title, 80), parts: parts, rows: rows, notes: notes, warnings: warnings };
 }
 
 // what became of each part once its write is over: only a value that reads as
