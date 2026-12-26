@@ -476,13 +476,6 @@ Column {
                             strokeColor: p.speaking ? Lithic.jade : Tone.line
                             strokeWidth: 1
                         }
-                        Rectangle {
-                            visible: p.speaking
-                            width: 3; height: parent.height - 10
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: rightAl ? parent.width - 7 : 4
-                            radius: 1.5; color: Lithic.jade
-                        }
                         LiveFace {
                             id: pf
                             anchors.verticalCenter: parent.verticalCenter
@@ -508,12 +501,6 @@ Column {
                             x: rightAl ? 7 : parent.width - 20
                             name: p.deaf ? "headset_off" : "mic_off"
                             size: 12; ink: Lithic.jasper
-                        }
-                        Flake {
-                            visible: !(p.mute || p.deaf) && p.speaking
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: rightAl ? 9 : parent.width - 16
-                            tone: "alive"
                         }
                     }
                 }
@@ -768,7 +755,6 @@ Column {
                     id: spkRow
                     anchors.centerIn: parent
                     spacing: 5
-                    Flake { anchors.verticalCenter: parent.verticalCenter; tone: "alive" }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         text: I18n.tr("Cycle speaker")
@@ -833,6 +819,7 @@ Column {
             anchors.verticalCenterOffset: 16
             layoutMode: root.voiceLayout
             pinned: root.previewPinned
+            maxShown: root.maxPeople
             maxWidth: Math.max(220, stage.width - 28)
         }
     }

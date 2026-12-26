@@ -217,7 +217,7 @@ Item {
                     GameBarOdometer {
                         anchors.verticalCenter: parent.verticalCenter
                         value: Math.round(Sysinfo.monitor.cpuPercent)
-                        digits: 2
+                        digits: Math.round(Sysinfo.monitor.cpuPercent) >= 100 ? 3 : 2
                         size: Math.round(12 * root.s)
                         ink: Sysinfo.monitor.cpuPercent >= 90 ? GameBarTone.amber : GameBarTone.ink
                     }
@@ -243,7 +243,7 @@ Item {
                     GameBarOdometer {
                         anchors.verticalCenter: parent.verticalCenter
                         value: Math.round(StatsFeed.graphics.gpuPercent)
-                        digits: 2
+                        digits: Math.round(StatsFeed.graphics.gpuPercent) >= 100 ? 3 : 2
                         size: Math.round(12 * root.s)
                         ink: StatsFeed.graphics.gpuPercent >= 90 ? GameBarTone.amber : GameBarTone.gold
                     }

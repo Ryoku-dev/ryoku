@@ -14,6 +14,8 @@ Item {
     required property Item deck
     readonly property real s: Math.min(root.deck.s, root.width > 0 ? Math.max(0.55, (root.width - 64) / 860) : root.deck.s)
     readonly property real pad: Math.round(12 * root.s)
+    readonly property real cardRadius: Lithic.cornerRadius(LithicTokens.cut.large * root.s, card.width, card.height, "adwaita")
+    readonly property real tileRadius: Lithic.cornerRadius(LithicTokens.cut.mid * root.s, 68 * root.s, 54 * root.s, "adwaita")
     readonly property real gap: Math.round(10 * root.s)
 
     readonly property real topReserve: Math.round(20 * root.s)
@@ -46,14 +48,14 @@ Item {
             anchors.fill: parent
             offset.y: 4 * root.s
             blur: 18 * root.s
-            radius: Math.round(24 * root.s)
+            radius: root.cardRadius
             color: GameBarTone.shadow
             opacity: 0.72
         }
 
         Rectangle {
             anchors.fill: parent
-            radius: Math.round(24 * root.s)
+            radius: root.cardRadius
             color: GameBarTone.overlay
             border.width: Math.max(1, Math.round(root.s))
             border.color: GameBarTone.line
@@ -80,7 +82,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Math.round(12 * root.s)
+                        radius: root.tileRadius
                         color: tile.on
                             ? (tileArea.containsMouse ? Lithic.alpha(GameBarTone.ink, 0.22) : Lithic.alpha(GameBarTone.ink, 0.16))
                             : (tileArea.pressed ? GameBarTone.pressWash

@@ -290,6 +290,7 @@ class VoiceBridge:
                     self.companion_digest = ""
                     self.channel = None
                     self.users.clear()
+                    self._write_live_state()
                     emit("disconnected", reason="The Vesktop companion stopped")
                     await self.connect()
             writer.close()
@@ -450,6 +451,7 @@ class VoiceBridge:
             self.close_native()
             self.users.clear()
             self.channel = None
+            self._write_live_state()
             if not self.companion_active:
                 emit("disconnected", reason="Discord RPC closed")
 
@@ -612,8 +614,13 @@ class VoiceBridge:
             async def _fetch() -> None:
                 ok = await asyncio.to_thread(self._download_avatar, dest, url)
                 self.avatar_tasks.pop(key, None)
-                if ok and uid in self.users:
-                    self.users[uid]["avatar_file"] = dest.as_uri()
+                if not ok:
+                    return
+                current = self.users.get(uid)
+                if current is not None and current.get("avatar", "") == avatar_hash:
+                    current["avatar_file"] = dest.as_uri()
+                    if uid in self.user_cache:
+                        self.user_cache[uid]["avatar_file"] = dest.as_uri()
                     self._write_live_state()
                     emit("voice_state", users=list(self.users.values()))
             try:
@@ -651,6 +658,7 @@ class VoiceBridge:
             await self.unsubscribe_channel()
             self.users.clear()
             self.channel = None
+            self._write_live_state()
             emit("voice_channel", channel=None, users=[])
             return
         await self.subscribe_channel(data["id"])

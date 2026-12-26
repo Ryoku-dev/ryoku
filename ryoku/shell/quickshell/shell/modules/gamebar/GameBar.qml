@@ -161,10 +161,6 @@ PanelWindow {
         return Math.max(1, Math.min(want, cols * VoiceLayout.maxRows(chrome, rowH, spacing, available)));
     }
 
-    function voiceLimitWidth() {
-        return (win.resizeCard === "voice" ? win.liveW : win.fullSizeFor("voice").w) / Math.max(0.25, win.us);
-    }
-
     // Reactive property so VoiceCard's compact grid never goes stale on resize or config change
     readonly property real voiceFullWidthLogical: (win.resizeCard === "voice" ? win.liveW : win.fullSizeFor("voice").w) / Math.max(0.25, win.us)
 
@@ -440,43 +436,57 @@ PanelWindow {
         const preset = GameBarStore.arrangement || "wings";
         const usableH = Math.max(240 * win.us, win.safeBottom - win.safeTop);
         const usableW = Math.max(300 * win.us, win.width - win.sidePad * 2);
-        const colW = Math.min(348 * win.us, Math.floor((usableW - win.gap * 2) / 3));
-        const maxCols = Math.max(1, Math.min(4, Math.floor((usableW + win.gap) / (colW + win.gap))));
 
-        // Pack cards into vertical columns without exceeding safeBottom
+        // Pack cards into vertical columns respecting both usableH and actual column widths
         const cols = [];
+        let usedW = 0;
         for (let i = 0; i < list.length; i++) {
             const id = list[i];
             const ext = win.extentFor(id);
             let placed = false;
             for (let c = 0; c < cols.length; c++) {
                 const nextY = cols[c].y + (cols[c].items.length > 0 ? win.gap : 0);
-                if (nextY + ext.h <= win.safeTop + usableH) {
+                const growth = Math.max(0, ext.w - cols[c].w);
+                if (nextY + ext.h <= win.safeTop + usableH && usedW + growth <= usableW) {
                     cols[c].items.push({ id: id, w: ext.w, h: ext.h, y: nextY });
                     cols[c].y = nextY + ext.h;
-                    cols[c].w = Math.max(cols[c].w, ext.w);
+                    cols[c].w += growth;
+                    usedW += growth;
                     placed = true;
                     break;
                 }
             }
             if (!placed) {
-                if (cols.length < maxCols) {
+                const newColCost = ext.w + (cols.length > 0 ? win.gap : 0);
+                if (cols.length < 4 && usedW + newColCost <= usableW) {
                     cols.push({
                         w: ext.w,
                         y: win.safeTop + ext.h,
                         items: [{ id: id, w: ext.w, h: ext.h, y: win.safeTop }]
                     });
+                    usedW += newColCost;
                 } else {
-                    // Pick shortest column when monitor is very cramped
+                    // Pick shortest column when monitor width or height cannot fit another column
                     let best = 0;
                     for (let c = 1; c < cols.length; c++) {
                         if (cols[c].y < cols[best].y)
                             best = c;
                     }
-                    const nextY = cols[best].y + win.gap;
-                    cols[best].items.push({ id: id, w: ext.w, h: ext.h, y: nextY });
-                    cols[best].y = nextY + ext.h;
-                    cols[best].w = Math.max(cols[best].w, ext.w);
+                    if (cols.length === 0) {
+                        cols.push({
+                            w: ext.w,
+                            y: win.safeTop + ext.h,
+                            items: [{ id: id, w: ext.w, h: ext.h, y: win.safeTop }]
+                        });
+                        usedW = ext.w;
+                    } else {
+                        const nextY = cols[best].y + win.gap;
+                        const growth = Math.max(0, ext.w - cols[best].w);
+                        cols[best].items.push({ id: id, w: ext.w, h: ext.h, y: nextY });
+                        cols[best].y = nextY + ext.h;
+                        cols[best].w += growth;
+                        usedW += growth;
+                    }
                 }
             }
         }
@@ -772,9 +782,10 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     mask: Region {
-        x: 0; y: 0
-        width: win.takingInput ? win.width : 0
-        height: win.takingInput ? win.height : 0
+        x: win.takingInput ? 0 : (authBanner.visible ? authBanner.x : 0)
+        y: win.takingInput ? 0 : (authBanner.visible ? authBanner.y : 0)
+        width: win.takingInput ? win.width : (authBanner.visible ? authBanner.width : 0)
+        height: win.takingInput ? win.height : (authBanner.visible ? authBanner.height : 0)
     }
 
     property bool faded: false
@@ -944,7 +955,7 @@ PanelWindow {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Math.round(18 * win.us)
         width: authRow.implicitWidth + Math.round(24 * win.us)
-        height: Math.round(36 * win.us)
+        height: Math.round(42 * win.us)
         part: "pane"
         fill: GameBarTone.overlay
         strokeColor: GameBarTone.select
@@ -953,7 +964,7 @@ PanelWindow {
         Row {
             id: authRow
             anchors.centerIn: parent
-            spacing: Math.round(8 * win.us)
+            spacing: Math.round(10 * win.us)
 
             Flake {
                 anchors.verticalCenter: parent.verticalCenter
@@ -965,6 +976,14 @@ PanelWindow {
                 text: I18n.tr("Confirm Discord authorization in the Discord window")
                 typeRole: "label"
                 ink: GameBarTone.ink
+            }
+
+            Plaque {
+                anchors.verticalCenter: parent.verticalCenter
+                small: true
+                kind: "quiet"
+                text: I18n.tr("Cancel")
+                onClicked: DiscordVoice.cancelAuthorize()
             }
         }
     }

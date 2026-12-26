@@ -88,7 +88,7 @@ function sizeForLayout(layout, fullWidth, count, avatarSize, names, vertical, na
         var avatarsW = shown > 0 ? shown * (sav + 6) - 6 : 96;
         var innerW = 34 + 10 + avatarsW + (speakerW > 0 ? 10 + speakerW : 0) + (controlsW > 0 ? 10 + controlsW : 0);
         return {
-            w: Math.min(Math.max(safeFull, 420), Math.max(240, innerW + PAD * 2)),
+            w: Math.max(240, Math.min(CAP, innerW + PAD * 2)),
             h: PAD * 2 + Math.max(38, sav + 10)
         };
     }
@@ -97,8 +97,14 @@ function sizeForLayout(layout, fullWidth, count, avatarSize, names, vertical, na
         var heroAv = Math.min(72, Math.round(av * 1.12));
         var heroH = Math.max(66, heroAv + 18);
         var railAv = Math.max(26, Math.min(40, Math.round(av * 0.62)));
-        var railH = shown > 1 ? railAv + (names ? 18 : 6) : 0;
-        var wSpot = Math.min(safeFull, Math.max(280, Math.min(400, heroAv + nameWidth(nameChars) + 152)));
+        var railCell = names ? Math.max(railAv, 48) : railAv;
+        var railItemH = railAv + (names ? 18 : 6);
+        var wSpot = Math.min(safeFull, Math.max(280, Math.min(420, heroAv + nameWidth(nameChars) + 152)));
+        var quietCount = Math.max(0, shown - 1);
+        var innerSpotW = Math.max(railCell, wSpot - PAD * 2);
+        var perRow = Math.max(1, Math.floor((innerSpotW + 6) / (railCell + 6)));
+        var railRows = quietCount > 0 ? Math.ceil(quietCount / perRow) : 0;
+        var railH = railRows > 0 ? railRows * railItemH + (railRows - 1) * 6 : 0;
         var hSpot = PAD * 2 + HEADER;
         if (shown > 0)
             hSpot += GAP + heroH + (railH > 0 ? 8 + railH : 0);

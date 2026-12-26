@@ -28,7 +28,7 @@ Item {
         y: root.stage.snapPreview.y
         width: root.stage.snapPreview.width
         height: root.stage.snapPreview.height
-        radius: Math.round(16 * root.s)
+        radius: Lithic.cornerRadius(LithicTokens.cut.large * root.s, width, height, "adwaita")
         color: Lithic.alpha(GameBarTone.ink, 0.06)
         border.width: 1
         border.color: Lithic.alpha(GameBarTone.ink, 0.28)

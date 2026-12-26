@@ -171,6 +171,114 @@ Singleton {
     property alias resourceTab: adapter.resourceTab
     property alias arrangement: adapter.arrangement
 
+    // Running SessionCard clock state kept in the singleton so closing/unpinning,
+    // locking the screen, or taking a capture never resets or drops elapsed time.
+    property int sessionMode: 0
+    property bool swRunning: false
+    property real swStartedAt: 0
+    property real swBaseMs: 0
+    property var swSplits: []
+    property int swNextSplit: 1
+
+    property bool cdRunning: false
+    property real cdDeadlineMs: 0
+    property int cdTargetMin: 30
+    property real cdRemainMs: 30 * 60 * 1000
+
+    function sessionElapsed(nowMs) {
+        const now = typeof nowMs === "number" ? nowMs : Date.now();
+        return root.swBaseMs + (root.swRunning ? Math.max(0, now - root.swStartedAt) : 0);
+    }
+
+    function sessionRemain(nowMs) {
+        const now = typeof nowMs === "number" ? nowMs : Date.now();
+        if (!root.cdRunning)
+            return root.cdRemainMs;
+        return Math.max(0, root.cdDeadlineMs - now);
+    }
+
+    function sessionSetMode(mode) {
+        if (mode === root.sessionMode)
+            return;
+        const now = Date.now();
+        if (root.swRunning) {
+            root.swBaseMs = root.sessionElapsed(now);
+            root.swRunning = false;
+        }
+        if (root.cdRunning) {
+            root.cdRemainMs = root.sessionRemain(now);
+            root.cdRunning = false;
+        }
+        root.sessionMode = mode;
+    }
+
+    function sessionToggle() {
+        const now = Date.now();
+        if (root.sessionMode === 0) {
+            if (root.swRunning) {
+                root.swBaseMs = root.sessionElapsed(now);
+                root.swRunning = false;
+            } else {
+                root.swStartedAt = now;
+                root.swRunning = true;
+            }
+        } else {
+            if (root.cdRunning) {
+                root.cdRemainMs = root.sessionRemain(now);
+                root.cdRunning = false;
+            } else {
+                if (root.cdRemainMs <= 0)
+                    root.cdRemainMs = root.cdTargetMin * 60 * 1000;
+                root.cdDeadlineMs = now + root.cdRemainMs;
+                root.cdRunning = true;
+            }
+        }
+    }
+
+    function sessionReset() {
+        if (root.sessionMode === 0) {
+            root.swRunning = false;
+            root.swBaseMs = 0;
+            root.swStartedAt = 0;
+            root.swSplits = [];
+            root.swNextSplit = 1;
+        } else {
+            root.cdRunning = false;
+            root.cdDeadlineMs = 0;
+            root.cdRemainMs = root.cdTargetMin * 60 * 1000;
+        }
+    }
+
+    function sessionSplit() {
+        if (root.sessionMode !== 0)
+            return;
+        const cur = root.sessionElapsed(Date.now());
+        if (cur <= 0)
+            return;
+        const prev = root.swSplits.length > 0 ? root.swSplits[0].ms : 0;
+        const entry = {
+            n: root.swNextSplit,
+            ms: cur,
+            delta: cur - prev
+        };
+        root.swNextSplit++;
+        root.swSplits = [entry].concat(root.swSplits).slice(0, 6);
+    }
+
+    function sessionPickMinutes(mins) {
+        root.cdRunning = false;
+        root.cdDeadlineMs = 0;
+        root.cdTargetMin = mins;
+        root.cdRemainMs = mins * 60 * 1000;
+    }
+
+    function sessionTick(nowMs) {
+        if (root.cdRunning && root.sessionRemain(nowMs) <= 0) {
+            root.cdRemainMs = 0;
+            root.cdRunning = false;
+        }
+    }
+
     Component.onCompleted: {
         let saved = null;
         try {

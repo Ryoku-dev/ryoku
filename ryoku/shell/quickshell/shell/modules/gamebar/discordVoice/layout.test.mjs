@@ -101,13 +101,18 @@ test("voice layouts normalize safely and size deterministically", () => {
     const strip = sizeForLayout("strip", 500, 4, 52, true, false, "below", 1, 12, true);
     assert.ok(strip.h < grid.h, "strip should be shorter than multi-row grid");
 
+    const strip8 = sizeForLayout("strip", 348, 8, 52, true, false, "below", 1, 12, true);
+    assert.ok(strip8.w > 420, "strip with 8 participants grows past default 420px cap");
+
     const pillsH = sizeForLayout("pills", 500, 4, 52, true, false, "below", 1, 12, true);
     const pillsV = sizeForLayout("pills", 500, 4, 52, true, true, "left", 1, 12, true);
     assert.ok(pillsV.h > pillsH.h, "vertical pills should stack taller than horizontal pills");
 
     const spot1 = sizeForLayout("spotlight", 380, 1, 52, true, false, "below", 1, 12, true);
     const spot4 = sizeForLayout("spotlight", 380, 4, 52, true, false, "below", 1, 12, true);
+    const spot8 = sizeForLayout("spotlight", 348, 8, 52, true, false, "below", 1, 12, true);
     assert.ok(spot4.h > spot1.h, "spotlight adds a quiet rail when more than 1 person is in voice");
+    assert.ok(spot8.h > spot4.h, "spotlight includes wrapped second row height for 8 participants");
 
     const roster = sizeForLayout("roster", 380, 4, 52, true, false, "below", 1, 12, true);
     assert.ok(roster.h > strip.h && roster.w <= 390);

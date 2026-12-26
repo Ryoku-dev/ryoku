@@ -13,7 +13,8 @@ Item {
 
     required property Item card
     readonly property real s: root.card.s
-    readonly property real radius: Math.round(8 * root.s)
+    readonly property real radius: Lithic.cornerRadius(LithicTokens.cut.mid * root.s, root.width, root.height, "fluent")
+    readonly property real btnRadius: Lithic.cornerRadius(LithicTokens.cut.small * root.s, 28 * root.s, 26 * root.s, "fluent")
     readonly property real pad: Math.round(11 * root.s)
     readonly property real headH: Math.round(36 * root.s)
     readonly property real contentTop: root.headH + Math.round(8 * root.s)
@@ -110,7 +111,7 @@ Item {
                 height: Math.round(26 * root.s)
                 Rectangle {
                     anchors.fill: parent
-                    radius: Math.round(4 * root.s)
+                    radius: root.btnRadius
                     color: root.card.pinned ? GameBarTone.hoverWash
                         : (flPin.containsMouse ? GameBarTone.hoverWash : "transparent")
                     Behavior on color { ColorAnimation { duration: GameBarTone.dur(83) } }
@@ -137,7 +138,7 @@ Item {
                 height: Math.round(26 * root.s)
                 Rectangle {
                     anchors.fill: parent
-                    radius: Math.round(4 * root.s)
+                    radius: root.btnRadius
                     color: flCls.containsMouse ? GameBarTone.danger : "transparent"
                     Behavior on color { ColorAnimation { duration: GameBarTone.dur(83) } }
                 }

@@ -15,14 +15,13 @@ GameBarCard {
     gloss: "時計"
     resizable: true
 
-    property int mode: 0
-    property bool running: false
-    property real elapsedMs: 0
-    property real lastTickMs: 0
-    property var splits: []
-
-    property int targetMin: 30
-    property real remainMs: 30 * 60 * 1000
+    readonly property int mode: GameBarStore.sessionMode
+    readonly property bool running: card.mode === 0 ? GameBarStore.swRunning : GameBarStore.cdRunning
+    property real clockNow: Date.now()
+    readonly property real elapsedMs: GameBarStore.sessionElapsed(card.clockNow)
+    readonly property real remainMs: GameBarStore.sessionRemain(card.clockNow)
+    readonly property var splits: GameBarStore.swSplits
+    readonly property int targetMin: GameBarStore.cdTargetMin
 
     readonly property bool visibleLive: (!card.host || (card.host.live && !card.host.suppressed))
         && !Presence.dark
@@ -50,60 +49,44 @@ GameBarCard {
     }
 
     function toggleRun() {
-        if (card.running) {
-            card.running = false;
-            return;
-        }
-        if (card.mode === 1 && card.remainMs <= 0)
-            card.remainMs = card.targetMin * 60 * 1000;
-        card.lastTickMs = Date.now();
-        card.running = true;
+        GameBarStore.sessionToggle();
+        card.clockNow = Date.now();
     }
 
     function resetClock() {
-        card.running = false;
-        if (card.mode === 0) {
-            card.elapsedMs = 0;
-            card.splits = [];
-        } else {
-            card.remainMs = card.targetMin * 60 * 1000;
-        }
+        GameBarStore.sessionReset();
+        card.clockNow = Date.now();
     }
 
     function addSplit() {
-        if (card.mode !== 0 || card.elapsedMs <= 0)
-            return;
-        const prev = card.splits.length > 0 ? card.splits[0].ms : 0;
-        const entry = {
-            n: card.splits.length + 1,
-            ms: card.elapsedMs,
-            delta: card.elapsedMs - prev
-        };
-        card.splits = [entry].concat(card.splits).slice(0, 6);
+        card.clockNow = Date.now();
+        GameBarStore.sessionSplit();
     }
 
     function pickMinutes(mins) {
-        card.running = false;
-        card.targetMin = mins;
-        card.remainMs = mins * 60 * 1000;
+        GameBarStore.sessionPickMinutes(mins);
+        card.clockNow = Date.now();
+    }
+
+    Component.onCompleted: {
+        const now = Date.now();
+        card.clockNow = now;
+        GameBarStore.sessionTick(now);
     }
 
     Timer {
         interval: GameBarTone.reduceMotion ? 1000 : 100
         repeat: true
         running: card.running && card.visibleLive
-        onRunningChanged: if (running) card.lastTickMs = Date.now()
+        onRunningChanged: if (running) {
+            const now = Date.now();
+            card.clockNow = now;
+            GameBarStore.sessionTick(now);
+        }
         onTriggered: {
             const now = Date.now();
-            const dt = Math.max(0, now - card.lastTickMs);
-            card.lastTickMs = now;
-            if (card.mode === 0) {
-                card.elapsedMs += dt;
-            } else {
-                card.remainMs = Math.max(0, card.remainMs - dt);
-                if (card.remainMs <= 0)
-                    card.running = false;
-            }
+            card.clockNow = now;
+            GameBarStore.sessionTick(now);
         }
     }
 
@@ -175,9 +158,8 @@ GameBarCard {
             model: [I18n.tr("Stopwatch"), I18n.tr("Countdown")]
             currentIndex: card.mode
             onActivated: index => {
-                if (index === card.mode) return;
-                card.running = false;
-                card.mode = index;
+                GameBarStore.sessionSetMode(index);
+                card.clockNow = Date.now();
             }
         }
 

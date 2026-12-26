@@ -62,7 +62,7 @@ Item {
         y: root.stage.snapPreview.y
         width: root.stage.snapPreview.width
         height: root.stage.snapPreview.height
-        radius: Math.round(28 * root.s)
+        radius: Lithic.cornerRadius(LithicTokens.cut.large * root.s, width, height, "material")
         color: Lithic.alpha(GameBarTone.container, 0.28)
         border.width: Math.max(2, Math.round(2 * root.s))
         border.color: Lithic.alpha(GameBarTone.select, 0.72)

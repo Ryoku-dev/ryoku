@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Shapes
+import shell.services
 import Lithic
 
 // Horizontal Material 3 Expressive wavy level bar: a flowing squiggle track
@@ -30,7 +31,7 @@ Item {
     readonly property real trackH: Math.max(4, Math.round(4 * root.u))
     readonly property real waveAmp: Math.max(1.8, 2.2 * root.u)
     readonly property real wavelength: Math.max(12, 16 * root.u)
-    readonly property bool animateWave: root.flowing && !Lithic.reduceMotion && root.visible && root.level > 0.02
+    readonly property bool animateWave: root.flowing && !Lithic.reduceMotion && !Perf.reduceMotion && root.visible && root.level > 0.02
 
     property real phase: 0
     NumberAnimation on phase {

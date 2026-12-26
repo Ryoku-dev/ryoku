@@ -13,7 +13,7 @@ Item {
 
     required property Item card
     readonly property real s: root.card.s
-    readonly property real radius: Math.round(26 * root.s)
+    readonly property real radius: Lithic.cornerRadius(LithicTokens.cut.large * root.s, root.width, root.height, "material")
     readonly property real pad: Math.round(12 * root.s)
     readonly property real headH: Math.round(38 * root.s)
     readonly property real contentTop: root.pad + root.headH + Math.round(8 * root.s)

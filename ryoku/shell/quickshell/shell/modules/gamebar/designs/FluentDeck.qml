@@ -15,6 +15,8 @@ Item {
     readonly property real s: Math.min(root.deck.s, root.width > 0 ? Math.max(0.55, (root.width - 48) / 880) : root.deck.s)
     readonly property real bw: Math.round(36 * root.s)
     readonly property real bh: Math.round(34 * root.s)
+    readonly property real cardRadius: Lithic.cornerRadius(LithicTokens.cut.mid * root.s, barCard.width, barCard.height, "fluent")
+    readonly property real btnRadius: Lithic.cornerRadius(LithicTokens.cut.small * root.s, root.bw, root.bh, "fluent")
 
     readonly property real topReserve: barCard.height + Math.round(24 * root.s)
     readonly property real bottomReserve: Math.round(16 * root.s)
@@ -29,24 +31,6 @@ Item {
         }
     }
     Component.onCompleted: root.enter = Qt.binding(() => root.deck.shown ? 1 : 0)
-
-    component FluentIndicator: Rectangle {
-        property Item at: null
-        x: at ? at.x + (at.width - width) / 2 : 0
-        y: at ? at.y + at.height - height - Math.round(2 * root.s) : 0
-        width: Math.round(16 * root.s)
-        height: Math.max(3, Math.round(3 * root.s))
-        radius: height / 2
-        color: GameBarTone.select
-        visible: at !== null && at.visible
-        Behavior on x {
-            NumberAnimation {
-                duration: GameBarTone.dur(167)
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: GameBarTone.fluentIn
-            }
-        }
-    }
 
     Item {
         id: barCard
@@ -65,7 +49,7 @@ Item {
             anchors.fill: parent
             offset.y: 4 * root.s
             blur: 16 * root.s
-            radius: Math.round(8 * root.s)
+            radius: root.cardRadius
             color: GameBarTone.shadow
             opacity: 0.72
         }
@@ -73,7 +57,7 @@ Item {
         // Acrylic body + 1px specular border
         Rectangle {
             anchors.fill: parent
-            radius: Math.round(8 * root.s)
+            radius: root.cardRadius
             color: GameBarTone.acrylic
             border.width: 1
             border.color: GameBarTone.specular
@@ -122,7 +106,7 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: Math.round(4 * root.s)
+                                radius: root.btnRadius
                                 color: fBtn.on ? GameBarTone.hoverWash
                                     : (fArea.pressed ? GameBarTone.pressWash
                                     : (fArea.containsMouse ? GameBarTone.hoverWash : "transparent"))
@@ -218,7 +202,7 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: Math.round(4 * root.s)
+                                radius: root.btnRadius
                                 color: cur ? GameBarTone.hoverWash
                                     : (aArea.containsMouse ? GameBarTone.hoverWash : "transparent")
                                 Behavior on color { ColorAnimation { duration: GameBarTone.dur(83) } }
@@ -292,7 +276,7 @@ Item {
                 Item {
                     width: root.bw; height: root.bh
                     Rectangle {
-                        anchors.fill: parent; radius: Math.round(4 * root.s)
+                        anchors.fill: parent; radius: root.btnRadius
                         color: root.deck.snapping ? GameBarTone.hoverWash
                             : (flSnap.containsMouse ? GameBarTone.hoverWash : "transparent")
                     }
@@ -307,7 +291,7 @@ Item {
                     visible: root.deck.pinnedCount > 0
                     width: root.bw; height: root.bh
                     Rectangle {
-                        anchors.fill: parent; radius: Math.round(4 * root.s)
+                        anchors.fill: parent; radius: root.btnRadius
                         color: flUnpin.containsMouse ? GameBarTone.hoverWash : "transparent"
                     }
                     Glyph { anchors.centerIn: parent; name: "keep_off"; size: 17; ink: GameBarTone.goldInk }
@@ -317,7 +301,7 @@ Item {
                 Item {
                     width: root.bw; height: root.bh
                     Rectangle {
-                        anchors.fill: parent; radius: Math.round(4 * root.s)
+                        anchors.fill: parent; radius: root.btnRadius
                         color: flSet.containsMouse ? GameBarTone.hoverWash : "transparent"
                     }
                     Glyph { anchors.centerIn: parent; name: "tune"; size: 17; ink: GameBarTone.ink2 }
@@ -327,7 +311,7 @@ Item {
                 Item {
                     width: root.bw; height: root.bh
                     Rectangle {
-                        anchors.fill: parent; radius: Math.round(4 * root.s)
+                        anchors.fill: parent; radius: root.btnRadius
                         color: flClose.containsMouse ? GameBarTone.danger : "transparent"
                         Behavior on color { ColorAnimation { duration: GameBarTone.dur(83) } }
                     }
