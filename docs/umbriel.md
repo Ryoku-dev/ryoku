@@ -122,6 +122,11 @@ session bus (`tests/umbriel/agent-computer-use.sh`, opt-in with
   falls back to its anchor. `nestedSession` is not claimed: no caller uses
   `ryoku wm nest` today. `screenCastPixels` is not claimed: the portal's
   ScreenCast stream size on a scaled output was not measured.
+  `cachedWindowBlur` is claimed because `appearance.blur.optimized` keeps a
+  blurred copy; whether a child surface refreshes it was not measured. With
+  `blursEveryWindow` (the first window rule in `defaults.toml`), the shell takes
+  the safe side and keeps the visualizer and the all-in-one widget on the desktop
+  until blur is off.
 - A headless Umbriel started on the live session bus imports its
   `WAYLAND_DISPLAY`, `DISPLAY` and `XDG_CURRENT_DESKTOP` into the user manager
   and starts `umbriel-session.target`. Run test instances under

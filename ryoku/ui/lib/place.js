@@ -158,7 +158,44 @@ function shortestTurn(from, to) {
     return ((to - from + 540) % 360) - 180;
 }
 
+// The upright box around a w by h box turned about its own centre.
+function turnedBounds(x, y, w, h, deg) {
+    var a = deg * Math.PI / 180;
+    var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    var tw = w * c + h * s;
+    var th = w * s + h * c;
+    return { x: x + (w - tw) / 2, y: y + (h - th) / 2, width: tw, height: th };
+}
+
+// How many logical px make a whole number of device px: 4 at scale 1.25. Wayland
+// scales are 120ths, so 120 always lands.
+function pixelStep(dpr) {
+    for (var n = 1; n < 120; n++)
+        if (Math.abs(n * dpr - Math.round(n * dpr)) < 0.004)
+            return n;
+    return 120;
+}
+
+// Grow a box to whole device px and keep it on the screen. A window placed here
+// samples the same pixels the full surface would, so its edges stay as sharp.
+function pixelBox(box, dpr, sw, sh) {
+    var n = pixelStep(dpr);
+    var x0 = Math.max(0, Math.floor(box.x / n) * n);
+    var y0 = Math.max(0, Math.floor(box.y / n) * n);
+    var x1 = Math.min(sw, Math.ceil((box.x + box.width) / n) * n);
+    var y1 = Math.min(sh, Math.ceil((box.y + box.height) / n) * n);
+    return { x: x0, y: y0, width: Math.max(0, x1 - x0), height: Math.max(0, y1 - y0) };
+}
+
+// Whether two boxes come within `reach` px of each other; sharing an edge is not
+// a meeting.
+function meet(a, b, reach) {
+    return a.x < b.x + b.width + reach && b.x < a.x + a.width + reach
+        && a.y < b.y + b.height + reach && b.y < a.y + a.height + reach;
+}
+
 if (typeof module !== "undefined" && module.exports)
     module.exports = { turn, intoBox, centreOf, gripAt, anchorAt, resize, angleAt, magnet, wrap, shortestTurn,
                        boxMatrix, spin,
-                       tiltMatrix, identity, flat, project };
+                       tiltMatrix, identity, flat, project,
+                       turnedBounds, pixelStep, pixelBox, meet };

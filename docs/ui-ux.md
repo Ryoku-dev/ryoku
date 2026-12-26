@@ -589,9 +589,12 @@ below are what each surface becomes.
 
 ### The desktop spectrum
 
-The audio visualiser is art on the wallpaper. It draws on a click-through
-layer-shell field per monitor (bottom layer, or top in overlay mode) and never
-takes input outside the Stage Editor. Every look is one GPU pass
+The audio visualiser is art on the wallpaper. It belongs to the desktop, drawn in
+a small click-through window over just the region it paints so that a frame of it
+never repaints the monitor (see
+[stage.md](stage.md#parts-with-a-window-of-their-own)); overlay mode is a layer-shell
+field per monitor on the top layer. It never takes input outside the Stage
+Editor. Every look is one GPU pass
 (`ryoku/ui/shaders/spectrum.frag`), and the desktop and its preview share
 `Ryoku.Ui.SpectrumField`, so they cannot drift. The placement maths (lean,
 turn, sizing a turned box from its opposite corner) lives in

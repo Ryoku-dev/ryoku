@@ -384,6 +384,60 @@ tuned from the same catalogue. `visualizer place` and `Super+Alt+M` turn the
 visualizer on when necessary and open this catalogue with its instance
 selected.
 
+### Parts with a window of their own
+
+A look of the visualizer repaints up to its frame rate, and the all-in-one
+widget's spectrum glides at the panel's. One changed pixel in the desktop's
+full-screen window makes the compositor redraw the monitor and re-blur every
+glass window over it. So each of them normally sits in a small window of its
+own, sized to what it paints (`desktop/attached/AttachedSurface.qml`).
+`AttachedSeat.qml` beside it decides which of the two shows the part;
+`VisualizerSeat.qml` and `WidgetSeat.qml` say what the part is and when it may
+leave. The desktop always keeps its own copy, so nothing restarts on the way.
+
+- **The motion.** A look's view on the desktop owns it and the window's view
+  follows. A widget is built twice from the same shared data, and the copy that
+  does not show holds still: a hidden item that changes still repaints its
+  window.
+- **What a widget leaves behind.** Its slot, with the place, the plate, the
+  pointer and the resize grip. The window lets every click through, so only a
+  widget without controls of its own can have a `WidgetSeat`.
+- **Spatial.** The scene moves a widget with the pointer, also under Parallax with
+  a depth map. The window does not move: it covers every place the scene can put
+  the widget (`WidgetSlot.sceneBoxes`) and the copy in it takes the same shift.
+- **Order.** The window is a subsurface of the desktop's, not a layer-shell
+  surface. The compositor keeps it directly above its parent, so it cannot land
+  behind the wallpaper or over an app however the desktop is re-mapped. Do not
+  turn it back into a second bottom-layer surface: that had both faults.
+- **What lies over it.** The cut layers in front of the part and the frost are
+  drawn again in the window (`SceneCover.qml`) and laid only where the part is
+  (`cover.frag`), which blends to the same colours as one surface. The copies
+  take their drift from the desktop's own layers and hold still while a look is
+  silent. The frost's glass blurs a widget with the wallpaper, so the window
+  blurs the widget by the same amount; a few edge pixels differ slightly.
+  Looks need none of that: the glass stays flat while a look is up.
+- **When it stays on the desktop.** During the Stage Editor, the depth picker
+  or text entry on the desktop; over a subshell's own widget canvas; and while
+  something the window cannot draw lies over it. For a look that is a widget, an
+  icon or another look, or owning the screen edges (Field, Frame); for a widget
+  it is a widget painted over it, a look in front of it, a drag or a resize.
+  `Desktop.partsDetachable`, `visualizerCovered` and `widgetCovered` decide. The
+  part returns at once and leaves again after 400 ms of rest.
+- **Windows blurred from a kept picture.** Some compositors blur a window from a
+  copy of the desktop that only the desktop's own commits refresh (the
+  `cachedWindowBlur` capability). The part would stand still behind such a
+  window, so it stays on the desktop while the user's settings ask for that blur
+  (`services/WindowBlur.qml`): xray, for all windows or by a rule for one app or
+  layer, or translucent tiles or apps with blur on. Hyprland's shipped settings
+  do not; Umbriel's do.
+- **Changing places.** Two windows cannot swap on the same frame, so for about
+  three frames both show the part; a gap would blink. For those frames its
+  translucent parts are stronger.
+- **Sharpness.** The window's box is grown to whole device pixels
+  (`PlaceMath.pixelBox`), or a fractional scale would resample it. With widget
+  shadows off, text smoothed per subpixel gets faint colour fringes in the window
+  that the desktop's lacks; with shadows on both have them.
+
 ## Session model
 
 `modules/stage/Singletons/StageSession.qml` owns one edit session. `mode` is

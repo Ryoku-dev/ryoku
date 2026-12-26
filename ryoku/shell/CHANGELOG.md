@@ -61,6 +61,20 @@
 - **The welcome tour's colour choice lasts.** The next wallpaper put it back.
 - **The dock's first apps include a file manager.** It looked for an app name
   that does not exist, so a new dock had only a terminal and a browser.
+- **The visualizer no longer makes the whole screen redraw.** It was painted
+  inside the desktop's full-screen window, so each of its frames redrew the
+  monitor and re-blurred every glass window on it. It now has a small window over
+  just its own strip, attached to the desktop so it stays behind your apps and
+  above the wallpaper, and it looks the same. It goes back to the desktop while a
+  widget or an icon sits over it, while you edit the desktop, and while windows
+  use Hyprland's cached blur (xray, or translucent tiles with blur on).
+- **The all-in-one widget no longer makes the whole screen redraw while music
+  plays.** Its bars glide at the monitor's refresh rate inside the desktop's
+  full-screen window, so every step redrew the monitor and re-blurred the glass
+  over it. The widget now shows in a small window of its own, like the visualizer.
+  It looks and moves the same, and comes back to the desktop while you drag or
+  resize it, edit the desktop, or put something over it, and while windows use
+  cached blur. The Music widget still draws on the desktop.
 - **The calendar widget's month no longer runs under its arrows.**
 - **The media keys, the bar and the headset follow one player.** A `media` IPC
   target runs play, pause, next and previous on the player the bar shows. A

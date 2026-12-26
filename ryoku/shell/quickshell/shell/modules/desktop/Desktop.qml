@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import Quickshell.Widgets
+import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import Lithic as L
 import shell.modules.desktop.Singletons
@@ -168,6 +169,8 @@ Scope {
         && !root.itemOwnsWidgets && !root.stageComposing && !root.stageEditing
         && !Performance.blurDisabled && !root.deckFrostHasMotion
     property bool deckFrostLayered: false
+    readonly property bool deckFrostGlass: root.deckFrostLayered && root.deckFrostGlassPossible
+    readonly property int deckFrostBlurMax: 24
     onDeckFrostBlurChanged: if (root.deckFrostGlassPossible && root.deckFrostBlur > 0.01)
         root.deckFrostLayered = true
     onDeckFrostGlassPossibleChanged: if (!root.deckFrostGlassPossible) root.deckFrostLayered = false
@@ -336,6 +339,68 @@ Scope {
             if (kids[i] && kids[i].widget === w)
                 return kids[i];
         return null;
+    }
+    // A part may leave for its own small window only while nothing moves the
+    // desktop as a whole, no overlay is up, and no window is blurred from a kept
+    // copy of the desktop, which would miss the part moving (docs/stage.md).
+    readonly property bool partsDetachable: root.active && root.surfaceReady
+        && !root.stageComposing && !root.stageEditing && win.kbWanted === 0
+        && !depthPick.visible && !Services.WindowBlur.cached
+    // How far a widget's shadow falls outside it, at the furthest.
+    readonly property int widgetShadowReach: 44
+    // Whether a widget or icon the desktop paints over this look reaches it,
+    // wherever the scene puts the widget. Some write past their slot.
+    function visualizerCovered(instanceId, area) {
+        const front = root.visualizerFront(instanceId);
+        const ids = root.addItems.filter(row => row.enabled && row.id !== "visualizer");
+        for (let i = 0; i < ids.length; i++) {
+            const slot = root.slotFor(ids[i].id);
+            if (!slot || (front && slot.z < 5))
+                continue;
+            const boxes = slot.sceneBoxes.concat(slot.drawnBoxes ?? []);
+            if (boxes.some(box => PlaceMath.meet(area, box, root.widgetShadowReach)))
+                return true;
+        }
+        return !front && !!desktopIcons.item && desktopIcons.item.covers(area);
+    }
+    // Whether something the desktop paints over this widget reaches it: another
+    // widget, by its shadow at the furthest, or a look in front of the widgets.
+    // `boxes` and a slot's sceneBoxes list the same pointer places, so two widgets
+    // that drift together keep their distance.
+    function widgetCovered(slot, boxes) {
+        const near = (others, i) => PlaceMath.meet(boxes[i], others[Math.min(i, others.length - 1)], root.widgetShadowReach);
+        const rows = root.addItems.filter(row => row.enabled && row.id !== "visualizer"
+            && row.id !== slot.widget);
+        for (let i = 0; i < rows.length; i++) {
+            const other = root.slotFor(rows[i].id);
+            if (other && root.paintedOver(other, slot)
+                    && boxes.some((box, at) => near(other.sceneBoxes, at)))
+                return true;
+        }
+        const looks = root.hostsVisualizer ? stagedLooks : plainLooks.item;
+        for (let i = 0; looks && i < looks.count; i++) {
+            const look = looks.itemAt(i);
+            if (look && (root.plainVisualizer || root.visualizerFront(look.instanceId))
+                    && boxes.some((box, at) => near([look.paintRect], at)))
+                return true;
+        }
+        return false;
+    }
+    // Widgets at one height paint in the order their hosts were declared.
+    function paintedOver(other, slot) {
+        if (other.z !== slot.z)
+            return other.z > slot.z;
+        const hosts = Array.from(desktopContent.children);
+        const host = item => {
+            while (item && item.parent !== desktopContent)
+                item = item.parent;
+            return hosts.indexOf(item);
+        };
+        return host(other) > host(slot);
+    }
+    function visualizerFront(instanceId) {
+        return root.stageCut
+            && StageCfg.Config.isFront(root.stageMode, "visualizer:" + instanceId);
     }
     // The bare-wallpaper and widget right-click menus share one Lithic host on
     // the menu surface below. While this monitor is being composed the
@@ -756,11 +821,11 @@ Scope {
             // blur together while a window owns the workspace, scaled by the
             // same depth. Until the glass first shows, a bare desktop pays no
             // texture or blur pass.
-            layer.enabled: root.deckFrostLayered && root.deckFrostGlassPossible
+            layer.enabled: root.deckFrostGlass
             layer.effect: MultiEffect {
                 blurEnabled: true
                 blur: root.deckFrostBlur
-                blurMax: 24
+                blurMax: root.deckFrostBlurMax
                 autoPaddingEnabled: false
             }
 
@@ -821,16 +886,33 @@ Scope {
             wallpaperPath: root.wallpaperPath
             wallpaperFit: root.wallpaperFit
             spatialEnabled: root.stageSpatial
-            layered: root.deckFrostLayered && root.deckFrostGlassPossible
+            layered: root.deckFrostGlass
             visible: root.stageOn
         }
 
         Viz.InlineVisualizer {
+            id: stagedLooks
             active: root.hostsVisualizer
             demo: root.stageComposing
             viewOpacity: 1 - 0.75 * root.stageFramingDim
-            depthFor: instanceId => root.stageCut
-                && StageCfg.Config.isFront(root.stageMode, "visualizer:" + instanceId) ? 5 : 1.5
+            depthFor: instanceId => root.visualizerFront(instanceId) ? 5 : 1.5
+            dpr: win.devicePixelRatio
+            detachable: root.partsDetachable && !itemCanvas.active
+            coveredAt: (instanceId, area) => root.visualizerCovered(instanceId, area)
+            coverFor: instanceId => root.visualizerFront(instanceId)
+                ? frostCover : sceneCover
+        }
+        Component {
+            id: frostCover
+            SceneCover { desktop: root }
+        }
+        Component {
+            id: sceneCover
+            SceneCover { desktop: root; layers: stageLayers }
+        }
+        Component {
+            id: widgetCover
+            SceneCover { desktop: root; layers: stageLayers; above: 3.5 }
         }
 
         // One grip and one frame per rendered instance. Selecting either makes
@@ -1175,9 +1257,27 @@ Scope {
                 onDropped: (box) => { win.flashDrop(box); root.stageRecordGesture(aioSlot); }
                 onResized: root.stageRecordGesture(aioSlot)
                 AioWidget {
+                    id: aioFace
                     style: Config.aioStyle
                     s: root.widgetValue("aio", "Scale")
                     active: aioSlot.visible
+                }
+            }
+            WidgetSeat {
+                slot: aioSlot
+                dpr: win.devicePixelRatio
+                allowed: root.partsDetachable && !itemCanvas.active
+                    && !root.widgetCovered(aioSlot, boxes)
+                inkRect: aioFace.inkRect
+                blurred: root.deckFrostGlass
+                blur: root.deckFrostBlur
+                blurMax: root.deckFrostBlurMax
+                cover: aioSlot.z >= 5 ? frostCover : widgetCover
+                twin: Component {
+                    AioWidget {
+                        style: Config.aioStyle
+                        s: root.widgetValue("aio", "Scale")
+                    }
                 }
             }
             }
@@ -1898,11 +1998,14 @@ Scope {
             visible: root.plainVisualizer
             opacity: 1 - 0.75 * root.stageFramingDim
             Loader {
+                id: plainLooks
                 anchors.fill: parent
                 active: root.plainVisualizer
                 sourceComponent: Viz.InlineVisualizer {
                     anchors.fill: parent
                     demo: root.stageComposing
+                    dpr: win.devicePixelRatio
+                    detachable: root.partsDetachable
                 }
             }
         }
@@ -2008,6 +2111,7 @@ Scope {
         Process { id: persist }
 
         StageDepthPick {
+            id: depthPick
             z: 80
             wallPath: root.wallpaperPath
             monitor: root.monitorName

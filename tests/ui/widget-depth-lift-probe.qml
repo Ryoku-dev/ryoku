@@ -153,13 +153,15 @@ ShellRoot {
         const second = views.itemAt(1);
         check("the views render on opposite sides of the subject",
             first && second && first.z === 1.5 && second.z === 5);
+        // a delegate is the look's seat; its settings are on the view it holds
+        const cfgOf = seat => seat?.children.find(c => c.cfg !== undefined)?.cfg;
         check("both looks and the petal count survived the restart",
-            first && second && first.cfg.styleId === "helix"
-            && second.cfg.styleId === "petals" && second.cfg.bars === 8);
+            cfgOf(first)?.styleId === "helix"
+            && cfgOf(second)?.styleId === "petals" && cfgOf(second)?.bars === 8);
         Viz.Config.setActive(1);
         Viz.Config.setStyle("sparks");
         check("switching to Sparks restores the band minimum",
-            second && second.cfg.styleId === "sparks" && second.cfg.bars >= 16);
+            cfgOf(second)?.styleId === "sparks" && cfgOf(second)?.bars >= 16);
         check("Parallax keeps its own list after restart",
             Stage.Config.isFront("parallax", "calendar")
             && !Stage.Config.isFront("parallax", "clock")

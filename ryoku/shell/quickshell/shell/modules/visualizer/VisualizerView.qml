@@ -24,6 +24,13 @@ Item {
     required property int index
     // A preview beat on silence, for the Stage Editor (Motion.demo).
     property bool demo: false
+    // Another view of the same look, whose motion this one shows. Two views in
+    // step is how a look changes windows without a missing frame.
+    property var follows: null
+    // Off while the other view shows the look. This one then holds its last
+    // values, because even a hidden item repaints its window when they change.
+    property bool drawn: true
+    readonly property var beat: root.follows ? root.follows.beat : motion
 
     readonly property string style: root.cfg.styleId
     readonly property bool aura: root.style === "aura"
@@ -35,13 +42,19 @@ Item {
     // its box is the screen itself.
     readonly property rect boxRect: root.aura ? Qt.rect(0, 0, root.width, root.height)
         : field.boxRect
+    // Everything the look can paint, bloom included.
+    readonly property rect paintRect: root.aura ? Qt.rect(0, 0, root.width, root.height)
+        : field.paintRect
+    // A look that owns the screen edges has no smaller region to stand in.
+    readonly property bool wholeScreen: root.aura || field.frame
+    readonly property bool painting: root.aura ? auraMotion.fade > 0.002 : root.beat.fade > 0.002
     readonly property color guide: root.ramp.length > 0 ? root.ramp[root.ramp.length - 1] : "white"
 
     AuraMotion {
         id: auraMotion
         cfg: root.cfg
         demo: root.demo
-        active: root.visible && Config.enabled && root.aura
+        active: root.visible && Config.enabled && root.aura && !root.follows
     }
 
     Motion {
@@ -49,7 +62,7 @@ Item {
         cfg: root.cfg
         style: root.style
         demo: root.demo
-        active: root.visible && Config.enabled && !root.aura
+        active: root.visible && Config.enabled && !root.aura && !root.follows
     }
 
     // The active instance owns the settings-popup "capped" readout: publish the
@@ -59,7 +72,7 @@ Item {
     readonly property int govTier: root.aura ? auraMotion.govTier : motion.govTier
     readonly property bool govDriving: root.aura ? auraMotion.active : motion.active
     function publishGovTier() {
-        if (root.instanceId === Config.activeId)
+        if (!root.follows && root.instanceId === Config.activeId)
             Config.activeGovTier = (root.govDriving && Config.adaptive) ? root.govTier : 0;
     }
     onGovTierChanged: root.publishGovTier()
@@ -121,12 +134,8 @@ Item {
     SpectrumField {
         id: field
         anchors.fill: parent
-        visible: !root.aura
+        visible: !root.aura && root.drawn
 
-        levels: motion.levels
-        peaks: motion.peaks
-        energy: motion.energy
-        fade: motion.fade
         ramp: root.ramp
 
         style: root.style
@@ -145,10 +154,23 @@ Item {
         angle: root.cfg.angle
         tiltX: root.cfg.tiltX
         tiltY: root.cfg.tiltY
-        spin: motion.spinDeg
         flipped: root.cfg.mirror
-        phase: motion.phase
     }
+    component Beat: Binding {
+        target: field
+        when: root.drawn
+        restoreMode: Binding.RestoreNone
+    }
+    Beat { property: "levels"; value: root.beat.levels }
+    Beat { property: "peaks"; value: root.beat.peaks }
+    // The band count sets how far the look paints, and so the other view's
+    // window: it alone still arrives while this view shows nothing.
+    readonly property int beatBands: root.beat.levels.length
+    onBeatBandsChanged: if (!root.drawn) field.levels = root.beat.levels
+    Beat { property: "energy"; value: root.beat.energy }
+    Beat { property: "fade"; value: root.beat.fade }
+    Beat { property: "spin"; value: root.beat.spinDeg }
+    Beat { property: "phase"; value: root.beat.phase }
 
     // The edge field: one pass over the whole screen, lit by the same wallpaper
     // the bars are, as a triad rather than an eight-stop ramp. A complete
