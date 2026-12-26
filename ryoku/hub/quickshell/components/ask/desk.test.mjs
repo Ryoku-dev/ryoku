@@ -80,6 +80,12 @@ test("values are read as a person or a small model writes them", () => {
 });
 
 test("a value out of range or unknown says what the row takes", () => {
+    const clock = { label: "Starts at", control: "stepper", min: 0, max: 1425, step: 15, clock: true };
+    assert.equal(desk.shown(clock, 1320, tr), "22:00");
+    for (const [said, value] of [["18:00", 1080], ["6 PM", 1080], ["6:30 p.m.", 1110], ["12 am", 0], ["12pm", 720], ["7:05", 420]])
+        assert.deepEqual(plain(desk.readValue(clock, said, tr)), { value }, said);
+    for (const said of ["1080", 18, "24:00", "13 pm", "6:75", "sunset"])
+        assert.equal(desk.readValue(clock, said, tr).error, "Starts at takes 00:00 to 23:45, step 15 min.");
     assert.equal(desk.readValue(opacity, "10%", tr).error, "Opacity takes 40% to 100%, step 1%.");
     assert.equal(desk.readValue(gaps, "lots", tr).error, "Gaps takes 0 px to 40 px, step 1 px.");
     assert.equal(desk.readValue(style, "neon", tr).error, "Style takes Dusky, Fade out.");

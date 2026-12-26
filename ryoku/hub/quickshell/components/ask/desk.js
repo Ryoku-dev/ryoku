@@ -309,6 +309,9 @@ function number(row, v, tr) {
     if (row.pct)
         return Math.round(Number(v) * 100) + "%";
     var n = Number(v);
+    // minutes since midnight
+    if (row.clock)
+        return ("0" + Math.floor(n / 60)).slice(-2) + ":" + ("0" + n % 60).slice(-2);
     var digits = row.step !== undefined && row.step < 0.01 ? 3 : 2;
     var text = Math.floor(n) === n ? String(n) : n.toFixed(digits).replace(/0+$/, "").replace(/\.$/, "");
     if (!row.unit)
@@ -348,7 +351,7 @@ function takes(row, tr) {
     case "number":
         var r = range(row);
         return number(row, r.min, tr) + " to " + number(row, r.max, tr)
-            + (r.step > 0 ? ", step " + number(row, r.step, tr) : "");
+            + (r.step > 0 ? ", step " + (row.clock ? r.step + " min" : number(row, r.step, tr)) : "");
     case "color":
         return "#rrggbb";
     }
@@ -377,6 +380,13 @@ function readValue(row, raw, tr) {
         return o ? { value: o.value } : bad;
     }
     if (kind === "number") {
+        if (row.clock) {
+            var t = /^\s*(\d{1,2})(?::(\d\d))?\s*([ap])?\.?m?\.?\s*$/i.exec(String(raw));
+            // a bare number could be hours or minutes, so it is refused
+            if (!t || !t[2] && !t[3] || t[3] && (+t[1] < 1 || +t[1] > 12) || +t[1] > 23 || +(t[2] || 0) > 59)
+                return bad;
+            raw = (t[3] ? +t[1] % 12 + (t[3].toLowerCase() === "p" ? 12 : 0) : +t[1]) * 60 + +(t[2] || 0);
+        }
         var m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(\D*?)\s*$/.exec(String(raw));
         if (!m || (m[2] !== "" && m[2] !== "%" && norm(m[2]) !== norm(row.unit || "")))
             return bad;
