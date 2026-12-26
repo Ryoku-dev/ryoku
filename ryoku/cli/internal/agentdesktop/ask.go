@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -23,18 +24,43 @@ import (
 
 func settingsClosed() error { return errors.New(i18n.T("Open Settings first.")) }
 
+var askTimeout = 30 * time.Second
+
+// hubSelect names the running Settings to qs, as the shell starts it: by path
+// in a checkout, by config name when installed.
+func hubSelect() []string {
+	if dir := os.Getenv("RYOKU_SHELL_DIR"); dir != "" {
+		return []string{"-p", filepath.Join(dir, "..", "hub", "quickshell")}
+	}
+	return []string{"-c", "hub"}
+}
+
+// unanswered is silence after the desk was called: a change may have landed.
+func unanswered(function string) error {
+	if function == "apply" || function == "undo" {
+		return errors.New(i18n.T("Settings did not answer in time. It may have been changed: look at the page before asking again."))
+	}
+	return errors.New(i18n.T("Settings did not answer in time. Try again."))
+}
+
 // askDesk calls one function of the desk in Settings and waits for its answer.
 // It asks qs itself: `ryoku-shell ipc call` only reaches the shell's targets.
+// `qs ipc` takes arguments only, so they show in the process list: they hold
+// search words and planned values, never secrets.
 func askDesk(ctx context.Context, function string, args ...string) (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, askTimeout)
 	defer cancel()
+	called := function
 	for {
-		argv := append([]string{"-c", "hub", "ipc", "call", "ask", function, "--"}, args...)
+		argv := append(append(hubSelect(), "ipc", "call", "ask", function, "--"), args...)
 		out, err := exec.CommandContext(ctx, "qs", argv...).Output()
 		// qs may warn on stdout first; the answer is the last line
 		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 		var answer map[string]any
 		if err != nil || json.Unmarshal([]byte(lines[len(lines)-1]), &answer) != nil {
+			if ctx.Err() != nil || function == "job" {
+				return nil, unanswered(called)
+			}
 			return nil, settingsClosed()
 		}
 		if id, ok := answer["job"].(string); ok {
@@ -44,7 +70,7 @@ func askDesk(ctx context.Context, function string, args ...string) (map[string]a
 		}
 		select {
 		case <-ctx.Done():
-			return nil, errors.New(i18n.T("Settings did not answer in time. Try again."))
+			return nil, unanswered(called)
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
@@ -81,7 +107,7 @@ func runAsk(args []string, in io.Reader, out io.Writer) error {
 		signal.Ignore(syscall.SIGTERM)
 		answer, err := askDesk(ctx, verb, args[0])
 		if err != nil {
-			answer = map[string]any{"ok": false, "code": "gone", "said": err.Error(), "undo": ""}
+			answer = map[string]any{"ok": false, "code": "failed", "said": err.Error(), "undo": ""}
 		}
 		if err := encoder.Encode(answer); err != nil {
 			return err
@@ -151,7 +177,7 @@ func askInstructions(ctx context.Context, given string) string {
 	}
 	b.WriteString("Steps: call settings_find, then call settings_plan once with everything to change. " +
 		"The person sees the plan and says yes or no. If no setting fits, say so plainly, name the nearest page " +
-		"and use settings_show on it. Never say a change was made.")
+		"and use settings_show on it (it takes a page id too). Never say a change was made.")
 	return b.String()
 }
 
@@ -221,9 +247,9 @@ func askTools() []mcpTool {
 			},
 		},
 		{
-			Name: "settings_show", Title: "Show a setting",
-			Description: "Give the person a way to open one setting, for one that cannot be changed by a plan.",
-			InputSchema: schema([]string{"id"}, map[string]any{"id": prop("string", "The setting's id from settings_find.")}),
+			Name: "settings_show", Title: "Show a setting or page",
+			Description: "Give the person a way to open one setting or page, for what cannot be changed by a plan.",
+			InputSchema: schema([]string{"id"}, map[string]any{"id": prop("string", "A setting's id from settings_find, or a page id such as `bar`.")}),
 			Annotations: hints(true, false),
 			answer: func(ctx context.Context, args map[string]any) (map[string]any, error) {
 				id, _ := args["id"].(string)

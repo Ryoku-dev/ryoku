@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeSettings stands a qs on PATH that answers each desk function
@@ -24,6 +25,7 @@ func fakeSettings(t *testing.T, answers map[string]string) func() string {
 		}
 	}
 	t.Setenv("FAKE", dir)
+	t.Setenv("RYOKU_SHELL_DIR", "")
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	return func() string {
 		calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
@@ -95,6 +97,38 @@ func TestAskSettingsNotOpen(t *testing.T) {
 	}
 	if _, err := ask(t, "", "drop", "p_1"); err != nil {
 		t.Errorf("drop: %v", err)
+	}
+}
+
+// a transport error is never "gone", and silence after a change was sent says
+// the change may have landed
+func TestAskSettingsUnanswered(t *testing.T) {
+	defer func(was time.Duration) { askTimeout = was }(askTimeout)
+	askTimeout = 500 * time.Millisecond
+	for name, answers := range map[string]map[string]string{
+		"window closed after the send":  {"apply": `{"job":"j_1"}`},
+		"still waiting at the deadline": {"apply": `{"job":"j_1"}`, "job": `{"wait":true}`},
+	} {
+		fakeSettings(t, answers)
+		out, err := ask(t, "", "apply", "p_1")
+		if err == nil || !strings.Contains(out, `"code":"failed"`) || !strings.Contains(out, "may have been changed") {
+			t.Errorf("%s: %q, %v", name, out, err)
+		}
+	}
+	fakeSettings(t, nil)
+	if out, _ := ask(t, "", "undo", "r_1"); !strings.Contains(out, `"code":"failed"`) || strings.Contains(out, "may have been") {
+		t.Errorf("not open: %q", out)
+	}
+}
+
+func TestAskSettingsFromACheckout(t *testing.T) {
+	calls := fakeSettings(t, map[string]string{"context": `{"where":"Bar"}`})
+	t.Setenv("RYOKU_SHELL_DIR", "/src/ryoku/shell")
+	if _, err := ask(t, "", "context"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(calls(), "-p /src/ryoku/hub/quickshell ipc call ask context") {
+		t.Errorf("calls = %q", calls())
 	}
 }
 
