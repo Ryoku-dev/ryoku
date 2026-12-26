@@ -93,7 +93,11 @@ QtObject {
     }
 
     // what hub.toml holds now, so the control shows what was really applied; a failed read keeps the last value
-    function load(key) {
+    function reread(key, done) {
+        store.load(key, done);
+    }
+
+    function load(key, done) {
         if (key === "snapshots") {
             Changes.run(["ryoku-host", "snapshots", "keep"], function (ok, out) {
                 var n = parseInt(String(out || "").trim(), 10);
@@ -101,6 +105,8 @@ QtObject {
                 if (store.hasSnapshots)
                     store.snapshots = n;
                 Changes.touch();
+                if (done)
+                    done(ok);
             }, { timeout: 10000 });
             return;
         }
@@ -113,6 +119,8 @@ QtObject {
             else if (ok && key === "interval" && store.intervals.indexOf(v) >= 0)
                 store.interval = v;
             Changes.touch();
+            if (done)
+                done(ok);
         }, { timeout: 10000 });
     }
 

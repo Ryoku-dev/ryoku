@@ -189,6 +189,14 @@ QtObject {
         getProc.running = true;
     }
 
+    function reread(key, done) {
+        Changes.run(getProc.command, function (ok, out) {
+            if (ok)
+                store.apply(out);
+            done(ok && store.readError === "");
+        }, { timeout: 10000 });
+    }
+
     function apply(out) {
         var d = null;
         try {

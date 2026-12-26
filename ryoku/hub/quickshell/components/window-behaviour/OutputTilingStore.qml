@@ -120,18 +120,24 @@ QtObject {
     }
 
     // what the helper saved, so the switch shows what was really applied; a failed read keeps the last state
-    function load() {
+    function reread(key, done) {
+        store.load(done);
+    }
+
+    function load(done) {
         Changes.run(["ryoku-output-tiling", "get"], function (ok, out) {
-            if (!ok)
-                return;
+            var read = false;
             try {
                 var st = JSON.parse(out);
                 store.linked = st.linked !== false;
                 store.remembered = st.outputs || ({});
                 store.known = true;
+                read = ok;
             } catch (e) {
             }
             Changes.touch();
+            if (done)
+                done(read);
         }, { timeout: 10000 });
     }
 

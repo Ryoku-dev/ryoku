@@ -48,8 +48,34 @@ function secret(row) {
         [row.id, row.label, row.bind ? row.bind.key : ""].join(" "));
 }
 
+// shown, never changed by a plan: who may sign in, what agents may reach, and
+// switches that could cut the person off from undoing them. "page/*" is a whole page
+var SHOW_ONLY = [
+    "sign-in/*", "voice-typing/ag-computer-use", "voice-typing/ag-web-apps", "voice-typing/ag-terminals",
+    "mouse-touchpad/touchpad-on", "wifi/wifi-backend"
+];
+
+// changed only with a warning in the plan: which one, and the value that needs it
+var WARNINGS = {
+    "wifi/wifi-on": { warn: "network" },
+    "wifi/hotspot-on": { warn: "network" },
+    "bluetooth/bluetooth-on": { warn: "bluetooth", to: false },
+    "mouse-touchpad/left-handed": { warn: "keys" },
+    "keyboard/swap-alt-super": { warn: "keys" },
+    "keyboard/caps-lock": { warn: "keys" },
+    "keyboard/keyboard-options": { warn: "keys" },
+    "displays/brightness-zero-off": { warn: "keys" }
+};
+
+function warning(id, to) {
+    var w = WARNINGS.hasOwnProperty(id) ? WARNINGS[id] : null;
+    return w && (w.to === undefined || w.to === to) ? w.warn : "";
+}
+
 // whether a plan may change this row; a choice needs its options in the schema
-function changeable(row) {
+function changeable(row, id) {
+    if (id && (SHOW_ONLY.indexOf(id) >= 0 || SHOW_ONLY.indexOf(id.split("/")[0] + "/*") >= 0))
+        return false;
     var kind = KINDS[row.control];
     if (!kind || row.template === true || !row.bind || row.unavailable || secret(row))
         return false;
@@ -58,7 +84,7 @@ function changeable(row) {
     return kind !== "choice" || !!(row.options && row.options.length > 0);
 }
 
-var STOP = ("a an the my your on of to in is it for and or me i we please can you turn set make change "
+var STOP = ("a an at the my your on of to in is it for and or me i we please can you turn set make change "
     + "want hide show enable disable switch put off with this that").split(" ");
 
 function tokens(text) {
@@ -71,21 +97,25 @@ function words(query) {
     return kept.length > 0 ? kept : all;
 }
 
-function stem(w) {
-    return w.length > 3 && w.charAt(w.length - 1) === "s" ? w.slice(0, -1) : w;
+// the forms of a word that count as the word itself: no plural "s", no "ing"
+function forms(w) {
+    var out = [w.length > 3 && w.charAt(w.length - 1) === "s" ? w.slice(0, -1) : w];
+    if (w.length > 5 && w.slice(-3) === "ing")
+        out.push(w.slice(0, -3));
+    return out;
 }
 
 function wordScore(fields, word, synonyms) {
     var variants = [word].concat(tokens(synonyms && synonyms.hasOwnProperty(word) ? synonyms[word] : ""));
     var best = 0;
     variants.forEach(function (v, i) {
-        var s = stem(v);
+        var stems = forms(v);
         fields.forEach(function (f) {
             var hit = 0;
             f.tokens.forEach(function (t) {
-                if (t === v)
+                if (t === v || stems.indexOf(t) >= 0)
                     hit = 1;
-                else if (hit < 0.7 && s.length >= 3 && t.indexOf(s) === 0)
+                else if (hit < 0.7 && stems.some(function (s) { return s.length >= 3 && t.indexOf(s) === 0; }))
                     hit = 0.7;
             });
             best = Math.max(best, hit * f.weight * (i === 0 ? 1 : 0.6));
@@ -94,33 +124,107 @@ function wordScore(fields, word, synonyms) {
     return best;
 }
 
-// entries: {label, keywords, section, page, detail, change}. Rows that hold every
-// word come first; with fewer than three of those, rows holding any word follow.
+// entries: {label, keywords, section, page, detail, change}. A word few rows hold
+// says more than a common one, so it counts for more; rows far below the best go.
 function rank(entries, query, synonyms) {
     var wanted = words(query);
-    var scored = [];
-    entries.forEach(function (e, order) {
+    var scored = entries.map(function (e, order) {
         var fields = [
             { tokens: tokens(e.label), weight: 4 }, { tokens: tokens(e.keywords), weight: 3 },
             { tokens: tokens(e.section + " " + e.page), weight: 2 }, { tokens: tokens(e.detail), weight: 1 }
         ];
-        var total = 0, matched = 0;
-        wanted.forEach(function (w) {
-            var s = wordScore(fields, w, synonyms);
-            total += s;
-            matched += s > 0 ? 1 : 0;
-        });
-        if (matched > 0)
-            scored.push({ entry: e, matched: matched, total: total + (e.change ? 0.5 : 0), order: order });
+        return {
+            entry: e, order: order,
+            words: wanted.map(function (w) { return wordScore(fields, w, synonyms); }),
+            own: wanted.map(function (w) { return wordScore(fields, w, null) > 0; })
+        };
     });
-    var best = function (a, b) { return b.matched - a.matched || b.total - a.total || a.order - b.order; };
-    var all = scored.filter(function (s) { return s.matched === wanted.length; }).sort(best);
-    if (all.length < 3) {
-        // rows holding nearly as many words as the best one; one stray word is noise
-        scored.sort(best);
-        all = scored.filter(function (s) { return s.matched >= scored[0].matched - 1; });
-    }
-    return all.slice(0, MAX_HITS).map(function (s) { return s.entry; });
+    var rarity = wanted.map(function (w, i) {
+        // rarity is the typed word's own: a synonym must not make it look common
+        var held = scored.filter(function (s) { return s.own[i]; }).length;
+        return Math.log(1 + entries.length / (1 + held));
+    });
+    scored.forEach(function (s) {
+        var total = 0, matched = 0;
+        s.words.forEach(function (score, i) {
+            total += score * rarity[i];
+            matched += score > 0 ? 1 : 0;
+        });
+        s.total = matched > 0 ? total * (1 + matched / wanted.length) + (s.entry.change ? 0.5 : 0) : 0;
+    });
+    scored = scored.filter(function (s) { return s.total > 0; })
+        .sort(function (a, b) { return b.total - a.total || a.order - b.order; });
+    return scored.filter(function (s) { return s.total >= scored[0].total * 0.4; })
+        .slice(0, MAX_HITS).map(function (s) { return s.entry; });
+}
+
+// one searchable entry: a row of a page, or with no row the page itself
+function entry(pageId, page, row, sectionTitle, tr) {
+    if (!row)
+        return {
+            id: pageId, row: {}, pageId: pageId, name: tr(page.title),
+            label: [page.title, tr(page.title)].join(" "), keywords: (page.keywords || []).join(" "),
+            section: "", sectionTitle: "", page: "", pageTitle: tr(page.title), detail: "", change: false
+        };
+    var id = pageId + "/" + row.id;
+    var name = row.changeLabel || row.label;
+    var section = sectionTitle || "";
+    return {
+        id: id, row: row, pageId: pageId, name: tr(name),
+        label: [row.label, name, tr(name)].join(" "),
+        keywords: (row.keywords || []).concat((row.options || []).map(function (o) { return o.label; })).join(" "),
+        section: [section, tr(section)].join(" "), sectionTitle: section ? tr(section) : "",
+        page: [page.title, tr(page.title)].join(" "), pageTitle: tr(page.title),
+        detail: row.detail ? tr(row.detail) : "",
+        change: changeable(row, id)
+    };
+}
+
+// two rows with one name are told apart by their section, or by the page when
+// the section does not do it
+function distinct(entries) {
+    var groups = {};
+    entries.forEach(function (e) {
+        var key = "=" + e.name.toLowerCase();
+        (groups[key] = groups[key] || []).push(e);
+    });
+    Object.keys(groups).forEach(function (key) {
+        var group = groups[key];
+        if (group.length < 2)
+            return;
+        var only = function (e, field) {
+            return e[field] !== "" && group.filter(function (o) { return o[field] === e[field]; }).length === 1;
+        };
+        group.map(function (e) {
+            if (only(e, "sectionTitle") && e.sectionTitle !== e.name)
+                return e.sectionTitle;
+            return only(e, "pageTitle") ? e.pageTitle
+                : [e.pageTitle, e.sectionTitle].filter(function (t) { return t !== ""; }).join(", ");
+        }).forEach(function (prefix, i) {
+            if (prefix !== "" && prefix !== group[i].name)
+                group[i].name = prefix + ": " + group[i].name;
+        });
+    });
+    return entries;
+}
+
+// one line: control characters and newlines become spaces; cut at a whole word
+function clip(text, max) {
+    var t = String(text || "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+    if (t.length <= max)
+        return t;
+    var cut = t.slice(0, max);
+    var space = cut.lastIndexOf(" ");
+    return (space > 0 ? cut.slice(0, space) : cut.slice(0, max - 1)).replace(/[\s,;:.]+$/, "") + "…";
+}
+
+// "A, B and 4 more": as many names as a sentence has room for
+function listed(names, tr) {
+    var n = 1;
+    while (n < names.length && names.slice(0, n + 1).join(", ").length <= 100)
+        n++;
+    var out = names.slice(0, n).join(", ");
+    return n === names.length ? out : tr("%1 and %2 more").replace("%1", out).replace("%2", names.length - n);
 }
 
 function same(a, b) {
@@ -226,14 +330,14 @@ function readValue(row, raw, tr) {
 }
 
 // lookup(id) -> null or {row, label, value, change, note}
-// -> {parts, rows, notes}, or {say} when nothing would change, or {error}
+// -> {title, parts, rows, notes, warnings}, or {say} when nothing would change, or {error}
 function plan(input, lookup, tr) {
     var changes = input && input.changes;
-    if (!Array.isArray(changes) || changes.length === 0 || !String(input.title || "").trim())
+    if (!Array.isArray(changes) || changes.length === 0 || !clip(input.title, 80))
         return { error: "Give a title and at least one change as {id, value}." };
     if (changes.length > MAX_CHANGES)
         return { error: "That is too much for one plan. Change at most " + MAX_CHANGES + " settings." };
-    var parts = [], rows = [], notes = [], already = [], seen = {};
+    var parts = [], rows = [], notes = [], warnings = [], already = [], seen = {};
     for (var i = 0; i < changes.length; i++) {
         var id = String(changes[i] && changes[i].id || "");
         var info = lookup(id);
@@ -257,10 +361,13 @@ function plan(input, lookup, tr) {
         rows.push({ label: info.label, from: shown(info.row, now, tr), to: shown(info.row, read.value, tr) });
         if (info.note && notes.indexOf(info.note) < 0)
             notes.push(info.note);
+        var warn = warning(id, read.value);
+        if (warn && warnings.indexOf(warn) < 0)
+            warnings.push(warn);
     }
     if (parts.length === 0)
-        return { say: already.join(" ") };
-    return { parts: parts, rows: rows, notes: notes };
+        return { say: clip(already.join(" "), 300) };
+    return { title: clip(input.title, 80), parts: parts, rows: rows, notes: notes, warnings: warnings };
 }
 
 // which parts of an apply can still be put back: a value changed again since is

@@ -367,43 +367,78 @@ QtObject {
         Changes.run(argv, done, { timeout: store.deadline });
     }
 
+    function reread(key, done) {
+        var greeting = key.indexOf("ff.") === 0;
+        // a greeting still being saved is newer than the file
+        if (greeting && store.unsettled) {
+            done(true);
+            return;
+        }
+        var get = greeting ? ffGet : key.indexOf("starship") === 0 ? starshipGet : shellGet;
+        store.run(get.command, function (ok, out) {
+            done(ok && (greeting ? store.takeGreeting(out) : get === starshipGet ? store.takeStarship(out) : store.takeShell(out)));
+        });
+    }
+
+    function takeShell(text) {
+        try {
+            var s = JSON.parse(text);
+            store.shell = { current: s.current || "", choices: s.choices || [], zshPrompt: s.zshPrompt || "" };
+            store.shellLoaded = true;
+            store.shellReadError = "";
+        } catch (e) {
+            store.shellReadError = I18n.tr("The login shell could not be read.");
+        }
+        var check = store.shellCheck;
+        store.shellCheck = null;
+        if (check) {
+            var took = store.shell.current === check.want;
+            check.done(took, took ? "" : I18n.tr("Stopped before it finished, so the login shell did not change."));
+        }
+        Changes.touch();
+        return store.shellReadError === "";
+    }
+
+    function takeStarship(text) {
+        try {
+            var s = JSON.parse(text);
+            store.starship = { layout: s.layout || "", palette: s.palette || "" };
+            store.starshipLoaded = true;
+            store.starshipReadError = "";
+        } catch (e) {
+            store.starshipReadError = I18n.tr("The prompt settings could not be read.");
+        }
+        Changes.touch();
+        return store.starshipReadError === "";
+    }
+
+    function takeGreeting(text) {
+        try {
+            var m = JSON.parse(text);
+            if (!m.rows)
+                m.rows = [];
+            store.ffCommitted = store.clone(m);
+            store.ffLoaded = true;
+            store.ffReadError = "";
+            store.setModel(m);
+        } catch (e) {
+            store.ffReadError = I18n.tr("The greeting could not be read. Its file may hold a mistake: open it to check.");
+            Changes.touch();
+        }
+        return store.ffReadError === "";
+    }
+
     property Process shellGet: Process {
         command: ["ryoku-hub", "shell", "get"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var s = JSON.parse(this.text);
-                    store.shell = { current: s.current || "", choices: s.choices || [], zshPrompt: s.zshPrompt || "" };
-                    store.shellLoaded = true;
-                    store.shellReadError = "";
-                } catch (e) {
-                    store.shellReadError = I18n.tr("The login shell could not be read.");
-                }
-                var check = store.shellCheck;
-                store.shellCheck = null;
-                if (check) {
-                    var took = store.shell.current === check.want;
-                    check.done(took, took ? "" : I18n.tr("Stopped before it finished, so the login shell did not change."));
-                }
-                Changes.touch();
-            }
+            onStreamFinished: store.takeShell(this.text)
         }
     }
 
     property Process starshipGet: Process {
         command: ["ryoku-hub", "starship", "get"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var s = JSON.parse(this.text);
-                    store.starship = { layout: s.layout || "", palette: s.palette || "" };
-                    store.starshipLoaded = true;
-                    store.starshipReadError = "";
-                } catch (e) {
-                    store.starshipReadError = I18n.tr("The prompt settings could not be read.");
-                }
-                Changes.touch();
-            }
+            onStreamFinished: store.takeStarship(this.text)
         }
     }
 
@@ -423,20 +458,7 @@ QtObject {
     property Process ffGet: Process {
         command: ["ryoku-hub", "fastfetch", "get"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var m = JSON.parse(this.text);
-                    if (!m.rows)
-                        m.rows = [];
-                    store.ffCommitted = store.clone(m);
-                    store.ffLoaded = true;
-                    store.ffReadError = "";
-                    store.setModel(m);
-                } catch (e) {
-                    store.ffReadError = I18n.tr("The greeting could not be read. Its file may hold a mistake: open it to check.");
-                    Changes.touch();
-                }
-            }
+            onStreamFinished: store.takeGreeting(this.text)
         }
     }
 
