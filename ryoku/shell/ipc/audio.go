@@ -114,6 +114,8 @@ type audioState struct {
 
 	mu      sync.Mutex
 	pending *time.Timer
+	again   *time.Timer   // the next try while the volume cannot be read
+	wait    time.Duration // before that try, growing
 }
 
 // startAudio registers the topic and calls and starts the watcher. A box with
@@ -159,7 +161,8 @@ func (d *daemon) startAudio() {
 		return a.state(), nil
 	})
 
-	a.publish()
+	// the first reading comes from watch: PipeWire can be slow at login, and the
+	// shell starts only after this returns
 	go a.watch(d.quit)
 }
 
@@ -244,6 +247,22 @@ func (a *audioState) kick() {
 	a.pending.Reset(100 * time.Millisecond)
 }
 
+// readAgain asks for another reading while the volume is unknown. A server that
+// answers late at login sends no event when it does.
+func (a *audioState) readAgain(known bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.again != nil {
+		a.again.Stop()
+	}
+	if known {
+		a.wait = 0
+		return
+	}
+	a.wait = min(max(a.wait*2, backlightRetryMin), backlightRetryMax)
+	a.again = time.AfterFunc(a.wait, a.kick)
+}
+
 var (
 	audioVolumeRe = regexp.MustCompile(`\d+(?:\.\d+)?%`)
 	audioMuteRe   = regexp.MustCompile(`Mute:\s*(yes|no)`)
@@ -277,7 +296,9 @@ func (a *audioState) publish() {
 	if a.topic == nil {
 		return
 	}
-	frame, err := json.Marshal(a.state())
+	state := a.state()
+	a.readAgain(state.Volume >= 0)
+	frame, err := json.Marshal(state)
 	if err != nil {
 		return
 	}

@@ -121,20 +121,21 @@ QtObject {
 
     property Connections audioEvents: Connections {
         target: (root.isVolume || root.isMic) ? OsdFeed : null
+        // handlers run while the first reading is applied, before it is known
         function onVolumeChanged() {
-            if (root.isVolume)
+            if (root.isVolume && OsdFeed.audioKnown)
                 root.flash(false);
         }
         function onMutedChanged() {
-            if (root.isVolume)
+            if (root.isVolume && OsdFeed.audioKnown)
                 root.flash(false);
         }
         function onMicVolumeChanged() {
-            if (root.isMic && OsdFeed.acceptsMicVolume(OsdFeed.micVolume))
+            if (root.isMic && OsdFeed.audioKnown && OsdFeed.acceptsMicVolume(OsdFeed.micVolume))
                 root.flash(false);
         }
         function onMicMutedChanged() {
-            if (root.isMic)
+            if (root.isMic && OsdFeed.audioKnown)
                 root.flash(false);
         }
     }

@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Login no longer waits for the sound system (#1310).** The desktop asked for
+  the volume up to five times, two seconds each, before it started the shell, and
+  a login restart did so twice. It reads the volume in the background now,
+  asks again until the sound system answers, and that first answer shows no
+  volume pop-up.
 - **No duplicate notification pop-ups when the active bar style draws its own.**
   If a bar style or subshell owns `notifications` (such as Minflair) and
   `designs.notification` also points to a store card, Ryoku's built-in
