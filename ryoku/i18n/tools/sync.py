@@ -177,6 +177,51 @@ MAP_VALUE = re.compile(r'"[^"\n]*":\s*"((?:\\.|[^"\\])*)"')
 WM_PLUGIN_FILES = ("config_plugins_tier.go",)
 PLUGIN_DESC = re.compile(r'\bDesc:\s*"((?:\\.|[^"\\])*)"')
 
+# a field worded by a condition: label: wide ? "Beside" : "Under" (the first may be a name)
+HUB_EITHER = re.compile(r'\b(?:title|label|detail|unavailable|actionText)\s*:\s*[\w.()!\[\] ]+?\s*\?\s*'
+                        r'("(?:\\.|[^"\\])*"|[\w.\[\]]+)\s*:\s*"((?:\\.|[^"\\])*)"')
+HUB_UNAVAILABLE = re.compile(r'\bunavailable\s*:\s*"((?:\\.|[^"\\])*)"')
+# the animation groups, styles and curve feels are names in a script the page words
+ANIM_JS = os.path.join(HUB_ROOT, "components", "animations", "anim.js")
+ANIM_BLOCK = re.compile(r'^var (?:groupNames|styleNames|feels) = [\[{](.*?)^[\]}];', re.M | re.S)
+ANIM_NAME = re.compile(r'(?::|\bname:)\s*"((?:\\.|[^"\\])*)"')
+# what each compositor says it cannot do, and Hyprdrive's shortcuts: whole sentences in Go
+WM_NOTES = [re.compile(p) for p in (
+    r'\b(?:Reason|Detail|Label|Hint|Description):\s*"((?:\\.|[^"\\])*)"(?![ \t]*\+)',
+    r'\b(?:reason|Unhonored|info\.Detail)\s*=\s*"((?:\\.|[^"\\])*)"(?![ \t]*\+)',
+    r'\binfo\.Status, info\.Detail = "\w+", "((?:\\.|[^"\\])*)"(?![ \t]*\+)',
+    r'\breturn (?:"", )?"((?:Niri|Umbriel|Hyprland|Works|Not) (?:\\.|[^"\\])*)"',
+)]
+# umbriel's bind table: {"label", "hint"} rows and its reasons by id
+WM_PAIRS = re.compile(r'"[\w.-]+":\s*\{"((?:\\.|[^"\\])*)",\s*"((?:\\.|[^"\\])*)"\}')
+WM_REASONS = re.compile(r'unboundReasons = map\[string\]string\{(.*?)\n\}', re.S)
+
+
+def _scan_shell_data(keys, repo):
+    """The words in the shell's JSON: subshell settings pages and the component kinds."""
+    shell = os.path.join(repo, "ryoku", "shell", "quickshell", "shell")
+    paths = [os.path.join(shell, "components.json")]
+    subshells = os.path.join(shell, "subshells")
+    for name in sorted(os.listdir(subshells)) if os.path.isdir(subshells) else []:
+        settings = os.path.join(subshells, name, "data", "settings")
+        if os.path.isdir(settings):
+            paths += [os.path.join(settings, f) for f in sorted(os.listdir(settings)) if f.endswith(".json")]
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key in ("title", "label", "detail", "lead") and isinstance(value, str):
+                    if _copy(value):
+                        keys.add(value)
+                else:
+                    walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    for path in paths:
+        if os.path.isfile(path):
+            walk(load_json(path))
 
 
 def _unescape(lit):
@@ -344,6 +389,9 @@ def _scan_hub_data(keys, hub_root):
                 continue
             text = open(os.path.join(data_dir, f), encoding="utf-8", errors="ignore").read()
             bodies = HUB_FIELD.findall(text) + HUB_VAR.findall(text) + HUB_TR.findall(text)
+            bodies += HUB_HELPER_TR.findall(text) + HUB_UNAVAILABLE.findall(text)
+            for first, second in HUB_EITHER.findall(text):
+                bodies += [first[1:-1], second] if first.startswith('"') else [second]
             bodies += [b for words in HUB_CUE.findall(text) for b in words]
             bodies += [b for b in HUB_PLACEHOLDER.findall(text) if _copy(_unescape(b).strip())]
             for block in HUB_STILL.findall(text):
@@ -524,6 +572,12 @@ def extract_keys(store_root=None):
                 s = _unescape(body).strip()
                 if s and not _noise(s) and not _brand(s):
                     keys.add(s)
+            either = [b for pair in HUB_EITHER.findall(text)
+                      for b in ([pair[0][1:-1], pair[1]] if pair[0].startswith('"') else [pair[1]])]
+            for body in either + HUB_UNAVAILABLE.findall(text):
+                s = _unescape(body).strip()
+                if _copy(s) and not _noise(s) and not _brand(s):
+                    keys.add(s)
             # inline option arrays in a page (options: ["FOLLOW","LIGHT",...]);
             # a control translates the display, the value stays the source string.
             for arr in PAGE_OPTS.findall(text):
@@ -562,7 +616,27 @@ def extract_keys(store_root=None):
                 s = _unescape(body).strip()
                 if _copy(s):
                     keys.add(s)
+    for root, dirs, files in os.walk(WM_ROOT):
+        dirs[:] = [d for d in dirs if d not in ("vendor", "testdata", ".git")]
+        for f in files:
+            if not f.endswith(".go") or f.endswith("_test.go"):
+                continue
+            text = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
+            bodies = [b for pattern in WM_NOTES for b in pattern.findall(text)]
+            bodies += [b for pair in WM_PAIRS.findall(text) for b in pair]
+            for block in WM_REASONS.findall(text):
+                bodies += MAP_VALUE.findall(block)
+            for body in bodies:
+                s = _unescape(body).strip()
+                # a sentence or a name; a lone lower-case word is a value, not copy
+                if _copy(s) and (" " in s or s[:1].isupper()):
+                    keys.add(s)
     _scan_provider_rows(keys, WM_ROOT)
+    _scan_shell_data(keys, REPO)
+    if os.path.isfile(ANIM_JS):
+        with open(ANIM_JS, encoding="utf-8") as fh:
+            for block in ANIM_BLOCK.findall(fh.read()):
+                keys.update(k for k in (_unescape(b) for b in ANIM_NAME.findall(block)) if _copy(k))
     for root_dir in SH_ROOTS:
         for root, dirs, files in os.walk(root_dir):
             dirs[:] = [d for d in dirs if d not in ("vendor", "testdata", ".git")]

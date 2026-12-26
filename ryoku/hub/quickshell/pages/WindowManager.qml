@@ -358,7 +358,7 @@ Item {
         var status = root.pluginStatus(p);
         return {
             id: "plugin-" + p.id, section: "plugins", label: p.name,
-            detail: [p.desc ? I18n.tr(p.desc) : "", status, p.detail || "",
+            detail: [p.desc ? I18n.tr(p.desc) : "", status, p.detail ? I18n.tr(p.detail) : "",
                      p.source === "built" && p.installed ? (p.builtAt ? I18n.tr("Built on this computer on %1").replace("%1", String(p.builtAt).slice(0, 10)) : I18n.tr("Built on this computer")) : ""]
                 .filter(s => s.length > 0).join(". "),
             keywords: [p.id], control: "custom", plugin: p,
@@ -954,7 +954,7 @@ Item {
                 visible: root.swReport !== null && !!root.swReport.packageSource
                 width: parent.width
                 text: I18n.tr("The %1 compositor itself comes from %2, not from Ryoku. Ryoku ships the desktop around it.")
-                    .replace("%1", root.swName).replace("%2", root.swReport ? root.swReport.packageSource : "")
+                    .replace("%1", root.swName).replace("%2", root.swReport ? I18n.tr(root.swReport.packageSource) : "")
                 typeRole: "detail"
                 inkRole: "fg2"
                 wrapMode: Text.Wrap

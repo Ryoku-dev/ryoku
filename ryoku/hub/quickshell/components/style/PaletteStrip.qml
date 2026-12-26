@@ -21,9 +21,9 @@ Column {
         ? [
             { fill: Lithic.sel, label: "Accent" },
             { fill: Lithic.ground, label: "Paper" },
-            { fill: Lithic.stone4, label: "Raised" },
+            { fill: Lithic.stone4, label: I18n.tr("Raised") },
             { fill: Lithic.fg, label: "Ink" },
-            { fill: Lithic.fg3, label: "Quiet ink" },
+            { fill: Lithic.fg3, label: I18n.tr("Quiet ink") },
             { fill: Lithic.jasper, label: "Error" }
         ]
         : [

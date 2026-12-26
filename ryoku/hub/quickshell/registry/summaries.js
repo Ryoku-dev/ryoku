@@ -75,11 +75,11 @@ function pageSummary(id, ctx) {
             var rawPolicy = ryogami && ryogami.theme ? ryogami.theme.policy : "";
             family = rawPolicy === "off" || !rawPolicy ? "ryoku" : rawPolicy;
         }
-        var colours = family === "wallpaper" ? "wallpaper colours"
-            : family === "fixed" ? "a fixed palette" : "Ryoku's colours";
+        var colours = family === "wallpaper" ? ctx.tr("wallpaper colours")
+            : family === "fixed" ? ctx.tr("a fixed palette") : ctx.tr("Ryoku's colours");
         if (ctx.settings("theme.subshellDesign") === "original")
-            return ctx.tr("%1 for apps, subshell design for desktop, %2").replace("%1", ctx.tr(design)).replace("%2", ctx.tr(colours));
-        return ctx.tr("%1 design in %2").replace("%1", ctx.tr(design)).replace("%2", ctx.tr(colours));
+            return ctx.tr("%1 for apps, subshell design for desktop, %2").replace("%1", ctx.tr(design)).replace("%2", colours);
+        return ctx.tr("%1 design in %2").replace("%1", ctx.tr(design)).replace("%2", colours);
     }
     case "window-style":
         if (!ctx.desktopReady)
@@ -110,10 +110,10 @@ function pageSummary(id, ctx) {
         if (!ctx.desktopReady)
             return ctx.tr(still[id]);
         var gaps = ctx.desktop("appearance.gapsIn");
-        var layouts = { dwindle: "Split layout", master: "Main and stack layout", scrolling: "Scrolling layout" };
+        var layouts = { dwindle: ctx.tr("Split layout"), master: ctx.tr("Main and stack layout"), scrolling: ctx.tr("Scrolling layout") };
         var layout = layouts[ctx.desktop("appearance.layout")];
         if (layout && gaps !== undefined)
-            return ctx.tr(layout) + ", " + ctx.tr("%1 px gaps").replace("%1", gaps);
+            return layout + ", " + ctx.tr("%1 px gaps").replace("%1", gaps);
         if (gaps !== undefined)
             return ctx.tr("Gaps %1 px").replace("%1", gaps);
         return ctx.tr(still[id]);

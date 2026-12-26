@@ -62,8 +62,8 @@ Item {
         var out = [];
         var u = ProviderSchema.unhonored || [];
         for (var i = 0; i < u.length; i++)
-            if (Rules.ruleOfStoreKey(root.groups, u[i].key) === index && u[i].reason && out.indexOf(u[i].reason) < 0)
-                out.push(u[i].reason);
+            if (Rules.ruleOfStoreKey(root.groups, u[i].key) === index && u[i].reason && out.indexOf(I18n.tr(u[i].reason)) < 0)
+                out.push(I18n.tr(u[i].reason));
         return out;
     }
 

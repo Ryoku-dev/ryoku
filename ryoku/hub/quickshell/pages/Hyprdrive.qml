@@ -34,7 +34,7 @@ Item {
             sections: Schema.sections,
             related: Schema.related,
             rows: Schema.rows.concat(binds.map(b => {
-                const row = Object.assign(Schema.bindRow(b, root.status), { component: bindControl, hub: root.hub });
+                const row = Object.assign(Schema.bindRow(b, root.status, s => I18n.tr(s)), { component: bindControl, hub: root.hub });
                 if (b.id === "swipe-overview") {
                     const note = root.swipeWarning();
                     if (note)
@@ -50,7 +50,7 @@ Item {
             return "";
         if (root.on && root.status.installed === false)
             return I18n.tr("Hyprdrive is not built for this version of Hyprland yet. Rebuild it on Window manager.");
-        var line = I18n.tr(Schema.takeoverLine(root.status, root.on));
+        var line = Schema.takeoverLine(root.status, root.on, s => I18n.tr(s));
         if (!root.on)
             line = (line ? line + " " : "") + I18n.tr("Its settings, Mosaic and the infinite canvas among them, show once it is on.");
         return line;
@@ -60,11 +60,12 @@ Item {
     // shortcut it adds, every Ryoku one it replaces, and the ones still waiting
     function enableWarning() {
         var binds = (root.status && root.status.binds) || [];
-        var keys = b => (b.chords || []).length > 0 ? " (" + b.chords.map(Schema.chordText).join(", ") + ")"
-                                                      : Schema.fixedKeys[b.id] ? " (" + Schema.fixedKeys[b.id] + ")" : "";
-        var adds = binds.filter(b => b.on).map(b => b.label + keys(b));
+        var chordText = c => Schema.chordText(c, s => I18n.tr(s));
+        var keys = b => (b.chords || []).length > 0 ? " (" + b.chords.map(c => chordText(c)).join(", ") + ")"
+                                                      : Schema.fixedKeys[b.id] ? " (" + I18n.tr(Schema.fixedKeys[b.id]) + ")" : "";
+        var adds = binds.filter(b => b.on).map(b => I18n.tr(b.label) + keys(b));
         var over = [];
-        binds.filter(b => b.on).forEach(b => (b.conflicts || []).forEach(c => over.push(Schema.chordText(c.chord) + " (" + c.label + ")")));
+        binds.filter(b => b.on).forEach(b => (b.conflicts || []).forEach(c => over.push(chordText(c.chord) + " (" + I18n.tr(c.label) + ")")));
         var waiting = binds.filter(b => !b.on && (b.conflicts || []).length > 0).length;
         var parts = [I18n.tr("Hyprdrive overrides keyboard shortcuts while it is on.")];
         if (adds.length > 0)
@@ -75,7 +76,7 @@ Item {
         var cfg = k => Changes.value({ store: "desktop", key: "wm.hyprland.plugins.hyprdrive.config.hyprdrive:" + k });
         if (cfg("mosaic:super_zoom") === true && cfg("mosaic:infinite_canvas") === true) {
             var chord = typeof cfg("mosaic:zoom_key") === "string" && cfg("mosaic:zoom_key").trim() !== "" ? cfg("mosaic:zoom_key") : "SUPER + ALT";
-            parts.push(I18n.tr("On the infinite canvas, holding %1 zooms out.").arg(Schema.chordText(chord)));
+            parts.push(I18n.tr("On the infinite canvas, holding %1 zooms out.").arg(chordText(chord)));
         }
         if (waiting > 0)
             parts.push(waiting === 1 ? I18n.tr("One more would replace a Ryoku shortcut and stays off until you turn it on.")

@@ -468,5 +468,17 @@ class ShippedOverridesTest(unittest.TestCase):
             self.assertNotEqual(catalog.get(key), bad, f"{lang}: {key}")
 
 
+class TextOutsideQmlTest(unittest.TestCase):
+    """Words held in JSON, scripts and Go that a screen shows through a variable."""
+
+    def test_they_are_extracted_and_half_sentences_are_not(self):
+        keys = sync.extract_keys()
+        for key in ("Clock island", "Slide vertically", "Names beside pictures", "Niri can't dim windows.",
+                    "Three fingers up", "the Arch Linux extra repository", "Authentication prompt"):
+            self.assertIn(key, keys)
+        for half in ("Niri can't set", "Not installed: the"):
+            self.assertNotIn(half, keys)
+
+
 if __name__ == "__main__":
     unittest.main()

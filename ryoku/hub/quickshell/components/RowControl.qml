@@ -116,7 +116,8 @@ Item {
         var text = Number.isInteger(n) ? String(n) : n.toFixed(digits).replace(/0+$/, "").replace(/\.$/, "");
         if (!root.row.unit)
             return text;
-        return root.row.unit === "%" ? text + "%" : text + " " + root.row.unit;
+        return root.row.unit === "%" ? text + "%"
+            : text + " " + (root.row.unit === "chars" ? I18n.tr("chars") : root.row.unit);
     }
 
     Loader {

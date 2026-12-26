@@ -105,7 +105,7 @@ Column {
             width: gallery.tileWidth
             height: gallery.tileHeight
             focusPolicy: Qt.NoFocus
-            title: modelData.title
+            title: I18n.tr(modelData.title)
             status: modelData.status
             resource: modelData.resource
             source: modelData.source

@@ -205,7 +205,7 @@ Scope {
         : Qt.matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
     // Human titles for every framed widget come from the built-in and contributed rosters.
     function widgetTitle(w) {
-        const n = { clock: "Clock", calendar: "Calendar", music: "Music", aio: "All-in-one", stats: "System stats", weather: "Weather", notes: "Notes", dayprogress: "Day Progress", shape: "Shape", visualizer: "Visualizer" };
+        const n = { clock: I18n.tr("Clock"), calendar: I18n.tr("Calendar"), music: I18n.tr("Music"), aio: I18n.tr("All-in-one"), stats: I18n.tr("System stats"), weather: I18n.tr("Weather"), notes: I18n.tr("Notes"), dayprogress: I18n.tr("Day Progress"), shape: I18n.tr("Shape"), visualizer: I18n.tr("Visualizer") };
         if (n[w])
             return n[w];
         const contributed = ContributedWidgets.find(root.contributedWidgetSets, w);
@@ -224,20 +224,20 @@ Scope {
     // last), then each set contiguously in the order its first widget appeared.
     readonly property var addItems: {
         const bi = [
-            { id: "clock", label: "Clock", icon: "schedule", enabled: root.widgetValue("clock", "Enabled"), group: "" },
-            { id: "calendar", label: "Calendar", icon: "calendar_month", enabled: root.widgetValue("calendar", "Enabled"), group: "" },
-            { id: "music", label: "Music", icon: "music_note", enabled: root.widgetValue("music", "Enabled"), group: "" },
-            { id: "aio", label: "All-in-one", icon: "dashboard", enabled: root.widgetValue("aio", "Enabled"), group: "" },
-            { id: "stats", label: "System stats", icon: "monitor_heart", enabled: root.widgetValue("stats", "Enabled"), group: "" },
-            { id: "weather", label: "Weather", icon: "partly_cloudy_day", enabled: root.widgetValue("weather", "Enabled"), group: "" },
-            { id: "notes", label: "Notes", icon: "sticky_note_2", enabled: root.widgetValue("notes", "Enabled"), group: "" },
-            { id: "dayprogress", label: "Day Progress", icon: "donut_large", enabled: root.widgetValue("dayprogress", "Enabled"), group: "" },
-            { id: "shape", label: "Shape", icon: "category", enabled: root.widgetValue("shape", "Enabled"), group: "" },
-            { id: "visualizer", label: "Visualizer", icon: "graphic_eq", enabled: VizCfg.Config.enabled, group: "" }
+            { id: "clock", label: I18n.tr("Clock"), icon: "schedule", enabled: root.widgetValue("clock", "Enabled"), group: "" },
+            { id: "calendar", label: I18n.tr("Calendar"), icon: "calendar_month", enabled: root.widgetValue("calendar", "Enabled"), group: "" },
+            { id: "music", label: I18n.tr("Music"), icon: "music_note", enabled: root.widgetValue("music", "Enabled"), group: "" },
+            { id: "aio", label: I18n.tr("All-in-one"), icon: "dashboard", enabled: root.widgetValue("aio", "Enabled"), group: "" },
+            { id: "stats", label: I18n.tr("System stats"), icon: "monitor_heart", enabled: root.widgetValue("stats", "Enabled"), group: "" },
+            { id: "weather", label: I18n.tr("Weather"), icon: "partly_cloudy_day", enabled: root.widgetValue("weather", "Enabled"), group: "" },
+            { id: "notes", label: I18n.tr("Notes"), icon: "sticky_note_2", enabled: root.widgetValue("notes", "Enabled"), group: "" },
+            { id: "dayprogress", label: I18n.tr("Day Progress"), icon: "donut_large", enabled: root.widgetValue("dayprogress", "Enabled"), group: "" },
+            { id: "shape", label: I18n.tr("Shape"), icon: "category", enabled: root.widgetValue("shape", "Enabled"), group: "" },
+            { id: "visualizer", label: I18n.tr("Visualizer"), icon: "graphic_eq", enabled: VizCfg.Config.enabled, group: "" }
         ];
         // Fallback group name for a plugin whose manifest names no set. Plain
         // like the built-in labels above; the Hub translates its own copy.
-        const other = "Plugins";
+        const other = I18n.tr("Plugins");
         const order = [];
         const byGroup = {};
         // The installed desktop-capable set, enabled or not (discover.sh --all),

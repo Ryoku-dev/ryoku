@@ -116,16 +116,16 @@ Item {
     readonly property bool isCanvas: insp.isContributed
         && insp.contributedRecord.kind === "canvas"
     readonly property var builtinInfo: ({
-        clock: { label: "Clock", icon: "schedule", gloss: "時計" },
-        calendar: { label: "Calendar", icon: "calendar_month", gloss: "暦" },
-        music: { label: "Music", icon: "music_note", gloss: "音楽" },
-        aio: { label: "All-in-one", icon: "dashboard", gloss: "一体" },
-        stats: { label: "System stats", icon: "monitor_heart", gloss: "計測" },
-        weather: { label: "Weather", icon: "partly_cloudy_day", gloss: "天気" },
-        notes: { label: "Notes", icon: "sticky_note_2", gloss: "筆記" },
-        dayprogress: { label: "Day Progress", icon: "donut_large", gloss: "経過" },
-        shape: { label: "Shape", icon: "category", gloss: "図形" },
-        visualizer: { label: "Visualizer", icon: "graphic_eq", gloss: "音波" }
+        clock: { label: I18n.tr("Clock"), icon: "schedule", gloss: "時計" },
+        calendar: { label: I18n.tr("Calendar"), icon: "calendar_month", gloss: "暦" },
+        music: { label: I18n.tr("Music"), icon: "music_note", gloss: "音楽" },
+        aio: { label: I18n.tr("All-in-one"), icon: "dashboard", gloss: "一体" },
+        stats: { label: I18n.tr("System stats"), icon: "monitor_heart", gloss: "計測" },
+        weather: { label: I18n.tr("Weather"), icon: "partly_cloudy_day", gloss: "天気" },
+        notes: { label: I18n.tr("Notes"), icon: "sticky_note_2", gloss: "筆記" },
+        dayprogress: { label: I18n.tr("Day Progress"), icon: "donut_large", gloss: "経過" },
+        shape: { label: I18n.tr("Shape"), icon: "category", gloss: "図形" },
+        visualizer: { label: I18n.tr("Visualizer"), icon: "graphic_eq", gloss: "音波" }
     })
     readonly property var _info: insp.builtinInfo[insp.scope] || null
     readonly property string wLabel: insp.hostedFace ? insp.hostedFace.label : (insp._info ? insp._info.label : insp.cap(insp.scope))
