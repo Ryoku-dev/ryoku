@@ -112,12 +112,17 @@ Item {
     Item {
         id: visual
         anchors.fill: parent
-        transform: Translate {
-            x: root._driftX()
-            y: root._driftY() + root._musicY() + root._idleY
-            Behavior on x { SmoothedAnimation { velocity: 320; duration: 70 } }
-            Behavior on y { SmoothedAnimation { velocity: 320; duration: 70 } }
-        }
+        transform: [
+            Translate {
+                x: root._driftX()
+                y: root._driftY() + root._musicY()
+                Behavior on x { SmoothedAnimation { velocity: 320; duration: 70 } }
+                Behavior on y { SmoothedAnimation { velocity: 320; duration: 70 } }
+            },
+            // Never smooth the float: a Behavior restarts Qt's animation driver
+            // on each 50 ms step, and each restart redraws every shell window.
+            Translate { y: root._idleY }
+        ]
 
         WallpaperMod.WallpaperFramedPlane {
             id: framedLayer

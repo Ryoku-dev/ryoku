@@ -6,6 +6,10 @@
   `designs.notification` also points to a store card, Ryoku's built-in
   notification column now stays hidden so only the active style's pop-up is
   shown.
+- **Parallax float no longer redraws the whole shell.** Each small step of the
+  float idle motion made every shell window draw again, bars included, which cost
+  GPU time. The float alone no longer redraws the rest of the shell, and it looks
+  as before.
 - **Intel GPUs show their real load and their power draw (#1249).** An Arc card
   read a constant 100% and 0 W, and a card on the xe driver showed no load. The
   load now comes from the engine time of each program using the GPU, and the
