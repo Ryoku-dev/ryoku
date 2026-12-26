@@ -12,7 +12,7 @@ separate:
 | Lane | Command | What moves |
 |---|---|---|
 | **Ryoku** | `ryoku update` | packages from Ryoku's signed pacman, XBPS, or RPM repository, then config and doctor |
-| **Your distribution** | `sudo pacman -Syu` on Arch/CachyOS; `sudo xbps-install -Syu` on Void; `sudo dnf5 upgrade --refresh` on Fedora | the base system and its kernel, from the installed distribution |
+| **Your distribution** | `sudo pacman -Syu` on Arch/CachyOS; `sudo xbps-install -Syu` on Void; `sudo dnf5 upgrade --refresh` on Fedora | the base system and its kernel, and any newer Ryoku packages the configured repository serves |
 
 On packaged Arch and CachyOS installs, `ryoku update` upgrades the installed
 `[ryoku]` packages by name (`pacman -Sy`, then `pacman -S --needed
@@ -30,18 +30,37 @@ ryoku/<pkg>...`) and never runs a system upgrade. The reasons are the design:
   mirror out of sync, a full boot partition) must still be able to take a Ryoku
   fix, and the reverse.
 
-So a plain distribution update remains supported and is the only thing that
-moves the kernel unless `ryoku update --system` is used. The direct commands are
-`sudo pacman -Syu` on Arch or CachyOS, `sudo xbps-install -Syu` on Void, and
-`sudo dnf5 upgrade --refresh` on Fedora. XBPS has no transaction snapshot
-hooks, so Void users should use `ryoku update --system` when they want a base
-update covered by Ryoku's pre/post snapshots. Fedora snapshots every dnf
-transaction through a libdnf5 actions hook; `--system` still runs the Ryoku and
-Fedora package lanes together, under one pair. On the
-packaged lane, every `ryoku update` reports what the distribution lane is
-holding (`N system package(s) waiting`) and names `ryoku update --system`, which
-also moves saved settings to their new places, `ryoku status` prints it as `system:`,
-and Ryoku Settings > Updates lists it under Waiting system updates.
+So a plain distribution update remains supported. `ryoku update --system` runs
+the same base upgrade inside one Ryoku run: the Ryoku set, then the base (with
+yay and Flatpak apps), then the config, the shell and the doctor, between one
+pair of snapshots. On the packaged lane, every `ryoku update` reports what the
+distribution lane is holding (`N system package(s) waiting`) and names `ryoku
+update --system`, `ryoku status` prints it as `system:`, and Ryoku Settings >
+Updates lists it under Waiting system updates.
+
+### A bare distribution upgrade
+
+`sudo pacman -Syu`, `sudo xbps-install -Syu` and `sudo dnf5 upgrade --refresh`
+are fine for the base system. Ryoku's repository is configured too, so they
+also install a newer Ryoku, and only part of an update happens:
+
+- With a Ryoku session signed in, the desktop package's hook or install script
+  lays the new config and restarts the shell.
+- With none signed in (a TTY or the login screen), the old config stays. Signing
+  in does not lay the new one: the bootstrap only fills a missing config.
+- The doctor does not run either way. Settings a release moved are not carried
+  over yet, so the desktop can look reset. They are not erased.
+- Ryoku's release checks, boot guard and release package list are skipped, so a
+  package a release adds may be missing.
+- Snapshots are the distribution's own. Arch and CachyOS ISO installs have
+  snap-pac and Fedora has Ryoku's dnf hook; a shell-installer pacman box has
+  one only if it already had snap-pac. Void takes none.
+- On pacman, an unowned file that a Ryoku package now ships stops the whole
+  upgrade. `ryoku update --system` passes `--overwrite` for those paths.
+
+Run `ryoku update --system` instead. If the bare command already took a new
+Ryoku, run `ryoku update` as your own user: it needs no newer release, lays the
+config and runs the doctor. `ryoku doctor` alone does not lay an existing config.
 
 Hub > Updates > Update notifications chooses which pending updates the bar
 shows: Ryoku only (the default), System only, or Both, with separate counts.
