@@ -245,7 +245,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop get|defaults|cursors|icons|layouts")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop icon-theme [set <theme>|apply]")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop variants <layout>")
-	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop save|preview <json>")
+	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop save|preview <json> [changed paths, for save]")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop restore")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop set-rebind <default> <chosen>")
 	fmt.Fprintln(os.Stderr, "  ryoku-hub desktop keybind add|remove <keys> <command>")
