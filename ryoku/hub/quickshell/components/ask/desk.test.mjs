@@ -218,6 +218,8 @@ test("a row that opens the computer up, sends words away or deletes a way back i
         ["voice-typing/vt-wake", true, false, "microphone"], ["voice-typing/vt-wake", false, true, ""],
         ["updates/snapshots-kept", 4, 30, "snapshots"], ["updates/snapshots-kept", 50, 30, ""],
         ["phone/wireless", true, false, "wireless"], ["phone/auto-unlock", true, false, "unlock"],
+        ["wifi/wifi-on", false, true, "network"], ["wifi/wifi-on", true, false, ""],
+        ["voice-typing/vt-action", "control", "type", "online"], ["voice-typing/vt-enabled", true, false, "voice"],
         ["wifi/hotspot-on", true, false, "hotspot"], ["wifi/hotspot-on", false, true, ""]
     ];
     for (const [id, to, from, want] of cases)
@@ -232,16 +234,17 @@ test("a window manager's rows: free words are shown only, and its own warnings h
     const map = load("../../registry/provider-map.js");
     const keys = new Set();
     for (const manager of ["niri", "hyprland", "umbriel"]) {
-        const text = fs.readFileSync(new URL(`../../../../wm/${manager}/schema.json`, import.meta.url), "utf8");
-        const rows = Object.values(map.mapRows(JSON.parse(text)).pages).flat();
+        const dir = new URL(`../../../../wm/${manager}/`, import.meta.url);
+        const given = fs.readdirSync(dir).filter(f => /^schema.*\.json$/.test(f)).flatMap(f => JSON.parse(fs.readFileSync(new URL(f, dir), "utf8")));
+        const rows = Object.values(map.mapRows(given).pages).flat();
         assert.ok(rows.length > 0, manager);
         for (const row of rows) {
             keys.add(row.bind.key);
-            if (row.control === "text")
+            if (row.control === "text" || desk.MANAGER_SHOW_ONLY.includes(row.bind.key))
                 assert.equal(desk.changeable(row, "x/" + row.id), false, row.bind.key);
         }
     }
-    for (const key of Object.keys(desk.MANAGER_WARNINGS))
+    for (const key of [...Object.keys(desk.MANAGER_WARNINGS), ...desk.MANAGER_SHOW_ONLY])
         assert.ok(keys.has(key), key);
     const row = { provider: true, bind: { store: "desktop", key: "wm.umbriel.modKey" } };
     assert.equal(desk.warning("shortcuts/modkey", "Alt", "Super", row), "keys");

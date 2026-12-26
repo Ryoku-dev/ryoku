@@ -268,3 +268,16 @@ func TestAskStopsAnEndlessSearch(t *testing.T) {
 		t.Errorf("%s %v", out, err)
 	}
 }
+
+func TestAskGivesASmallModelNoPlan(t *testing.T) {
+	fakeSettings(t, map[string]string{"context": `{"where":"Bar","data":{}}`})
+	t.Setenv("RYOKU_ASK_SMALL", "1")
+	got := tools(t,
+		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
+	)
+	all, _ := json.Marshal(got)
+	if strings.Contains(string(all), "settings_plan") || !strings.Contains(string(all), "settings_show") {
+		t.Errorf("a small model was offered a plan: %s", all)
+	}
+}
