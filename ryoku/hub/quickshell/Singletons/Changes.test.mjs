@@ -14,10 +14,10 @@ const body = (file, name) => {
 
 function settings(values) {
     const said = [], cards = [];
-    const root = { undoStack: [], recent: [], revision: 0, stores: {}, said, cards };
+    const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, revision: 0, stores: {}, said, cards };
     const scope = vm.createContext({ root, Date, I18n: { tr: s => s } });
     for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
-                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undo", "changedSince", "writtenSince"])
+                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside"])
         root[name] = vm.runInContext(body("Changes.qml", name), scope);
     root.stored = bind => values[bind.key];
     root.write = root.writeChange = (bind, v, label, page, settled) => {
@@ -26,6 +26,14 @@ function settings(values) {
             settled(true);
     };
     root.error = () => "";
+    // another program writes to where the values live; Settings has them only once it reads again
+    const lives = {}, reads = [];
+    root.outsider = (key, v) => { lives[key] = v; };
+    root.readAgain = (binds, done) => {
+        const read = () => { binds.forEach(b => { if (b.key in lives) { values[b.key] = lives[b.key]; delete lives[b.key]; } }); done(true); };
+        root.slow && binds.length ? reads.push(read) : read();
+    };
+    root.answer = () => { while (reads.length) reads.pop()(); };
 
     // the notices of Hub.qml
     const placards = { cards: [] };
@@ -43,7 +51,7 @@ function settings(values) {
 
 const bind = key => ({ store: "settings", key });
 const part = (key, after) => ({ bind: bind(key), after, label: key });
-let clock = Date.now();
+let clock = Date.now() - 3600000; // in the past, so two changes made here never count as one drag
 const helper = (s, parts, title) => { s.setMany(parts, "", title, title, () => {}, true); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
 const hand = (s, key, v) => { s.set(bind(key), v, key, ""); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
 
@@ -145,4 +153,47 @@ test("undoing a change by hand leaves the notice of several changed at once", ()
     s.undoEntry(hand(s, "speed", 3));
     assert.deepEqual(s.shown(), ["2 settings"]);
     assert.deepEqual(values, { speed: 2, gap: 8 });
+});
+
+test("a value another program wrote since stays, however often Undo is pressed", () => {
+    const values = { speed: "Default" }, s = settings(values);
+    hand(s, "speed", "Adaptive");
+    hand(s, "speed", "Slow");
+    s.outsider("speed", "Flat");
+    s.undo("");
+    assert.equal(values.speed, "Flat");
+    assert.equal(s.shown()[0], "Changed again since, so left as it is: speed.");
+    s.undo("");
+    assert.equal(values.speed, "Flat");
+});
+
+test("a helper change leaves alone only what another program wrote", () => {
+    const values = { speed: 1, gap: 4 }, s = settings(values);
+    const old = helper(s, [part("speed", 2), part("gap", 8)], "2 settings");
+    s.outsider("speed", 9);
+    s.undoEntry(old);
+    assert.deepEqual(values, { speed: 9, gap: 4 });
+});
+
+test("undos pressed faster than the values are read go one after the other", () => {
+    const values = { speed: 1 }, s = settings(values);
+    s.slow = true;
+    hand(s, "speed", 2);
+    const newest = hand(s, "speed", 3);
+    s.undoEntry(newest);
+    s.undoEntry(newest);
+    s.undo("");
+    assert.equal(s.undoing.length, 2);
+    s.answer();
+    assert.equal(values.speed, 1);
+    assert.equal(s.undoing.length, 0);
+    assert.deepEqual(s.shown(), []);
+});
+
+test("an undo right after a change does not wait for a read", () => {
+    const values = { speed: 1 }, s = settings(values);
+    s.slow = s.writing = true;
+    hand(s, "speed", 2);
+    s.undo("");
+    assert.equal(values.speed, 1);
 });
