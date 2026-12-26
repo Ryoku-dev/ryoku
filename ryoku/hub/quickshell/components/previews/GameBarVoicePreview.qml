@@ -1,14 +1,12 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
-import Quickshell.Io
-import Quickshell.Widgets
 import Lithic
+import Ryoku.Ui as RU
 import Ryoku.Ui.Singletons
 import "../../Singletons"
 
-// reads the bridge's runtime snapshot so real call state + cached avatars show up in hub
+// subscribes to the daemon discordvoice topic so real call state + cached avatars show up in hub
 Column {
     id: root
 
@@ -26,27 +24,9 @@ Column {
             I18n.tr("Game bar voice layout"));
     }
 
-    property var liveState: null
-    readonly property string liveStatePath: {
-        var rt = Quickshell.env("XDG_RUNTIME_DIR") || "";
-        return rt.length > 0 ? rt + "/ryoku-discord-voice-state.json" : "";
-    }
-
-    FileView {
-        id: stateFile
-        path: root.liveStatePath
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            try {
-                var parsed = JSON.parse(text());
-                root.liveState = parsed && typeof parsed === "object" ? parsed : null;
-            } catch (e) {
-                root.liveState = null;
-            }
-        }
-        onLoadFailed: root.liveState = null
+    readonly property var liveState: root.voiceFeed.data
+    property QtObject voiceFeed: RU.BusTopic {
+        topic: "discordvoice"
     }
 
     readonly property bool hasLiveCall: root.liveState !== null

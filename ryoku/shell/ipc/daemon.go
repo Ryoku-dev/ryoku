@@ -492,6 +492,7 @@ func (d *daemon) bootstrap() {
 	d.startPowerProfiles()
 	d.startBattery()
 	d.startLidPolicy()
+	d.startDiscordVoice()
 	d.startNetwork()
 	d.startDictation()
 	d.startEIS()

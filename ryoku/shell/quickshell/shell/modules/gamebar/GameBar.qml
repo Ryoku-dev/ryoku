@@ -941,7 +941,7 @@ PanelWindow {
         onUnpinRequested: GameBarStore.unpinAll()
         onSettingsRequested: {
             GameBarStore.closeBar();
-            Spawn.run(["ryoku-shell", "hub", "open", "game-bar"]);
+            Bus.run("hub open game-bar");
         }
         onCloseRequested: GameBarStore.closeBar()
     }

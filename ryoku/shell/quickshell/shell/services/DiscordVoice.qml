@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Ryoku.Ui.Singletons
 
 // Discord voice for the Game Bar. One JSON-line bridge process owns the Discord
 // RPC socket or the Vesktop companion socket; this singleton folds its frames
@@ -151,8 +152,40 @@ Singleton {
                 changed = true;
             }
         }
-        if (changed)
+        if (changed) {
             root.participantRevision++;
+            root.publishBusSnapshot();
+        }
+    }
+
+    function publishBusSnapshot() {
+        const users = [];
+        for (let i = 0; i < participantsModel.count; i++) {
+            const p = participantsModel.get(i).participant;
+            if (!p)
+                continue;
+            users.push({
+                id: String(p.id || ""),
+                username: String(p.username || ""),
+                nick: String(p.nick || ""),
+                avatar: String(p.avatar || ""),
+                avatar_file: String(p.avatar_file || ""),
+                mute: p.mute === true,
+                deaf: p.deaf === true,
+                speaking: p.speaking === true
+            });
+        }
+        Bus.call("discordvoice.publish", {
+            inVoice: root.channel !== null,
+            channel: root.channel ? {
+                id: String(root.channel.id || ""),
+                name: String(root.channel.name || ""),
+                guild_id: String(root.channel.guild_id || "")
+            } : null,
+            users: users,
+            mute: root.muted,
+            deaf: root.deafened
+        });
     }
 
     function participantAt(index) {
@@ -289,6 +322,7 @@ Singleton {
         root.deafened = false;
         root.channel = null;
         root.updateParticipants([]);
+        root.publishBusSnapshot();
     }
 
     function flushPendingMessages() {
@@ -334,6 +368,7 @@ Singleton {
         case "voice_channel":
             root.channel = message.channel || null;
             root.updateParticipants(message.users);
+            root.publishBusSnapshot();
             break;
         case "voice_state":
             root.updateParticipants(message.users);
@@ -341,6 +376,7 @@ Singleton {
         case "voice_settings":
             root.muted = message.mute === true;
             root.deafened = message.deaf === true;
+            root.publishBusSnapshot();
             break;
         case "unavailable":
             root.authHold = false;
@@ -348,6 +384,7 @@ Singleton {
             root.errorMessage = message.message || "";
             root.channel = null;
             root.updateParticipants([]);
+            root.publishBusSnapshot();
             root.armReconnect();
             break;
         case "companion_error":
@@ -359,6 +396,7 @@ Singleton {
             root.backend = "";
             root.channel = null;
             root.updateParticipants([]);
+            root.publishBusSnapshot();
             if (message.reason)
                 root.errorMessage = message.reason;
             root.armReconnect();
@@ -407,6 +445,7 @@ Singleton {
             root.disarmReconnect();
             root.channel = null;
             root.updateParticipants([]);
+            root.publishBusSnapshot();
             if (!root.wanted) {
                 root.status = "idle";
                 root.backend = "";

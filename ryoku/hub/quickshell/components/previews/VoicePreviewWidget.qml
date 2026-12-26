@@ -339,8 +339,9 @@ Item {
                 }
             }
 
-            Row {
+            Flow {
                 visible: vw.shownN > 1
+                width: parent.width
                 spacing: 6
                 Repeater {
                     model: vw.layoutMode === "spotlight" ? vw.shownN : 0

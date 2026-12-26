@@ -63,7 +63,6 @@ class VoiceBridge:
 
         runtime = os.environ.get("XDG_RUNTIME_DIR")
         self.companion_path = Path(runtime) / COMPANION_NAME if runtime else None
-        self.state_path = Path(runtime) / "ryoku-discord-voice-state.json" if runtime else None
         self.companion_server: asyncio.Server | None = None
         self.companion: asyncio.StreamWriter | None = None
         self.companion_inode: int | None = None
@@ -290,7 +289,6 @@ class VoiceBridge:
                     self.companion_digest = ""
                     self.channel = None
                     self.users.clear()
-                    self._write_live_state()
                     emit("disconnected", reason="The Vesktop companion stopped")
                     await self.connect()
             writer.close()
@@ -338,7 +336,6 @@ class VoiceBridge:
         emit("authenticated", user=state.get("user") or {})
         emit("voice_channel", channel=self.channel, users=list(self.users.values()))
         emit("voice_settings", mute=self.muted, deaf=self.deafened)
-        self._write_live_state()
 
     async def companion_command(self, **fields: bool) -> None:
         writer = self.companion
@@ -451,7 +448,6 @@ class VoiceBridge:
             self.close_native()
             self.users.clear()
             self.channel = None
-            self._write_live_state()
             if not self.companion_active:
                 emit("disconnected", reason="Discord RPC closed")
 
@@ -572,33 +568,6 @@ class VoiceBridge:
         except Exception:
             return False
 
-    def _write_live_state(self) -> None:
-        if self.state_path is None:
-            return
-        try:
-            payload = {
-                "inVoice": self.channel is not None,
-                "channel": self.channel,
-                "users": list(self.users.values()),
-                "mute": self.muted,
-                "deaf": self.deafened,
-            }
-            tmp = self.state_path.with_suffix(".tmp")
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                json.dump(payload, handle, separators=(",", ":"))
-            tmp.replace(self.state_path)
-        except OSError:
-            pass
-
-    def _clear_live_state(self) -> None:
-        if self.state_path is not None:
-            try:
-                self.state_path.unlink(missing_ok=True)
-            except OSError:
-                pass
-
     def _ensure_avatar_cached(self, uid: str, avatar_hash: str) -> str:
         target = self._avatar_target(uid, avatar_hash)
         if target is None:
@@ -621,7 +590,6 @@ class VoiceBridge:
                     current["avatar_file"] = dest.as_uri()
                     if uid in self.user_cache:
                         self.user_cache[uid]["avatar_file"] = dest.as_uri()
-                    self._write_live_state()
                     emit("voice_state", users=list(self.users.values()))
             try:
                 self.avatar_tasks[key] = asyncio.create_task(_fetch())
@@ -658,7 +626,6 @@ class VoiceBridge:
             await self.unsubscribe_channel()
             self.users.clear()
             self.channel = None
-            self._write_live_state()
             emit("voice_channel", channel=None, users=[])
             return
         await self.subscribe_channel(data["id"])
@@ -685,7 +652,6 @@ class VoiceBridge:
                     user["speaking"] = bool(prev.get("speaking", False))
                 self.users[user["id"]] = user
         emit("voice_channel", channel=self.channel, users=list(self.users.values()))
-        self._write_live_state()
         await self.command("GET_VOICE_SETTINGS")
 
     async def dispatch(self, event: str, data: dict[str, Any]) -> None:
@@ -698,22 +664,18 @@ class VoiceBridge:
             user["speaking"] = old.get("speaking", False)
             if user["id"]:
                 self.users[user["id"]] = user
-            self._write_live_state()
             emit("voice_state", users=list(self.users.values()))
         elif event == "VOICE_STATE_DELETE":
             self.users.pop((data.get("user") or {}).get("id", ""), None)
-            self._write_live_state()
             emit("voice_state", users=list(self.users.values()))
         elif event in ("SPEAKING_START", "SPEAKING_STOP"):
             user_id = data.get("user_id", "")
             if user_id in self.users:
                 self.users[user_id]["speaking"] = event == "SPEAKING_START"
-            self._write_live_state()
             emit("voice_state", users=list(self.users.values()))
         elif event == "VOICE_SETTINGS_UPDATE":
             self.muted = bool(data.get("mute"))
             self.deafened = bool(data.get("deaf"))
-            self._write_live_state()
             emit("voice_settings", mute=self.muted, deaf=self.deafened)
 
     async def input_loop(self) -> None:
@@ -753,7 +715,6 @@ class VoiceBridge:
                 emit("error", message="Invalid bridge command")
 
     async def shutdown(self) -> None:
-        self._clear_live_state()
         self.close_native()
         if self.companion:
             self.companion.close()

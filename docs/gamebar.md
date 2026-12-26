@@ -129,10 +129,10 @@ force a fresh authorization. Avatars are cached locally under
 against cached metadata so profile pictures do not disappear mid-call or when
 switching styles or layouts.
 
-The bridge also writes a runtime snapshot to
-`$XDG_RUNTIME_DIR/ryoku-discord-voice-state.json` while a call is active, which
-**Ryoku Settings > Desktop > Game bar** reads to show live call state and cached
-avatars inside its preview stage and five layout cards.
+The shell publishes active call state through the daemon's `discordvoice` bus
+topic (`discordvoice.publish`), which **Ryoku Settings > Desktop > Game bar**
+subscribes to so live call state and cached avatars show inside its preview
+stage and five layout cards.
 
 ### Vesktop and Equibop
 
