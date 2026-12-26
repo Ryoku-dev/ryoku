@@ -74,7 +74,11 @@ func accountEmber(ctx context.Context, args []string) (any, error) {
 			return nil, e
 		}
 	}
-	return map[string]string{"key": saved.Key, "endpoint": server + "/v1/ember", "model": "ember"}, nil
+	out := map[string]string{"key": saved.Key, "endpoint": server + "/v1/ember", "model": "ember"}
+	if mark := accountEmberMark(); mark != "" {
+		out["computer"] = mark
+	}
+	return out, nil
 }
 
 func accountEmberSaved(ctx context.Context, server string) (accountEmberKey, bool) {
@@ -86,7 +90,7 @@ func accountEmberSaved(ctx context.Context, server string) (accountEmberKey, boo
 }
 
 func accountEmberAsk(ctx context.Context, server string, saved accountEmberKey, status *map[string]any) (int, error) {
-	return cardAccountRequest(ctx, "GET", server+"/v1/ember", saved.Key, "", nil, status)
+	return cardAccountRequest(context.WithValue(ctx, accountEmberMarkKey{}, accountEmberMark()), "GET", server+"/v1/ember", saved.Key, "", nil, status)
 }
 
 // accountEmberReplaced reports whether the server no longer knows a key from an older desktop.
@@ -158,6 +162,25 @@ func accountEmberDrop(ctx context.Context, server string) error {
 }
 
 var accountEmberMachineID = "/etc/machine-id"
+
+type accountEmberMarkKey struct{}
+
+// accountEmberMark is what free asks are counted by: one value per computer, whoever signs in.
+// It is a keyed hash, so the machine id stays here, and it is "" while the switch is off:
+// the privacy page has to name it before it is first sent. A computer without an id sends none.
+func accountEmberMark() string {
+	if os.Getenv("RYONI_EMBER_JOB_HEADERS") != "1" {
+		return ""
+	}
+	raw, _ := os.ReadFile(accountEmberMachineID)
+	id, e := hex.DecodeString(strings.TrimSpace(string(raw)))
+	if e != nil || len(id) != 16 {
+		return ""
+	}
+	mark := hmac.New(sha256.New, id)
+	mark.Write([]byte("ryoku ember free asks"))
+	return hex.EncodeToString(mark.Sum(nil))
+}
 
 // accountEmberName is the hostname with a short mark, "ryoku · 3f2a": the installer calls every
 // computer "ryoku", and the server keeps one key per name. It fits the server's 48 characters.
