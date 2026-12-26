@@ -109,7 +109,7 @@ Scope {
         function undo(receipt: string): string { return desk.undo(receipt); }
         function job(id: string): string { return desk.job(id); }
         function context(): string { return desk.context(); }
-        function show(id: string): string { return desk.show(id); }
+        function card(id: string): string { return desk.card(id); }
         function open(target: string): string { return desk.open(target); }
     }
     RyokuUi.BusIpcHandler {

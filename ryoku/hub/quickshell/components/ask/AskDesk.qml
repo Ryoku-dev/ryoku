@@ -23,8 +23,13 @@ Scope {
 
     readonly property var tr: s => I18n.tr(s)
 
+    // only this user's processes reach the desk, so the ids just have to not repeat
+    // or follow on from each other
     function uid(prefix) {
-        return prefix + String(Qt.uuidCreate()).replace(/[{}-]/g, "");
+        var out = prefix;
+        while (out.length < prefix.length + 32)
+            out += Math.floor(Math.random() * 0x100000000).toString(16);
+        return out.slice(0, prefix.length + 32);
     }
 
     // step(age) answers the result, or undefined while it has to wait
@@ -258,7 +263,7 @@ Scope {
             var took = p.parts.filter(x => failed.indexOf(x) < 0);
             var undo = desk.receipt(entry, took);
             if (failed.length === 0)
-                return desk.result(true, "", took.length === 1 ? I18n.tr("%1 changed").replace("%1", took[0].label)
+                return desk.result(true, "", took.length === 1 ? I18n.tr("%1 is now %2.").replace("%1", took[0].label).replace("%2", took[0].toText)
                                    : I18n.tr("%1 settings changed").replace("%1", took.length), undo);
             var said = I18n.tr("Not changed: %1.").replace("%1", desk.names(failed)) + " " + Changes.error(failed[0].bind);
             if (took.length > 0)
@@ -295,7 +300,8 @@ Scope {
         });
     }
 
-    function show(id) {
+    // not "show": `qs ipc` takes that word for itself
+    function card(id) {
         var e = desk.entries().find(x => x.id === id);
         if (!e)
             return JSON.stringify({ error: "There is no setting `" + id + "`. Search again with settings_find." });

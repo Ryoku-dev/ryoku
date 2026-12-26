@@ -120,6 +120,16 @@ test("a secret is never changed from here", () => {
     assert.equal(desk.changeable(row), false);
 });
 
+test("only a text value can be a secret", () => {
+    const row = { id: "retry-prompt", label: "Retry a waiting password prompt", control: "toggle", bind: { store: "lockprompt", key: "retry" } };
+    assert.equal(desk.changeable(row), true);
+});
+
+test("one stray word does not fill the list", () => {
+    const list = [entry("a", "Bar on DP-2 second screen"), entry("b", "Bar on eDP-1 screen"), entry("c", "Snap to screen edges")];
+    assert.deepEqual(plain(desk.rank(list, "bar second screen", {}).map(e => e.id)), ["a", "b"]);
+});
+
 test("every row a plan can change names a store the desk can reach", () => {
     for (const [name, file] of Object.entries(desk.STORES)) {
         const source = fs.readFileSync(new URL("../" + file, import.meta.url), "utf8");

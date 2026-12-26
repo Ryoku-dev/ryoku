@@ -44,7 +44,7 @@ var KINDS = {
 
 // a secret is never read out to a model, and never written by one
 function secret(row) {
-    return /password|passphrase|secret|token|api.?key|psk/i.test(
+    return row.control === "text" && /password|passphrase|secret|token|api.?key|psk/i.test(
         [row.id, row.label, row.bind ? row.bind.key : ""].join(" "));
 }
 
@@ -115,8 +115,11 @@ function rank(entries, query, synonyms) {
     });
     var best = function (a, b) { return b.matched - a.matched || b.total - a.total || a.order - b.order; };
     var all = scored.filter(function (s) { return s.matched === wanted.length; }).sort(best);
-    if (all.length < 3)
-        all = scored.sort(best);
+    if (all.length < 3) {
+        // rows holding nearly as many words as the best one; one stray word is noise
+        scored.sort(best);
+        all = scored.filter(function (s) { return s.matched >= scored[0].matched - 1; });
+    }
     return all.slice(0, MAX_HITS).map(function (s) { return s.entry; });
 }
 
@@ -249,7 +252,8 @@ function plan(input, lookup, tr) {
             already.push(tr("%1 is already %2.").replace("%1", info.label).replace("%2", shown(info.row, now, tr)));
             continue;
         }
-        parts.push({ id: id, bind: info.row.bind, label: info.label, from: info.value, to: read.value });
+        parts.push({ id: id, bind: info.row.bind, label: info.label, from: info.value, to: read.value,
+            toText: shown(info.row, read.value, tr) });
         rows.push({ label: info.label, from: shown(info.row, now, tr), to: shown(info.row, read.value, tr) });
         if (info.note && notes.indexOf(info.note) < 0)
             notes.push(info.note);

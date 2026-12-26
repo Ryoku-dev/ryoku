@@ -9,13 +9,13 @@ import (
 	"testing"
 )
 
-// fakeSettings stands a ryoku-shell on PATH that answers each desk function
+// fakeSettings stands a qs on PATH that answers each desk function
 // with the given line; a function with no answer fails, as a closed window does.
 func fakeSettings(t *testing.T, answers map[string]string) func() string {
 	t.Helper()
 	dir := t.TempDir()
-	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FAKE/calls\"\n[ -f \"$FAKE/$4\" ] || exit 1\ncat \"$FAKE/$4\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "ryoku-shell"), []byte(script), 0o700); err != nil {
+	script := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FAKE/calls\"\n[ -f \"$FAKE/$6\" ] || exit 1\necho ' WARN: a line qs prints first'\ncat \"$FAKE/$6\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "qs"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	for name, answer := range answers {
@@ -62,7 +62,7 @@ func TestAskSettingsVerbs(t *testing.T) {
 			t.Errorf("%v = %q, %v", c.args, out, err)
 		}
 	}
-	for _, want := range []string{"ipc call ask apply p_1", "ipc call ask job j_1", "ipc call ask undo r_1", "ipc call ask open bar/show-bar-DP-2"} {
+	for _, want := range []string{"-c hub ipc call ask apply -- p_1", "ipc call ask job -- j_1", "ipc call ask undo -- r_1", "ipc call ask open -- bar/show-bar-DP-2"} {
 		if !strings.Contains(calls(), want) {
 			t.Errorf("no call %q in %q", want, calls())
 		}
@@ -123,7 +123,7 @@ func TestAskSettingsTools(t *testing.T) {
 	calls := fakeSettings(t, map[string]string{
 		"find": `{"hits":[{"id":"bar/show-bar-DP-2","label":"Bar on DELL","change":true,"now":"On"}]}`,
 		"plan": `{"plan":{"id":"p_1","title":"Hide the bar","yes":"Change","rows":[],"total":1,"note":"","drawn":false}}`,
-		"show": `{"error":"There is no setting ` + "`x`" + `. Search again with settings_find."}`,
+		"card": `{"error":"There is no setting ` + "`x`" + `. Search again with settings_find."}`,
 	})
 	t.Setenv("RYOKU_ASK_CONTEXT", `{"where":"Bar","data":{"screens":[{"n":1,"name":"eDP-1","width":1920,"height":1200,"builtin":true},{"n":2,"name":"DP-2","model":"DELL","width":1920,"height":1080,"x":1920}]}}`)
 	got := tools(t,
@@ -160,7 +160,7 @@ func TestAskSettingsTools(t *testing.T) {
 	if got[5]["isError"] != true {
 		t.Errorf("show = %v", got[5])
 	}
-	if !strings.Contains(calls(), `ipc call ask plan {"changes":[{"id":"bar/show-bar-DP-2","value":"off"}],"title":"Hide the bar"}`) {
+	if !strings.Contains(calls(), `ipc call ask plan -- {"changes":[{"id":"bar/show-bar-DP-2","value":"off"}],"title":"Hide the bar"}`) {
 		t.Errorf("calls = %q", calls())
 	}
 }
