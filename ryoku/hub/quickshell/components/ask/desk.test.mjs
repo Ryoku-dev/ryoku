@@ -414,6 +414,16 @@ test("the button hands its context over on stdin", () => {
     assert.equal(String(out), 'ask settings\n{"where":"Bar"}');
 });
 
+test("the key's bubble gets the button's place too, as a press does", () => {
+    const body = (file, scope) => vm.runInNewContext(`(${source(file).match(/^    function context\(\) \{[^]*?^    \}/m)[0]})`, scope);
+    const button = { hub: { pageId: "bar" }, width: 36.4, height: 36, mapToItem: () => ({ x: 1191.6, y: 11 }) };
+    const press = body("AskButton.qml", { button, Desk: desk, Registry: { page: () => ({ title: "Bar" }) }, Quickshell: { screens: [] }, I18n: { tr }, Math });
+    assert.deepEqual(plain(press().button), { x: 1192, y: 11, w: 36, h: 36 });
+    assert.equal(press().where, "Bar");
+    assert.deepEqual(JSON.parse(body("AskDesk.qml", { desk: { hub: { askContext: press } }, JSON })()), plain(press()));
+    assert.match(source("../../Hub.qml"), /function askContext\(\) \{ return askButton\.context\(\); \}/);
+});
+
 test("a helper from before Ask existed says what to do, not its own usage", () => {
     const old = 'oni-helper: Usage: oni-helper serve | toggle | open | summon | dismiss | settings | status\n';
     assert.equal(desk.unopened(old, tr), "Open Ryoni once to update Oni Helper.");
