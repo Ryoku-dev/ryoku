@@ -244,7 +244,9 @@ func sunMode(img string) string {
 	if !ok {
 		return resolveMode("smart", img)
 	}
-	if isDaytime(time.Now(), sunrise, sunset) {
+	now := time.Now()
+	sunrise, sunset = currentSunWindow(now, sunrise, sunset)
+	if isDaytime(now, sunrise, sunset) {
 		return "light"
 	}
 	return "dark"
@@ -1369,7 +1371,9 @@ func ryokuSignatureIsLight(inactiveBg string) bool {
 		return false
 	case "sun":
 		if sunrise, sunset, ok := daySun.window(); ok {
-			return isDaytime(time.Now(), sunrise, sunset)
+			now := time.Now()
+			sunrise, sunset = currentSunWindow(now, sunrise, sunset)
+			return isDaytime(now, sunrise, sunset)
 		}
 	}
 	if l, ok := hexLuma(inactiveBg); ok {
@@ -1834,6 +1838,9 @@ func (d *daemon) kickSunMode() {
 	}
 }
 
+// currentSunWindow rolls a window that has already ended forward to the one in
+// progress or next. After a night asleep the stored pair is still yesterday's
+// until a new forecast lands.
 func currentSunWindow(now, sunrise, sunset time.Time) (time.Time, time.Time) {
 	for !sunset.After(now) {
 		sunrise = sunrise.AddDate(0, 0, 1)

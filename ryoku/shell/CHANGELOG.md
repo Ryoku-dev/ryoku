@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Sun mode turns light again after a night asleep (#1291).** A computer that
+  slept past sunset and woke in daylight could stay dark, because the colours
+  were picked from yesterday's sunrise and sunset. The theme and the window
+  borders now move those times forward to today, as the sunrise timer already did.
 - **Intel GPUs show their real load and their power draw (#1249).** An Arc card
   read a constant 100% and 0 W, and a card on the xe driver showed no load. The
   load now comes from the engine time of each program using the GPU, and the

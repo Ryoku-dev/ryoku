@@ -1489,6 +1489,11 @@ func TestBorderColorsForDesktop(t *testing.T) {
 		if !ok || a != ryokuBorderActive || inact != ryokuBorderInactiveDark {
 			t.Fatalf("sun nighttime ryoku = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveDark)
 		}
+		daySun = &sunState{sunrise: now.Add(-26 * time.Hour), sunset: now.Add(-20 * time.Hour), observed: true}
+		a, inact, ok = borderColorsForDesktop()
+		if !ok || a != ryokuBorderActive || inact != ryokuBorderInactiveLight {
+			t.Fatalf("sun daytime on yesterday's window = (%q,%q,%v), want (%q,%q,true)", a, inact, ok, ryokuBorderActive, ryokuBorderInactiveLight)
+		}
 	}()
 
 	// Wallpaper colours read colors.json instead of Ryoku's signature.
@@ -1536,6 +1541,13 @@ func TestResolveModeSunFollowsTheWindow(t *testing.T) {
 		withWindow(time.Hour, 2*time.Hour, func() {
 			if got := resolveMode("sun", lightPNG); got != "dark" {
 				t.Errorf("resolveMode(sun) outside the window = %q, want dark", got)
+			}
+		})
+	})
+	t.Run("yesterday's window still reads as day after a night asleep", func(t *testing.T) {
+		withWindow(-26*time.Hour, 6*time.Hour, func() {
+			if got := resolveMode("sun", darkPNG); got != "light" {
+				t.Errorf("resolveMode(sun) on yesterday's window = %q, want light", got)
 			}
 		})
 	})
