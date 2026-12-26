@@ -278,13 +278,15 @@ function clip(text, max) {
     return (space > 0 ? cut.slice(0, space) : cut.slice(0, max - 1)).replace(/[\s,;:.]+$/, "") + "…";
 }
 
-// "A, B and 4 more": as many names as a sentence has room for
-function listed(names, tr) {
-    var n = 1;
-    while (n < names.length && names.slice(0, n + 1).join(", ").length <= 100)
-        n++;
-    var out = names.slice(0, n).join(", ");
-    return n === names.length ? out : tr("%1 and %2 more").replace("%1", out).replace("%2", names.length - n);
+// "A, B and 4 more": as many names as fit in `most` characters
+function listed(names, tr, most) {
+    for (var n = names.length; ; n--) {
+        var out = names.slice(0, n).join(", ");
+        if (n < names.length)
+            out = tr("%1 and %2 more").replace("%2", names.length - n).replace("%1", function () { return names.slice(0, n).join(", "); });
+        if (n <= 1 || out.length <= (most || 100))
+            return out;
+    }
 }
 
 function same(a, b) {
@@ -410,7 +412,7 @@ function readValue(row, raw, tr) {
     return text.length <= 200 && text.indexOf("\n") < 0 ? { value: text } : bad;
 }
 
-// lookup(id) -> null or {row, label, value, change, note}
+// lookup(id) -> null or {row, label, value, change, note, follows (the setting it takes its value from until it has its own)}
 // -> {title, parts, rows, notes, warnings, back (the warnings of taking it back)}, or {say} when nothing would change, or {error}
 function plan(input, lookup, tr) {
     var changes = input && input.changes;
@@ -439,7 +441,11 @@ function plan(input, lookup, tr) {
         }
         parts.push({ id: id, bind: info.row.bind, label: info.label, from: info.value, to: read.value,
             toText: shown(info.row, read.value, tr) });
-        rows.push({ label: info.label, from: shown(info.row, now, tr), to: shown(info.row, read.value, tr) });
+        var from = shown(info.row, now, tr);
+        // the way back is to follow again, not to keep this value
+        if (info.follows)
+            from = tr("%1, follows %2").replace("%2", function () { return info.follows; }).replace("%1", function () { return shown(info.row, now, tr); });
+        rows.push({ label: info.label, from: from, to: shown(info.row, read.value, tr) });
         if (info.note && notes.indexOf(info.note) < 0)
             notes.push(info.note);
         var other = function (id) {
@@ -457,7 +463,8 @@ function plan(input, lookup, tr) {
     if (parts.length === 0)
         return { say: clip(already.join(" "), 300) };
     // from the rows and never the model's words: it is what the person says yes to
-    var title = tr("Change %1").replace("%1", function () { return listed(rows.map(function (r) { return r.label; }), tr); });
+    var room = 80 - tr("Change %1").replace("%1", "").length;
+    var title = tr("Change %1").replace("%1", function () { return listed(rows.map(function (r) { return r.label; }), tr, room); });
     return { title: clip(title, 80), parts: parts, rows: rows, notes: notes, warnings: warnings, back: back };
 }
 

@@ -341,6 +341,13 @@ test("said, note and title are one line of whole words", () => {
     const made = desk.plan({ title: "Make the \u202etext bigger", changes: [{ id: "a/speed", value: 2 }] }, lookup, tr);
     assert.equal(made.title, "Change " + made.rows[0].label);
     assert.ok(desk.plan({ changes: [{ id: "a/speed", value: 2 }] }, lookup, tr).parts);
+    // a long one still says how many more there are
+    const many = desk.plan({ changes: names.map((_, i) => ({ id: "n/" + i, value: 2 })) },
+        id => ({ ...rows["a/speed"], label: names[id.slice(2)] }), tr);
+    assert.ok(many.title.length <= 80 && /^Change Setting number 1, .* and \d+ more$/.test(many.title), many.title);
+    // a value taken from another setting says so, in both directions of the change
+    const own = desk.plan({ changes: [{ id: "a/speed", value: 2 }] }, id => ({ ...rows[id], follows: "Mouse speed" }), tr);
+    assert.match(own.rows[0].from, /, follows Mouse speed$/);
 });
 
 test("a result says which of its search words the question met", () => {

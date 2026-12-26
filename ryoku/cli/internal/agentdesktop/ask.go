@@ -378,6 +378,11 @@ func askTools() []mcpTool {
 		"id":    prop("string", "The setting's id from settings_find."),
 		"value": map[string]any{"type": []string{"string", "number", "boolean"}, "description": "The new value, as the setting's `takes` lists it."},
 	}}
+	plan := schema([]string{"changes"}, map[string]any{
+		"changes": map[string]any{"type": "array", "items": change, "description": "At most 20."},
+	})
+	// some models add a title of their own: it is left unread, not refused
+	delete(plan, "additionalProperties")
 	tools := []mcpTool{
 		{
 			Name: "settings_find", Title: "Find settings",
@@ -399,9 +404,7 @@ func askTools() []mcpTool {
 		{
 			Name: "settings_plan", Title: "Plan a change",
 			Description: "Show the person a plan of changes. Nothing changes until they say yes. Call once, with every change.",
-			InputSchema: schema([]string{"changes"}, map[string]any{
-				"changes": map[string]any{"type": "array", "items": change, "description": "At most 20."},
-			}),
+			InputSchema: plan,
 			Annotations: hints(true, false),
 			answer: func(ctx context.Context, args map[string]any) (map[string]any, error) {
 				answer, err := call(ctx, "plan", compact(args))

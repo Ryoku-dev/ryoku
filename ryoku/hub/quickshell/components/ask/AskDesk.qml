@@ -247,7 +247,11 @@ Scope {
             if (!e)
                 return null;
             var value = desk.current(e);
-            return { row: e.row, label: e.name, value: value, change: value !== undefined, note: desk.note(e, all), pageId: e.pageId };
+            var other = e.row.bind && e.row.bind.follow;
+            var followed = other && Changes.beforeOf(e.row.bind) === undefined
+                ? all.find(x => x.row.bind && x.row.bind.store === other.store && x.row.bind.key === other.key) : null;
+            return { row: e.row, label: e.name, value: value, change: value !== undefined, note: desk.note(e, all), pageId: e.pageId,
+                     follows: followed ? followed.name : "" };
         }, desk.tr);
         if (!made.parts)
             return made;

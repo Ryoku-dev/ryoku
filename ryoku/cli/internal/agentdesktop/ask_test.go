@@ -181,6 +181,10 @@ func TestAskSettingsTools(t *testing.T) {
 		if tool["annotations"].(map[string]any)["readOnlyHint"] != true || !strings.HasPrefix(tool["name"].(string), "settings_") {
 			t.Errorf("tool = %v", tool)
 		}
+		// a title a model adds to its plan is left unread, not refused
+		if _, strict := tool["inputSchema"].(map[string]any)["additionalProperties"]; strict == (tool["name"] == "settings_plan") {
+			t.Errorf("schema = %v", tool)
+		}
 	}
 	found, _ := json.Marshal(got[3])
 	if !strings.Contains(string(found), "bar/show-bar-DP-2") || got[3]["isError"] != false {

@@ -74,10 +74,15 @@ func TestOniIsAnAccountInstallAndUsesRyoni(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(`{}`), 0600); err != nil {
-		t.Fatal(err)
+	for record, installed := range map[string]bool{
+		`{}`: true, `{"files":{}}`: true, `{"files":{},"writing":[{}]}`: true,
+		`{"writing":[{"a":"b"}]}`: false, // a first install that was cut off
+	} {
+		if err := os.WriteFile(path, []byte(record), 0600); err != nil {
+			t.Fatal(err)
+		}
+		read(installed)
 	}
-	read(true)
 }
 
 func TestListOnPacmanUnstable(t *testing.T) {
