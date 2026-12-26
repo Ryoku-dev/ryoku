@@ -123,7 +123,7 @@ Singleton {
             var k = root.keyOf(bind);
             if (!root.requested[k]) {
                 root.requested[k] = true;
-                Qt.callLater(root.readCommand, bind);
+                Qt.callLater(() => root.readCommand(bind)); // a function of its own, or only the last value asked for would be read
             }
             return root.commandValues[k];
         }

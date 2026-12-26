@@ -197,3 +197,26 @@ test("an undo right after a change does not wait for a read", () => {
     s.undo("");
     assert.equal(values.speed, 1);
 });
+
+// Qt.callLater runs a function once however often it was asked for, with the last arguments
+function later() {
+    const queue = new Map();
+    return { callLater: (f, ...args) => { queue.delete(f); queue.set(f, args); }, run: () => queue.forEach((args, f) => f(...args)) };
+}
+
+test("every value a page asks for at once is read", () => {
+    const Qt = later(), read = [];
+    const root = { revision: 0, requested: {}, commandValues: {}, tokens: {}, frames: {}, watchers: {}, files: {},
+                   readCommand: b => read.push(b.get[0]), listen: n => read.push(n), watch: k => read.push(k) };
+    const scope = vm.createContext({ root, Qt });
+    for (const [file, name] of [["Changes.qml", "keyOf"], ["Changes.qml", "stored"], ["Live.qml", "topic"], ["Live.qml", "file"]])
+        root[name] = vm.runInContext(body(file, name), scope);
+    for (const get of ["one", "two", "three"])
+        root.stored({ store: "command", get: [get] });
+    for (const name of ["phone", "sound"])
+        root.topic(name);
+    for (const name of ["launcher", "dock"])
+        root.file(name, name + ".json", true);
+    Qt.run();
+    assert.deepEqual(read, ["one", "two", "three", "phone", "sound", "launcher", "dock"]);
+});
