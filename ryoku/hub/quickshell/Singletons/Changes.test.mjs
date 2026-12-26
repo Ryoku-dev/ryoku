@@ -1,0 +1,103 @@
+// node Singletons/Changes.test.mjs
+// the undo of Settings, run from Changes.qml and Hub.qml themselves over a store in memory
+import assert from "node:assert/strict";
+import test from "node:test";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const source = file => fs.readFileSync(new URL(file, import.meta.url), "utf8");
+const body = (file, name) => {
+    const m = source(file).match(new RegExp(`^( *)function (${name}\\([^)]*\\) \\{[^]*?\\n)\\1\\}`, "m"));
+    assert.ok(m, `${name} in ${file}`);
+    return `(function ${m[2]}})`;
+};
+
+function settings(values) {
+    const said = [], cards = [];
+    const root = { undoStack: [], recent: [], revision: 0, stores: {}, said, cards };
+    const scope = vm.createContext({ root, Date, I18n: { tr: s => s } });
+    for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
+                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undo", "changedSince"])
+        root[name] = vm.runInContext(body("Changes.qml", name), scope);
+    root.stored = bind => values[bind.key];
+    root.write = root.writeChange = (bind, v, label, page, settled) => {
+        values[bind.key] = v;
+        if (settled)
+            settled(true);
+    };
+    root.error = () => "";
+
+    // the notices of Hub.qml
+    const placards = { cards: [] };
+    const hub = vm.createContext({ placards, Changes: root, Lithic: { style: { size: { placardStackCount: 3 } } }, I18n: { tr: s => s },
+        Desk: { listed: names => names.join(", ") },
+        placardComponent: { createObject: (_, card) => Object.assign(card, { open() {}, close() { placards.cards = placards.cards.filter(p => p !== card); } }) } });
+    for (const name of ["announce", "onlyNewest"])
+        placards[name] = vm.runInContext(body("../Hub.qml", name), hub);
+    root.announced = placards.announce;
+    root.undone = vm.runInContext(body("../Hub.qml", "onUndone"), hub);
+    root.spared = vm.runInContext(body("../Hub.qml", "onSpared"), hub);
+    root.shown = () => Array.from(placards.cards).map(p => p.entry.notice || p.entry.label);
+    return root;
+}
+
+const bind = key => ({ store: "settings", key });
+const part = (key, after) => ({ bind: bind(key), after, label: key });
+let clock = Date.now();
+const helper = (s, parts, title) => { s.setMany(parts, "", title, title, () => {}, true); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
+const hand = (s, key, v) => { s.set(bind(key), v, key, ""); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
+
+test("the undo of a helper change leaves a value set by hand since, and says so", () => {
+    const values = { speed: "Default" }, s = settings(values);
+    const old = helper(s, [part("speed", "Flat")], "Speed: Flat");
+    hand(s, "speed", "Adaptive");
+    s.undoEntry(old);
+    assert.equal(values.speed, "Adaptive");
+    assert.deepEqual(s.shown(), ["Changed again since, so left as it is: speed.", "speed"]);
+    // a word with nothing to undo, and the change by hand can still be undone
+    s.undo("");
+    assert.equal(values.speed, "Flat");
+});
+
+test("with several changed at once, the untouched ones go back and the others are named", () => {
+    const values = { speed: 1, gap: 4, bar: true }, s = settings(values);
+    const old = helper(s, [part("speed", 2), part("gap", 8), part("bar", false)], "3 settings");
+    hand(s, "speed", 3);
+    assert.deepEqual(s.shown(), ["speed", "3 settings"]);
+    s.undoEntry(old);
+    assert.deepEqual(values, { speed: 3, gap: 4, bar: true });
+    assert.deepEqual(s.shown(), ["Changed again since, so left as it is: speed.", "speed"]);
+});
+
+test("an undo with nothing changed since says nothing and puts all back", () => {
+    const values = { speed: 1, gap: 4 }, s = settings(values);
+    s.undoEntry(helper(s, [part("speed", 2), part("gap", 8)], "2 settings"));
+    assert.deepEqual(values, { speed: 1, gap: 4 });
+    assert.deepEqual(s.shown(), []);
+    // one already back at what it was is no news either
+    const again = helper(s, [part("speed", 2), part("gap", 8)], "2 settings");
+    hand(s, "speed", 1);
+    s.undoEntry(again);
+    assert.deepEqual(values, { speed: 1, gap: 4 });
+    assert.ok(!s.shown().some(n => n.startsWith("Changed again")));
+});
+
+test("one setting shows only its newest notice, whoever changed it", () => {
+    const s = settings({ speed: 1, gap: 4 });
+    helper(s, [part("speed", 2)], "Speed: 2");
+    hand(s, "speed", 3);
+    assert.deepEqual(s.shown(), ["speed"]);
+    helper(s, [part("speed", 4)], "Speed: 4");
+    assert.deepEqual(s.shown(), ["Speed: 4"]);
+    hand(s, "gap", 5);
+    assert.deepEqual(s.shown(), ["gap", "Speed: 4"]);
+});
+
+test("a change whose parts need one another goes back whole", () => {
+    const values = { swipe: 0, old: true }, s = settings(values);
+    s.setMany([part("old", false), part("swipe", 3)], "", "Swipe", "Swipe on");
+    const set = s.undoStack[0];
+    hand(s, "swipe", 4);
+    s.undoEntry(set);
+    assert.deepEqual(values, { swipe: 0, old: true });
+});
