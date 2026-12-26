@@ -80,6 +80,27 @@ Item {
         }
     }
 
+    SettingRow {
+        id: resized
+        y: host.height * 2
+        width: 600
+        title: "Night light"
+        Item { id: resizedControl; implicitWidth: 200; implicitHeight: 30 }
+    }
+
+    Item {
+        y: host.height * 3
+        width: 600
+        LayoutMirroring.enabled: true
+        LayoutMirroring.childrenInherit: true
+        SettingRow {
+            id: mirrored
+            width: parent.width
+            title: "Night light"
+            Item { id: mirroredControl; implicitWidth: 200; implicitHeight: 30 }
+        }
+    }
+
     Slab {
         id: slab
         y: host.height
@@ -243,6 +264,22 @@ Item {
             fuzzyCompare(reset.mapToItem(stackedRow.contentItem, reset.width, 0).x, data.width, 0.5);
             fuzzyCompare(title.mapToItem(stackedRow.contentItem, 0, 0).y, 0, 0.5);
             verify(stackedRow._boxHeight >= controlPosition.y + stackedControl.height);
+        }
+
+        // a control dropped under the words goes back beside them at its own width
+        function test_aWidenedRowKeepsItsWords_data() {
+            return [{ tag: "left to right", row: resized, control: resizedControl, x: 600 - resized._side - 200 },
+                    { tag: "mirrored", row: mirrored, control: mirroredControl, x: mirrored._side }];
+        }
+
+        function test_aWidenedRowKeepsItsWords(data) {
+            const slot = data.control.parent;
+            data.row.width = 300;
+            tryCompare(slot, "width", 300 - data.row._side * 2);
+            data.row.width = 600;
+            tryCompare(slot, "width", 200);
+            fuzzyCompare(slot.x, data.x, 0.5);
+            verify(data.row._textWidth > 300, "the words keep their room: " + data.row._textWidth);
         }
 
         function test_topAlignedSingleControl() {

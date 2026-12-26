@@ -336,10 +336,9 @@ T.AbstractButton {
 
         Row {
             id: controlHost
-            anchors.right: root._under ? undefined : parent.right
-            anchors.left: root._under ? parent.left : undefined
-            anchors.rightMargin: root._side
-            anchors.leftMargin: root._side
+            // x, not anchors: swapping left and right holds both for a moment, and the row
+            // then keeps the full width for good. x does not mirror by itself, so say it
+            x: root._under || LayoutMirroring.enabled ? root._side : parent.width - root._side - width
             width: root._under ? parent.width - root._side * 2 : implicitWidth
             y: root._under ? root._foot + root._copyHeight + LithicTokens.space.s3
                 : root.topAligned ? root._foot : (parent.height - height) / 2
