@@ -1,6 +1,13 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Arc A-series (Alchemist) cards no longer draw to an uncompressed screen
+  buffer.** Ryoku set `AQ_NO_MODIFIERS=1` on every machine without nvidia; on an
+  Arc A380 that made the final copy to the screen 4-5x slower in an offscreen
+  benchmark. `modules/env.lua` now leaves it unset when only Alchemist cards
+  drive the connected monitors, from the next login. Every other machine keeps
+  it. It was added for a black or inverted screen after a capture, and also cures
+  some refused modes: if either shows up, set it back in `user.lua`.
 - **Moving onto the other screen no longer focuses a hidden scrolling column
   (#1267).** The scrolling layout keeps a few pixels of the next column on the
   screen edge, and passing over them focused it, so a click on the other screen

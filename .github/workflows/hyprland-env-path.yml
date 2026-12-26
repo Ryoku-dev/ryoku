@@ -5,6 +5,7 @@ on:
     paths:
       - 'ryoku/hyprland/modules/env.lua'
       - 'tests/hyprland-env-path.lua'
+      - 'tests/hyprland-env-modifiers.lua'
       - '.github/workflows/hyprland-env-path.yml'
   push:
     branches:
@@ -13,6 +14,7 @@ on:
     paths:
       - 'ryoku/hyprland/modules/env.lua'
       - 'tests/hyprland-env-path.lua'
+      - 'tests/hyprland-env-modifiers.lua'
       - '.github/workflows/hyprland-env-path.yml'
   workflow_dispatch:
 
@@ -30,3 +32,7 @@ jobs:
         run: |
           luac -p ryoku/hyprland/modules/env.lua tests/hyprland-env-path.lua
           lua tests/hyprland-env-path.lua
+      - name: Buffer modifiers by graphics card
+        run: |
+          luac -p tests/hyprland-env-modifiers.lua
+          lua tests/hyprland-env-modifiers.lua
