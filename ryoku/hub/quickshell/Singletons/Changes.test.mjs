@@ -220,3 +220,13 @@ test("every value a page asks for at once is read", () => {
     Qt.run();
     assert.deepEqual(read, ["one", "two", "three", "phone", "sound", "launcher", "dock"]);
 });
+
+// An undo trusts what these stores give back when they are read again: a value in another form, or a
+// list with something left out, looks like a change made elsewhere and is lost. Before a store joins
+// them, try its settings with tests/settings-undo.py
+test("the stores an undo reads again are the ones tried", () => {
+    const dir = new URL("../components/", import.meta.url);
+    const stores = fs.readdirSync(dir, { recursive: true }).filter(f => f.endsWith(".qml") && /function reread\(key, done\)/.test(fs.readFileSync(new URL(f, dir), "utf8")));
+    assert.deepEqual(stores.sort(), ["animations/PresetStore.qml", "bluetooth/BluetoothStore.qml", "lock-screen/LockPromptStore.qml", "screen-capture/RecordingStore.qml",
+        "terminal/TerminalStore.qml", "updates/UpdatesStore.qml", "voice-typing/DictationStore.qml", "wifi/WifiStore.qml", "window-behaviour/OutputTilingStore.qml"]);
+});
