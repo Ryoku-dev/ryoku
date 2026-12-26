@@ -428,7 +428,8 @@ Singleton {
     }
 
     // undo puts back only what its change changed, keeping later changes to the same value
-    function reverted(entry) {
+    // left: keys of a stored map to leave as they are
+    function reverted(entry, left) {
         var before = entry.before, after = entry.after, now = root.clone(root.changeValue(entry.bind, root.value(entry.bind), true));
         var key = function (x) { return root.stable(x); };
         if (Array.isArray(after) && Array.isArray(now) && (before === undefined || Array.isArray(before))) {
@@ -453,7 +454,7 @@ Singleton {
         if (root.isMap(after) && root.isMap(now) && (before === undefined || root.isMap(before))) {
             var prior = before || {};
             Object.keys(prior).concat(Object.keys(after)).forEach(function (k) {
-                if (root.same(prior[k], after[k]))
+                if (root.same(prior[k], after[k]) || left && left.indexOf(k) >= 0)
                     return;
                 if (prior[k] === undefined)
                     delete now[k];
@@ -470,6 +471,15 @@ Singleton {
         var now = root.value(part.bind);
         var before = part.before === undefined && part.bind.follow ? root.value(part.bind.follow) : part.before;
         return (part.after === null || typeof part.after !== "object") && !root.same(now, part.after) && !root.same(now, before);
+    }
+
+    // the keys of a stored map that this change set and that hold something else by now
+    function keysChangedSince(entry) {
+        var before = entry.before || {}, after = entry.after, now = root.changeValue(entry.bind, root.value(entry.bind), true);
+        if (!root.isMap(before) || !root.isMap(after) || !root.isMap(now))
+            return [];
+        return Object.keys(Object.assign({}, before, after)).filter(k => !root.same(before[k], after[k])
+            && !root.same(now[k], after[k]) && !root.same(now[k], before[k]));
     }
 
     // a later change still in the list wrote the same stored value. Asked beside changedSince(), as
@@ -555,18 +565,22 @@ Singleton {
                 root.spared(spared.map(p => p.label));
             return;
         }
-        if ((root.writtenSince(entry) || root.writtenOutside(entry)) && root.changedSince(entry)) {
+        var later = root.writtenSince(entry) || root.writtenOutside(entry);
+        if (later && root.changedSince(entry)) {
             root.undone(entry);
             root.spared([entry.label]);
             return;
         }
         root.relist(e => root.sameSetting(e, entry));
-        var back = root.reverted(entry);
+        var left = later ? root.keysChangedSince(entry) : [];
+        var back = root.reverted(entry, left);
         // an absent key is written back as absent: the desktop save drops it and a page
         // store unsets it; shell settings have no unset, so they keep the value
         if (back !== undefined || entry.bind.store !== "settings")
             root.write(entry.bind, back, entry.label, entry.page);
         root.undone(entry);
+        if (left.length > 0)
+            root.spared([entry.label]);
     }
 
     // settled(ok) comes once the write has ended, which can be long after this returns

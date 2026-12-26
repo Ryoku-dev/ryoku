@@ -17,7 +17,7 @@ function settings(values) {
     const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, revision: 0, stores: {}, said, cards };
     const scope = vm.createContext({ root, Date, I18n: { tr: s => s } });
     for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
-                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside"])
+                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside", "keysChangedSince"])
         root[name] = vm.runInContext(body("Changes.qml", name), scope);
     root.stored = bind => values[bind.key];
     root.write = root.writeChange = (bind, v, label, page, settled) => {
@@ -196,4 +196,24 @@ test("an undo right after a change does not wait for a read", () => {
     hand(s, "speed", 2);
     s.undo("");
     assert.equal(values.speed, 1);
+});
+
+test("the same part of one stored map changed twice: undoing the first leaves it, puts the rest back and says so", () => {
+    const values = { looks: { gap: 1, bar: 1, dock: 1 } }, s = settings(values);
+    const old = hand(s, "looks", { gap: 2, bar: 2, dock: 1 });
+    hand(s, "looks", { gap: 3, bar: 2, dock: 1 });
+    s.undoEntry(old);
+    assert.deepEqual({ ...values.looks }, { gap: 3, bar: 1, dock: 1 });
+    assert.equal(s.shown()[0], "Changed again since, so left as it is: looks.");
+    s.undo("");
+    assert.deepEqual({ ...values.looks }, { gap: 2, bar: 1, dock: 1 });
+});
+
+test("a map read back in a form of its own still goes back", () => {
+    const values = { looks: { gap: 1 } }, s = settings(values);
+    const old = hand(s, "looks", { gap: 2 });
+    values.looks = { gap: "2px" };
+    s.undoEntry(old);
+    assert.deepEqual({ ...values.looks }, { gap: 1 });
+    assert.deepEqual(s.shown(), []);
 });
