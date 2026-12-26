@@ -17,7 +17,7 @@ function settings(values) {
     const root = { undoStack: [], recent: [], revision: 0, stores: {}, said, cards };
     const scope = vm.createContext({ root, Date, I18n: { tr: s => s } });
     for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
-                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undo", "changedSince"])
+                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undo", "changedSince", "writtenSince"])
         root[name] = vm.runInContext(body("Changes.qml", name), scope);
     root.stored = bind => values[bind.key];
     root.write = root.writeChange = (bind, v, label, page, settled) => {
@@ -100,4 +100,41 @@ test("a change whose parts need one another goes back whole", () => {
     hand(s, "swipe", 4);
     s.undoEntry(set);
     assert.deepEqual(values, { swipe: 0, old: true });
+});
+
+test("the undo of an older change by hand leaves what a later change made of it, and says so", () => {
+    const values = { speed: 1, gap: 4 }, s = settings(values);
+    const mine = hand(s, "speed", 9);
+    const theirs = helper(s, [part("gap", 8), part("speed", 4)], "2 settings");
+    s.undoEntry(mine);
+    assert.deepEqual(values, { speed: 4, gap: 8 });
+    assert.deepEqual(s.shown(), ["Changed again since, so left as it is: speed.", "2 settings"]);
+    // the later one still goes back to what was set by hand
+    s.undoEntry(theirs);
+    assert.deepEqual(values, { speed: 9, gap: 4 });
+});
+
+test("a change by hand with none after it goes back, also where a store reads in a form of its own", () => {
+    const values = { speed: 1, colour: "#fff" }, s = settings(values);
+    const mine = hand(s, "colour", "red");
+    values.colour = "#ff0000";
+    helper(s, [part("speed", 4)], "Speed: 4");
+    s.undoEntry(mine);
+    assert.deepEqual(values, { speed: 4, colour: "#fff" });
+    // nor does a later change that was taken back hold it
+    const first = hand(s, "speed", 5);
+    s.undoEntry(helper(s, [part("speed", 6)], "Speed: 6"));
+    values.speed = "5.0";
+    s.undoEntry(first);
+    assert.equal(values.speed, 4);
+    assert.ok(!s.shown().some(n => n.startsWith("Changed again")));
+});
+
+test("a later change to another part of one stored map keeps its part, and the older goes back", () => {
+    const values = { map: { a: 1, b: 1 } }, s = settings(values);
+    const mine = hand(s, "map", { a: 2, b: 1 });
+    helper(s, [part("map", { a: 2, b: 5 })], "B: 5");
+    s.undoEntry(mine);
+    assert.equal(JSON.stringify(values), '{"map":{"a":1,"b":5}}');
+    assert.ok(!s.shown().some(n => n.startsWith("Changed again")));
 });
