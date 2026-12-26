@@ -3,10 +3,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import vm from "node:vm";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
 
-function load(path) {
+function load(file) {
     const ctx = vm.createContext({});
-    vm.runInContext(fs.readFileSync(new URL(path, import.meta.url), "utf8").replace(/^\.(pragma|import) .*$/gm, ""), ctx);
+    vm.runInContext(fs.readFileSync(new URL(file, import.meta.url), "utf8").replace(/^\.(pragma|import) .*$/gm, ""), ctx);
     return ctx;
 }
 const desk = load("desk.js");
@@ -146,4 +149,115 @@ test("every row a plan can change names a store the desk can reach", () => {
         }
     }
     assert.ok(seen > 250, "rows read: " + seen);
+});
+
+// ── over the real schemas, built the way AskDesk.entries() builds them ──────
+const registry = load("../../registry/registry.js");
+const source = path => fs.readFileSync(new URL(path, import.meta.url), "utf8");
+const files = {};
+for (const [, file, name] of source("../../schema/index.js").matchAll(/^\.import "([\w-]+)\.js" as (\w+)/gm))
+    files[name] = file;
+const synonyms = vm.runInContext(source("../../Hub.qml").match(/readonly property var synonyms: (\(\{[\s\S]*?\}\))/)[1], vm.createContext({}));
+
+function everything(manager) {
+    registry.useManager(manager);
+    const out = [];
+    for (const pageId of registry.allPageIds()) {
+        const page = registry.page(pageId);
+        if (page.handoff) {
+            const found = desk.entry(pageId, page, null, "", tr);
+            if (pageId === "wallpaper-colours")
+                found.keywords += " " + registry.handoffEntries.map(e => [e.label, ...e.keywords].join(" ")).join(" ");
+            out.push(found);
+            continue;
+        }
+        if (!files[page.file])
+            continue;
+        const schema = load("../../schema/" + files[page.file] + ".js");
+        const sections = Object.fromEntries((schema.sections || []).map(s => [s.id, s.title]));
+        const make = pageId === "bar" ? bar.screenRow : pageId === "desktop-dock" ? widgets.screenRow : null;
+        const added = make ? screens.map(s => ({ ...make(s, tr), keywords: [desk.screenWords(s)] })) : [];
+        const rows = (schema.rows || []).filter(r => !(make && (r.id === "show-bar" || r.id === "show-widgets"))).concat(added);
+        for (const row of rows)
+            out.push(desk.entry(pageId, page, row, sections[row.section], tr));
+    }
+    return desk.distinct(out);
+}
+
+const real = everything(false);
+const ids = new Set(real.map(e => e.id));
+
+test("every id the tables name is a row that exists", () => {
+    for (const id of desk.SHOW_ONLY)
+        if (id.endsWith("/*"))
+            assert.ok(real.some(e => e.pageId === id.slice(0, -2)), id);
+        else
+            assert.ok(ids.has(id), id);
+    for (const id of Object.keys(desk.WARNINGS))
+        assert.ok(ids.has(id), id);
+});
+
+test("sign-in, agent access and switches that cut you off are shown only", () => {
+    for (const e of real)
+        if (e.pageId === "sign-in" || ["voice-typing/ag-computer-use", "voice-typing/ag-web-apps", "voice-typing/ag-terminals",
+                                       "mouse-touchpad/touchpad-on", "wifi/wifi-backend"].includes(e.id))
+            assert.equal(e.change, false, e.id);
+    for (const id of Object.keys(desk.WARNINGS))
+        assert.equal(real.find(e => e.id === id).change, true, id);
+    assert.equal(desk.warning("bluetooth/bluetooth-on", false), "bluetooth");
+    assert.equal(desk.warning("bluetooth/bluetooth-on", true), "");
+    assert.equal(desk.warning("constructor", true), "");
+});
+
+test("no two rows read the same", () => {
+    const names = real.map(e => e.name);
+    assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+    const name = id => real.find(e => e.id === id).name;
+    assert.equal(name("mouse-touchpad/touch-natural-scroll"), "Touchpad: Natural scrolling");
+    assert.equal(name("mouse-touchpad/mouse-natural-scroll"), "Mouse: Natural scrolling");
+});
+
+const finds = {
+    "stop screen turning off": /^power\/idle-/,
+    "left bar": /^bar\/own-settings$/,
+    "bar at the bottom": /^bar\/own-settings$/,
+    "change wallpaper": /^wallpaper-colours$/,
+    "startup apps": /^startup-apps(\/startup-list)?$/,
+    "hide bar second screen": /^bar\/show-bar-DP-2$/,
+    "natural scrolling touchpad": /^mouse-touchpad\/touch-natural-scroll$/,
+    "bigger text": /^fonts-icons\/text-size$/,
+    "gaps": /^window-behaviour\/gaps-/,
+    "dark mode": /^style\/mode$/,
+    "night light": /^displays\/night-on$/,
+    "keyboard layout": /^keyboard\/layout$/
+};
+
+test("the questions people ask find their row", () => {
+    for (const manager of [false, true]) {
+        const list = everything(manager);
+        for (const [query, want] of Object.entries(finds)) {
+            const got = plain(desk.rank(list, query, synonyms).map(e => e.id));
+            assert.ok(got.some(id => want.test(id)), `${query} (manager ${manager}): ${got}`);
+        }
+    }
+});
+
+test("said, note and title are one line of whole words", () => {
+    assert.equal(desk.clip("a\n b\t\u0007c", 80), "a b c");
+    assert.equal(desk.clip("alpha beta gamma", 12), "alpha beta…");
+    assert.ok(desk.clip("word ".repeat(100), 300).length <= 300);
+    const names = Array.from({ length: 12 }, (_, i) => "Setting number " + (i + 1));
+    assert.match(desk.listed(names, tr), /Setting number 5 and 7 more$/);
+    assert.equal(desk.listed(["A", "B"], tr), "A, B");
+    assert.equal(desk.plan({ title: "Hide\n  the bar", changes: [{ id: "a/speed", value: 2 }] }, lookup, tr).title, "Hide the bar");
+    assert.match(desk.plan({ title: " \n ", changes: [{ id: "a/speed", value: 2 }] }, lookup, tr).error, /title/);
+});
+
+test("the button hands its context over on stdin", () => {
+    const script = JSON.parse(source("AskButton.qml").match(/readonly property string script: (".*")$/m)[1]);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ask-"));
+    fs.writeFileSync(path.join(dir, "oni-helper"), "#!/bin/sh\necho \"$*\"; cat\n", { mode: 0o755 });
+    const out = execFileSync("sh", ["-c", script], { env: { PATH: dir + ":/usr/bin:/bin", RYOKU_ASK: '{"where":"Bar"}' } });
+    fs.rmSync(dir, { recursive: true });
+    assert.equal(String(out), 'ask settings\n{"where":"Bar"}');
 });

@@ -278,6 +278,35 @@ QtObject {
         return fields;
     }
 
+    // the radio is read live; saved networks and the hotspot are asked again
+    function reread(key, done) {
+        if (key === "enabled") {
+            done(true);
+            return;
+        }
+        store.refresh(function () {
+            var ok = store.profilesError === "";
+            if (!ok || key !== "hotspot.name" || !store.hotspot.exists) {
+                done(ok);
+                return;
+            }
+            store.run(secretsRead.command, function (got, err, out) {
+                if (got)
+                    store.takeSecrets(out);
+                done(got);
+            });
+        });
+    }
+
+    function takeSecrets(text) {
+        var lines = text.split("\n");
+        if (lines.length >= 1 && lines[0].length > 0)
+            store.hotspotName = lines[0];
+        if (lines.length >= 2 && lines[1].length > 0)
+            store.hotspotPassword = lines[1];
+        Changes.touch();
+    }
+
     // read the saved profiles again; done() runs once they are in
     function refresh(done) {
         var finish = function (list) {
@@ -361,14 +390,7 @@ QtObject {
 
     property Process secretsRead: Process {
         stdout: StdioCollector {
-            onStreamFinished: {
-                var lines = this.text.split("\n");
-                if (lines.length >= 1 && lines[0].length > 0)
-                    store.hotspotName = lines[0];
-                if (lines.length >= 2 && lines[1].length > 0)
-                    store.hotspotPassword = lines[1];
-                Changes.touch();
-            }
+            onStreamFinished: store.takeSecrets(this.text)
         }
     }
 

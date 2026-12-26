@@ -94,8 +94,16 @@ Scope {
         var out = [], seen = {};
         Registry.allPageIds().forEach(pageId => {
             var p = Registry.page(pageId);
-            if (!desk.hub.pageAvailable(pageId) || p.handoff)
+            if (!desk.hub.pageAvailable(pageId))
                 return;
+            // another app draws this page: it can only be opened
+            if (p.handoff) {
+                var found = Desk.entry(pageId, p, null, "", desk.tr);
+                if (pageId === "wallpaper-colours")
+                    found.keywords += " " + Registry.handoffEntries.map(e => [e.label].concat(e.keywords).join(" ")).join(" ");
+                out.push(found);
+                return;
+            }
             var schema = desk.hub.schemaFor(p.file);
             if (!schema)
                 return;
@@ -109,20 +117,26 @@ Scope {
                 if (seen[id] || !desk.hub.rowAvailable(row) || (row.editor && row.editor !== desk.hub.barEditor))
                     return;
                 seen[id] = true;
-                var name = row.changeLabel || row.label;
-                var section = sections[row.section] || "";
-                out.push({
-                    id: id, row: row, pageId: pageId, name: I18n.tr(name),
-                    label: [row.label, name, I18n.tr(name)].join(" "),
-                    keywords: (row.keywords || []).concat((row.options || []).map(o => o.label)).join(" "),
-                    section: [section, I18n.tr(section)].join(" "), sectionTitle: I18n.tr(section),
-                    page: [p.title, I18n.tr(p.title)].join(" "), pageTitle: I18n.tr(p.title),
-                    detail: row.detail ? I18n.tr(row.detail) : "",
-                    change: Desk.changeable(row)
-                });
+                out.push(Desk.entry(pageId, p, row, sections[row.section], desk.tr));
             });
         });
-        return out;
+        return Desk.distinct(out);
+    }
+
+    // the values as they are now, not as Settings last read them: answers
+    // undefined while the reads run, then whether they all came back
+    function reader(list) {
+        var got, from = -1;
+        Changes.readAgain(list, ok => got = ok);
+        return age => {
+            if (from < 0)
+                from = age;
+            return got !== undefined ? got : age - from > 10000 ? false : undefined;
+        };
+    }
+
+    function unreadable() {
+        return I18n.tr("Settings could not read the current values. Nothing was changed. Try again.");
     }
 
     // a page store no page has opened yet is made here; it reads its own values
@@ -150,7 +164,7 @@ Scope {
     }
 
     function find(query) {
-        var hits = null, since = 0;
+        var hits = null, since = 0, read = null;
         return desk.start(age => {
             if (!desk.ready(age))
                 return undefined;
@@ -161,7 +175,10 @@ Scope {
             }
             if (desk.unread(hits) && age - since < 2000)
                 return undefined;
-            return { hits: hits.map(desk.hit) };
+            if (!read)
+                read = desk.reader(hits.filter(e => e.change).map(e => e.row.bind));
+            // a read that failed still leaves the last values to show
+            return read(age) === undefined ? undefined : { hits: hits.map(desk.hit) };
         });
     }
 
@@ -181,7 +198,7 @@ Scope {
         } catch (e) {
             return JSON.stringify({ error: "Give a title and a list of changes as {id, value}." });
         }
-        var all = null, wanted = [], since = 0;
+        var all = null, wanted = [], since = 0, read = null;
         return desk.start(age => {
             if (!desk.ready(age))
                 return undefined;
@@ -194,7 +211,12 @@ Scope {
             }
             if (desk.unread(wanted) && age - since < 2000)
                 return undefined;
-            return desk.keep(input, all);
+            if (!read)
+                read = desk.reader(wanted.filter(e => e.change).map(e => e.row.bind));
+            var got = read(age);
+            if (got === undefined)
+                return undefined;
+            return got ? desk.keep(input, all) : { error: desk.unreadable() };
         });
     }
 
@@ -212,16 +234,20 @@ Scope {
         for (var old in desk.plans)
             if (now - desk.plans[old].at > desk.planLife)
                 delete desk.plans[old];
-        var title = String(input.title).trim().slice(0, 80);
         var id = desk.uid("p_");
-        desk.plans[id] = { parts: made.parts, title: title, page: made.parts[0].id.split("/")[0], at: now };
-        if (made.parts.some(p => p.bind.store === "signin"))
-            made.notes.push(I18n.tr("Your password may be asked for."));
-        return { plan: { id: id, title: title, yes: I18n.tr("Change"), rows: made.rows, total: made.rows.length,
-                         note: made.notes.join(" "), drawn: false } };
+        desk.plans[id] = { parts: made.parts, title: made.title, page: made.parts[0].id.split("/")[0], at: now };
+        var warnings = {
+            network: I18n.tr("You may lose the connection."),
+            bluetooth: I18n.tr("Bluetooth keyboards and mice stop working."),
+            keys: I18n.tr("Keys or buttons change at once.")
+        };
+        var notes = made.warnings.map(w => warnings[w]).concat(made.notes);
+        return { plan: { id: id, title: made.title, yes: I18n.tr("Change"), rows: made.rows, total: made.rows.length,
+                         note: Desk.clip(notes.join(" "), 300), drawn: false } };
     }
 
     function result(ok, code, said, undo) {
+        said = Desk.clip(said, 300);
         return ok ? { ok: true, said: said, undo: undo || "" } : { ok: false, code: code, said: said, undo: undo || "" };
     }
 
@@ -231,7 +257,7 @@ Scope {
     }
 
     function names(parts) {
-        return parts.map(p => p.label).join(", ");
+        return Desk.listed(parts.map(p => p.label), desk.tr);
     }
 
     function receipt(entry, parts) {
@@ -247,14 +273,24 @@ Scope {
         delete desk.plans[id];
         if (!p || Date.now() - p.at > desk.planLife)
             return JSON.stringify(desk.result(false, "gone", I18n.tr("This plan is too old. Ask again.")));
-        if (p.parts.some(x => !Changes.same(Changes.value(x.bind), x.from)))
-            return JSON.stringify(desk.result(false, "stale", I18n.tr("The settings changed since the preview. Nothing was changed.")));
-        if (!Changes.setMany(p.parts.map(x => ({ bind: x.bind, after: x.to, label: x.label })), p.page, p.title, p.title))
-            return JSON.stringify(desk.result(true, "", I18n.tr("Nothing needed to change.")));
-        var entry = Changes.undoStack[0];
+        var read = desk.reader(p.parts.map(x => x.bind)), entry = null, written = 0;
         return desk.start(age => {
-            if (!desk.settled(age)) {
-                if (age < 15000)
+            if (!entry) {
+                var got = read(age);
+                if (got === undefined)
+                    return undefined;
+                if (!got)
+                    return desk.result(false, "failed", desk.unreadable());
+                if (p.parts.some(x => !Changes.same(Changes.value(x.bind), x.from)))
+                    return desk.result(false, "stale", I18n.tr("The settings changed since the preview. Nothing was changed."));
+                if (!Changes.setMany(p.parts.map(x => ({ bind: x.bind, after: x.to, label: x.label })), p.page, p.title, p.title))
+                    return desk.result(true, "", I18n.tr("Nothing needed to change."));
+                entry = Changes.undoStack[0];
+                written = age;
+                return undefined;
+            }
+            if (!desk.settled(age - written)) {
+                if (age - written < 15000)
                     return undefined;
                 return desk.result(false, "failed", I18n.tr("Settings is still applying this. Look at the page before asking again."),
                                    desk.receipt(entry, p.parts));
@@ -282,16 +318,28 @@ Scope {
         delete desk.receipts[id];
         if (!r)
             return JSON.stringify(desk.result(false, "gone", I18n.tr("This can no longer be put back from here.")));
-        var split = Desk.putBack(r.parts, b => Changes.value(b));
-        var left = split.kept.length === 0 ? ""
-            : I18n.tr("Changed again since, so left as it is: %1.").replace("%1", desk.names(split.kept));
-        if (split.back.length === 0)
-            return JSON.stringify(desk.result(true, "", left || I18n.tr("It is already as it was.")));
-        r.entry.parts = r.entry.parts.filter(p => split.back.some(b => Changes.keyOf(b.bind) === Changes.keyOf(p.bind) && b.label === p.label));
-        Changes.undoEntry(r.entry);
+        var read = desk.reader(r.parts.map(x => x.bind)), split = null, left = "", written = 0;
         return desk.start(age => {
-            if (!desk.settled(age))
-                return age < 15000 ? undefined
+            if (!split) {
+                var got = read(age);
+                if (got === undefined)
+                    return undefined;
+                if (!got) {
+                    desk.receipts[id] = r;
+                    return desk.result(false, "failed", desk.unreadable(), id);
+                }
+                split = Desk.putBack(r.parts, b => Changes.value(b));
+                if (split.kept.length > 0)
+                    left = I18n.tr("Changed again since, so left as it is: %1.").replace("%1", desk.names(split.kept));
+                if (split.back.length === 0)
+                    return desk.result(true, "", left || I18n.tr("It is already as it was."));
+                r.entry.parts = r.entry.parts.filter(p => split.back.some(b => Changes.keyOf(b.bind) === Changes.keyOf(p.bind) && b.label === p.label));
+                Changes.undoEntry(r.entry);
+                written = age;
+                return undefined;
+            }
+            if (!desk.settled(age - written))
+                return age - written < 15000 ? undefined
                     : desk.result(false, "failed", I18n.tr("Settings is still applying this. Look at the page before asking again."));
             var failed = split.back.filter(x => Changes.error(x.bind) !== "");
             if (failed.length > 0)
@@ -303,11 +351,16 @@ Scope {
     // not "show": `qs ipc` takes that word for itself
     function card(id) {
         var e = desk.entries().find(x => x.id === id);
-        if (!e)
-            return JSON.stringify({ error: "There is no setting `" + id + "`. Search again with settings_find." });
-        return JSON.stringify({ show: { title: e.pageTitle, items: [
-            { label: e.name, detail: [e.pageTitle, e.sectionTitle].filter(s => s !== "").join(" › "), target: e.id }
-        ] } });
+        if (!e) {
+            // a page by its id or an old name
+            var pageId = id.indexOf("/") < 0 ? Registry.resolve(id) : "";
+            if (pageId === "" || !desk.hub.pageAvailable(pageId))
+                return JSON.stringify({ error: "There is no setting or page `" + id + "`. Search again with settings_find." });
+            e = Desk.entry(pageId, Registry.page(pageId), null, "", desk.tr);
+        }
+        var where = e.id === e.pageId ? I18n.tr(Registry.category(Registry.page(e.pageId).category).label)
+            : [e.pageTitle, e.sectionTitle].filter(s => s !== "").join(" › ");
+        return JSON.stringify({ show: { title: e.pageTitle, items: [{ label: e.name, detail: where, target: e.id }] } });
     }
 
     function open(target) {

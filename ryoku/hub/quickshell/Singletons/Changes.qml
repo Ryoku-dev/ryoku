@@ -712,6 +712,12 @@ Singleton {
     property bool desktopReloadWanted: false
     property bool desktopReadFailed: false
     property int desktopReadSeq: 0
+    property var desktopReadWaiters: []
+    function desktopRead(ok) {
+        var due = root.desktopReadWaiters;
+        root.desktopReadWaiters = [];
+        due.forEach(done => done(ok));
+    }
     Component.onCompleted: root.reloadDesktop()
     Timer {
         id: retryRead
@@ -741,6 +747,7 @@ Singleton {
                     retryRead.restart();
                 else
                     root.desktopReadFailed = true;
+                root.desktopRead(false);
                 return;
             }
             var draft = root.clone(store);
@@ -750,6 +757,7 @@ Singleton {
             root.desktopDraft = draft;
             root.desktopReady = true;
             root.revision++;
+            root.desktopRead(true);
         }, { timeout: 10000 });
     }
 
@@ -818,16 +826,54 @@ Singleton {
 
     // backend commands: get and set argv per row
 
-    function readCommand(bind) {
+    function readCommand(bind, done) {
         var k = root.keyOf(bind);
         root.run(bind.get, function (ok, out) {
+            // a read someone waits for keeps the last value when it fails
+            if (!ok && done) {
+                done(false);
+                return;
+            }
             var next = Object.assign({}, root.commandValues);
             var v = out.trim();
             try { v = JSON.parse(v); } catch (e) {}
             next[k] = v;
             root.commandValues = next;
             root.revision++;
+            if (done)
+                done(true);
+        }, done ? { timeout: 10000 } : undefined);
+    }
+
+    // reads the values behind these binds again from where they live, then done(ok).
+    // Shell settings, daemon topics and watched files are current without asking
+    function readAgain(binds, done) {
+        var left = 1, good = true, desktop = false;
+        var one = function (ok) {
+            good = good && ok;
+            if (--left === 0)
+                done(good);
+        };
+        binds.forEach(function (bind) {
+            if (bind.store === "command") {
+                left++;
+                root.readCommand(bind, one);
+            } else if (["desktop", "keyboard", "app-rules"].indexOf(bind.store) >= 0) {
+                desktop = true;
+            } else {
+                var h = root.stores[bind.store];
+                if (h && typeof h.reread === "function") {
+                    left++;
+                    h.reread(bind.key, one);
+                }
+            }
         });
+        if (desktop) {
+            left++;
+            root.desktopReadWaiters = root.desktopReadWaiters.concat([one]);
+            root.reloadDesktop();
+        }
+        one(true);
     }
 
     function runCommand(bind, v, label, page, settled) {

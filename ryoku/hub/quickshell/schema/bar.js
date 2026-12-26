@@ -82,6 +82,13 @@ var rows = [
         "template": true,
         "detail": "Styles with a settings window of their own open it from here",
         "keywords": [
+            "bar position",
+            "move the bar",
+            "left",
+            "right",
+            "top",
+            "bottom",
+            "edge",
             "preferences",
             "configure",
             "customize"
