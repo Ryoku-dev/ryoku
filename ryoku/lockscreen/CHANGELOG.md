@@ -1,6 +1,10 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **MacLock SDDM login theme and wallpaper sync.** Added a lightweight pure-Qt6
+  SDDM theme (`sddm/maclock/`) matching the MacShell (`gokko-lock`) lock screen,
+  along with `sddm/maclock-wallpaper-sync` and its systemd user path unit so the
+  login screen automatically uses the active (or last-used) Ryoku wallpaper.
 - **Signing in on Void no longer returns you to the login screen (#1253).** On a
   display that takes a moment to switch consoles, SDDM's own switch killed the
   session it had just started, and the next login screen too. Ryoku now switches

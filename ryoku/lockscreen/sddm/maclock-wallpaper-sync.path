@@ -1,0 +1,8 @@
+[Unit]
+Description=Sync current Ryoku wallpaper for SDDM maclock theme
+
+[Path]
+PathModified=%h/.local/state/ryoku-wallpaper
+
+[Install]
+WantedBy=default.target
