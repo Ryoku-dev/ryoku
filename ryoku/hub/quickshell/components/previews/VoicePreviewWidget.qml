@@ -348,7 +348,7 @@ Item {
                         required property int index
                         readonly property var p: vw.users[index]
                         visible: index !== vw.spkIdx
-                        width: visible ? Math.max(32, vw.namesOn ? 48 : 32) : 0
+                        width: visible ? Math.max(32, vw.namesOn ? 64 : 32) : 0
                         spacing: 2
                         opacity: vw.host.dimQuiet && !p.speaking ? vw.host.dimOpacity : 1
                         VoicePreviewFace { anchors.horizontalCenter: parent.horizontalCenter; person: p; sz: 28 }

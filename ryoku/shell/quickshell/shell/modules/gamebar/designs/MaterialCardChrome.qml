@@ -52,7 +52,8 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.round(34 * root.s)
             height: width
-            radius: root.card.pinned ? width / 2 : Math.round(11 * root.s)
+            radius: root.card.pinned ? width / 2
+                : Lithic.cornerRadius(LithicTokens.cut.mid * root.s, width, height, "material")
             color: root.card.pinned ? GameBarTone.select : GameBarTone.container
             antialiasing: true
             Behavior on radius { NumberAnimation { duration: GameBarTone.dur(320); easing.type: Easing.BezierSpline; easing.bezierCurve: GameBarTone.springFast } }
@@ -95,7 +96,9 @@ Item {
                 height: width
                 Rectangle {
                     anchors.fill: parent
-                    radius: root.card.pinned ? Math.round(10 * root.s) : width / 2
+                    radius: root.card.pinned
+                        ? Lithic.cornerRadius(LithicTokens.cut.mid * root.s, width, height, "material")
+                        : width / 2
                     color: root.card.pinned ? GameBarTone.container
                         : (mPinArea.containsMouse ? GameBarTone.hoverWash : GameBarTone.field)
                     antialiasing: true

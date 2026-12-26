@@ -159,7 +159,8 @@ Item {
                         required property int index
                         readonly property bool cur: root.deck.arrangement === modelData.id
                         readonly property real full: height / 2
-                        readonly property real inner: (segArea.pressed ? 4 : 8) * root.s
+                        readonly property real inner: Lithic.cornerRadius(
+                            (segArea.pressed ? LithicTokens.cut.token : LithicTokens.cut.small) * root.s, width, height, "material")
 
                         height: Math.round(28 * root.s)
                         width: Math.ceil(segInner.implicitWidth + 16 * root.s)
@@ -316,7 +317,8 @@ Item {
                             readonly property bool first: mSeg.index === 0
                             readonly property bool last: mSeg.index === root.deck.cards.length - 1
                             readonly property real full: height / 2
-                            readonly property real inner: (mArea.pressed ? 4 : 8) * root.s
+                            readonly property real inner: Lithic.cornerRadius(
+                                (mArea.pressed ? LithicTokens.cut.token : LithicTokens.cut.small) * root.s, width, height, "material")
 
                             height: root.seg
                             width: root.seg + (mSeg.hovered ? Math.ceil(mLabel.implicitWidth + 10 * root.s) : 0)
@@ -418,7 +420,9 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: root.deck.snapping ? Math.round(12 * root.s) : height / 2
+                        radius: root.deck.snapping
+                            ? Lithic.cornerRadius(LithicTokens.cut.mid * root.s, width, height, "material")
+                            : height / 2
                         color: root.deck.snapping ? GameBarTone.container
                             : (mSnapArea.containsMouse ? GameBarTone.hoverWash : "transparent")
                         antialiasing: true
@@ -496,7 +500,8 @@ Item {
             Rectangle {
                 id: fabBg
                 anchors.fill: parent
-                radius: fab.rec || fab.gameOn ? width / 2 : Math.round(16 * root.s)
+                radius: fab.rec || fab.gameOn ? width / 2
+                    : Lithic.cornerRadius(LithicTokens.cut.large * root.s, width, height, "material")
                 color: fab.rec ? GameBarTone.danger
                     : (fab.gameOn ? GameBarTone.select : GameBarTone.gold)
                 antialiasing: true

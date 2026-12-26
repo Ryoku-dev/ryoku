@@ -147,6 +147,7 @@ Column {
         return 0;
     }
 
+    MiniDesk {
         id: stage
         width: parent.width
         height: Math.max(220, Math.min(360, mainLive.height + 76))

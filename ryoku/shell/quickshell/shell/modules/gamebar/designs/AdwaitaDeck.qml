@@ -181,7 +181,7 @@ Item {
                             required property var modelData
                             required property int index
                             readonly property bool cur: root.deck.arrangement === modelData.id
-                            readonly property real r: Math.round(6 * root.s)
+                            readonly property real r: Lithic.cornerRadius(LithicTokens.cut.small * root.s, width, height, "adwaita")
                             width: Math.ceil(lnkLbl.implicitWidth + 18 * root.s)
                             height: Math.round(30 * root.s)
 
