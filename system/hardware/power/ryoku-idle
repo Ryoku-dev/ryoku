@@ -22,6 +22,7 @@ OUTPUT_ON_RETRY_DELAY="${RYOKU_OUTPUT_ON_RETRY_DELAY:-0.1}"
 WAKE_WATCH_CONF="$OUTPUT_STATE_DIR/wake.conf"
 WAKE_WATCH_LOCK="$OUTPUT_STATE_DIR/wake.lock"
 WAKE_WATCH_PID="$OUTPUT_STATE_DIR/wake.pid"
+WAKE_WATCH_ARMED="$OUTPUT_STATE_DIR/wake.armed"
 
 hw_laptop() {
   if command -v ryoku-hw-laptop >/dev/null 2>&1; then
@@ -79,10 +80,11 @@ wake_watch_running() (
 # screens are off, a second hypridle listens for real input only. It needs its
 # own process: hypridle recreates every listener when any one of them resumes,
 # so an input listener beside the ordinary ones would forget it was idle.
-# on-timeout has nothing to do, but hypridle skips on-resume without one.
+# It can report input only after a first second without any, so on-timeout marks
+# it armed; until then output_on takes the ordinary resume as input.
 start_wake_watch() {
   command -v hypridle >/dev/null 2>&1 || return 0
-  cat >"$WAKE_WATCH_CONF" <<'CONF'
+  cat >"$WAKE_WATCH_CONF" <<CONF
 general {
     inhibit_sleep = 0
     ignore_dbus_inhibit = true
@@ -92,7 +94,7 @@ general {
 listener {
     timeout = 1
     ignore_inhibit = true
-    on-timeout = true
+    on-timeout = touch '$WAKE_WATCH_ARMED'
     on-resume = ryoku-idle output-wake 7>&-
 }
 CONF
@@ -109,6 +111,7 @@ stop_wake_watch() {
   [[ -d $OUTPUT_STATE_DIR ]] && wake_watch_running || return 0
   pid="$(cat "$WAKE_WATCH_PID" 2>/dev/null || true)"
   [[ ! $pid =~ ^[0-9]+$ ]] || kill "$pid" 2>/dev/null || true
+  rm -f "$WAKE_WATCH_ARMED"
 }
 
 # With no idle daemon left to report a resume, a marker that survived it would
@@ -132,6 +135,9 @@ output_off() {
   tmp="$OUTPUT_STATE_DIR/generation.$$"
   (umask 077; printf '%s\n' "$token" >"$tmp")
   mv -f "$tmp" "$OUTPUT_STATE_DIR/generation"
+  # A watcher that still runs stays armed: the ordinary timer runs out again
+  # after a window opened, and nothing would arm it a second time.
+  wake_watch_running || rm -f "$WAKE_WATCH_ARMED"
   start_wake_watch
   wm_output_action off
 }
@@ -146,11 +152,11 @@ output_sync() {
   wm_output_action off
 }
 
-# The idle daemon's resume edge. The watcher, when it runs, decides instead.
+# The idle daemon's resume edge. Once the watcher is armed it decides instead.
 output_on() {
   mkdir -p "$OUTPUT_STATE_DIR"
-  ! wake_watch_running || return 0
-  restore_outputs
+  if [[ -e $WAKE_WATCH_ARMED ]] && wake_watch_running; then return 0; fi
+  output_wake
 }
 
 # Real input: restore the screens, then retire the watcher unless a newer off
@@ -523,7 +529,7 @@ brightness-dim lower the panel to 20% only when its current level is higher
 brightness-restore restore the exact raw panel level saved by brightness-dim
 output-off mark a new idle-display generation and turn outputs off
 output-on  retry output wake for the current generation; a newer off cancels it.
-           Does nothing while the input watcher started by output-off runs
+           Does nothing once the input watcher started by output-off is armed
 output-wake restore the outputs after real input and stop the input watcher
 output-sync turn outputs off again if they are meant to be idle-off (hotplug)
 
@@ -551,6 +557,7 @@ case "$cmd" in
     brightness_restore
     render
     if ! idle_active; then
+      reset_output_state
       [[ ${RYOKU_IDLE_VERBOSE:-0} == 1 ]] && printf 'ryoku-idle: idle policy inactive (disabled, or a desktop without onDesktops)\n'
       exit 0
     fi

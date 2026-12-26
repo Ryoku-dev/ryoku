@@ -8,8 +8,11 @@
   `ryoku-idle` took that for the user coming back. While the screens are off, a
   second `hypridle` now listens for input only and decides when to wake them.
   `output-sync` turns a display off again when it reconnects in that state, as
-  monitors that drop their HDMI link in deep standby do. Covered by
-  `tests/idle-policy.sh`.
+  monitors that drop their HDMI link in deep standby do. Input in the
+  first second after the screens go dark, and switching idle off, both end that
+  state, so a display plugged in later cannot turn the screens off on someone at
+  the PC. A window that opens within that first second still wakes them. Covered
+  by `tests/idle-policy.sh`.
 - `bluetooth/ryoku-bluetooth-power`: **an adapter that is already on is left alone
   (#1277).** At login the helper asked for power again after BlueZ had turned the
   adapter on, and on some PCs `bluetoothctl` crashed on that call every time.

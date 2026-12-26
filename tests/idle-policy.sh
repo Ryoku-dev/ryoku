@@ -336,7 +336,8 @@ wake_lock="$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.lock"
 wait_wake_lock() {  # held|free
   local _
   for _ in {1..200}; do
-    if flock -n "$wake_lock" true; then
+    # look, never lock: a watcher that starts while this holds the lock gives up
+    if ! grep -q ":$(stat -c %i "$wake_lock" 2>/dev/null || echo none) " /proc/locks; then
       [[ $1 == held ]] || return 0
     else
       [[ $1 == free ]] || return 0
@@ -353,11 +354,23 @@ printf '#!/bin/sh\nexec sleep 60\n' >"$bin/hypridle"
 "$helper" output-off
 wait_wake_lock held
 grep -Fxq '    ignore_inhibit = true' "$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.conf"
-# hypridle skips on-resume for a listener that ran no on-timeout.
-grep -Fxq '    on-timeout = true' "$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.conf"
+# Until the watcher has seen a second without input it cannot report any, so a
+# resume that early is somebody at the keyboard.
+"$helper" output-on
+grep -Fxq 'wm act output.power on' "$RYOKU_IDLE_WM_LOG"
+[[ ! -e $RYOKU_IDLE_OUTPUT_STATE_DIR/generation ]]
+wait_wake_lock free
+: >"$RYOKU_IDLE_WM_LOG"
+"$helper" output-off
+wait_wake_lock held
+sh -c "$(sed -n 's/^    on-timeout = //p' "$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.conf")"
 "$helper" output-on
 "$helper" output-sync
 [[ $(grep -Fxc 'wm act output.power off' "$RYOKU_IDLE_WM_LOG") == 2 ]]
+# The first window restarted the ordinary timer, so it runs out again while the
+# same watcher still listens. A second window is no input either.
+"$helper" output-off
+"$helper" output-on
 if grep -Fxq 'wm act output.power on' "$RYOKU_IDLE_WM_LOG"; then
   printf 'a resume without input woke the screens\n' >&2
   exit 1
@@ -366,6 +379,28 @@ fi
 "$helper" output-wake
 grep -Fxq 'wm act output.power on' "$RYOKU_IDLE_WM_LOG"
 [[ ! -e $RYOKU_IDLE_OUTPUT_STATE_DIR/generation ]]
+wait_wake_lock free
+[[ ! -e $RYOKU_IDLE_OUTPUT_STATE_DIR/wake.armed ]]
+
+# A watcher that died while armed decides nothing: its mark must neither keep a
+# resume from waking the screens nor pass to the next watcher.
+arm_and_kill_watcher() {
+  "$helper" output-off
+  wait_wake_lock held
+  until kill "$(cat "$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.pid")" 2>/dev/null; do sleep 0.01; done
+  wait_wake_lock free
+  : >"$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.armed"
+}
+arm_and_kill_watcher
+: >"$RYOKU_IDLE_WM_LOG"
+"$helper" output-on
+grep -Fxq 'wm act output.power on' "$RYOKU_IDLE_WM_LOG"
+arm_and_kill_watcher
+"$helper" output-off
+wait_wake_lock held
+: >"$RYOKU_IDLE_WM_LOG"
+"$helper" output-on
+grep -Fxq 'wm act output.power on' "$RYOKU_IDLE_WM_LOG"
 wait_wake_lock free
 
 # Awake screens are left alone when a display is plugged in.
@@ -377,6 +412,14 @@ wait_wake_lock free
 "$helper" output-off
 wait_wake_lock held
 "$helper" stop
+wait_wake_lock free
+[[ ! -e $RYOKU_IDLE_OUTPUT_STATE_DIR/generation ]]
+
+# So does a start that finds idle switched off: the marker of an earlier run
+# would let the next display blank the screens.
+"$helper" output-off
+wait_wake_lock held
+RYOKU_IDLE_TEST_POLICY='{"enabled":false,"onDesktops":false}' "$helper" start
 wait_wake_lock free
 [[ ! -e $RYOKU_IDLE_OUTPUT_STATE_DIR/generation ]]
 
