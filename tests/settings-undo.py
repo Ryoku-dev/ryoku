@@ -9,6 +9,9 @@ own (niri or Hyprland, ryoku-shell daemon started), never on your desktop:
 
     tests/settings-undo.py rows [PART PARTS]   every row, PARTS runs side by side
     tests/settings-undo.py lists [PAGE...]     the lists, in the form their pages write them
+    --leave    leaves the page and comes back between the change and the Undo
+    --busy     changes it again while the first write is still out, as behind a password prompt,
+               and undoes both; writes take four seconds here
 
 Needs qs, ryoku-hub and ryoku. Prints each setting with what became of it: "back" is right, "WRONG"
 came back as something else or was refused, "not written here" needs hardware or a service.
@@ -43,12 +46,16 @@ HANDLER = """
         function undo(): string { Changes.undo(""); return ""; }
         function again(bind: string): string { tries.read = ""; Changes.readAgain([JSON.parse(bind)], ok => tries.read = ok ? "read" : "failed"); return ""; }
         function state(bind: string): string {
-            return JSON.stringify({ busy: Changes.unsettled, undos: Changes.undoStack.length, error: Changes.error(JSON.parse(bind)), refused: tries.said.length, read: tries.read });
+            return JSON.stringify({ busy: Changes.unsettled || Changes.storeWrites > 0, undos: Changes.undoStack.length, error: Changes.error(JSON.parse(bind)), refused: tries.said.length, read: tries.read });
         }
         Component.onCompleted: Changes.spared.connect(labels => tries.said = tries.said.concat([labels]))
     }
 }
 """
+LEAVE, BUSY = (o in sys.argv for o in ("--leave", "--busy"))
+sys.argv = [a for a in sys.argv if a not in ("--leave", "--busy")]
+# every write in the copy under test starts four seconds late
+SLOW = 'if (root.slowly || ["desktop save", "fastfetch save"].indexOf(argv.slice(1, 3).join(" ")) >= 0) argv = ["sh", "-c", "sleep 4; exec \\"$@\\"", "sh"].concat(argv);'
 folder = pathlib.Path(tempfile.mkdtemp(prefix="settings-undo-")) / "hub"
 
 
@@ -66,7 +73,7 @@ def state(bind):
 def settle(bind):
     """Until every write and undo is done, seen three times as one can start another."""
     time.sleep(0.6)  # some stores do not say that a write is still out
-    calm, end = 0, time.time() + 14
+    calm, end = 0, time.time() + 30
     while calm < 3 and time.time() < end:
         time.sleep(0.15)
         calm = 0 if state(bind)["busy"] else calm + 1
@@ -85,7 +92,33 @@ def form(value):
     return json.dumps(value, sort_keys=True)
 
 
-def attempt(name, bind, value):
+def attempt_busy(name, bind, one, two):
+    before, was = get(bind), state(bind)
+    call("set", json.dumps(bind), json.dumps({"v": one}))
+    first = get(bind)
+    time.sleep(2.7)  # two changes closer than that are one drag, with one undo
+    call("set", json.dumps(bind), json.dumps({"v": two}))
+    second = get(bind)
+    time.sleep(0.3)
+    seen = []
+    for _ in range(state(bind)["undos"] - was["undos"]):
+        call("undo")
+        settle(bind)
+        seen.append(get(bind))
+    now = state(bind)
+    refused = now["refused"] > was["refused"]
+    good = [form(v) for v in seen] == [form(first), form(before)] and not refused
+    if now["error"]:
+        verdict = "not written here: " + now["error"][:120]
+    elif not seen or form(first) == form(before):
+        verdict = "no change made"
+    else:
+        verdict = "back" if good else f"WRONG{' (refused)' if refused else ''}\n    before {form(before)}\n    first  {form(first)}\n    second {form(second)}\n    undone {form(seen)}"
+    print(f"{name}: {verdict}", flush=True)
+    return "WRONG" not in verdict
+
+
+def attempt(name, bind, value, page):
     before, was = get(bind), state(bind)
     put(bind, value)
     now = state(bind)
@@ -95,6 +128,11 @@ def attempt(name, bind, value):
     elif now["undos"] == was["undos"] and form(edited) == form(before):
         verdict = "no change made"
     else:
+        if LEAVE:
+            for there in ("sounds" if page != "sounds" else "style", page):
+                call("open", there, target="nav")
+                time.sleep(1.3)
+            settle(bind)
         call("undo")
         settle(bind)
         back = get(bind)
@@ -136,8 +174,11 @@ def rows(part, parts):
         name = f"{page}, {row['label']}"
         if value is None:
             print(f"{name}: no other value")
+        elif BUSY:
+            again = other(row, value)
+            good &= attempt_busy(name, row["bind"], value, get(row["bind"]) if again is None else again)
         else:
-            good &= attempt(name, row["bind"], value)
+            good &= attempt(name, row["bind"], value, page)
     return good
 
 
@@ -150,8 +191,11 @@ def lists():
             return
         call("open", page, target="nav")
         time.sleep(1.2)
+        if BUSY:
+            good &= attempt_busy(f"{page}, {name}", bind, *values[:2])
+            return
         for i, value in enumerate(values, 1):
-            good &= attempt(f"{page}, {name} {i}", bind, value)
+            good &= attempt(f"{page}, {name} {i}", bind, value, page)
             time.sleep(2.6)  # two changes closer than that are one drag, with one undo
             put(bind, value)
             time.sleep(2.6)
@@ -207,6 +251,16 @@ def main():
     stores = re.findall(r'"([a-z-]+)": "(.+?)"', (folder / "components/ask/desk.js").read_text().split("var STORES = {")[1].split("};")[0])
     again = [name for name, file in stores if "function reread(key, done)" in (folder / "components" / file).read_text()]
     body.write_text(text[:-1] + HANDLER.replace("STORES", json.dumps(again)))
+    if BUSY:
+        changes = folder / "Singletons/Changes.qml"
+        head, start = "    function write(bind, v, label, page, settled) {", "    function run(argv, done, options) {"
+        text = changes.read_text()
+        assert text.count(head) == text.count(start) == 1
+        changes.write_text(text.replace(head, "    property bool slowly: false\n" + head + """
+        root.slowly = true;
+        try { root.writeNow(bind, v, label, page, settled); } finally { root.slowly = false; }
+    }
+""" + head.replace("write(", "writeNow(")).replace(start, start + "\n        " + SLOW))
     window = subprocess.Popen(["qs", "-p", str(folder)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                               env={**os.environ, "QML_XHR_ALLOW_FILE_READ": "1"})
     try:
