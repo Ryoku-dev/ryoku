@@ -1,5 +1,6 @@
 module shell.services
 singleton ShellState ShellState.qml
+singleton WindowBlur WindowBlur.qml
 singleton GameBarStore GameBarStore.qml
 singleton SidebarState SidebarState.qml
 ServiceLoader ServiceLoader.qml

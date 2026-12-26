@@ -19,6 +19,9 @@ var capsManifest = []wm.Capability{
 	wm.CapLayerRules,
 	wm.CapAnimations,
 	wm.CapPaletteBorder,
+	// appearance.blur.optimized
+	wm.CapCachedWindowBlur,
+	wm.CapBlursEveryWindow,
 	wm.CapCursorSet,
 	wm.CapTiledLayout,
 	wm.CapStackingLayout,
