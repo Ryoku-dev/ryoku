@@ -3,7 +3,6 @@ package agentdesktop
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -126,62 +125,17 @@ var emberKey = func(ctx context.Context) (string, error) {
 	return reply.Key, nil
 }
 
-// emberRefusedFor is how long Ember's refusal stands before it is asked again,
-// short because the plan may be bought or the terms accepted meanwhile.
-const emberRefusedFor = 5 * time.Minute
-
-// emberRefusal is the account server's own reason for not answering a key: no plan,
-// the country, the terms, a used-up month. Each voice command is its own process, so
-// it is kept in the runtime directory, with a digest and never the key.
-type emberRefusal struct{ Key, Message string }
-
-func emberRefusalPath() string {
-	dir, err := agentRuntime()
-	if err != nil {
-		return ""
-	}
-	return filepath.Join(dir, "ember-refused.json")
-}
-
-func keepEmberRefusal(key, message string) {
-	raw, _ := json.Marshal(emberRefusal{fmt.Sprintf("%x", sha256.Sum256([]byte(key))), message})
-	_ = os.WriteFile(emberRefusalPath(), raw, 0o600)
-}
-
-func keptEmberRefusal(key string) string {
-	path := emberRefusalPath()
-	info, err := os.Stat(path)
-	if err != nil || time.Since(info.ModTime()).Abs() > emberRefusedFor {
-		return ""
-	}
-	raw, _ := os.ReadFile(path)
-	var kept emberRefusal
-	if json.Unmarshal(raw, &kept) != nil || kept.Key != fmt.Sprintf("%x", sha256.Sum256([]byte(key))) {
-		return ""
-	}
-	return kept.Message
-}
-
 // jevAccess is the key Jev questions go out with: Ryoku Ember's by default,
 // the owner's own TypeSafe key first when decide=jev, each the other's fallback.
-// A key Ember has just refused is passed over.
 func jevAccess(ctx context.Context) (string, error) {
 	first, second := emberKey, jevKey
 	if agentSetting("decide") == "jev" {
 		first, second = jevKey, emberKey
 	}
-	refused := ""
 	for _, key := range []func(context.Context) (string, error){first, second} {
 		if k, err := key(ctx); err == nil {
-			why := keptEmberRefusal(k)
-			if why == "" {
-				return k, nil
-			}
-			refused = why
+			return k, nil
 		}
-	}
-	if refused != "" {
-		return "", errors.New(refused)
 	}
 	return "", errors.New("sign in to Ryoku Ember, or add a TypeSafe key, in Ryoku Settings")
 }
@@ -257,14 +211,13 @@ func jevAsk(ctx context.Context, key string, request map[string]any, wait time.D
 			Error struct{ Message, Reason string }
 		}
 		if json.Unmarshal(raw, &refusal) == nil && refusal.Error.Message != "" {
-			message := strings.TrimSuffix(refusal.Error.Message, ".")
 			if refusal.Error.Reason != "" && refusal.Error.Reason != "busy" {
-				keepEmberRefusal(key, message)
-				if own, err := jevKey(parent); err == nil {
+				// an Ember key pasted as the own key would only be refused again, without end
+				if own, err := jevKey(parent); err == nil && !strings.HasPrefix(own, "emb_") {
 					return jevAsk(parent, own, request, wait)
 				}
 			}
-			return nil, errors.New(message)
+			return nil, errors.New(strings.TrimSuffix(refusal.Error.Message, "."))
 		}
 		return nil, fmt.Errorf("Ryoku Ember answered %d", resp.StatusCode)
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
