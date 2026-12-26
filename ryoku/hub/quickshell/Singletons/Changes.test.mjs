@@ -17,7 +17,7 @@ function settings(values) {
     const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, revision: 0, stores: {}, said, cards };
     const scope = vm.createContext({ root, Date, I18n: { tr: s => s } });
     for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
-                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside", "keysChangedSince"])
+                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside", "keysChangedSince", "entryGone"])
         root[name] = vm.runInContext(body("Changes.qml", name), scope);
     root.stored = bind => values[bind.key];
     root.write = root.writeChange = (bind, v, label, page, settled) => {
@@ -198,15 +198,43 @@ test("an undo right after a change does not wait for a read", () => {
     assert.equal(values.speed, 1);
 });
 
-test("the same part of one stored map changed twice: undoing the first leaves it, puts the rest back and says so", () => {
-    const values = { looks: { gap: 1, bar: 1, dock: 1 } }, s = settings(values);
-    const old = hand(s, "looks", { gap: 2, bar: 2, dock: 1 });
-    hand(s, "looks", { gap: 3, bar: 2, dock: 1 });
+test("a stored map a later change set again stays whole, and says so", () => {
+    // a picture and what is known of it belong together: half of one and half of the other is neither
+    const none = { path: "", kind: "default", bytes: 0 }, one = { path: "/1", kind: "image", bytes: 1 }, two = { path: "/2", kind: "image", bytes: 2 };
+    const values = { cover: none }, s = settings(values);
+    const old = hand(s, "cover", one);
+    hand(s, "cover", two);
     s.undoEntry(old);
-    assert.deepEqual({ ...values.looks }, { gap: 3, bar: 1, dock: 1 });
-    assert.equal(s.shown()[0], "Changed again since, so left as it is: looks.");
+    assert.deepEqual({ ...values.cover }, two);
+    assert.equal(s.shown()[0], "Changed again since, so left as it is: cover.");
     s.undo("");
-    assert.deepEqual({ ...values.looks }, { gap: 2, bar: 1, dock: 1 });
+    assert.deepEqual({ ...values.cover }, one);
+});
+
+test("the undo of a whole card's reset leaves the picture chosen after it and names that, and the other way round", () => {
+    const card = { words: "mine", hero: { kind: "custom", source: "/1" } };
+    const store = () => {
+        const s = settings({});
+        let kept = structuredClone(card);
+        s.stored = b => b.key === "*" ? kept : kept[b.key];
+        s.write = s.writeChange = (b, v) => { kept = structuredClone(b.key === "*" ? v : { ...kept, [b.key]: v }); };
+        s.put = (key, v, label) => { s.set({ store: "card", key, fallback: { kind: "default", source: "" } }, v, label, ""); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
+        s.kept = () => JSON.parse(JSON.stringify(kept));
+        return s;
+    };
+    let s = store();
+    const reset = s.put("*", {}, "System card");
+    s.put("hero", { kind: "custom", source: "/2" }, "Card picture");
+    s.undoEntry(reset);
+    assert.deepEqual(s.kept(), { words: "mine", hero: { kind: "custom", source: "/2" } });
+    assert.equal(s.shown()[0], "Changed again since, so left as it is: Card picture.");
+
+    s = store();
+    const picture = s.put("hero", { kind: "custom", source: "/2" }, "Card picture");
+    s.put("*", {}, "System card");
+    s.undoEntry(picture);
+    assert.deepEqual(s.kept(), {});
+    assert.equal(s.shown()[0], "Changed again since, so left as it is: Card picture.");
 });
 
 test("a map read back in a form of its own still goes back", () => {
@@ -216,4 +244,34 @@ test("a map read back in a form of its own still goes back", () => {
     s.undoEntry(old);
     assert.deepEqual({ ...values.looks }, { gap: 1 });
     assert.deepEqual(s.shown(), []);
+});
+
+test("an entry of a stored list changed twice: undoing the first does not bring the old one back beside it, and says so", () => {
+    for (const [was, first, second] of [
+        [["A", "X"], ["B", "X"], ["C", "X"]], // edited, edited again
+        [["X"], ["X", "N"], ["X", "O"]],      // added, then edited
+        [["A", "X"], ["B", "X"], ["X"]],      // edited, then removed
+    ]) {
+        const values = { gestures: was }, s = settings(values);
+        const old = hand(s, "gestures", first);
+        hand(s, "gestures", second);
+        s.undoEntry(old);
+        assert.deepEqual([...values.gestures], second);
+        assert.equal(s.shown()[0], "Changed again since, so left as it is: gestures.");
+    }
+});
+
+test("a later change to another entry of a stored list keeps it, and the older goes back", () => {
+    for (const [was, first, second, back] of [
+        [["A", "X"], ["B", "X"], ["B", "Y"], ["A", "Y"]],
+        [["A", "X"], ["X"], ["X", "Y"], ["A", "X", "Y"]],
+        [["X"], ["X", "N"], ["X"], ["X"]],    // added, then removed: nothing left to undo
+    ]) {
+        const values = { gestures: was }, s = settings(values);
+        const old = hand(s, "gestures", first);
+        hand(s, "gestures", second);
+        s.undoEntry(old);
+        assert.deepEqual([...values.gestures], back);
+        assert.ok(!s.shown().some(n => /left as it is/.test(n)));
+    }
 });

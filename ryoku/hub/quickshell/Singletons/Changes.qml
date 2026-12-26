@@ -482,11 +482,25 @@ Singleton {
             && !root.same(now[k], after[k]) && !root.same(now[k], before[k]));
     }
 
-    // a later change still in the list wrote the same stored value. Asked beside changedSince(), as
-    // a page store can read back in a form of its own, which alone would look like a change
+    // an entry this change put in a stored list is no longer there: edited again, or removed.
+    // Putting back what it replaced would leave the old one beside the new
+    function entryGone(entry) {
+        var before = entry.before || [], after = entry.after, now = root.changeValue(entry.bind, root.value(entry.bind), true);
+        if (!Array.isArray(before) || !Array.isArray(after) || !Array.isArray(now) || root.same(now, before))
+            return false;
+        var holds = (list, x) => list.some(y => root.same(x, y));
+        return after.some(x => !holds(before, x) && !holds(now, x));
+    }
+
+    // later changes still in the list that wrote the same stored value; the key "*" is all of its
+    // store. Asked beside changedSince(), as a page store can read back in a form of its own,
+    // which alone would look like a change
     function writtenSince(entry) {
-        var key = root.keyOf(entry.bind);
-        return root.undoStack.some(e => e.at > entry.at && (e.parts || [e]).some(p => root.keyOf(p.bind) === key));
+        var key = root.keyOf(entry.bind), all = entry.bind.store + ":*";
+        return root.undoStack.filter(e => e.at > entry.at).flatMap(e => e.parts || [e]).filter(p => {
+            var k = root.keyOf(p.bind);
+            return k === key || k === all || key === all && p.bind.store === entry.bind.store;
+        });
     }
 
     // undos asked for, the first of them under way
@@ -565,22 +579,25 @@ Singleton {
                 root.spared(spared.map(p => p.label));
             return;
         }
-        var later = root.writtenSince(entry) || root.writtenOutside(entry);
-        if (later && root.changedSince(entry)) {
+        var since = root.writtenSince(entry);
+        var left = since.length > 0 || root.writtenOutside(entry) ? root.keysChangedSince(entry) : null;
+        // the keys of one setting belong together; those of a whole store are settings of their own
+        if (left && (root.changedSince(entry) || root.entryGone(entry) || left.length > 0 && entry.bind.key !== "*")) {
             root.undone(entry);
             root.spared([entry.label]);
             return;
         }
         root.relist(e => root.sameSetting(e, entry));
-        var left = later ? root.keysChangedSince(entry) : [];
         var back = root.reverted(entry, left);
         // an absent key is written back as absent: the desktop save drops it and a page
         // store unsets it; shell settings have no unset, so they keep the value
         if (back !== undefined || entry.bind.store !== "settings")
             root.write(entry.bind, back, entry.label, entry.page);
         root.undone(entry);
-        if (left.length > 0)
-            root.spared([entry.label]);
+        if (left && left.length > 0) {
+            var named = since.filter(p => left.indexOf(String(p.bind.key).split(".")[0]) >= 0).map(p => p.label);
+            root.spared(named.length > 0 ? Array.from(new Set(named)) : [entry.label]);
+        }
     }
 
     // settled(ok) comes once the write has ended, which can be long after this returns
