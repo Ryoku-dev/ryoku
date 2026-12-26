@@ -357,6 +357,13 @@ Singleton {
         return store && typeof store.changeValue === "function" ? store.changeValue(bind.key, value, before) : value;
     }
 
+    // the system card holds only what someone chose: a part it did not have goes back to not being
+    // there. Its default written out would look like another program's change to the Undo of a
+    // reset before it
+    function absent(bind) {
+        return bind.store === "card" && root.stored(bind) === undefined;
+    }
+
     function set(bind, v, label, page, notice) {
         if (!bind)
             return;
@@ -365,11 +372,12 @@ Singleton {
         if (root.same(before, v))
             return;
         var entry = { bind: bind, before: root.beforeOf(bind), after: root.clone(v), label: String(label || ""), page: String(page || ""),
-                      notice: String(notice || ""), at: Date.now() };
+                      notice: String(notice || ""), at: Date.now(), absent: root.absent(bind) };
         var stack = root.undoStack;
         // a drag or held key is one change: keep the first value it started from
         if (stack.length > 0 && entry.notice === "" && stack[0].notice === "" && root.sameSetting(stack[0], entry) && entry.at - stack[0].at < 2500) {
             entry.before = stack[0].before;
+            entry.absent = stack[0].absent;
             stack = stack.slice(1);
         }
         var rec = root.recent.filter(function (r) { return !root.sameSetting(r, entry); });
@@ -379,7 +387,7 @@ Singleton {
             root.recent = rec;
             root.relist(e => root.sameSetting(e, entry));
             root.undone(entry);
-            root.writeChange(bind, v, label, page);
+            root.writeChange(bind, entry.absent ? undefined : v, label, page);
             return;
         }
         root.undoStack = [entry].concat(stack).slice(0, 50);
@@ -596,6 +604,8 @@ Singleton {
         }
         root.relist(e => root.sameSetting(e, entry));
         var back = root.reverted(entry, left);
+        if (entry.absent && root.same(back, entry.before))
+            back = undefined;
         // an absent key is written back as absent: the desktop save drops it and a page
         // store unsets it; shell settings have no unset, so they keep the value
         if (back !== undefined || entry.bind.store !== "settings")

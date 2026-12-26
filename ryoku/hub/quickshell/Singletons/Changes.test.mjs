@@ -22,7 +22,7 @@ function settings(values) {
     const said = [], cards = [];
     const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, storeWrites: 0, revision: 0, stores: {}, said, cards };
     const scope = context({ root, Date, I18n: { tr: s => s } });
-    for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
+    for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "absent", "after", "setMany", "set",
                         "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside", "keysChangedSince", "entryGone"])
         root[name] = vm.runInContext(body("Changes.qml", name), scope);
     root.stored = bind => values[bind.key];
