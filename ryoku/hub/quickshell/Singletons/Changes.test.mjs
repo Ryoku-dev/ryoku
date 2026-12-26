@@ -30,7 +30,7 @@ function settings(values) {
     const lives = {}, reads = [];
     root.outsider = (key, v) => { lives[key] = v; };
     root.readAgain = (binds, done) => {
-        const read = () => { binds.forEach(b => { if (b.key in lives) { values[b.key] = lives[b.key]; delete lives[b.key]; } }); done(true); };
+        const read = () => { (root.readsAll ? Object.keys(lives) : binds.map(b => b.key)).forEach(k => { if (k in lives) { values[k] = lives[k]; delete lives[k]; } }); done(true); };
         root.slow && binds.length ? reads.push(read) : read();
     };
     root.answer = () => { while (reads.length) reads.pop()(); };
@@ -173,6 +173,18 @@ test("a helper change leaves alone only what another program wrote", () => {
     s.outsider("speed", 9);
     s.undoEntry(old);
     assert.deepEqual(values, { speed: 9, gap: 4 });
+});
+
+test("what one undo's read brings in of other settings, the next undo leaves alone too", () => {
+    const values = { gap: 4, rounding: 1 }, s = settings(values);
+    s.readsAll = true; // the window manager's settings are read as a whole
+    hand(s, "gap", 8);
+    hand(s, "rounding", 2);
+    s.outsider("gap", 13);
+    s.undo("");
+    s.undo("");
+    assert.deepEqual(values, { gap: 13, rounding: 1 });
+    assert.equal(s.shown()[0], "Changed again since, so left as it is: gap.");
 });
 
 test("undos pressed faster than the values are read go one after the other", () => {

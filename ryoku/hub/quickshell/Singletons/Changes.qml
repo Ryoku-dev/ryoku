@@ -519,9 +519,12 @@ Singleton {
         var next = root.undoing[0];
         if (!next)
             return;
-        var binds = root.writing ? [] : (next.entry.parts || [next.entry]).map(p => p.bind);
+        var bindsOf = entries => entries.reduce((parts, e) => parts.concat(e.parts || [e]), []).map(p => p.bind);
+        var again = root.writing ? [] : bindsOf([next.entry]);
+        // one read can bring in more than was asked for, and a later undo has to know of that too
+        var binds = again.length > 0 ? bindsOf([next.entry].concat(root.undoStack)) : [];
         var known = binds.map(b => root.clone(root.value(b)));
-        root.readAgain(binds, function () {
+        root.readAgain(again, function () {
             binds.forEach(function (b, i) {
                 var now = root.value(b);
                 if (!root.same(now, known[i]))
