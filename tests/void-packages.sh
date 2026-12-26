@@ -466,7 +466,7 @@ trap 'rm -rf "$fixture"' EXIT
 #!/usr/bin/env bash
 set -eu
 [[ $3 == -c ]] || exit 0
-key=$2/var/db/xbps/keys/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist
+key=$2/var/db/xbps/keys/24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7.plist
 [[ -s $key ]] || exit 1
 if [[ ${TAMPER:-} && $2 == */root-nvidia ]]; then
 	printf 'changed\n' > "$key"
@@ -488,7 +488,7 @@ STUB
 	grep -q 'expected one ryoku-desktop archive' "$fixture/stale" || fail "wrong Void version error"
 	"${offline[@]}" > /dev/null
 	grep -q 'ryoku-blobs-' "$fixture/iso/package-sizes" || fail "missing live plugin in package sizes"
-	[[ ! -e $fixture/iso-keys/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist ]] || fail "added Universal to the live keyring"
+	[[ ! -e $fixture/iso-keys/24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7.plist ]] || fail "added Universal to the live keyring"
 	sed -n '/<data>/,/<\/data>/{s/<[^>]*>//g;p;}' "$fixture"/iso/keys/universal/*.plist |
 		tr -d '[:space:]' | base64 -d | cmp -s - "$PACKAGES/repo/universal.pub" || fail "ISO signer mismatch"
 	if TAMPER=1 "${offline[@]}" >"$fixture/iso-tamper" 2>&1; then
@@ -550,7 +550,9 @@ STUB
 		[[ ! -e $fixture/binpkgs ]] || fail "failed verification left partial build inputs"
 	done
 	printf 'tampered\n' >> "$INPUT_REPO/first-1.0_1.x86_64.xbps"
-	if "${inputs[@]}" 'first second' >/dev/null 2>&1; then fail "accepted a tampered archive"; fi
+	if "${inputs[@]}" 'first second' >"$fixture/signer" 2>&1; then fail "accepted a tampered archive"; fi
+	grep -Eq 'signed first-1\.0_1\.x86_64\.xbps with another key than the pinned MD5:' "$fixture/signer" ||
+		fail "a failed signature check does not name the file and the pinned key"
 	[[ ! -e $fixture/binpkgs ]] || fail "an unsigned archive reached the build cache"
 	printf 'first\n' > "$INPUT_REPO/first-1.0_1.x86_64.xbps"
 	"${inputs[@]}" 'first>=1.0 other second' 'second' >/dev/null

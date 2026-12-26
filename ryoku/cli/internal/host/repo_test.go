@@ -703,18 +703,18 @@ func TestDNFInstalledSetUsesTransactionMetadataCache(t *testing.T) {
 }
 
 const testUniversalPublicKeyPEM = "-----BEGIN PUBLIC KEY-----\n" +
-	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAwjCR4ptbhpCuu1GZmMyo\n" +
-	"MzclWiEZbriLccYfw7+O+gZ5B9nXWWJshZy6r+qDOWLkFEjAmxCR87buryavFwxG\n" +
-	"Zv48zHvfUPdm1KWe/bs4BMPpjLEPhQwPgp5F6hRF0lPK4+KhNKssnk0lf2i2MhUT\n" +
-	"yNbdgcfatU/ookvMCMyD4yVYPERV4zvlx2mEtKrwvLhJYctlCeQZI1qkexz5dKhL\n" +
-	"cY5Co59M9sxuYO1wZjpm+DxuAsrDu716aQVZ8R8dVIZLkcunJBgnxgGVnPOcBtr0\n" +
-	"6k9rvP3aFRfxgwqX4kumlL7/fyfVCtRavxkY2/1HzajjrFsZ/w8Vq4JffO70eA7a\n" +
-	"OviCzROnAb24GvMQhSUxpiJ5U0Ip7i/W3CURhvsHnQPRa01lI69UG4dYK8ZDVGId\n" +
-	"PQwpFE30MUWM2S5YlDhvcwaVKBKIafAFX/ObtN6AYTuiiiykXfmZnlLkdFZuE8PU\n" +
-	"J3Q6Xse8El8XSajSeK7A1WThG7UQPI7a1nGTuPKM0m4aCAIzbmn2LypN40GKlNRM\n" +
-	"WiQyM3ogTcpF1KrYEuyaDmXGqqMiE8QZzcJJ9nE5KhB5xN7uDK803sRq404ULGlJ\n" +
-	"jkc01pVqyKopZovmL2JI6zJd4ssCAagNQvub9qoyahny97czSoPDlqDAQpP4NvYt\n" +
-	"TUqh6nh8rmhEvmb4NnJGbBkCAwEAAQ==\n" +
+	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA2iVHIeiYEKOsPf9z6PrC\n" +
+	"AQ67Q9etKXZod4Z2gT2RHVJOo4/jRLetj80mRpjrYjBkkc/e/sWzg9mcWLAEexnG\n" +
+	"6CP1272zUi1/QgjTnGKbolgPsTCD2dVIDVEtK+93X1RrlJpVvH9KiBe90yongRlj\n" +
+	"CyzAJAs3gbF+zInwBTEyUexrjk8ASB6VIbXufKSoaE0B9KFd+q78t2Dtntx5AJQg\n" +
+	"vTGekcyBblJwcLr00oN7haOXe5uYzSVY2afYsLhkv72IZXbL4CG1vMWGzXwVTpSG\n" +
+	"OdWBm5Jt/pBl4Qbytcv0/SmUBTeVyz+4/iKtzOP/fS89eIa1LRTMkdACbBKOF/as\n" +
+	"OE/J2YI9SP4HQ5Trn/LuWw47EYIhoImYCEeKIahxKgTL2U3mn2dxvocW086aI3mS\n" +
+	"hrVp4NUXLEHxfSOh24AQTona42r48hVKGbtZH+7Su/wt+RVrbjKnzsAudxT8SVWD\n" +
+	"RCqqpdyCXkaUpS4nK9N9EMdv2gExg874t/SD1a9adBoo3h0IM71RBq7MhbNbZ2Ik\n" +
+	"SNrCUAtoP1MUf1warTZ0hndTupoliTlF8Q5HyWfAb30xtzcsPHYlnnzMfjf4SMmz\n" +
+	"fp6OM3MqaOYwTzdzQuHQv+GIQuT7OxtDH9+DhichChiLU/Dg+a/Hu7ALhVUuloGR\n" +
+	"7BT90tmK84oWcnvQ4oJ2tYUCAwEAAQ==\n" +
 	"-----END PUBLIC KEY-----\n"
 
 func testUniversalPlist() []byte {
@@ -1101,6 +1101,55 @@ func TestRepoEnableUniversalRejectsWrongOrForgedKey(t *testing.T) {
 		})
 	}
 	_ = otherKey
+}
+
+// A host that trusted the retired key gets the new one before its sync, and a
+// key that does not match the pin changes nothing.
+func TestRepoSyncRenewsUniversalKey(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		enabled    bool
+		has, serve string
+		want       []string
+		probed     bool
+	}{
+		{"retired key", true, universalRepoRetiredFingerprint, universalRepoFingerprint, []string{universalRepoFingerprint}, true},
+		{"both keys", true, universalRepoRetiredFingerprint + " " + universalRepoFingerprint, "", []string{universalRepoFingerprint}, false},
+		{"unknown key served", true, universalRepoRetiredFingerprint, "00:11", []string{universalRepoRetiredFingerprint}, true},
+		{"repository not in use", false, universalRepoRetiredFingerprint, "", []string{universalRepoRetiredFingerprint}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probed, synced := false, false
+			runner := &fakeRunner{answer: func(command Command) Result {
+				if root := isolatedXBPSSyncRoot(command); root != "" {
+					probed = true
+					_ = os.WriteFile(filepath.Join(root, "var", "db", "xbps", "keys", tc.serve+".plist"), testUniversalPlist(), 0o644)
+				} else if argv(command) == "xbps-install -S" {
+					synced = true
+				}
+				return Result{}
+			}}
+			app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+			app.cfg.XBPSConfigDir, app.cfg.XBPSKeyDir = t.TempDir(), t.TempDir()
+			if tc.enabled {
+				_ = os.WriteFile(filepath.Join(app.cfg.XBPSConfigDir, universalRepoFile), []byte("repository="+universalRepoURL+"\n"), 0o644)
+			}
+			for _, name := range strings.Fields(tc.has) {
+				_ = os.WriteFile(filepath.Join(app.cfg.XBPSKeyDir, name+".plist"), []byte("key"), 0o644)
+			}
+			if err := app.RepoSync(false); err != nil || !synced {
+				t.Fatalf("sync = %v, ran %v", err, synced)
+			}
+			entries, _ := os.ReadDir(app.cfg.XBPSKeyDir)
+			var got []string
+			for _, entry := range entries {
+				got = append(got, strings.TrimSuffix(entry.Name(), ".plist"))
+			}
+			if !reflect.DeepEqual(got, tc.want) || probed != tc.probed {
+				t.Fatalf("keys = %v, want %v, probed %v", got, tc.want, probed)
+			}
+		})
+	}
 }
 
 func TestUniversalRepoPreservesAdminConfig(t *testing.T) {

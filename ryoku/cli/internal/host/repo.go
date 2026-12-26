@@ -571,6 +571,7 @@ func (a *App) RepoSync(force bool) error {
 	}
 	name, args := "pacman", []string{"-Sy", "--noconfirm"}
 	if manager == XBPS {
+		a.renewUniversalKey()
 		name, args = "xbps-install", []string{"-S"}
 	} else if manager == DNF {
 		name, args = a.dnfCommand(), []string{"makecache", "-y", "--refresh", "--repo=" + ryokuRepoName}
@@ -1025,8 +1026,10 @@ const (
 	universalRepoFile = "ryoku-universal.repo"
 	// universalRepoFingerprint and universalRepoPublicKeyDERHash pin the
 	// UniversalRepository signing key published in its Void guide.
-	universalRepoFingerprint      = "0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa"
-	universalRepoPublicKeyDERHash = "43b40c9e564de65363d00959de80eb4a87e79450bc7217e1c96d09f4acd8529e"
+	universalRepoFingerprint = "24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7"
+	// they signed with this one until 25 December 2026
+	universalRepoRetiredFingerprint = "0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa"
+	universalRepoPublicKeyDERHash   = "68968dfcb6674bc3bde225c86b4cb548481d6420d001699d4658a30f6557e842"
 )
 
 var xbpsPublicKeyPattern = regexp.MustCompile(`(?s)<key>public-key</key>\s*<data>(.*?)</data>`)
@@ -1036,6 +1039,29 @@ var xbpsPublicKeyPattern = regexp.MustCompile(`(?s)<key>public-key</key>\s*<data
 // keyring, writes the repository entry, and syncs without -y so other
 // configured repositories are neither conflated with it nor auto-trusted.
 func (a *App) enableUniversalRepo() int {
+	if code := a.importUniversalKey(); code != ExitOK {
+		return code
+	}
+	return commandExit(a.run("xbps-install", "-S"))
+}
+
+// renewUniversalKey replaces a retired key on a host that already uses the
+// repository. XBPS would otherwise ask about a key nobody told the user about.
+// A failure leaves the rest of the sync alone.
+func (a *App) renewUniversalKey() {
+	if !a.universalRepoEnabled() {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(a.cfg.XBPSKeyDir, universalRepoFingerprint+".plist")); err == nil {
+		os.Remove(filepath.Join(a.cfg.XBPSKeyDir, universalRepoRetiredFingerprint+".plist"))
+		return
+	}
+	if a.importUniversalKey() != ExitOK {
+		fmt.Fprintln(a.cfg.Stderr, "ryoku-host: could not renew the UniversalRepository signing key, its packages wait for the next update")
+	}
+}
+
+func (a *App) importUniversalKey() int {
 	tmpRoot, err := os.MkdirTemp("", "ryoku-universal-xbps-*")
 	if err != nil {
 		return a.failf("create temporary XBPS root: %v", err)
@@ -1060,10 +1086,7 @@ func (a *App) enableUniversalRepo() int {
 		return code
 	}
 
-	if code := a.configureUniversalRepo(tmpKeys); code != ExitOK {
-		return code
-	}
-	return commandExit(a.run("xbps-install", "-S"))
+	return a.configureUniversalRepo(tmpKeys)
 }
 
 func (a *App) configureUniversalRepo(keyDir string) int {
@@ -1089,6 +1112,7 @@ func (a *App) configureUniversalRepo(keyDir string) int {
 	if err := os.WriteFile(keyPath, plistBytes, 0o644); err != nil {
 		return a.failf("write %s: %v", keyPath, err)
 	}
+	os.Remove(filepath.Join(a.cfg.XBPSKeyDir, universalRepoRetiredFingerprint+".plist"))
 
 	if info == nil {
 		if err := replaceFile(path, "repository="+universalRepoURL+"\n", 0o644); err != nil {

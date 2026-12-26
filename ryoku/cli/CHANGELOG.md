@@ -1,6 +1,13 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Void with Umbriel or the CachyOS kernel gets updates from UniversalRepository
+  again.** They sign with a new key since 25 December, and `ryoku update` on an
+  installed PC stops at 25 % on XBPS's hidden question about it. Run
+  `sudo xbps-install -S` once, answer yes only if it shows the fingerprint
+  `24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7`, then update as usual. Enter
+  alone means yes there, so type `n` if the fingerprint is different. From this
+  version on the update checks the key itself and drops the old one.
 - **A PC on the unstable track gets the newest Ryofiles and Ryoni.** `ryoku track
   unstable` pointed the package list at the track but never fetched it, and `ryoku
   update` then moved Ryotunes, Ryoport and Hikari only. The switch and each update
