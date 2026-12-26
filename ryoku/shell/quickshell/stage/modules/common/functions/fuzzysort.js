@@ -593,8 +593,9 @@ var algorithmSpaces = (preparedSearch, target, allowPartialMatch) => {
     return result
 }
 
+// Ryoku: upstream has \p{Script=Latin} here, which Qt's engine never matches; these are its letters with accents
 // we use this instead of just .normalize('NFD').replace(/[\u0300-\u036f]/g, '') because that screws with japanese characters
-var remove_accents = (str) => str.replace(/\p{Script=Latin}+/gu, match => match.normalize('NFD')).replace(/[\u0300-\u036f]/g, '')
+var remove_accents = (str) => str.replace(/[\u00c0-\u024f\u1e00-\u1eff\u212a\u212b]+/g, match => match.normalize('NFD')).replace(/[\u0300-\u036f]/g, '')
 
 var prepareLowerInfo = (str) => {
     str = remove_accents(str)

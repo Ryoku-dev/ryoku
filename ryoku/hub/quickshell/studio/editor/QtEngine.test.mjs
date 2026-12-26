@@ -43,3 +43,9 @@ test("every letter the menu lets through is one the Hub lets a design save", () 
         if (menu.test(String.fromCharCode(c)))
             assert.ok(hub.test(String.fromCharCode(c)), c.toString(16));
 });
+
+test("a search typed without accents finds a name that has them", { skip }, t => {
+    const names = ["Música", "Météo", "Việt", "Ångström", "メガ", "Files"];
+    assert.deepEqual(inQt(t, "../../../../shell/quickshell/stage/modules/common/functions/fuzzysort.js", "remove_accents", names),
+        ["Musica", "Meteo", "Viet", "Angstrom", "メガ", "Files"]);
+});
