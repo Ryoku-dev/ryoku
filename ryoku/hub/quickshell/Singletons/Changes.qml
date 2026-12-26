@@ -508,7 +508,10 @@ Singleton {
     // values an undo found written by another program, by keyOf(): Settings learns of
     // those only when it reads again, and no later undo may write over them either
     property var outside: ({})
+    // the system card's file is watched and read as it is, so there any other value will do
     function writtenOutside(entry) {
+        if (entry.bind.store === "card")
+            return true;
         var key = root.keyOf(entry.bind);
         return key in root.outside && root.same(root.value(entry.bind), root.outside[key]);
     }
@@ -599,8 +602,11 @@ Singleton {
             root.write(entry.bind, back, entry.label, entry.page);
         root.undone(entry);
         if (left && left.length > 0) {
-            var named = since.filter(p => left.indexOf(String(p.bind.key).split(".")[0]) >= 0).map(p => p.label);
-            root.spared(named.length > 0 ? Array.from(new Set(named)) : [entry.label]);
+            var store = root.stores[entry.bind.store];
+            root.spared(Array.from(new Set(left.reduce((all, k) => {
+                var later = since.filter(p => String(p.bind.key).split(".")[0] === k).map(p => p.label);
+                return all.concat(later.length > 0 ? later : store && store.partLabel ? store.partLabel(k) : entry.label);
+            }, []))));
         }
     }
 

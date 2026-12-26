@@ -4,6 +4,7 @@ import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
 import "../Singletons"
+import "../components/ask/desk.js" as Desk
 
 // what the card editor's tabs ask of Settings, given by the studio: the layer their dialogs and
 // notices stand on, confirmations, change notices with their Undo, a way to the Settings pages
@@ -88,6 +89,9 @@ Item {
         function onUndone(entry) {
             var key = Changes.keyOf(entry.bind);
             placards.cards.filter(p => p.key === key).forEach(p => p.close());
+        }
+        function onSpared(labels) {
+            placards.announce({ notice: I18n.tr("Changed again since, so left as it is: %1.").replace("%1", Desk.listed(labels, I18n.tr, 40)) });
         }
     }
 
@@ -186,7 +190,8 @@ Item {
             message: !card.entry ? "" : card.entry.notice ? card.entry.notice
                 : I18n.tr("%1 changed").replace("%1", I18n.tr(card.entry.label))
             autoDismiss: true
-            actionText: I18n.tr("Undo")
+            // a plain word has nothing to undo
+            actionText: card.entry && card.entry.bind ? I18n.tr("Undo") : ""
             onActionTriggered: Changes.undoEntry(card.entry)
             onClosed: placards.closed(card)
         }

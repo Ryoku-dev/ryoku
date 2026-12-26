@@ -298,7 +298,7 @@ test("a stored map a later change set again stays whole, and says so", () => {
 });
 
 test("the undo of a whole card's reset leaves the picture chosen after it and names that, and the other way round", () => {
-    const card = { words: "mine", hero: { kind: "custom", source: "/1" } };
+    const card = { text: "mine", hero: { kind: "custom", source: "/1" } };
     const store = () => {
         const s = settings({});
         let kept = structuredClone(card);
@@ -306,13 +306,15 @@ test("the undo of a whole card's reset leaves the picture chosen after it and na
         s.write = s.writeChange = (b, v) => { kept = structuredClone(b.key === "*" ? v : { ...kept, [b.key]: v }); };
         s.put = (key, v, label) => { s.set({ store: "card", key, fallback: { kind: "default", source: "" } }, v, label, ""); s.undoStack[0].at = clock += 5000; return s.undoStack[0]; };
         s.kept = () => JSON.parse(JSON.stringify(kept));
+        s.stores.card = { partLabel: vm.runInNewContext("(" + body("../components/about/CardStore.qml", "partLabel") + ")") };
+        s.outsideCard = v => { kept = v; };
         return s;
     };
     let s = store();
     const reset = s.put("*", {}, "System card");
     s.put("hero", { kind: "custom", source: "/2" }, "Card picture");
     s.undoEntry(reset);
-    assert.deepEqual(s.kept(), { words: "mine", hero: { kind: "custom", source: "/2" } });
+    assert.deepEqual(s.kept(), { text: "mine", hero: { kind: "custom", source: "/2" } });
     assert.equal(s.shown()[0], "Changed again since, so left as it is: Card picture.");
 
     s = store();
@@ -321,6 +323,18 @@ test("the undo of a whole card's reset leaves the picture chosen after it and na
     s.undoEntry(picture);
     assert.deepEqual(s.kept(), {});
     assert.equal(s.shown()[0], "Changed again since, so left as it is: Card picture.");
+
+    // another program writes the card, and the card shows it before Undo is pressed
+    s = store();
+    const stock = s.put("*", {}, "System card");
+    s.outsideCard({ text: "theirs" });
+    s.undoEntry(stock);
+    assert.deepEqual(s.kept(), { text: "theirs", hero: { kind: "custom", source: "/1" } });
+    assert.equal(s.shown()[0], "Changed again since, so left as it is: Words.");
+    const words = s.put("text", "mine again", "Card words");
+    s.outsideCard({ text: "theirs" });
+    s.undoEntry(words);
+    assert.deepEqual(s.kept(), { text: "theirs" });
 });
 
 test("a map read back in a form of its own still goes back", () => {

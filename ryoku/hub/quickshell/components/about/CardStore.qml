@@ -25,6 +25,11 @@ QtObject {
         return ProfileStore.get(key, undefined);
     }
 
+    // what people call a part of the design an Undo of the whole left alone
+    function partLabel(key) {
+        return key === "text" ? "Words" : key === "hero" ? "Picture" : "Layout";
+    }
+
     // a value's keys in the order the object already has, so an Undo writes the
     // same bytes back even when the value came through a signal sorted
     function inOrder(old, value) {
