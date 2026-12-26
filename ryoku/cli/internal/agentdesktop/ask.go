@@ -7,6 +7,7 @@ package agentdesktop
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -25,6 +26,9 @@ import (
 func settingsClosed() error { return errors.New(i18n.T("Open Settings first.")) }
 
 var askTimeout = 30 * time.Second
+
+// a change may have to wait for the person at a password prompt
+var askWriteTimeout = 2 * time.Minute
 
 // hubSelect names the running Settings to qs, as the shell starts it: by path
 // in a checkout, by config name when installed.
@@ -48,7 +52,11 @@ func unanswered(function string) error {
 // `qs ipc` takes arguments only, so they show in the process list: they hold
 // search words and planned values, never secrets.
 func askDesk(ctx context.Context, function string, args ...string) (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(ctx, askTimeout)
+	longest := askTimeout
+	if function == "apply" || function == "undo" {
+		longest = askWriteTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, longest)
 	defer cancel()
 	called := function
 	for {
@@ -105,9 +113,11 @@ func runAsk(args []string, in io.Reader, out io.Writer) error {
 	case "apply", "undo":
 		// a change already sent is finished and reported, not cut off half way
 		signal.Ignore(syscall.SIGTERM)
-		answer, err := askDesk(ctx, verb, args[0])
-		if err != nil {
-			answer = map[string]any{"ok": false, "code": "failed", "said": err.Error(), "undo": ""}
+		var answer map[string]any
+		if verb == "apply" {
+			answer = askApply(ctx, args[0])
+		} else {
+			answer = askUndo(ctx, args[0])
 		}
 		if err := encoder.Encode(answer); err != nil {
 			return err
@@ -131,6 +141,123 @@ func runAsk(args []string, in io.Reader, out io.Writer) error {
 		return nil
 	}
 	return usage
+}
+
+func askFailed(err error) map[string]any {
+	return map[string]any{"ok": false, "code": "failed", "said": err.Error(), "undo": ""}
+}
+
+// askApply does a plan and keeps the way back on disk: Settings is often closed
+// right after, and Put back has to work then too.
+func askApply(ctx context.Context, plan string) map[string]any {
+	answer, err := askDesk(ctx, "apply", plan)
+	if err != nil {
+		return askFailed(err)
+	}
+	back, held := answer["back"]
+	delete(answer, "back")
+	answer["undo"] = ""
+	if held {
+		if receipt, err := keepReceipt(back); err == nil {
+			answer["undo"] = receipt
+		}
+	}
+	return answer
+}
+
+// askUndo puts a change back, opening Settings on its page when it is closed.
+// Until it worked, or can never work, the receipt stays good for another try.
+func askUndo(ctx context.Context, receipt string) map[string]any {
+	path, err := receiptPath(receipt)
+	if err != nil {
+		return askFailed(err)
+	}
+	back, err := os.ReadFile(path)
+	if err != nil {
+		return map[string]any{"ok": false, "code": "gone", "said": i18n.T("This can no longer be put back from here."), "undo": ""}
+	}
+	if _, err := askDesk(ctx, "context"); err != nil {
+		if err := openSettings(ctx, back); err != nil {
+			failed := askFailed(err)
+			failed["undo"] = receipt
+			return failed
+		}
+	}
+	answer, err := askDesk(ctx, "undo", string(back))
+	if err != nil {
+		answer = askFailed(err)
+	}
+	answer["undo"] = ""
+	if answer["ok"] == true || answer["code"] == "gone" {
+		_ = os.Remove(path)
+	} else {
+		answer["undo"] = receipt
+	}
+	return answer
+}
+
+func openSettings(ctx context.Context, back []byte) error {
+	var change struct {
+		Page string `json:"page"`
+	}
+	_ = json.Unmarshal(back, &change)
+	if exec.CommandContext(ctx, "ryoku-shell", "hub", "open", change.Page).Run() != nil {
+		return settingsClosed()
+	}
+	for range 100 {
+		if _, err := askDesk(ctx, "context"); err == nil {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return settingsClosed()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return settingsClosed()
+}
+
+const receiptsKept = 20
+
+func receiptPath(id string) (string, error) {
+	state := os.Getenv("XDG_STATE_HOME")
+	if state == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		state = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(state, "ryoku", "ask-undo", filepath.Base(id)), nil
+}
+
+// keepReceipt writes what Put back needs and drops the oldest beyond receiptsKept.
+func keepReceipt(back any) (string, error) {
+	body, err := json.Marshal(back)
+	if err != nil {
+		return "", err
+	}
+	var salt [4]byte
+	_, _ = rand.Read(salt[:])
+	id := fmt.Sprintf("r_%016x%x", time.Now().UnixNano(), salt)
+	path, err := receiptPath(id)
+	if err != nil {
+		return "", err
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		return "", err
+	}
+	// the names start with the time, so they list oldest first
+	old, _ := filepath.Glob(filepath.Join(dir, "r_*"))
+	for len(old) > receiptsKept {
+		_ = os.Remove(old[0])
+		old = old[1:]
+	}
+	return id, nil
 }
 
 // askInstructions says what a model would otherwise spend calls finding out.
@@ -175,15 +302,25 @@ func askInstructions(ctx context.Context, given string) string {
 			fmt.Fprintf(&b, ", %dx%d at %d,%d\n", s.Width, s.Height, s.X, s.Y)
 		}
 	}
-	b.WriteString("Steps: call settings_find, then call settings_plan once with everything to change. " +
-		"The person sees the plan and says yes or no. If no setting fits, call settings_show with " +
-		"the id of the nearest result, then say plainly that there is no such setting. Never say a change was made.")
+	b.WriteString("Steps: call settings_find, then call settings_plan once with everything they asked for and nothing more. " +
+		"The person sees the plan and says yes or no. A result with change false does exist, but the person sets it " +
+		"on its page: call settings_show with its id and say where it is, never that it is missing. " +
+		"Only when no result is what they asked for, say plainly that there is no such setting; " +
+		"use settings_show then only if a result helps with it. Never say a change was made.")
 	return b.String()
 }
 
 func askTools() []mcpTool {
+	// a value or a reason can be a path, and the home folder holds the account's name
+	home, _ := os.UserHomeDir()
+	homeless := func(value string) string {
+		if len(home) > 1 {
+			value = strings.ReplaceAll(value, home, "~")
+		}
+		return value
+	}
 	plain := func(value string) map[string]any {
-		return map[string]any{"content": text(value), "isError": false}
+		return map[string]any{"content": text(homeless(value)), "isError": false}
 	}
 	// call asks the desk and turns its "error" into a tool error
 	call := func(ctx context.Context, function, arg string) (map[string]any, error) {
@@ -192,7 +329,7 @@ func askTools() []mcpTool {
 			return nil, err
 		}
 		if said, ok := answer["error"].(string); ok {
-			return nil, errors.New(said)
+			return nil, errors.New(homeless(said))
 		}
 		return answer, nil
 	}
@@ -203,6 +340,15 @@ func askTools() []mcpTool {
 		_ = encoder.Encode(value)
 		return strings.TrimSpace(b.String())
 	}
+	// a weak model that finds nothing keeps searching until its question runs out of
+	// calls, so the third search says what an empty hand means
+	searches := 0
+	enough := func(found string) map[string]any {
+		if searches++; searches >= 3 {
+			found += "\nStop searching now. If none of the results is what they asked for, there is no such setting: say so."
+		}
+		return plain(found)
+	}
 	change := map[string]any{"type": "object", "required": []string{"id", "value"}, "properties": map[string]any{
 		"id":    prop("string", "The setting's id from settings_find."),
 		"value": map[string]any{"type": []string{"string", "number", "boolean"}, "description": "The new value, as the setting's `takes` lists it."},
@@ -210,8 +356,8 @@ func askTools() []mcpTool {
 	return []mcpTool{
 		{
 			Name: "settings_find", Title: "Find settings",
-			Description: "Find settings by words. Each hit has its id, its value now and what it takes; change false means it can only be shown.",
-			InputSchema: schema([]string{"query"}, map[string]any{"query": prop("string", "A few words, such as `bar second screen`.")}),
+			Description: "Find settings by words. Each hit has its id, its value now and what it takes; change false means the person sets it on its page.",
+			InputSchema: schema([]string{"query"}, map[string]any{"query": prop("string", "A few English words, such as `bar second screen`.")}),
 			Annotations: hints(true, false),
 			answer: func(ctx context.Context, args map[string]any) (map[string]any, error) {
 				query, _ := args["query"].(string)
@@ -220,9 +366,9 @@ func askTools() []mcpTool {
 					return nil, err
 				}
 				if hits, _ := answer["hits"].([]any); len(hits) == 0 {
-					return plain("Nothing matches. Try other words, or say there is no such setting."), nil
+					return enough("Nothing matches. Search again with other, plain English words before you say there is no such setting."), nil
 				}
-				return plain(compact(answer["hits"])), nil
+				return enough(compact(answer["hits"])), nil
 			},
 		},
 		{

@@ -48,28 +48,64 @@ function secret(row) {
         [row.id, row.label, row.bind ? row.bind.key : ""].join(" "));
 }
 
-// shown, never changed by a plan: who may sign in, what agents may reach, and
-// switches that could cut the person off from undoing them. "page/*" is a whole page
+// shown, never changed by a plan: who and what may unlock or sign in, what agents may
+// reach, which other device this computer trusts, and switches that could cut the person
+// off from undoing them. "page/*" is a whole page
 var SHOW_ONLY = [
-    "sign-in/*", "voice-typing/ag-computer-use", "voice-typing/ag-web-apps", "voice-typing/ag-terminals",
-    "mouse-touchpad/touchpad-on", "wifi/wifi-backend"
+    "sign-in/*", "lock-screen/face-unlock", "voice-typing/ag-computer-use", "voice-typing/ag-web-apps",
+    "voice-typing/ag-terminals", "phone/webcam-device", "phone/wireless-address", "mouse-touchpad/touchpad-on",
+    "wifi/wifi-backend"
 ];
 
-// changed only with a warning in the plan: which one, and the value that needs it
+// changed only with a warning in the plan: which one, and the values that need it
 var WARNINGS = {
     "wifi/wifi-on": { warn: "network" },
-    "wifi/hotspot-on": { warn: "network" },
+    "wifi/hotspot-on": { warn: "hotspot", to: true },
     "bluetooth/bluetooth-on": { warn: "bluetooth", to: false },
     "mouse-touchpad/left-handed": { warn: "keys" },
     "keyboard/swap-alt-super": { warn: "keys" },
     "keyboard/caps-lock": { warn: "keys" },
     "keyboard/keyboard-options": { warn: "keys" },
-    "displays/brightness-zero-off": { warn: "keys" }
+    "displays/brightness-zero-off": { warn: "keys" },
+    "voice-typing/vt-stt": { warn: "online", not: "local" },
+    "voice-typing/vt-tts": { warn: "online", not: "piper" },
+    "voice-typing/vt-decide": { warn: "online" },
+    "voice-typing/vt-ask-ryoni": { warn: "online", to: true },
+    "voice-typing/vt-wake": { warn: "microphone", to: true },
+    "voice-typing/vt-follow-up": { warn: "microphone", to: true },
+    "screen-capture/rec-mic": { warn: "recorded", to: true },
+    "screen-capture/key-visible": { warn: "typed", to: "all" },
+    "updates/snapshots-kept": { warn: "snapshots", lower: true },
+    "phone/clipboard": { warn: "copied", to: true },
+    "phone/wireless": { warn: "wireless", to: true },
+    "phone/auto-unlock": { warn: "unlock", to: true }
 };
 
-function warning(id, to) {
-    var w = WARNINGS.hasOwnProperty(id) ? WARNINGS[id] : null;
-    return w && (w.to === undefined || w.to === to) ? w.warn : "";
+// the same for the window manager's own rows, by the key they are stored under
+var MANAGER_WARNINGS = {
+    "wm.hyprland.plugins.hyprdrive.enabled": { warn: "keys", to: true },
+    "wm.hyprland.plugins.hyprdrive.config.hyprdrive:search:dictionary": { warn: "online", to: true },
+    "wm.hyprland.plugins.hyprdrive.config.hyprdrive:search:translate": { warn: "online", to: true },
+    "wm.umbriel.modKey": { warn: "keys" },
+    "wm.umbriel.screencastDisableDynamicConfirmation": { warn: "sharing", to: true }
+};
+
+// what a row's own words leave open for whoever reads it without the page around it
+var HINTS = {
+    "displays/night-on": "Warms it now. Not needed for the schedule, which turns it on and off by itself."
+};
+
+function hint(id, detail) {
+    return HINTS.hasOwnProperty(id) ? HINTS[id] : detail;
+}
+
+function warning(id, to, from, row) {
+    var key = row && row.provider ? row.bind.key : "";
+    var w = WARNINGS.hasOwnProperty(id) ? WARNINGS[id]
+        : MANAGER_WARNINGS.hasOwnProperty(key) ? MANAGER_WARNINGS[key] : null;
+    if (!w || (w.to !== undefined && w.to !== to) || (w.not !== undefined && w.not === to) || (w.lower && !(to < from)))
+        return "";
+    return w.warn;
 }
 
 // whether a plan may change this row; a choice needs its options in the schema
@@ -80,6 +116,9 @@ function changeable(row, id) {
     if (!kind || row.template === true || !row.bind || row.unavailable || secret(row))
         return false;
     if (BUILT_IN.indexOf(row.bind.store) < 0 && !STORES[row.bind.store])
+        return false;
+    // free words a window manager or a Store item reads can be a command or a path
+    if (kind === "text" && (row.provider || row.bind.store === "items"))
         return false;
     return kind !== "choice" || !!(row.options && row.options.length > 0);
 }
@@ -122,6 +161,16 @@ function wordScore(fields, word, synonyms) {
         });
     });
     return best;
+}
+
+// the search words of a row the query met: they say what a row holds that its label
+// does not, such as the auto-hide inside "Edit the dock"
+function met(keywords, query, synonyms) {
+    var wanted = words(query);
+    return (keywords || []).filter(function (k) {
+        var field = [{ tokens: tokens(k), weight: 1 }];
+        return wanted.some(function (w) { return wordScore(field, w, synonyms) >= 0.6; });
+    }).slice(0, 5);
 }
 
 // entries: {label, keywords, section, page, detail, change}. A word few rows hold
@@ -274,7 +323,15 @@ function shown(row, v, tr) {
     case "number":
         return number(row, v, tr);
     }
-    return typeof v === "object" ? "" : String(v);
+    return typeof v === "object" ? "" : marked(String(v));
+}
+
+// characters that show as nothing, turn the text around or pass for a plain space are
+// written out: what the person reads is what is saved
+function marked(text) {
+    return text.replace(/[\u0000-\u001f\u007f-\u00a0\u00ad\u034f\u0600-\u0605\u061c\u06dd\u070f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2000-\u200f\u2028-\u202f\u205f-\u206f\u2800\u3164\ufeff\uffa0\ufff9-\ufffb]|\udb40[\udc00-\udfff]/g, function (c) {
+        return "[U+" + ("000" + c.codePointAt(0).toString(16).toUpperCase()).slice(-Math.max(4, c.codePointAt(0).toString(16).length)) + "]";
+    });
 }
 
 function takes(row, tr) {
@@ -328,7 +385,7 @@ function readValue(row, raw, tr) {
             n = r.min + Math.round((n - r.min) / r.step) * r.step;
         return { value: Math.round(Math.min(r.max, n) * 1000000) / 1000000 };
     }
-    var text = String(raw);
+    var text = String(raw).trim();
     if (kind === "color")
         return /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(text.trim()) ? { value: text.trim().toLowerCase() } : bad;
     return text.length <= 200 && text.indexOf("\n") < 0 ? { value: text } : bad;
@@ -366,13 +423,33 @@ function plan(input, lookup, tr) {
         rows.push({ label: info.label, from: shown(info.row, now, tr), to: shown(info.row, read.value, tr) });
         if (info.note && notes.indexOf(info.note) < 0)
             notes.push(info.note);
-        var warn = warning(id, read.value);
+        var warn = warning(id, read.value, now, info.row);
         if (warn && warnings.indexOf(warn) < 0)
             warnings.push(warn);
     }
     if (parts.length === 0)
         return { say: clip(already.join(" "), 300) };
     return { title: clip(input.title, 80), parts: parts, rows: rows, notes: notes, warnings: warnings };
+}
+
+// what became of each part once its write is over: only a value that reads as
+// asked, with no error, took
+function outcome(parts, value, error) {
+    var took = [], failed = [], why = "";
+    parts.forEach(function (p) {
+        if (error(p.bind) === "" && same(value(p.bind), p.to)) {
+            took.push(p);
+            return;
+        }
+        failed.push(p);
+        why = why || error(p.bind);
+    });
+    return { took: took, failed: failed, why: why };
+}
+
+// the person's home folder holds the account's name
+function homeless(text, home) {
+    return home && home.length > 1 ? String(text).split(home).join("~") : String(text);
 }
 
 // which parts of an apply can still be put back: a value changed again since is

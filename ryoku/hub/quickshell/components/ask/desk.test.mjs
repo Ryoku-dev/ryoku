@@ -200,6 +200,7 @@ test("every id the tables name is a row that exists", () => {
 test("sign-in, agent access and switches that cut you off are shown only", () => {
     for (const e of real)
         if (e.pageId === "sign-in" || ["voice-typing/ag-computer-use", "voice-typing/ag-web-apps", "voice-typing/ag-terminals",
+                                       "lock-screen/face-unlock", "phone/webcam-device", "phone/wireless-address",
                                        "mouse-touchpad/touchpad-on", "wifi/wifi-backend"].includes(e.id))
             assert.equal(e.change, false, e.id);
     for (const id of Object.keys(desk.WARNINGS))
@@ -207,6 +208,51 @@ test("sign-in, agent access and switches that cut you off are shown only", () =>
     assert.equal(desk.warning("bluetooth/bluetooth-on", false), "bluetooth");
     assert.equal(desk.warning("bluetooth/bluetooth-on", true), "");
     assert.equal(desk.warning("constructor", true), "");
+});
+
+test("a row that opens the computer up, sends words away or deletes a way back is warned about", () => {
+    const cases = [
+        ["voice-typing/vt-stt", "groq", "local", "online"], ["voice-typing/vt-stt", "local", "groq", ""],
+        ["voice-typing/vt-tts", "openai", "piper", "online"], ["voice-typing/vt-tts", "piper", "xai", ""],
+        ["voice-typing/vt-decide", "ember", "openai", "online"], ["voice-typing/vt-ask-ryoni", true, false, "online"],
+        ["voice-typing/vt-wake", true, false, "microphone"], ["voice-typing/vt-wake", false, true, ""],
+        ["updates/snapshots-kept", 4, 30, "snapshots"], ["updates/snapshots-kept", 50, 30, ""],
+        ["phone/wireless", true, false, "wireless"], ["phone/auto-unlock", true, false, "unlock"],
+        ["wifi/hotspot-on", true, false, "hotspot"], ["wifi/hotspot-on", false, true, ""]
+    ];
+    for (const [id, to, from, want] of cases)
+        assert.equal(desk.warning(id, to, from), want, `${id} ${from} -> ${to}`);
+    // every warning has its sentence
+    const qml = source("AskDesk.qml");
+    for (const w of [...Object.values(desk.WARNINGS), ...Object.values(desk.MANAGER_WARNINGS)])
+        assert.match(qml, new RegExp("^ +" + w.warn + ": I18n\\.tr\\(", "m"), w.warn);
+});
+
+test("a window manager's rows: free words are shown only, and its own warnings hold", () => {
+    const map = load("../../registry/provider-map.js");
+    const keys = new Set();
+    for (const manager of ["niri", "hyprland", "umbriel"]) {
+        const text = fs.readFileSync(new URL(`../../../../wm/${manager}/schema.json`, import.meta.url), "utf8");
+        const rows = Object.values(map.mapRows(JSON.parse(text)).pages).flat();
+        assert.ok(rows.length > 0, manager);
+        for (const row of rows) {
+            keys.add(row.bind.key);
+            if (row.control === "text")
+                assert.equal(desk.changeable(row, "x/" + row.id), false, row.bind.key);
+        }
+    }
+    for (const key of Object.keys(desk.MANAGER_WARNINGS))
+        assert.ok(keys.has(key), key);
+    const row = { provider: true, bind: { store: "desktop", key: "wm.umbriel.modKey" } };
+    assert.equal(desk.warning("shortcuts/modkey", "Alt", "Super", row), "keys");
+});
+
+test("a character that hides is written out", () => {
+    const row = { control: "text" };
+    assert.equal(desk.shown(row, "Ho\u200bme\u202e", tr), "Ho[U+200B]me[U+202E]");
+    assert.equal(desk.shown(row, "a\u00a0b\u{e0041}", tr), "a[U+00A0]b[U+E0041]");
+    assert.equal(desk.shown(row, "Café Ñ 日本 🙂", tr), "Café Ñ 日本 🙂");
+    assert.equal(desk.readValue({ control: "text", label: "Name" }, " Home  ", tr).value, "Home");
 });
 
 test("no two rows read the same", () => {
@@ -251,6 +297,27 @@ test("said, note and title are one line of whole words", () => {
     assert.equal(desk.listed(["A", "B"], tr), "A, B");
     assert.equal(desk.plan({ title: "Hide\n  the bar", changes: [{ id: "a/speed", value: 2 }] }, lookup, tr).title, "Hide the bar");
     assert.match(desk.plan({ title: " \n ", changes: [{ id: "a/speed", value: 2 }] }, lookup, tr).error, /title/);
+});
+
+test("a result says which of its search words the question met", () => {
+    const dock = ["dock edge", "dock size", "autohide", "magnify"];
+    assert.deepEqual([...desk.met(dock, "auto-hide when idle", {})], ["autohide"]);
+    assert.deepEqual([...desk.met(dock, "proxy", {})], []);
+    assert.deepEqual([...desk.met(undefined, "dock", {})], []);
+});
+
+test("only a value that reads as asked is told as changed", () => {
+    const parts = [{ bind: "dock", to: true }, { bind: "snapshots", to: 4 }, { bind: "hotspot", to: true }];
+    const now = { dock: true, snapshots: 30, hotspot: true };
+    const got = desk.outcome(parts, b => now[b], b => b === "hotspot" ? "The radio refused." : "");
+    assert.deepEqual([...got.took].map(p => p.bind), ["dock"]);
+    assert.deepEqual([...got.failed].map(p => p.bind), ["snapshots", "hotspot"]);
+    assert.equal(got.why, "The radio refused.");
+});
+
+test("what is said holds no home folder", () => {
+    assert.equal(desk.homeless("open /home/marta/.config/x: denied, /home/marta", "/home/marta"), "open ~/.config/x: denied, ~");
+    assert.equal(desk.homeless("a/b", ""), "a/b");
 });
 
 test("the button hands its context over on stdin", () => {

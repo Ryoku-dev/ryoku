@@ -16,8 +16,9 @@ Scope {
     required property var hub
 
     readonly property int planLife: 15 * 60 * 1000
+    // a password prompt waits on the person
+    readonly property int writeLife: 100 * 1000
     property var plans: ({})
-    property var receipts: ({})
     property var jobs: ({})
     property int waiting: 0
 
@@ -150,26 +151,33 @@ Scope {
         return list.some(e => e.change && Changes.value(e.row.bind) === undefined);
     }
 
-    function hit(e) {
-        var out = { id: e.id, label: e.name, page: e.pageTitle, section: e.sectionTitle, detail: e.detail.slice(0, 120), change: false };
+    function hit(e, all, query) {
+        var out = { id: e.id, label: e.name, page: e.pageTitle, section: e.sectionTitle, detail: Desk.hint(e.id, e.detail.slice(0, 120)), change: false };
         if (e.row.control)
             out.control = e.row.control;
+        var also = Desk.met(e.row.keywords, query, desk.hub.synonyms);
+        if (also.length > 0)
+            out.about = also.join(", ");
         var value = e.change ? Changes.value(e.row.bind) : undefined;
         if (value === undefined)
             return out;
         out.change = true;
         out.now = Desk.shown(e.row, value, desk.tr);
         out.takes = Desk.takes(e.row, desk.tr);
+        var parent = desk.parentOf(e, all);
+        if (parent)
+            out.note = "Has no effect until `" + parent.id + "` changes.";
         return out;
     }
 
     function find(query) {
-        var hits = null, since = 0, read = null;
+        var all = null, hits = null, since = 0, read = null;
         return desk.start(age => {
             if (!desk.ready(age))
                 return undefined;
             if (!hits) {
-                hits = Desk.rank(desk.entries(), query, desk.hub.synonyms);
+                all = desk.entries();
+                hits = Desk.rank(all, query, desk.hub.synonyms);
                 hits.forEach(desk.load);
                 since = age;
             }
@@ -178,16 +186,20 @@ Scope {
             if (!read)
                 read = desk.reader(hits.filter(e => e.change).map(e => e.row.bind));
             // a read that failed still leaves the last values to show
-            return read(age) === undefined ? undefined : { hits: hits.map(desk.hit) };
+            return read(age) === undefined ? undefined : { hits: hits.map(e => desk.hit(e, all, query)) };
         });
     }
 
     // a row whose condition is not met yet takes the value and shows nothing for it
-    function note(entry, all) {
+    function parentOf(entry, all) {
         var when = entry.row.when;
         if (!when || when.is.some(v => Changes.same(v, Changes.value(when.bind))))
-            return "";
-        var parent = all.find(e => e.row.bind && Changes.keyOf(e.row.bind) === Changes.keyOf(when.bind));
+            return null;
+        return all.find(e => e.row.bind && Changes.keyOf(e.row.bind) === Changes.keyOf(when.bind)) || null;
+    }
+
+    function note(entry, all) {
+        var parent = desk.parentOf(entry, all);
         return parent ? I18n.tr("%1 has no effect until %2 changes.").replace("%1", entry.name).replace("%2", parent.name) : "";
     }
 
@@ -230,42 +242,89 @@ Scope {
         }, desk.tr);
         if (!made.parts)
             return made;
+        var warnings = {
+            network: I18n.tr("You may lose the connection."),
+            hotspot: I18n.tr("This opens a network others nearby can join, and your own Wi-Fi may disconnect."),
+            bluetooth: I18n.tr("Bluetooth keyboards and mice stop working."),
+            keys: I18n.tr("Keys or buttons change at once."),
+            online: I18n.tr("Words or your voice leave this computer for an online service."),
+            microphone: I18n.tr("The microphone listens without you pressing anything."),
+            recorded: I18n.tr("Recordings also hold what the microphone hears."),
+            typed: I18n.tr("Everything you type shows on the screen, passwords too."),
+            snapshots: I18n.tr("The oldest snapshots are deleted, and Put back does not return them."),
+            copied: I18n.tr("Everything you copy, passwords too, also goes to the phone."),
+            wireless: I18n.tr("The phone can then be controlled over the network."),
+            unlock: I18n.tr("The phone can then be unlocked from this computer."),
+            sharing: I18n.tr("Screen sharing then starts without asking you.")
+        };
+        // a warning is never cut short: a plan with more of them than fit is asked for in parts
+        var warned = made.warnings.map(w => warnings[w]).join(" ");
+        if (warned.length > 300)
+            return { error: "These settings need more warnings than one plan has room for. Plan fewer of them at once." };
         var now = Date.now();
         for (var old in desk.plans)
             if (now - desk.plans[old].at > desk.planLife)
                 delete desk.plans[old];
         var id = desk.uid("p_");
         desk.plans[id] = { parts: made.parts, title: made.title, page: made.parts[0].id.split("/")[0], at: now };
-        var warnings = {
-            network: I18n.tr("You may lose the connection."),
-            bluetooth: I18n.tr("Bluetooth keyboards and mice stop working."),
-            keys: I18n.tr("Keys or buttons change at once.")
-        };
-        var notes = made.warnings.map(w => warnings[w]).concat(made.notes);
         return { plan: { id: id, title: made.title, yes: I18n.tr("Change"), rows: made.rows, total: made.rows.length,
-                         note: Desk.clip(notes.join(" "), 300), drawn: false } };
+                         note: Desk.clip([warned].concat(made.notes).join(" "), 300), drawn: false } };
     }
 
-    function result(ok, code, said, undo) {
-        said = Desk.clip(said, 300);
-        return ok ? { ok: true, said: said, undo: undo || "" } : { ok: false, code: code, said: said, undo: undo || "" };
-    }
-
-    // writes without a flag of their own report late, so a short wait comes first
-    function settled(age) {
-        return age >= 800 && !Changes.unsettled;
+    // said reaches the person and then the model: no home folder, which names the account
+    function result(ok, code, said, back) {
+        said = Desk.clip(Desk.homeless(said, Quickshell.env("HOME")), 300);
+        var out = ok ? { ok: true, said: said } : { ok: false, code: code, said: said };
+        if (back)
+            out.back = back;
+        return out;
     }
 
     function names(parts) {
         return Desk.listed(parts.map(p => p.label), desk.tr);
     }
 
-    function receipt(entry, parts) {
+    // what Put back needs, without this window: `ryoku agent settings` keeps it on disk
+    function wayBack(entry, parts) {
         if (parts.length === 0)
-            return "";
-        var id = desk.uid("r_");
-        desk.receipts[id] = { entry: entry, parts: parts };
-        return id;
+            return null;
+        return { at: entry.at, page: entry.page, label: entry.label, parts: parts.map(p => {
+            var made = entry.parts.find(x => Changes.sameSetting(x, p));
+            var out = { id: p.id, label: p.label, from: p.from, to: p.to };
+            // it followed another setting until now, and has to follow it again
+            if (made && made.before === undefined)
+                out.follows = true;
+            return out;
+        }) };
+    }
+
+    // write(ended) starts the writes and calls ended() when the last one is over, which can be
+    // minutes later behind a password prompt. The values are then read again, so what is said
+    // is what is stored: over() answers undefined until it knows, then whether it knows
+    function settle(binds, write) {
+        var began = -1, ended = false, read = null;
+        return age => {
+            if (began < 0) {
+                began = age;
+                write(() => ended = true);
+                // the window manager store is saved now and not after its usual pause
+                Changes.saveDesktop();
+            }
+            if (!read && ended)
+                read = desk.reader(binds);
+            var got = read ? read(age) : undefined;
+            return got !== undefined ? got : age - began > desk.writeLife ? false : undefined;
+        };
+    }
+
+    // takes a change of this desk out of the window's own undo list
+    function forget(at) {
+        Changes.undoStack = Changes.undoStack.filter(e => !(e.parts && e.at === at));
+        Changes.recent = Changes.recent.filter(e => !(e.parts && e.at === at));
+    }
+
+    function unsure() {
+        return I18n.tr("Settings is still applying this. Look at the page before asking again.");
     }
 
     function apply(id) {
@@ -273,9 +332,9 @@ Scope {
         delete desk.plans[id];
         if (!p || Date.now() - p.at > desk.planLife)
             return JSON.stringify(desk.result(false, "gone", I18n.tr("This plan is too old. Ask again.")));
-        var read = desk.reader(p.parts.map(x => x.bind)), entry = null, written = 0;
+        var binds = p.parts.map(x => x.bind), read = desk.reader(binds), entry = null, over = null;
         return desk.start(age => {
-            if (!entry) {
+            if (!over) {
                 var got = read(age);
                 if (got === undefined)
                     return undefined;
@@ -283,28 +342,30 @@ Scope {
                     return desk.result(false, "failed", desk.unreadable());
                 if (p.parts.some(x => !Changes.same(Changes.value(x.bind), x.from)))
                     return desk.result(false, "stale", I18n.tr("The settings changed since the preview. Nothing was changed."));
-                if (!Changes.setMany(p.parts.map(x => ({ bind: x.bind, after: x.to, label: x.label })), p.page, p.title, p.title))
-                    return desk.result(true, "", I18n.tr("Nothing needed to change."));
-                entry = Changes.undoStack[0];
-                written = age;
+                over = desk.settle(binds, ended => {
+                    if (Changes.setMany(p.parts.map(x => ({ bind: x.bind, after: x.to, label: x.label })), p.page, p.title, p.title, ended))
+                        entry = Changes.undoStack.find(e => e.parts && e.notice === p.title);
+                });
+            }
+            var known = over(age);
+            if (known === undefined && entry)
                 return undefined;
-            }
-            if (!desk.settled(age - written)) {
-                if (age - written < 15000)
-                    return undefined;
-                return desk.result(false, "failed", I18n.tr("Settings is still applying this. Look at the page before asking again."),
-                                   desk.receipt(entry, p.parts));
-            }
-            var failed = p.parts.filter(x => Changes.error(x.bind) !== "");
-            var took = p.parts.filter(x => failed.indexOf(x) < 0);
-            var undo = desk.receipt(entry, took);
-            if (failed.length === 0)
-                return desk.result(true, "", took.length === 1 ? I18n.tr("%1 is now %2.").replace("%1", took[0].label).replace("%2", took[0].toText)
-                                   : I18n.tr("%1 settings changed").replace("%1", took.length), undo);
-            var said = I18n.tr("Not changed: %1.").replace("%1", desk.names(failed)) + " " + Changes.error(failed[0].bind);
-            if (took.length > 0)
-                said = I18n.tr("Changed: %1.").replace("%1", desk.names(took)) + " " + said;
-            return desk.result(false, "failed", said, undo);
+            if (!entry)
+                return desk.result(true, "", I18n.tr("Nothing needed to change."));
+            if (!known)
+                return desk.result(false, "failed", desk.unsure(), desk.wayBack(entry, p.parts));
+            var split = Desk.outcome(p.parts, b => Changes.value(b), b => Changes.error(b));
+            var back = desk.wayBack(entry, split.took);
+            if (split.took.length === 0)
+                desk.forget(entry.at);
+            if (split.failed.length === 0)
+                return desk.result(true, "", split.took.length === 1
+                    ? I18n.tr("%1 is now %2.").replace("%1", split.took[0].label).replace("%2", split.took[0].toText)
+                    : I18n.tr("%1 settings changed").replace("%1", split.took.length), back);
+            var said = I18n.tr("Not changed: %1.").replace("%1", desk.names(split.failed)) + " " + split.why;
+            if (split.took.length > 0)
+                said = I18n.tr("Changed: %1.").replace("%1", desk.names(split.took)) + " " + said;
+            return desk.result(false, "failed", said, back);
         });
     }
 
@@ -313,37 +374,62 @@ Scope {
         return JSON.stringify({ ok: true });
     }
 
-    function undo(id) {
-        var r = desk.receipts[id];
-        delete desk.receipts[id];
-        if (!r)
+    // json is the `back` of an apply, maybe one from before this window opened
+    function undo(json) {
+        var r = null;
+        try {
+            r = JSON.parse(json);
+        } catch (e) {}
+        if (!r || !Array.isArray(r.parts))
             return JSON.stringify(desk.result(false, "gone", I18n.tr("This can no longer be put back from here.")));
-        var read = desk.reader(r.parts.map(x => x.bind)), split = null, left = "", written = 0;
+        var parts = null, since = 0, read = null, split = null, over = null, left = "";
         return desk.start(age => {
-            if (!split) {
+            if (!desk.ready(age))
+                return undefined;
+            if (!parts) {
+                var all = desk.entries();
+                parts = [];
+                r.parts.forEach(p => {
+                    var e = all.find(x => x.id === p.id && x.change);
+                    if (!e)
+                        return;
+                    desk.load(e);
+                    parts.push({ entry: e, bind: e.row.bind, label: p.label, from: p.from, to: p.to, follows: p.follows === true });
+                });
+                since = age;
+            }
+            if (parts.length < r.parts.length)
+                return desk.result(false, "gone", I18n.tr("This can no longer be put back from here."));
+            if (!read) {
+                if (desk.unread(parts.map(p => p.entry)) && age - since < 5000)
+                    return undefined;
+                read = desk.reader(parts.map(p => p.bind));
+            }
+            if (!over) {
                 var got = read(age);
                 if (got === undefined)
                     return undefined;
-                if (!got) {
-                    desk.receipts[id] = r;
-                    return desk.result(false, "failed", desk.unreadable(), id);
-                }
-                split = Desk.putBack(r.parts, b => Changes.value(b));
+                if (!got)
+                    return desk.result(false, "failed", desk.unreadable());
+                split = Desk.putBack(parts, b => Changes.value(b));
                 if (split.kept.length > 0)
                     left = I18n.tr("Changed again since, so left as it is: %1.").replace("%1", desk.names(split.kept));
                 if (split.back.length === 0)
                     return desk.result(true, "", left || I18n.tr("It is already as it was."));
-                r.entry.parts = r.entry.parts.filter(p => split.back.some(b => Changes.keyOf(b.bind) === Changes.keyOf(p.bind) && b.label === p.label));
-                Changes.undoEntry(r.entry);
-                written = age;
-                return undefined;
+                over = desk.settle(split.back.map(p => p.bind), ended => {
+                    desk.forget(r.at);
+                    Changes.undoEntry({ bind: split.back[0].bind, before: undefined, after: undefined, label: r.label, page: r.page, notice: "", at: r.at,
+                        parts: split.back.map(p => ({ bind: p.bind, label: p.label, before: p.follows ? undefined : p.from, after: p.to })) }, ended);
+                });
             }
-            if (!desk.settled(age - written))
-                return age - written < 15000 ? undefined
-                    : desk.result(false, "failed", I18n.tr("Settings is still applying this. Look at the page before asking again."));
-            var failed = split.back.filter(x => Changes.error(x.bind) !== "");
-            if (failed.length > 0)
-                return desk.result(false, "failed", I18n.tr("Not put back: %1.").replace("%1", desk.names(failed)) + " " + Changes.error(failed[0].bind));
+            var known = over(age);
+            if (known === undefined)
+                return undefined;
+            if (!known)
+                return desk.result(false, "failed", desk.unsure());
+            var now = Desk.outcome(split.back.map(p => ({ bind: p.bind, label: p.label, from: p.to, to: p.follows ? Changes.value(p.bind.follow) : p.from })), b => Changes.value(b), b => Changes.error(b));
+            if (now.failed.length > 0)
+                return desk.result(false, "failed", I18n.tr("Not put back: %1.").replace("%1", desk.names(now.failed)) + " " + now.why);
             return desk.result(true, "", [I18n.tr("Put back"), left].join(left ? ". " : ""));
         });
     }
