@@ -14,6 +14,8 @@ Singleton {
     property bool active: false
     // this month's share of Ember's assistant, from `account ember status`; null until read
     property var emberUsage: null
+    // whether that was asked and came back, even without an answer
+    property bool emberRead: false
     readonly property bool signedIn: status.state === "signed_in"
     readonly property bool pending: status.state === "pending"
     readonly property bool busy: job !== ""
@@ -48,11 +50,13 @@ Singleton {
     function refreshEmber() {
         if (!root.signedIn) {
             root.emberUsage = null;
+            root.emberRead = false;
             return;
         }
         Changes.run(["ryoku-hub", "account", "ember", "status"], function(ok, out) {
             try { root.emberUsage = ok ? JSON.parse(out) : null; }
             catch (e) { root.emberUsage = null; }
+            root.emberRead = true;
         }, { timeout: 30000 });
     }
     function signIn() { root.run(["signin"], function(value) { root.status = value; }); }
@@ -68,6 +72,7 @@ Singleton {
         root.run(["signout"], function(value) {
             root.status = value;
             root.emberUsage = null;
+            root.emberRead = false;
         });
     }
     function website() { root.run(["website"], function() { root.message = I18n.tr("Continue in your system browser, then refresh here."); }); }

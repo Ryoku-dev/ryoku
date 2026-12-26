@@ -83,8 +83,11 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: !root.signedIn ? I18n.tr("Sign in to check")
                     : !root.ember ? I18n.tr("Status unavailable")
+                    : CardAccount.emberUsage && CardAccount.emberUsage.reason === "unsupported_country" ? I18n.tr("Ember isn't available in your country yet.")
                     : !root.ember.entitlement ? I18n.tr("Not active")
-                    : root.ember.available ? I18n.tr("Available") : I18n.tr("Access paused")
+                    : !root.ember.available ? I18n.tr("Access paused")
+                    // only the assistant's own answer knows the country
+                    : CardAccount.emberRead ? I18n.tr("Available") : I18n.tr("Checking…")
                 typeRole: "label"
                 inkRole: "fg2"
             }
