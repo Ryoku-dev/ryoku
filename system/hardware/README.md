@@ -40,7 +40,9 @@ in the machine, and do not waste power doing it.
     `power.json` and runs `hypridle` for Ryoku's dim, lock, screen-off and suspend
     timers; the timers are hypridle's whole job. Screen-off goes through
     `ryoku wm act output.power`, and suspend calls `ryoku-shell suspend`, so
-    neither path names a compositor. `apply` re-renders and restarts a running
+    neither path names a compositor. While the screens are off a second
+    `hypridle` listens for real input only, and `output-sync` turns a
+    reconnected display off again. `apply` re-renders and restarts a running
     hypridle after a change. The fail-closed lock transaction, final login1
     handshake, output wake and lighting restore belong to the always-on shell
     daemon, even when idle timers are disabled.
@@ -190,7 +192,8 @@ turns them off. Each stage has a battery-aggressive and an AC-relaxed timeout
 and a stage set to 0 is dropped. Dimming lowers a panel above 20%, never raises
 one already below it, and restores the exact pre-idle raw level on input. The
 screen-off stage reaches the display through `ryoku wm act output.power`, so
-the config names no compositor.
+the config names no compositor. Only real input turns the screens back on: a
+window that maps or a monitor that reconnects does not.
 Edit the timeouts from Ryoku Settings > System > Power & battery or with `ryoku-power idle set`; a
 change runs `ryoku-idle apply`. The shell's Keep Awake toggle uses Wayland idle
 inhibition, so hypridle stays paused while that toggle is on.
