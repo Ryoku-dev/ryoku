@@ -18,8 +18,15 @@ const appsUpdatedEnv = "RYOKU_UPDATE_APPS"
 // and Ryoni stay where the switch found them. ryoku-desktop and its parts are
 // left alone: the checkout is the desktop there (#1155).
 func UpdateApps() {
-	if err := repoSync(false); err != nil {
-		progress.logf(i18n.T("Could not refresh the package databases: %v"), err)
+	appsLeft = nil
+	clearStalePacmanLock()
+	if repoSync(false) != nil {
+		// nothing is taken from an old list
+		for _, a := range trackApps() {
+			if !a.held && !a.laned() {
+				leaveApp(a, i18n.T("the package list could not be refreshed"))
+			}
+		}
 	} else {
 		updateRepoApps()
 	}
@@ -30,10 +37,10 @@ func UpdateApps() {
 func updateRepoApps() {
 	for _, a := range trackApps() {
 		switch {
-		case a.held || updatePackageManager() == host.Pacman && hasReleaseLane(a.pkg):
+		case a.held || a.laned():
 		case a.compared < 0:
 			if _, err := runRyokuUpgrade([]string{ryokuTarget(a.pkg)}); err != nil {
-				progress.logf(i18n.T("Could not update %s: %v"), a.name, err)
+				leaveApp(a, i18n.Tf("%s could not be installed", a.serves))
 				continue
 			}
 			progress.logf(i18n.T("%s updated to %s"), a.name, a.serves)
@@ -43,6 +50,22 @@ func updateRepoApps() {
 			progress.detailf(i18n.T("%s is current (%s)"), a.name, a.have)
 		}
 	}
+}
+
+// appLeftID marks an app in the list of what still needs a look after a run.
+const appLeftID = "ryoku-app"
+
+// appsLeft is what the last UpdateApps could not move.
+var appsLeft []runIssue
+
+func leaveApp(a trackApp, why string) {
+	issue := runIssue{ID: appLeftID, Name: a.name, Detail: i18n.Tf("stays at %s, %s", a.have, why)}
+	appsLeft = append(appsLeft, issue)
+	progress.logf("%s: %s", issue.Name, issue.Detail)
+}
+
+func (a trackApp) laned() bool {
+	return updatePackageManager() == host.Pacman && hasReleaseLane(a.pkg)
 }
 
 // hasReleaseLane: upgradeIndependentApps moves the app.

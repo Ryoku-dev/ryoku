@@ -1172,3 +1172,54 @@ func TestUniversalRepoPreservesAdminConfig(t *testing.T) {
 		t.Fatalf("changed local opt-in: %q, %v", body, err)
 	}
 }
+
+// pacman gives up on every list after the first source that does not answer,
+// and [ryoku] stands last. One dead repository kept every Ryoku app old.
+func TestPacmanRepoSyncReadsItsOwnListBesideADeadOne(t *testing.T) {
+	const conf = "[options]\nRootDir = /\nSigLevel = Required\n[dead]\nServer = https://dead.example\n[ryoku]\nUsage = All\nServer = https://ryoku.example\n[last]\nServer = https://last.example\n"
+	for _, tc := range []struct {
+		name  string
+		conf  string
+		alone int // what pacman says to [ryoku] alone
+		ok    bool
+	}{
+		{"another one is dead", conf, 0, true},
+		{"ours is dead", conf, 1, false},
+		{"ours is not listed", "[options]\n[dead]\nServer = https://dead.example\n", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var used, path string
+			runner := &fakeRunner{answer: func(command Command) Result {
+				switch {
+				case command.Name == "pacman-conf":
+					return Result{Output: tc.conf}
+				case command.Args[0] == "--config":
+					path = command.Args[1]
+					body, _ := os.ReadFile(path)
+					used = string(body)
+					return Result{Code: tc.alone}
+				}
+				return Result{Code: 1}
+			}}
+			app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "pacman"})
+			if err := app.RepoSync(true); (err == nil) != tc.ok {
+				t.Fatalf("RepoSync = %v", err)
+			}
+			if !strings.Contains(tc.conf, "[ryoku]") {
+				if path != "" {
+					t.Fatalf("synced %q", used)
+				}
+				return
+			}
+			if want := "[options]\nRootDir = /\nSigLevel = Required\n[ryoku]\nUsage = All\nServer = https://ryoku.example\n"; used != want {
+				t.Errorf("config = %q, want %q", used, want)
+			}
+			if got := argv(runner.commands[len(runner.commands)-1]); got != "pacman --config "+path+" -Syy --noconfirm" {
+				t.Errorf("last call %q", got)
+			}
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Errorf("the config was left behind: %v", err)
+			}
+		})
+	}
+}

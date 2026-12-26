@@ -18,6 +18,7 @@ import (
 	"ryoku-cli/internal/vault"
 	i18n "ryoku-i18n"
 	wm "ryoku-wm"
+	"slices"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -1622,6 +1623,8 @@ func vaultRefresh() {
 	}
 }
 
+var pacmanLock = "/var/lib/pacman/db.lck"
+
 // clearStalePacmanLock mirrors doctor's reconcilePacmanLock right before the
 // system upgrade: a db.lck left by a crashed pacman would fail the very update
 // the user is running to heal the box. A lock owned by a live pacman is left
@@ -1630,15 +1633,14 @@ func clearStalePacmanLock() {
 	if updatePackageManager() != host.Pacman {
 		return
 	}
-	const lock = "/var/lib/pacman/db.lck"
-	if !sys.Exists(lock) {
+	if !sys.Exists(pacmanLock) {
 		return
 	}
 	if exec.Command("pgrep", "-x", "pacman").Run() == nil {
 		return
 	}
 	progress.logf(i18n.T("Removing a stale pacman lock (no pacman running)"))
-	_ = privileged("rm", "-f", lock)
+	_ = privileged("rm", "-f", pacmanLock)
 }
 
 func snapshotCapability() (supported bool, reason string) {
@@ -1780,7 +1782,7 @@ func runFreshDoctor(checkout bool) {
 // openIssues is what doctor left open in the run that began then. An older
 // saved run says nothing about this update.
 func openIssues(began int64) []runIssue {
-	var issues []runIssue
+	issues := slices.Clone(appsLeft)
 	if said := os.Getenv(systemErrorEnv); said != "" {
 		issues = append(issues, runIssue{ID: "system-packages", Name: i18n.T("system packages"), Detail: said})
 	}

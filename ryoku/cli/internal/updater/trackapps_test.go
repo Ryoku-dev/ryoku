@@ -38,12 +38,13 @@ case $1 in
 -Q) [[ -f db/$2 ]] || exit 1; echo "$2 $(<db/$2)" ;;
 -Qu) for f in db/*; do n=${f#db/}; [[ ! -f list/$n || $(<$f) == $(<list/$n) ]] || echo "$n $(<$f) -> $(<list/$n)"; done; echo "linux 7.1-1 -> 7.2-1" ;;
 -Sl) for f in list/*; do echo "ryoku ${f#list/} $(<$f)"; done ;;
--Sy*) [[ ! -e offline ]] || exit 1; rm -f list/*; cp server/* list/ ;;
+-Sy*) [[ ! -e lock && ! -e offline && ! -e dead ]] || exit 1; rm -f list/*; cp server/* list/ ;;
+--config) [[ ! -e lock && ! -e offline && $(<$2) != *dead* ]] || exit 1; rm -f list/*; cp server/* list/ ;;
 -S) for a; do [[ $a != ryoku/* ]] || cp "list/${a#ryoku/}" "db/${a#ryoku/}" || exit 1; done ;;
 esac
 `
 	for name, body := range map[string]string{
-		"pacman": pacman, "sudo": "#!/bin/sh\nexec \"$@\"\n",
+		"pacman": pacman, "pacman-conf": "#!/bin/sh\nprintf '[options]\\n[dead]\\n[ryoku]\\n'\n", "sudo": "#!/bin/sh\nexec \"$@\"\n",
 		"vercmp": "#!/bin/bash\n[[ $1 == \"$2\" ]] && echo 0 && exit\n[[ $(printf '%s\\n' \"$1\" \"$2\" | sort -V | tail -1) == \"$1\" ]] && echo 1 || echo -1\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, "bin", name), []byte(body), 0o755); err != nil {
@@ -173,20 +174,61 @@ func TestOneAppThatFailsKeepsNoOtherBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	said := captureUpdaterOutput(t, UpdateApps)
-	if got := versions(); got["ryofiles"] != "2-1" || got["ryoni"] != "1-1" || !strings.Contains(said, "Could not update Ryoni") {
+	if got := versions(); got["ryofiles"] != "2-1" || got["ryoni"] != "1-1" || !strings.Contains(said, "Ryoni: stays at 1-1, 2-1 could not be installed") {
 		t.Fatalf("versions %v; said:\n%s", got, said)
 	}
 }
 
 func TestUpdateAppsOfflineInstallsNothing(t *testing.T) {
 	chooseApps(t, `{}`)
-	dir, versions := trackBox(t, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "2-1"}, nil)
+	dir, versions := trackBox(t, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "2-1"}, map[string]string{"ryofiles": "2-1"})
 	if err := os.WriteFile(filepath.Join(dir, "offline"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	said := captureUpdaterOutput(t, UpdateApps)
-	if got := versions()["ryofiles"]; got != "1-1" || !strings.Contains(said, "Could not refresh the package databases") {
+	want := "Ryofiles (experimental): stays at 1-1, the package list could not be refreshed"
+	if got := versions()["ryofiles"]; got != "1-1" || !strings.Contains(said, want) || strings.Contains(said, "Ryoni") {
 		t.Fatalf("ryofiles = %q from an old list; said:\n%s", got, said)
+	}
+	// It is still said when the run is over, there and in the Settings window.
+	if got := openIssues(nowMs()); len(got) != 1 || got[0].Name != "Ryofiles (experimental)" || !strings.Contains(got[0].Detail, "stays at 1-1") {
+		t.Errorf("left open: %v", got)
+	}
+	if err := os.Remove(filepath.Join(dir, "offline")); err != nil {
+		t.Fatal(err)
+	}
+	UpdateApps()
+	if got := openIssues(nowMs()); got != nil {
+		t.Errorf("said again after a run that moved it: %v", got)
+	}
+}
+
+// An update that was killed leaves the lock behind. The next one takes it away
+// itself instead of leaving the apps for the one after.
+func TestALockLeftBehindKeepsNoAppBack(t *testing.T) {
+	chooseApps(t, `{}`)
+	dir, versions := trackBox(t, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "2-1"})
+	writeFile(t, filepath.Join(dir, "bin", "pgrep"), "#!/bin/sh\nexit 1\n")
+	if err := os.Chmod(filepath.Join(dir, "bin", "pgrep"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := pacmanLock
+	pacmanLock = filepath.Join(dir, "lock")
+	t.Cleanup(func() { pacmanLock = old })
+	writeFile(t, pacmanLock, "")
+	if said := captureUpdaterOutput(t, UpdateApps); versions()["ryofiles"] != "2-1" {
+		t.Fatalf("ryofiles stayed at %s; said:\n%s", versions()["ryofiles"], said)
+	}
+}
+
+func TestADeadPackageSourceKeepsNoAppBack(t *testing.T) {
+	chooseApps(t, `{}`)
+	old := map[string]string{"ryofiles": "1-1", "ryoni": "1-1"}
+	dir, versions := trackBox(t, old, old, map[string]string{"ryofiles": "2-1", "ryoni": "2-1"})
+	writeFile(t, filepath.Join(dir, "dead"), "")
+	said := captureUpdaterOutput(t, UpdateApps)
+	if got := versions(); got["ryofiles"] != "2-1" || got["ryoni"] != "2-1" || openIssues(nowMs()) != nil {
+		t.Fatalf("versions %v; said:\n%s", got, said)
 	}
 }
 

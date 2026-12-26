@@ -500,7 +500,7 @@ func (p *publisher) setIssues(issues []runIssue) {
 	p.mu.Lock()
 	p.issues = issues
 	p.mu.Unlock()
-	con.setIssues(len(issues))
+	con.setIssues(issues)
 }
 
 func (p *publisher) setSnapshot(id string) {

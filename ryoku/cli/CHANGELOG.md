@@ -8,6 +8,11 @@
   `24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7`, then update as usual. Enter
   alone means yes there, so type `n` if the fingerprint is different. From this
   version on the update checks the key itself and drops the old one.
+- **An update says which Ryoku apps stayed old, and why.** The closing lines and
+  Settings name each one: the package list could not be refreshed, or the new
+  version could not be installed. On Arch a package source that no longer
+  answers does not keep Ryofiles and Ryoni back any more, and neither does the
+  lock a killed update left behind.
 - **A PC on the unstable track gets the newest Ryofiles and Ryoni.** `ryoku track
   unstable` pointed the package list at the track but never fetched it, and `ryoku
   update` then moved Ryotunes, Ryoport and Hikari only. The switch and each update

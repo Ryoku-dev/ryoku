@@ -579,10 +579,39 @@ func (a *App) RepoSync(force bool) error {
 		args[0] = "-Syy"
 	}
 	result := a.run(name, args...)
-	if result.Code != 0 {
+	if result.Code != 0 && (manager != Pacman || !a.syncOwnList(args)) {
 		return fmt.Errorf("%s: exit %d", strings.Join(append([]string{name}, args...), " "), result.Code)
 	}
 	return nil
+}
+
+// syncOwnList refreshes the list of [ryoku] alone. pacman gives up on every
+// list after the first source that does not answer, and [ryoku] stands last.
+func (a *App) syncOwnList(args []string) bool {
+	var conf strings.Builder
+	keep, listed := false, false
+	for _, line := range strings.Split(a.query("pacman-conf").Output, "\n") {
+		if strings.HasPrefix(line, "[") {
+			own := line == "["+ryokuRepoName+"]"
+			keep, listed = own || line == "[options]", listed || own
+		}
+		if keep && line != "" {
+			conf.WriteString(line + "\n")
+		}
+	}
+	if !listed {
+		return false
+	}
+	file, err := os.CreateTemp("", "ryoku-pacman-*.conf")
+	if err != nil {
+		return false
+	}
+	defer os.Remove(file.Name())
+	_, err = file.WriteString(conf.String())
+	if errors.Join(err, file.Close()) != nil {
+		return false
+	}
+	return a.run("pacman", append([]string{"--config", file.Name()}, args...)...).Code == 0
 }
 
 func (a *App) RepoPackages() ([]RepoPackage, error) {
