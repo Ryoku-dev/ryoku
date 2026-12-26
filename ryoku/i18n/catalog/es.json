@@ -6164,6 +6164,7 @@
   "Could not change the network kill switch.": "No se pudo cambiar el interruptor de red.",
   "Could not change wallpaper audio.": "No se pudo cambiar el audio del fondo de pantalla.",
   "Could not change wallpaper playback.": "No se pudo cambiar la reproducción del fondo de pantalla.",
+  "Could not check for Oni Helper. Looking again.": "No se pudo comprobar Oni Helper. Se vuelve a mirar.",
   "Could not check for add-on updates (exit %1).": "No se pudo buscar actualizaciones de complementos (salida %1).",
   "Could not check for add-on updates: the answer came back damaged.": "No se pudo buscar actualizaciones de complementos: la respuesta llegó dañada.",
   "Could not check for updates": "No se pudo buscar actualizaciones",

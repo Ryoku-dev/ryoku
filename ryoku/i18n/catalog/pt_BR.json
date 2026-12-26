@@ -5156,6 +5156,7 @@
   "Could not change the network kill switch.": "Não foi possível alterar o kill switch de rede.",
   "Could not change wallpaper audio.": "Não foi possível alterar o áudio do papel.",
   "Could not change wallpaper playback.": "Não foi possível alterar a reprodução do papel.",
+  "Could not check for Oni Helper. Looking again.": "Não foi possível verificar o Oni Helper. Verificando de novo.",
   "Could not check for add-on updates (exit %1).": "Não foi possível buscar atualizações de complementos (saída %1).",
   "Could not check for add-on updates: the answer came back damaged.": "Não foi possível buscar atualizações de complementos: a resposta veio corrompida.",
   "Could not check for updates": "Não foi possível verificar atualizações",

@@ -10,6 +10,7 @@ Item {
 
     required property var hub
     property bool loaded: false
+    property bool known: false
     property bool ryoni: false
     property bool helper: false
 
@@ -17,13 +18,21 @@ Item {
         page.focusRow(id);
     }
 
+    // a look that failed says nothing about what is installed: what an earlier one
+    // found stays, and it looks again
     function look() {
-        Changes.run(["sh", "-c", "command -v ryoku-ryoni; command -v oni-helper"], function(ok, out) {
-            root.ryoni = out.indexOf("/ryoku-ryoni") >= 0;
-            root.helper = out.indexOf("/oni-helper") >= 0;
+        Changes.run(["sh", "-c", "command -v ryoku-ryoni; command -v oni-helper; true"], function(ok, out) {
+            if (ok) {
+                root.ryoni = out.indexOf("/ryoku-ryoni") >= 0;
+                root.helper = out.indexOf("/oni-helper") >= 0;
+                root.known = true;
+            } else {
+                again.restart();
+            }
             root.loaded = true;
         }, { timeout: 3000 });
     }
+    Timer { id: again; interval: 5000; onTriggered: root.look() }
     Component.onCompleted: root.look()
     // back from Ryoni, where the button that installs it is
     readonly property bool windowActive: Window.active
@@ -31,7 +40,7 @@ Item {
 
     readonly property var schema: ({
         title: Schema.title, lead: Schema.lead, sections: Schema.sections, related: Schema.related,
-        rows: !root.loaded ? [] : Schema.rows.map(r => Object.assign({}, r, Schema.state(root.ryoni, root.helper)))
+        rows: !root.loaded ? [] : Schema.rows.map(r => Object.assign({}, r, root.known ? Schema.state(root.ryoni, root.helper) : Schema.unknown))
     })
 
     SettingsPage {

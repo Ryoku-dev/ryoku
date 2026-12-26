@@ -6037,6 +6037,7 @@
   "Could not change the network kill switch.": "Impossibile cambiare il kill switch di rete.",
   "Could not change wallpaper audio.": "Impossibile cambiare l'audio dello sfondo.",
   "Could not change wallpaper playback.": "Impossibile cambiare la riproduzione dello sfondo.",
+  "Could not check for Oni Helper. Looking again.": "Impossibile controllare Oni Helper. Nuovo controllo in corso.",
   "Could not check for add-on updates (exit %1).": "Impossibile cercare aggiornamenti dei componenti aggiuntivi (uscita %1).",
   "Could not check for add-on updates: the answer came back damaged.": "Impossibile cercare aggiornamenti dei componenti aggiuntivi: la risposta è arrivata danneggiata.",
   "Could not check for updates": "Impossibile cercare aggiornamenti",

@@ -6172,6 +6172,7 @@
   "Could not change the network kill switch.": "Der Netzwerk-Kill-Switch konnte nicht geändert werden.",
   "Could not change wallpaper audio.": "Hintergrundbild-Audio konnte nicht geändert werden.",
   "Could not change wallpaper playback.": "Hintergrundbild-Wiedergabe konnte nicht geändert werden.",
+  "Could not check for Oni Helper. Looking again.": "Oni Helper ließ sich nicht prüfen. Es wird noch einmal nachgesehen.",
   "Could not check for add-on updates (exit %1).": "Add-on-Aktualisierungen konnten nicht geprüft werden (Exit %1).",
   "Could not check for add-on updates: the answer came back damaged.": "Add-on-Aktualisierungen konnten nicht geprüft werden: Die Antwort kam beschädigt an.",
   "Could not check for updates": "Suche nach Aktualisierungen fehlgeschlagen",
