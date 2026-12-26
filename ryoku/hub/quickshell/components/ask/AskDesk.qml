@@ -366,7 +366,7 @@ Scope {
                 if (p.parts.some(x => !Changes.same(Changes.value(x.bind), x.from)))
                     return desk.result(false, "stale", I18n.tr("The settings changed since the preview. Nothing was changed."));
                 over = desk.settle(binds, ended => {
-                    if (Changes.setMany(p.parts.map(x => ({ bind: x.bind, after: x.to, label: x.label })), p.page, p.title, p.title, ended))
+                    if (Changes.setMany(p.parts.map(x => ({ bind: x.bind, after: x.to, label: x.label })), p.page, p.title, p.title, ended, true))
                         entry = Changes.undoStack.find(e => e.parts && e.notice === p.title);
                 });
             }

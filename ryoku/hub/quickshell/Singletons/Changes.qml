@@ -41,6 +41,8 @@ Singleton {
 
     signal announced(var entry)
     signal undone(var entry)
+    // an undo left these settings alone, by label: they changed again since
+    signal spared(var labels)
 
     function keyOf(bind) {
         if (!bind)
@@ -219,8 +221,9 @@ Singleton {
 
     // several settings written as one change: one notice, and one Ctrl+Z puts every one back.
     // parts: [{ bind, after, label }]; a part already at its value is left out.
-    // settled() comes once every write has ended: error() then tells which failed
-    function setMany(parts, pageId, label, notice, settled) {
+    // settled() comes once every write has ended: error() then tells which failed.
+    // apart: the parts do not need one another, so Undo leaves one that changed again since
+    function setMany(parts, pageId, label, notice, settled, apart) {
         var out = [];
         for (var i = 0; i < parts.length; i++) {
             var p = parts[i];
@@ -235,7 +238,7 @@ Singleton {
             return false;
         var entry = { bind: out[0].bind, parts: out, before: undefined, after: undefined,
                       label: String(label || ""), page: String(pageId || ""),
-                      notice: String(notice || ""), at: Date.now() };
+                      notice: String(notice || ""), apart: !!apart, at: Date.now() };
         root.undoStack = [entry].concat(root.undoStack).slice(0, 50);
         root.recent = [entry].concat(root.recent).slice(0, 12);
         // someone waiting for the end also has the notice wait: a write can fail minutes later
@@ -462,6 +465,13 @@ Singleton {
         return root.clone(before);
     }
 
+    // neither what the change made it nor what it was before; a list or map is merged by reverted()
+    function changedSince(part) {
+        var now = root.value(part.bind);
+        var before = part.before === undefined && part.bind.follow ? root.value(part.bind.follow) : part.before;
+        return (part.after === null || typeof part.after !== "object") && !root.same(now, part.after) && !root.same(now, before);
+    }
+
     function isMap(v) {
         return v !== null && typeof v === "object" && !Array.isArray(v);
     }
@@ -480,8 +490,10 @@ Singleton {
         root.recent = root.recent.filter(function (e) { return e !== entry; });
         // a page reset is several settings written at once; undo puts each back
         if (entry.parts) {
-            var ended = root.after(entry.parts.length, settled);
-            entry.parts.forEach(function (p) {
+            var spared = entry.apart ? entry.parts.filter(root.changedSince) : [];
+            var parts = entry.parts.filter(p => spared.indexOf(p) < 0);
+            var ended = root.after(parts.length, settled);
+            parts.forEach(function (p) {
                 root.relist(e => root.sameSetting(e, p));
                 var back = root.reverted(p);
                 if (back !== undefined || p.bind.store !== "settings")
@@ -490,6 +502,8 @@ Singleton {
                     ended();
             });
             root.undone(entry);
+            if (spared.length > 0)
+                root.spared(spared.map(p => p.label));
             return;
         }
         root.relist(e => root.sameSetting(e, entry));
