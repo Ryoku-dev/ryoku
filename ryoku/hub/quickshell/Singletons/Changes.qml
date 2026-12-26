@@ -497,7 +497,7 @@ Singleton {
     // which alone would look like a change
     function writtenSince(entry) {
         var key = root.keyOf(entry.bind), all = entry.bind.store + ":*";
-        return root.undoStack.filter(e => e.at > entry.at).flatMap(e => e.parts || [e]).filter(p => {
+        return root.undoStack.filter(e => e.at > entry.at).reduce((parts, e) => parts.concat(e.parts || [e]), []).filter(p => {
             var k = root.keyOf(p.bind);
             return k === key || k === all || key === all && p.bind.store === entry.bind.store;
         });

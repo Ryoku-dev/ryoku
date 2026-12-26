@@ -5,6 +5,12 @@ import test from "node:test";
 import fs from "node:fs";
 import vm from "node:vm";
 
+// Qt's engine has none of these, node does: code that calls one passes here and throws in the window
+const lacks = `for (const [owner, names] of [[Array.prototype, "at findLast findLastIndex flat flatMap toReversed toSorted toSpliced with"],
+    [String.prototype, "at matchAll replaceAll trimEnd trimStart"], [Object, "fromEntries groupBy hasOwn"]])
+    names.split(" ").forEach(name => delete owner[name]);`;
+const context = globals => { const made = vm.createContext(globals); vm.runInContext(lacks, made); return made; };
+
 const source = file => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 const body = (file, name) => {
     const m = source(file).match(new RegExp(`^( *)function (${name}\\([^)]*\\) \\{[^]*?\\n)\\1\\}`, "m"));
@@ -15,7 +21,7 @@ const body = (file, name) => {
 function settings(values) {
     const said = [], cards = [];
     const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, storeWrites: 0, revision: 0, stores: {}, said, cards };
-    const scope = vm.createContext({ root, Date, I18n: { tr: s => s } });
+    const scope = context({ root, Date, I18n: { tr: s => s } });
     for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
                         "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside", "keysChangedSince", "entryGone"])
         root[name] = vm.runInContext(body("Changes.qml", name), scope);
@@ -37,7 +43,7 @@ function settings(values) {
 
     // the notices of Hub.qml
     const placards = { cards: [] };
-    const hub = vm.createContext({ placards, Changes: root, Lithic: { style: { size: { placardStackCount: 3 } } }, I18n: { tr: s => s },
+    const hub = context({ placards, Changes: root, Lithic: { style: { size: { placardStackCount: 3 } } }, I18n: { tr: s => s },
         Desk: { listed: names => names.join(", ") },
         placardComponent: { createObject: (_, card) => Object.assign(card, { open() {}, close() { placards.cards = placards.cards.filter(p => p !== card); } }) } });
     for (const name of ["announce", "onlyNewest"])
@@ -207,7 +213,7 @@ test("an undo while a page's own write is still out does not take the old value 
     s.stores = { page: { write: (key, v, done) => { values[key] = v; out.push(done); } } };
     s.setError = () => {};
     s.actionKeys = {};
-    s.write = s.writeChange = vm.runInNewContext(body("Changes.qml", "write"), { root: s });
+    s.write = s.writeChange = vm.runInContext(body("Changes.qml", "write"), context({ root: s }));
     const keep = v => { s.set({ store: "page", key: "keep" }, v, "Snapshots kept", ""); s.undoStack[0].at = clock += 5000; };
     keep(11);
     keep(12);
@@ -255,7 +261,7 @@ test("every value a page asks for at once is read", () => {
     const Qt = later(), read = [];
     const root = { revision: 0, requested: {}, commandValues: {}, tokens: {}, frames: {}, watchers: {}, files: {},
                    readCommand: b => read.push(b.get[0]), listen: n => read.push(n), watch: k => read.push(k) };
-    const scope = vm.createContext({ root, Qt });
+    const scope = context({ root, Qt });
     for (const [file, name] of [["Changes.qml", "keyOf"], ["Changes.qml", "stored"], ["Live.qml", "topic"], ["Live.qml", "file"]])
         root[name] = vm.runInContext(body(file, name), scope);
     for (const get of ["one", "two", "three"])
