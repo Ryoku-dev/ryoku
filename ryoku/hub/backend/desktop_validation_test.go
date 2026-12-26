@@ -212,4 +212,15 @@ func TestDesktopSaveKeepsWhatAnotherProgramSaved(t *testing.T) {
 	if _, held := childMap(desktop, "input")["touch"]; held {
 		t.Errorf("a setting put back to none is still there: %v", desktop)
 	}
+
+	// a store broken by hand is replaced by the whole draft, never by one setting
+	if err := os.WriteFile(desktopStorePath(), []byte(`{"desktop":{"gapsIn":11,}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveDesktopChanges(draft, []string{"desktop.rounding"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := childMap(readJSONMap(desktopStorePath()), "desktop"); got["gapsIn"] != 5.0 || got["rounding"] != 8.0 {
+		t.Errorf("saved over a broken store: %v", got)
+	}
 }

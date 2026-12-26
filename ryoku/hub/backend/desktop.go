@@ -340,7 +340,8 @@ func saveDesktopChanges(raw string, changed []string) error {
 	return withDesktopLock(func() error {
 		before, _ := effectiveCursor()
 		oldBrowser := browserRole(readJSONMap(desktopStorePath()))
-		if len(changed) > 0 {
+		// a store that is not there or does not parse holds nothing to keep: the draft is all there is
+		if held, err := os.ReadFile(desktopStorePath()); err == nil && json.Valid(held) && len(changed) > 0 {
 			now := effectiveStore()
 			overlayPaths(now, m, changed)
 			m = now
