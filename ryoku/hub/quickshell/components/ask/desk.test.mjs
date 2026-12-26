@@ -358,6 +358,13 @@ test("the button hands its context over on stdin", () => {
     assert.equal(String(out), 'ask settings\n{"where":"Bar"}');
 });
 
+test("a helper from before Ask existed says what to do, not its own usage", () => {
+    const old = 'oni-helper: Usage: oni-helper serve | toggle | open | summon | dismiss | settings | status\n';
+    assert.equal(desk.unopened(old, tr), "Open Ryoni once to update Oni Helper.");
+    assert.equal(desk.unopened(" Oni Helper is not running\n", tr), "Oni Helper is not running");
+    assert.match(source("AskButton.qml"), /text: Desk\.unopened\(err, I18n\.tr\)/);
+});
+
 test("a setting or page is found by the name a model read, whatever its case", () => {
     assert.ok(desk.called(" dim the Keyboard light", ["Dim the keyboard light"]));
     assert.ok(!desk.called("", [""]));

@@ -35,7 +35,7 @@ IconButton {
                 button.hub.navigate("oni-helper", "");
             // 3: Oni Helper is turned off and has already opened its switch
             else if (!ok && code !== 3)
-                button.hub.confirm({ title: I18n.tr("Ask did not open"), text: err.trim(), actionText: I18n.tr("OK"), destructive: false });
+                button.hub.confirm({ title: I18n.tr("Ask did not open"), text: Desk.unopened(err, I18n.tr), actionText: I18n.tr("OK"), destructive: false });
         }, { timeout: 10000, env: { RYOKU_ASK: JSON.stringify(context) } });
     }
 }

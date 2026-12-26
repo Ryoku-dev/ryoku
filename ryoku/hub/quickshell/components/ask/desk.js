@@ -501,6 +501,12 @@ function screenWords(s) {
         s.builtin ? "built-in laptop" : "external"].join(" ");
 }
 
+// what the box says when Oni Helper did not open; one from before Ask existed only knows its own usage
+function unopened(err, tr) {
+    var text = String(err).trim();
+    return /^(oni-helper: )?Usage: oni-helper /.test(text) ? tr("Open Ryoni once to update Oni Helper.") : text;
+}
+
 // where the person is, as the ask bubble is opened with it
 function context(pageId, pageTitle, list, button) {
     var out = {
