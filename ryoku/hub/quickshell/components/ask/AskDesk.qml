@@ -255,7 +255,7 @@ Scope {
             hotspot: I18n.tr("This opens a network others nearby can join, and your own Wi-Fi may disconnect."),
             bluetooth: I18n.tr("Bluetooth keyboards and mice stop working."),
             keys: I18n.tr("Keys or buttons change at once."),
-            voice: I18n.tr("What you say may go to the online services chosen on the Voice typing page."),
+            voice: I18n.tr("What you say may go to the online services chosen on the Voice typing page, and the microphone may listen for the wake word."),
             online: I18n.tr("Words or your voice leave this computer for an online service."),
             microphone: I18n.tr("The microphone listens without you pressing anything."),
             recorded: I18n.tr("Recordings also hold what the microphone hears."),

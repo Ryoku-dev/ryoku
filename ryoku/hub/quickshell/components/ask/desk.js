@@ -71,7 +71,7 @@ var WARNINGS = {
     "keyboard/keyboard-options": { warn: "keys" },
     "displays/brightness-zero-off": { warn: "keys" },
     "voice-typing/vt-enabled": { warn: "voice", to: true },
-    "voice-typing/vt-action": { warn: "online", to: "control" },
+    "voice-typing/vt-action": { warn: "voice", to: "control" },
     "voice-typing/vt-stt": { warn: "online", not: "local" },
     "voice-typing/vt-tts": { warn: "online", not: "piper" },
     "voice-typing/vt-decide": { warn: "online" },
