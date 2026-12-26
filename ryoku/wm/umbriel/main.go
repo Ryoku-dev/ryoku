@@ -38,6 +38,8 @@ func main() {
 		err = runSession()
 	case "schema":
 		err = runSchema()
+	case "plugins":
+		err = runPlugins(os.Args[2:])
 	case "binds":
 		err = runBinds(os.Args[2:])
 	case "environment":
@@ -70,6 +72,7 @@ func usage() {
   defaults         the store leaves this provider owns (JSON)
   session          the wayland-session desktop entry
   schema           this provider's exclusive settings rows (JSON)
+  plugins <verb>   effects: list, check, add, rebuild and remove (JSON)
   binds [store]    the shipped keybind legend (JSON)
   environment <pid> export UMBRIEL_SOCKET from a verified session process
 `)

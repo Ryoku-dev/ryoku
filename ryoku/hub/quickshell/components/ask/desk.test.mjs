@@ -294,6 +294,32 @@ test("a window manager's rows: free words are shown only, and its own warnings h
     assert.equal(desk.warning("shortcuts/modkey", "Alt", "Super", row), "keys");
 });
 
+test("a window manager's effects sit with the settings they belong to", () => {
+    const map = load("../../registry/provider-map.js");
+    const schema = load("../../schema/window-manager.js");
+    const dir = new URL("../../../../wm/umbriel/", import.meta.url);
+    const given = fs.readdirSync(dir).filter(f => /^schema.*\.json$/.test(f)).flatMap(f => JSON.parse(fs.readFileSync(new URL(f, dir), "utf8")));
+    const { pages, unknown } = map.mapRows(given);
+    assert.deepEqual(plain(unknown), []);
+    const place = key => {
+        for (const page in pages)
+            for (const row of pages[page])
+                if (row.bind.key === "wm.umbriel.effects." + key)
+                    return page + "/" + row.section + "/" + row.control;
+        return "";
+    };
+    for (const [key, want] of Object.entries({
+        backdrop: "window-style/blur/picker", glassLook: "window-style/blur/picker", "glass.blur": "window-style/blur/stepper",
+        "glass.tint": "window-style/blur/color", border: "window-style/borders/picker", cursor: "mouse-touchpad/pointer/picker",
+        open: "animations/open-close/picker", workspace: "animations/per-animation/picker",
+        window: "window-manager/effects/picker", inCapture: "screen-capture/screenshots/toggle"
+    }))
+        assert.equal(place(key), want, key);
+    assert.ok(schema.sections.some(section => section.id === "effects"));
+    // plugin rows of another window manager stay where they were
+    assert.equal(map.mapRows([{ key: "wm.example.plugins.glass.enabled", page: "plugins", tab: "Glass", ctl: "sw" }]).pages["window-style"][0].section, "blur");
+});
+
 test("a character that hides is written out", () => {
     const row = { control: "text" };
     assert.equal(desk.shown(row, "Ho\u200bme\u202e", tr), "Ho[U+200B]me[U+202E]");

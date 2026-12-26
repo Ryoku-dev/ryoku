@@ -289,95 +289,468 @@
   "page": "windowmanager"
  },
  {
-  "tab": "Behaviour",
-  "group": "EFFECTS",
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.backdrop",
+  "label": "Glass behind windows",
+  "desc": "What see-through windows show behind them. Plain blur uses the blur settings here; a glass effect brings its own",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Plain blur"
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.barBackdrop",
+  "label": "Glass behind the bar",
+  "desc": "The same choice for the see-through parts of the bar",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "As the bar draws it"
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glassLook",
+  "label": "Glass look",
+  "desc": "How strongly the chosen glass blurs, bends and tints what is behind it",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "opts": [
+   "",
+   "clear",
+   "subtle",
+   "high_contrast",
+   "frosted",
+   "custom"
+  ],
+  "optLabels": {
+   "": "As the effect comes",
+   "clear": "Clear",
+   "subtle": "Subtle",
+   "high_contrast": "High contrast",
+   "frosted": "Frosted",
+   "custom": "Custom"
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.blur",
+  "label": "Glass blur",
+  "desc": "How far the glass blurs what is behind it; 0 keeps it sharp",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 16,
+  "unit": "px",
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.passes",
+  "label": "Glass blur passes",
+  "desc": "More passes blur more smoothly and cost more graphics time",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 1,
+  "hi": 5,
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.refraction",
+  "label": "Edge bend",
+  "desc": "How far Liquid Glass bends what is behind its edges",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 128,
+  "unit": "px",
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.bezel",
+  "label": "Edge width",
+  "desc": "How wide the bent edge of Liquid Glass is",
+  "ctl": "step",
+  "src": "desktop.json",
+  "lo": 1,
+  "hi": 256,
+  "unit": "px",
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.dispersion",
+  "label": "Colour fringe",
+  "desc": "How much Liquid Glass splits light into colours at its edges",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 1,
+  "pct": true,
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.highlight",
+  "label": "Highlight",
+  "desc": "How bright the light on the edge of Liquid Glass is",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 1,
+  "pct": true,
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.outline",
+  "label": "Outline",
+  "desc": "How visible the thin line around Liquid Glass is",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 1,
+  "pct": true,
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.tint",
+  "label": "Glass tint",
+  "desc": "Colour washed over Liquid Glass",
+  "ctl": "color",
+  "src": "desktop.json",
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Look",
+  "group": "BLUR",
+  "key": "wm.umbriel.effects.glass.tintStrength",
+  "label": "Tint strength",
+  "desc": "How much of the tint shows",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 1,
+  "pct": true,
+  "when": {
+   "wm.umbriel.effects.glassLook": [
+    "custom"
+   ]
+  }
+ },
+ {
+  "tab": "Layout",
+  "group": "FRAME",
   "key": "wm.umbriel.effects.border",
   "label": "Border effect",
-  "desc": "Shader preset or pool drawn on the focused window's border; empty is none",
-  "ctl": "text",
+  "desc": "Draws on the focused window's border",
+  "ctl": "pick",
   "src": "desktop.json",
-  "adv": true,
-  "page": "windowmanager"
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
+ },
+ {
+  "tab": "Layout",
+  "group": "FRAME",
+  "key": "wm.umbriel.effects.borderUnfocused",
+  "label": "Border effect on every window",
+  "desc": "Also draw the border effect on windows that are not focused",
+  "ctl": "sw",
+  "src": "desktop.json",
+  "adv": true
+ },
+ {
+  "tab": "Layout",
+  "group": "FRAME",
+  "key": "wm.umbriel.effects.borderSpeed",
+  "label": "Border effect speed",
+  "desc": "How fast a moving border effect runs; 100% is its own speed",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 3,
+  "pct": true,
+  "adv": true
+ },
+ {
+  "tab": "Layout",
+  "group": "FRAME",
+  "key": "wm.umbriel.effects.borderGlow",
+  "label": "Border glow",
+  "desc": "How bright the light a border effect casts is; 100% is its own strength",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0,
+  "hi": 3,
+  "pct": true,
+  "adv": true
+ },
+ {
+  "tab": "Layout",
+  "group": "FRAME",
+  "key": "wm.umbriel.effects.borderGlowSpread",
+  "label": "Border glow reach",
+  "desc": "How far that light spreads; 100% is its own reach",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0.25,
+  "hi": 3,
+  "pct": true,
+  "adv": true
+ },
+ {
+  "tab": "Behaviour",
+  "group": "POINTER",
+  "key": "wm.umbriel.effects.cursor",
+  "label": "Pointer effect",
+  "desc": "Draws around the pointer as it moves",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
+ },
+ {
+  "tab": "Behaviour",
+  "group": "POINTER",
+  "key": "wm.umbriel.effects.cursorSize",
+  "label": "Pointer effect size",
+  "desc": "How large the pointer effect is; 100% is its own size",
+  "ctl": "slid",
+  "src": "desktop.json",
+  "lo": 0.25,
+  "hi": 4,
+  "pct": true,
+  "adv": true
+ },
+ {
+  "tab": "Per-animation",
+  "group": "WINDOW OPEN",
+  "key": "wm.umbriel.effects.open",
+  "label": "Opening effect",
+  "desc": "Replaces the opening style above",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "page": "animations",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
+ },
+ {
+  "tab": "Per-animation",
+  "group": "WINDOW CLOSE",
+  "key": "wm.umbriel.effects.close",
+  "label": "Closing effect",
+  "desc": "Replaces the closing style above",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "page": "animations",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
+ },
+ {
+  "tab": "Per-animation",
+  "group": "WINDOW",
+  "key": "wm.umbriel.effects.move",
+  "label": "Movement effect",
+  "desc": "Draws while a window moves into place",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "page": "animations",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
+ },
+ {
+  "tab": "Per-animation",
+  "group": "WORKSPACE SWITCH",
+  "key": "wm.umbriel.effects.workspace",
+  "label": "Workspace switch effect",
+  "desc": "Replaces the slide between workspaces",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "page": "animations",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
+ },
+ {
+  "tab": "Per-animation",
+  "group": "WINDOW",
+  "key": "wm.umbriel.effects.layers",
+  "label": "Panels and menus effect",
+  "desc": "Draws as panels and menus appear; needs their animation on",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "page": "animations",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  },
+  "when": {
+   "wm.umbriel.anim.layers.enabled": [
+    true
+   ]
+  }
+ },
+ {
+  "tab": "Per-animation",
+  "group": "SCRATCHPAD",
+  "key": "wm.umbriel.effects.scratchpad",
+  "label": "Scratchpad effect",
+  "desc": "Draws as the scratchpad shows and hides",
+  "ctl": "pick",
+  "src": "desktop.json",
+  "page": "animations",
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
  },
  {
   "tab": "Behaviour",
   "group": "EFFECTS",
   "key": "wm.umbriel.effects.window",
-  "label": "Window effect",
-  "desc": "Shader preset or pool drawn on every window; empty is none",
-  "ctl": "text",
+  "label": "Effect over windows",
+  "desc": "Draws over what windows show",
+  "ctl": "pick",
   "src": "desktop.json",
-  "adv": true,
-  "page": "windowmanager"
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
  },
  {
   "tab": "Behaviour",
   "group": "EFFECTS",
   "key": "wm.umbriel.effects.screen",
-  "label": "Screen effect",
-  "desc": "Shader preset or pool drawn over every display; empty is none",
-  "ctl": "text",
+  "label": "Effect over the screen",
+  "desc": "Draws over every display",
+  "ctl": "pick",
   "src": "desktop.json",
-  "adv": true,
-  "page": "windowmanager"
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Off"
+  }
  },
  {
   "tab": "Behaviour",
   "group": "EFFECTS",
   "key": "wm.umbriel.effects.screenCast",
-  "label": "Effect while captured",
-  "desc": "Shader shown on a display only while it is being captured whole",
-  "ctl": "text",
+  "label": "Effect while recording",
+  "desc": "Replaces the screen effect while a whole display is recorded or shared",
+  "ctl": "pick",
   "src": "desktop.json",
-  "adv": true,
-  "page": "windowmanager"
- },
- {
-  "tab": "Behaviour",
-  "group": "EFFECTS",
-  "key": "wm.umbriel.effects.cursor",
-  "label": "Cursor effect",
-  "desc": "Shader preset or pool drawn around the pointer; empty is none",
-  "ctl": "text",
-  "src": "desktop.json",
-  "adv": true,
-  "page": "windowmanager"
+  "opts": [
+   ""
+  ],
+  "optLabels": {
+   "": "Same as the screen"
+  }
  },
  {
   "tab": "Behaviour",
   "group": "EFFECTS",
   "key": "wm.umbriel.effects.maxFps",
-  "label": "Effect frame cap",
-  "desc": "Frame rate cap for effect-only frames; 0 follows the display",
+  "label": "Effect frame limit",
+  "desc": "Caps how often effects redraw on their own; 0 follows the display",
   "ctl": "step",
   "src": "desktop.json",
   "lo": 0,
   "hi": 240,
   "unit": "fps",
-  "adv": true,
-  "page": "windowmanager"
+  "adv": true
  },
  {
   "tab": "Behaviour",
-  "group": "EFFECTS",
-  "key": "wm.umbriel.effects.borderUnfocused",
-  "label": "Border effect on unfocused windows",
-  "desc": "Draw the border effect on decorated unfocused windows too",
-  "ctl": "sw",
-  "src": "desktop.json",
-  "adv": true,
-  "page": "windowmanager"
- },
- {
-  "tab": "Behaviour",
-  "group": "EFFECTS",
+  "group": "SCREENSHOTS",
   "key": "wm.umbriel.effects.inCapture",
-  "label": "Effects in captures",
-  "desc": "Include backdrop, window, screen and cursor effects in screenshots and recordings",
+  "label": "Effects in screenshots",
+  "desc": "Also show glass, window, screen and pointer effects in screenshots and recordings",
   "ctl": "sw",
-  "src": "desktop.json",
-  "adv": true,
-  "page": "windowmanager"
+  "src": "desktop.json"
  },
  {
   "tab": "Behaviour",

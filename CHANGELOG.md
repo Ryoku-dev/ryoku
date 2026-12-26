@@ -19,6 +19,14 @@ for finer detail.
   rounding of their own.
 
 ### Added
+- On Umbriel, Windows > Window manager lists every effect the way it lists
+  Hyprland's plugins: each effect's state, a button to its settings, and
+  Install, Update and Remove. Effects can be added from a repository such as
+  the community collection, and on Arch and CachyOS the page can switch to and
+  rebuild the Umbriel development packages. Glass has ready-made looks and a
+  custom one, App rules can choose or turn off glass for one app, and border
+  speed and glow, pointer effect size, and the panel and scratchpad animations
+  can be set.
 - Secure Boot works on installed Arch and CachyOS machines: `ryoku secureboot
   enable` signs the boot files with keys made on the machine. The installer USB
   still needs Secure Boot off. Arch and CachyOS installers can sign them during a
@@ -61,6 +69,16 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- On Umbriel, windows set to be clear now get the blur and glass that Settings
+  asks for. Umbriel skips blur below 40% opacity unless told otherwise, and the
+  "Blur fully clear areas", "Blur menus and pop-ups" and "See through to the
+  wallpaper" switches now reach it.
+- On Umbriel, reinstalling an effect no longer replaces a different effect
+  that uses the same folder, and that downloaded effect can be removed.
+  A downloaded effect can also be updated when its preset uses a name Ryoku
+  already knows, and Check for updates compares that copy with the repository
+  it came from. A saved effect the installed build cannot run is left out of
+  the generated config.
 - Fedora installs skip moby-engine when Docker CE or its CLI is already installed (#1101, #1102).
 - The Game Bar's Audio card grows to show every playing app (up to most of the
   screen height) and can be resized by its bottom-right grip.
