@@ -245,5 +245,6 @@ When a request would change the system, in order:
   (`ryoku-shell studio open`); when asked to do it, read `card.md`, then
   `ryoku-hub studio guide`
 - "Update the system" -> Ryoku Settings > Updates
-  (`ryoku-shell hub open updates`), or `ryoku update`
+  (`ryoku-shell hub open updates`), or `ryoku update --system` for Ryoku and
+  the base system together (`ryoku update` is Ryoku only)
 - "Roll back a bad update" -> `ryoku rollback`

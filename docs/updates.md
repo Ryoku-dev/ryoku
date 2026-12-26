@@ -31,18 +31,28 @@ ryoku/<pkg>...`) and never runs a system upgrade. The reasons are the design:
   fix, and the reverse.
 
 So a plain distribution update remains supported. `ryoku update --system` runs
-the same base upgrade inside one Ryoku run: the Ryoku set, then the base (with
-yay and Flatpak apps), then the config, the shell and the doctor, between one
-pair of snapshots. On the packaged lane, every `ryoku update` reports what the
-distribution lane is holding (`N system package(s) waiting`) and names `ryoku
-update --system`, `ryoku status` prints it as `system:`, and Ryoku Settings >
-Updates lists it under Waiting system updates.
+the same base upgrade inside one Ryoku run. On a packaged install that is the
+Ryoku set, then the base (with Flatpak apps, and yay's on Arch and CachyOS),
+then the config, the shell and the doctor, inside Ryoku's pair of snapshots
+where snapper is set up. On the packaged lane, every `ryoku update` reports what
+the distribution lane is holding (`N system package(s) waiting`) and names
+`ryoku update --system`, `ryoku status` prints it as `system:`, and Ryoku
+Settings > Updates lists it under Waiting system updates.
 
 ### A bare distribution upgrade
 
 `sudo pacman -Syu`, `sudo xbps-install -Syu` and `sudo dnf5 upgrade --refresh`
 are fine for the base system. Ryoku's repository is configured too, so they
-also install a newer Ryoku, and only part of an update happens:
+also install a newer Ryoku, and only part of an update happens.
+
+Run `ryoku update --system` instead. If the bare command already took a new
+Ryoku, run `ryoku update` as your own user before you set anything again: it
+needs no newer release, lays the config and runs the doctor. A desktop setting
+you enter again first wins over your old one when the doctor moves it. `ryoku
+doctor` alone does not lay an existing config, and `ryoku status` compares
+package versions only, so it can say "up to date" while this is still to do.
+
+What a bare upgrade does and leaves out:
 
 - With a Ryoku session signed in, the desktop package's hook or install script
   lays the new config and restarts the shell.
@@ -53,15 +63,12 @@ also install a newer Ryoku, and only part of an update happens:
   them.
 - Ryoku's release checks, boot guard and release package list are skipped, so a
   package a release adds may be missing.
-- Snapshots are the distribution's own. Arch and CachyOS ISO installs have
-  snap-pac and Fedora has Ryoku's dnf hook; a shell-installer pacman box has
-  one only if it already had snap-pac. Void takes none.
+- Snapshots depend on the box. With snapper set up, snap-pac takes them on Arch
+  and CachyOS if it is installed (the ISO installs it, the shell installer does
+  not) and Ryoku's dnf hook takes them on Fedora. Void takes none.
 - On pacman, an unowned file that a Ryoku package now ships stops the whole
-  upgrade. `ryoku update --system` passes `--overwrite` for those paths.
-
-Run `ryoku update --system` instead. If the bare command already took a new
-Ryoku, run `ryoku update` as your own user: it needs no newer release, lays the
-config and runs the doctor. `ryoku doctor` alone does not lay an existing config.
+  upgrade. `ryoku update --system` passes `--overwrite` for the paths Ryoku is
+  known to have laid.
 
 Hub > Updates > Update notifications chooses which pending updates the bar
 shows: Ryoku only (the default), System only, or Both, with separate counts.
