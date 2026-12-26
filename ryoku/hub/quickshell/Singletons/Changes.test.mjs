@@ -17,7 +17,7 @@ function settings(values) {
     const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, storeWrites: 0, revision: 0, stores: {}, said, cards };
     const scope = vm.createContext({ root, Date, I18n: { tr: s => s } });
     for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
-                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside"])
+                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside", "keysChangedSince"])
         root[name] = vm.runInContext(body("Changes.qml", name), scope);
     root.stored = bind => values[bind.key];
     root.write = root.writeChange = (bind, v, label, page, settled) => {
@@ -276,4 +276,24 @@ test("the stores an undo reads again are the ones tried", () => {
     const stores = fs.readdirSync(dir, { recursive: true }).filter(f => f.endsWith(".qml") && /function reread\(key, done\)/.test(fs.readFileSync(new URL(f, dir), "utf8")));
     assert.deepEqual(stores.sort(), ["animations/PresetStore.qml", "bluetooth/BluetoothStore.qml", "lock-screen/LockPromptStore.qml", "screen-capture/RecordingStore.qml",
         "terminal/TerminalStore.qml", "updates/UpdatesStore.qml", "voice-typing/DictationStore.qml", "wifi/WifiStore.qml", "window-behaviour/OutputTilingStore.qml"]);
+});
+
+test("the same part of one stored map changed twice: undoing the first leaves it, puts the rest back and says so", () => {
+    const values = { looks: { gap: 1, bar: 1, dock: 1 } }, s = settings(values);
+    const old = hand(s, "looks", { gap: 2, bar: 2, dock: 1 });
+    hand(s, "looks", { gap: 3, bar: 2, dock: 1 });
+    s.undoEntry(old);
+    assert.deepEqual({ ...values.looks }, { gap: 3, bar: 1, dock: 1 });
+    assert.equal(s.shown()[0], "Changed again since, so left as it is: looks.");
+    s.undo("");
+    assert.deepEqual({ ...values.looks }, { gap: 2, bar: 1, dock: 1 });
+});
+
+test("a map read back in a form of its own still goes back", () => {
+    const values = { looks: { gap: 1 } }, s = settings(values);
+    const old = hand(s, "looks", { gap: 2 });
+    values.looks = { gap: "2px" };
+    s.undoEntry(old);
+    assert.deepEqual({ ...values.looks }, { gap: 1 });
+    assert.deepEqual(s.shown(), []);
 });
