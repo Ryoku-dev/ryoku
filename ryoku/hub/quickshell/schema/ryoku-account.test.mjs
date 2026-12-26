@@ -51,21 +51,101 @@ test("Review terms shows only when the terms are what is missing", () => {
     assert.equal(asks(abroad), false, "another reason");
 });
 
+// the store's own functions, with the account tool's answers given by hand
+const account = () => {
+    const calls = [];
+    const root = { status: { state: "unread" }, job: "", error: "", emberUsage: null, emberRead: false, emberAsk: 0,
+        get signedIn() { return this.status.state === "signed_in"; }, get busy() { return this.job !== ""; } };
+    const box = { root, JSON, String, I18n: { tr: s => s },
+        Changes: { run: (argv, done) => calls.push({ what: argv.slice(2).join(" "), done }) } };
+    for (const [, body, name] of store.matchAll(/^ {4}(function (\w+)\([^)]*\) \{(?:[^\n]*\}|[^]*?\n {4}\}))$/gm))
+        root[name] = vm.runInNewContext("(" + body + ")", box);
+    const answer = (what, value, late = false) => {
+        const at = late ? calls.findIndex(c => c.what === what) : calls.findLastIndex(c => c.what === what);
+        calls.splice(at, 1)[0].done(value !== null, value === null ? "" : JSON.stringify(value), "no answer");
+    };
+    const page = () => says(root.status.ember || null, root.emberUsage, root.emberRead, root.signedIn);
+    const status = (accountID, ember) => ({ state: "signed_in", accountID, ember });
+    return { root, answer, page, status };
+};
+const yes = { connected: true, active: true, reason: null };
+const noTerms = { connected: true, active: false, reason: "consent_required" };
+const none = { entitlement: null, available: false };
+
 test("Available waits for the answer that knows the country", () => {
-    assert.equal(says(plan, null, false), "Checking…");
-    const root = { signedIn: true, emberUsage: null, emberRead: false };
-    let answer;
-    const refresh = vm.runInNewContext("(" + store.match(/ {4}(function refreshEmber\(\) \{[^]*?\n {4}\})/)[1] + ")",
-        { root, JSON, Changes: { run: (argv, done) => { answer = done; } } });
-    refresh();
-    assert.equal(root.emberRead, false);
-    answer(true, JSON.stringify(abroad));
-    assert.deepEqual([root.emberRead, root.emberUsage.reason], [true, "unsupported_country"]);
-    root.signedIn = false;
-    refresh();
-    assert.deepEqual([root.emberRead, root.emberUsage], [false, null]);
-    root.signedIn = true;
-    refresh();
-    answer(false, "");
-    assert.deepEqual([root.emberRead, root.emberUsage], [true, null], "an answer that never came must not leave Checking up");
+    const { root, answer, page, status } = account();
+    root.refresh();
+    answer("status", status("a", plan));
+    assert.equal(page(), "Checking…");
+    answer("ember status", abroad);
+    assert.equal(page(), "Ember isn't available in your country yet.");
+    root.refresh();
+    answer("status", status("a", plan));
+    answer("ember status", null);
+    assert.equal(page(), "Status unavailable", "an answer that never came must not leave Checking up");
+});
+
+test("the plan just bought is not judged by the answer from before", () => {
+    const { root, answer, page, status } = account();
+    root.refresh();
+    answer("status", status("a", none));
+    answer("ember status", { connected: true, active: false, reason: "not_entitled" });
+    root.refresh();
+    answer("status", status("a", plan));
+    assert.equal(page(), "Checking…");
+    answer("ember status", yes);
+    assert.equal(page(), "Available");
+});
+
+test("another account never sees the answer of the one before", () => {
+    const { root, answer, page, status } = account();
+    root.refresh();
+    answer("status", status("a", plan));
+    root.signOut();
+    answer("signout", { state: "signed_out" });
+    answer("ember status", yes);
+    assert.equal(root.emberUsage, null, "an answer on its way at the sign-out");
+    root.signIn();
+    answer("signin", { state: "pending" });
+    root.poll();
+    answer("poll", { state: "signed_in", accountID: "b" });
+    assert.equal(root.emberUsage, null);
+    answer("status", status("b", plan));
+    assert.equal(page(), "Checking…");
+    answer("ember status", abroad);
+    // changed from outside this window, with nothing signed out here
+    root.refresh();
+    answer("status", status("c", plan));
+    assert.equal(page(), "Checking…");
+});
+
+test("an account that does not answer leaves nothing called Available", () => {
+    const { root, answer, page, status } = account();
+    root.refresh();
+    answer("status", status("a", plan));
+    answer("ember status", yes);
+    root.refresh();
+    answer("status", null);
+    assert.equal(page(), "Status unavailable");
+});
+
+test("of two answers that cross, the newer question counts", () => {
+    const { root, answer, page, status } = account();
+    root.refresh();
+    answer("status", status("a", plan));
+    root.refresh();
+    answer("status", status("a", plan));
+    answer("ember status", noTerms);
+    answer("ember status", yes, true);
+    assert.equal(page(), "Access paused");
+});
+
+test("looking again at the same account keeps its answer up meanwhile", () => {
+    const { root, answer, page, status } = account();
+    root.refresh();
+    answer("status", status("a", plan));
+    answer("ember status", yes);
+    root.refresh();
+    answer("status", status("a", plan));
+    assert.equal(page(), "Available");
 });
