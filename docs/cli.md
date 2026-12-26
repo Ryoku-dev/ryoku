@@ -233,6 +233,10 @@ choice as any other install (`ryoku-host apps ryoku on|off ryoport`), then
 `ryoku apps reconcile ryotunes` or `ryoku apps reconcile ryoport` checks
 the new binary and launcher before it retires recognized legacy files.
 
+`ryoku apps update` fetches the package list and moves the installed Ryoku apps to
+what the track has, never `ryoku-desktop` or its parts. A source checkout's
+`deploy.sh` runs it.
+
 Release lookups use the same one-hour cache as `ryoku update`.
 
 `ryoku apps offer-ryoni` runs at every login, from `ryoku-session-intro`. An

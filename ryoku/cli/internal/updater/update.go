@@ -303,18 +303,22 @@ func Update(args []string) (err error) {
 			}
 			runSystemLane(systemLanePending(nil))
 		}
+		os.Setenv(appsUpdatedEnv, "1")
 		if err := channelUpdate(); err != nil {
 			progress.fail(err)
 			return err
 		}
 		vaultRefresh()
-		upgradeIndependentApps()
+		UpdateApps()
 		progress.at("doctor")
 		offerSnapperHelpers()
 		runFreshDoctor(true)
 		progress.at("finalize")
 		if !withSystem {
-			reportSystemLane(systemLanePending(nil))
+			// The desktop's packages trail the checkout by design; they are not
+			// the distribution's, so they are not counted as waiting.
+			desktop, _, _ := installedRyokuSet(true)
+			reportSystemLane(systemLanePending(desktop))
 		}
 		snapperPost(pre, "ryoku-update")
 		return finishRun()

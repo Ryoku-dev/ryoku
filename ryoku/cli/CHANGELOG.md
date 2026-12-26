@@ -1,6 +1,15 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **A PC on the unstable track gets the newest Ryofiles and Ryoni.** `ryoku track
+  unstable` pointed the package list at the track but never fetched it, and `ryoku
+  update` then moved Ryotunes, Ryoport and Hikari only. The switch and each update
+  now fetch the list and move every Ryoku app you have installed. The first `ryoku
+  update` puts an affected PC right. An app you turned off or removed stays as it is.
+- **Going back to stable names the apps that go to an older version** before it
+  moves them.
+- **Install and Update in Ryoku apps fetch the package list first.** With an old
+  list they asked for a version the server no longer had, and failed.
 - **`ryoku-host session ensure --system` adds the console switch to SDDM's PAM
   files on Void (#1253),** and doctor puts it back when it is missing. An entry
   you comment out stays off.

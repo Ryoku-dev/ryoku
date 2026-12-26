@@ -775,12 +775,18 @@ second channel state to drift from it:
   than the one already deployed. `ryoku update --wait` polls a running gate,
   while `ryoku update --force` deploys the current tip without waiting.
   `testing` remains a quiet synonym for `unstable`.
+  The checkout does not build Ryofiles, Ryoni and the other Ryoku apps, so
+  `deploy.sh` points the package repository at the track (Pacman and DNF) and
+  `ryoku apps update` fetches its list and moves the installed ones. Each source
+  update does the same. It never takes `ryoku-desktop` or its parts.
 - `ryoku track stable` returns the box to signed stable packages. `ryoku track
   stable --source` follows `main` from a checkout. `ryoku track <version>`
   selects a frozen packaged release or unstable build and pins the box until it
   is tracked away. Pacman uses repo-qualified targets; XBPS force-refreshes its
   repository and uses `-f` when moving to an older frozen target; DNF installs
-  the exact RPM versions served by the selected repository.
+  the exact RPM versions served by the selected repository. Apps that are newer
+  than the stable ones go back too, and the move names each one before it starts;
+  an app that is turned off stays at its version, and the move says so.
 - The packaged testing channel still publishes every `unstable-dev` push and
   freezes the successful repository. Those builds remain available to `ryoku
   track <build>` and `ryoku rollback`, even though `ryoku track unstable` now

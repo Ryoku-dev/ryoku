@@ -43,8 +43,39 @@ func testHelper(t *testing.T, manager host.PackageManager, gpk string) (*Helper,
 			t.Fatal("the release lane ran")
 			return apprelease.Status{}, nil
 		},
+		Sync: func() error { return nil },
 	}
 	return h, stdout, stderr
+}
+
+// The list is fetched before gpk reads it, for the apps that come from it, and
+// a failed fetch leaves the answer to gpk.
+func TestRyokuAppsFetchTheListFirst(t *testing.T) {
+	gpk := fakeGpk(t, `echo '{"event":"done","ok":true,"exit":0,"error":""}'`)
+	for _, c := range []struct {
+		verb, id string
+		want     int
+	}{{"install", "ryofiles", 1}, {"update", "ryofiles", 1}, {"update", "prowl", 1}, {"remove", "ryofiles", 0}, {"update", "ryoni", 0}} {
+		t.Setenv("RYOKU_APPS_FILE", filepath.Join(t.TempDir(), "apps.json"))
+		h, stdout, _ := testHelper(t, host.Pacman, gpk)
+		h.Release = func(context.Context, apprelease.App, bool, apprelease.Options) (apprelease.Status, error) {
+			return apprelease.Status{Installed: "1-1"}, nil
+		}
+		fetched := 0
+		h.Sync = func() error {
+			fetched++
+			if _, err := os.Stat(filepath.Join(h.GpkHome, "argv")); err == nil {
+				t.Errorf("%s %s: gpk ran before the list was fetched", c.verb, c.id)
+			}
+			return errors.New("offline")
+		}
+		if code := h.Run([]string{"ryoku", c.verb, c.id}); code != 0 || !lastDone(t, readEvents(t, stdout)).OK {
+			t.Errorf("%s %s: exit %d", c.verb, c.id, code)
+		}
+		if fetched != c.want {
+			t.Errorf("%s %s fetched the list %d times, want %d", c.verb, c.id, fetched, c.want)
+		}
+	}
 }
 
 type event struct {

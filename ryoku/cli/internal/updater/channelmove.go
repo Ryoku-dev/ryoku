@@ -110,6 +110,7 @@ func moveRyokuSetToChannel() ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T("cannot read the [ryoku] repository, so there is nothing safe to move: %w"), err)
 	}
+	sayAppsGoingBack()
 	for _, retired := range wm.RetiredCompositors() {
 		if !splitMetaInstalled(retired.VariantPackage) {
 			continue

@@ -1,0 +1,169 @@
+package updater
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"ryoku-cli/internal/apprelease"
+)
+
+// trackBox is a pacman box in a directory: db/<name> holds an installed
+// version, list what the box knows of [ryoku], server what [ryoku] has now.
+func trackBox(t *testing.T, installed, list, server map[string]string) (dir string, versions func() map[string]string) {
+	t.Helper()
+	dir = isolateHome(t)
+	packagedConf(t, "testing")
+	write := func(sub string, set map[string]string) {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for name, version := range set {
+			if err := os.WriteFile(filepath.Join(dir, sub, name), []byte(version+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	write("db", installed)
+	write("list", list)
+	write("server", server)
+	write("bin", nil)
+	pacman := `#!/bin/bash
+cd "` + dir + `" || exit 9
+echo "$*" >>calls
+case $1 in
+-Q) [[ -f db/$2 ]] || exit 1; echo "$2 $(<db/$2)" ;;
+-Sl) for f in list/*; do echo "ryoku ${f#list/} $(<$f)"; done ;;
+-Sy*) [[ ! -e offline ]] || exit 1; rm -f list/*; cp server/* list/ ;;
+-S) for a; do [[ $a != ryoku/* ]] || cp "list/${a#ryoku/}" "db/${a#ryoku/}" || exit 1; done ;;
+esac
+`
+	for name, body := range map[string]string{
+		"pacman": pacman, "sudo": "#!/bin/sh\nexec \"$@\"\n",
+		"vercmp": "#!/bin/bash\n[[ $1 == \"$2\" ]] && echo 0 && exit\n[[ $(printf '%s\\n' \"$1\" \"$2\" | sort -V | tail -1) == \"$1\" ]] && echo 1 || echo -1\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, "bin", name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", filepath.Join(dir, "bin")+":/usr/bin:/bin")
+	oldT, oldP, oldH := upgradeRyotunesRelease, upgradeRyoportRelease, upgradeHikariRelease
+	t.Cleanup(func() { upgradeRyotunesRelease, upgradeRyoportRelease, upgradeHikariRelease = oldT, oldP, oldH })
+	quiet := func(context.Context) (apprelease.Status, error) { return apprelease.Status{}, nil }
+	upgradeRyotunesRelease, upgradeRyoportRelease, upgradeHikariRelease = quiet, quiet, quiet
+	return dir, func() map[string]string {
+		out := map[string]string{}
+		files, _ := os.ReadDir(filepath.Join(dir, "db"))
+		for _, f := range files {
+			body, _ := os.ReadFile(filepath.Join(dir, "db", f.Name()))
+			out[f.Name()] = strings.TrimSpace(string(body))
+		}
+		return out
+	}
+}
+
+// The state `ryoku track unstable` left behind: [ryoku] points at testing, the
+// list is still the old one, and Ryofiles and Ryoni never move.
+func TestUpdateAppsMovesWhatTheSourceBuildDoesNotLay(t *testing.T) {
+	chooseApps(t, `{"prowl": "off"}`)
+	old := map[string]string{
+		"ryofiles": "0.36.1.r231-1", "ryoni": "0.5.25-1", "ryomanager": "0.6.31-1", "ryotunes": "1:2.13.59-1",
+		"prowl-engine": "0.19.3-1", "ryoku-desktop": "1:2.1.0.r8547-5", "ryoku-shell": "1:2.1.0.r8547-1",
+	}
+	dir, versions := trackBox(t, old, old, map[string]string{
+		"ryofiles": "0.36.1.r312-1", "ryoni": "0.7.2-1", "ryomanager": "0.6.30-1", "ryotunes": "1:2.13.61-1", "hikari": "0.10.4-1",
+		"prowl-engine": "0.20.0-1", "ryoku-desktop": "1:2.1.1.r8606-5", "ryoku-shell": "1:2.1.1.r8606-1",
+	})
+	said := captureUpdaterOutput(t, UpdateApps)
+	got := versions()
+	for name, want := range map[string]string{
+		"ryofiles": "0.36.1.r312-1", "ryoni": "0.7.2-1",
+		"ryomanager":    old["ryomanager"],    // newer here
+		"ryotunes":      old["ryotunes"],      // its release lane moves it
+		"prowl-engine":  old["prowl-engine"],  // turned off
+		"ryoku-desktop": old["ryoku-desktop"], // the checkout is the desktop
+		"ryoku-shell":   old["ryoku-shell"],
+		"hikari":        "", // absent stays absent
+	} {
+		if got[name] != want {
+			t.Errorf("%s = %q, want %q", name, got[name], want)
+		}
+	}
+	for _, want := range []string{"Ryofiles (experimental) updated to 0.36.1.r312-1", "Ryoni updated to 0.7.2-1", "RyoManager stays at 0.6.31-1; this track has the older 0.6.30-1"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the run does not say %q:\n%s", want, said)
+		}
+	}
+
+	// A second run has nothing to install.
+	calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+	UpdateApps()
+	again, _ := os.ReadFile(filepath.Join(dir, "calls"))
+	if strings.Contains(string(again[len(calls):]), "-S --needed") {
+		t.Errorf("a second run installed again:\n%s", again[len(calls):])
+	}
+}
+
+func TestOneAppThatFailsKeepsNoOtherBack(t *testing.T) {
+	chooseApps(t, `{}`)
+	old := map[string]string{"ryofiles": "1-1", "ryoni": "1-1"}
+	dir, versions := trackBox(t, old, old, map[string]string{"ryofiles": "2-1", "ryoni": "2-1"})
+	if err := os.Chmod(filepath.Join(dir, "db", "ryoni"), 0o444); err != nil { // the box cannot write it
+		t.Fatal(err)
+	}
+	said := captureUpdaterOutput(t, UpdateApps)
+	if got := versions(); got["ryofiles"] != "2-1" || got["ryoni"] != "1-1" || !strings.Contains(said, "Could not update Ryoni") {
+		t.Fatalf("versions %v; said:\n%s", got, said)
+	}
+}
+
+func TestUpdateAppsOfflineInstallsNothing(t *testing.T) {
+	chooseApps(t, `{}`)
+	dir, versions := trackBox(t, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "2-1"}, nil)
+	if err := os.WriteFile(filepath.Join(dir, "offline"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	said := captureUpdaterOutput(t, UpdateApps)
+	if got := versions()["ryofiles"]; got != "1-1" || !strings.Contains(said, "Could not refresh the package databases") {
+		t.Fatalf("ryofiles = %q from an old list; said:\n%s", got, said)
+	}
+}
+
+func TestChannelMoveSaysWhichAppsGoBack(t *testing.T) {
+	chooseApps(t, `{"prowl": "off"}`)
+	stable := map[string]string{"ryofiles": "0.36.1.r231-1", "ryoni": "0.5.25-1", "prowl-engine": "0.19.3-1", "ryomanager": "0.6.31-1", "ryoku-desktop": "1-1"}
+	_, versions := trackBox(t, map[string]string{
+		"ryofiles": "0.36.1.r312-1", "ryoni": "0.7.2-1", "prowl-engine": "0.20.0-1", "ryomanager": "0.6.30-1", "ryoku-desktop": "1-1",
+	}, stable, stable)
+	oldMove := runRyokuMove
+	t.Cleanup(func() { runRyokuMove = oldMove })
+	runRyokuMove = func(set []string) error {
+		if slices.Contains(set, "ryoku/prowl-engine") {
+			t.Error("the move takes an app that is turned off")
+		}
+		_, err := runRyokuUpgrade(set)
+		return err
+	}
+	said := captureUpdaterOutput(t, func() {
+		if _, err := moveRyokuSetToChannel(); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, want := range []string{
+		"Ryofiles (experimental) goes back from 0.36.1.r312-1 to 0.36.1.r231-1", "Ryoni goes back from 0.7.2-1 to 0.5.25-1",
+		"Prowl is turned off, so it stays at 0.20.0-1; this track has the older 0.19.3-1",
+	} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the move does not say %q:\n%s", want, said)
+		}
+	}
+	if strings.Contains(said, "RyoManager goes back") {
+		t.Errorf("RyoManager goes up, not back:\n%s", said)
+	}
+	if got := versions(); got["ryofiles"] != stable["ryofiles"] || got["ryoni"] != stable["ryoni"] || got["prowl-engine"] != "0.20.0-1" {
+		t.Errorf("after the move: %v", got)
+	}
+}

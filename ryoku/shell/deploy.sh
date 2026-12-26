@@ -1501,9 +1501,28 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
     fi
   fi
 elif [[ $package_manager == dnf ]]; then
-  say "skipping packaged externals that are not in the Fedora Ryoku package set"
+  # The same repointing for the RPMs. `repo channel` has no name for a
+  # repository Ryoku does not publish, so that one is left alone.
+  case "${RYOKU_CHANNEL:-$(sed -n 's/^RYOKU_CHANNEL=//p' "$HOME/.config/environment.d/ryoku.conf" 2>/dev/null)}" in
+    unstable-dev | hyperion) _rchannel=testing ;;
+    *)            _rchannel=stable ;;
+  esac
+  _rcur="$("$bindir/ryoku-host" repo channel 2>/dev/null || true)"
+  if [[ -n $_rcur && $_rcur != "$_rchannel" ]]; then
+    say "repointing the Ryoku repository at $_rchannel"
+    sudo "$bindir/ryoku-host" repo set-channel "$_rchannel" ||
+      say "  the Ryoku repository stays on $_rcur"
+  fi
 else
   say "skipping packaged externals (sudo or pacman not available)"
+fi
+
+# Ryofiles, Ryoni and the other apps the checkout does not build come from the
+# track's repository, whose list this fetches first. Every update runs this
+# script, so an older ryoku that never moved them gets it here. A newer one does
+# it itself, after this, and says so in its own report.
+if [[ -z ${RYOKU_UPDATE_APPS:-} && $package_manager =~ ^(pacman|dnf)$ ]] && command -v sudo >/dev/null 2>&1; then
+  "$bindir/ryoku" apps update || say "  the Ryoku apps stay as they are; ryoku update tries again"
 fi
 
 piece config "configuration files"
