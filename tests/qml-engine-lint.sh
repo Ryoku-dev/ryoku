@@ -13,22 +13,24 @@ set -euo pipefail
 missing='\.(findLast|findLastIndex|flatMap|toReversed|toSorted|toSpliced|with|matchAll|trimStart|trimLeft|trimEnd|trimRight|isWellFormed|toWellFormed|finally|union|intersection|difference|symmetricDifference|isSubsetOf|isSupersetOf|isDisjointFrom)[[:space:]]*\('
 missing+='|\.flat\([[:space:]]*([0-9]|Infinity|\))|\.at\([[:space:]]*-|\.replaceAll\([[:space:]]*["'\''`/]'
 missing+='|\b(Object\.(fromEntries|groupBy|hasOwn)|Map\.groupBy|Array\.fromAsync|Promise\.(allSettled|any|try|withResolvers)|RegExp\.escape|Error\.isError)\b'
-missing+='|\b(structuredClone|queueMicrotask|BigInt|WeakRef|FinalizationRegistry|AggregateError|Intl|Temporal)\b'
+missing+='|\b(structuredClone|queueMicrotask|BigInt|WeakRef|FinalizationRegistry|AggregateError|Intl|Temporal|setTimeout|setInterval|clearTimeout|clearInterval|globalThis)\b'
 
-# browser and Spicetify scripts run in a browser, *.test.js in node
+# these two folders hold scripts for a browser and for Spicetify, *.test.js runs in node
 calls() {
   grep -rnE "$missing" "$@" --include='*.qml' --include='*.js' --exclude='*.test.js' \
-    --exclude-dir=browser --exclude-dir=palette-bridge
+    | grep -vE '^ryoku/(browser|palette-bridge)/'
 }
 
-# the check itself: it sees flatMap in a QML file and in a script, and nothing in what Qt has
+# the check itself: it sees flatMap in a QML file, in a script and in a deeper folder that is
+# also called browser, and nothing in what Qt has or a browser runs
 probe=$(mktemp -d)
 trap 'rm -rf "$probe"' EXIT
-echo 'QtObject { property var a: [1].flatMap(n => [n, n]) }' >"$probe/a.qml"
-echo 'function a() { return [1].flatMap(n => [n, n]) }' >"$probe/b.js"
-echo 'function a() { return [1].map(n => [n, n]).concat(chart.at(1), PlaceMath.flat(m)).includes("a".trim()) }' >"$probe/c.js"
-[[ $(calls -l "$probe" | sort | xargs -n1 basename | xargs) == 'a.qml b.js' ]] \
-  || { printf 'qml-engine-lint: the check no longer sees flatMap\n' >&2; exit 1; }
+mkdir -p "$probe"/ryoku/{browser,shell/browser}
+echo 'QtObject { property var a: [1].flatMap(n => [n, n]) }' >"$probe/ryoku/a.qml"
+echo 'function a() { return [1].flatMap(n => [n, n]) }' | tee "$probe"/ryoku/{b,browser/d,shell/browser/e}.js >/dev/null
+echo 'function a() { return [1].map(n => [n, n]).concat(chart.at(1), PlaceMath.flat(m)).includes("a".trim()) }' >"$probe/ryoku/c.js"
+[[ $(cd "$probe" && calls -l ryoku | sort | xargs) == 'ryoku/a.qml ryoku/b.js ryoku/shell/browser/e.js' ]] \
+  || { printf 'qml-engine-lint: the check no longer sees what it should\n' >&2; exit 1; }
 
 cd "$(dirname "$0")/.."
 if calls ryoku installation docs/lithic/library/qml; then
