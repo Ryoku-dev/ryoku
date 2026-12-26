@@ -305,6 +305,18 @@ func TestAskGivesASmallModelNoPlan(t *testing.T) {
 	}
 }
 
+func TestAskSaysASmallModelOnlyShows(t *testing.T) {
+	const said = "This model can show settings, not change them."
+	in := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"settings_show","arguments":{"id":"x"}}}`
+	for small, want := range map[string]int{"1": 1, "": 0} {
+		fakeSettings(t, map[string]string{"card": `{"show":{"title":"Bar","items":[{"label":"Bar","detail":"","target":"bar"}]}}`})
+		t.Setenv("RYOKU_ASK_SMALL", small)
+		if out, err := ask(t, in, "mcp"); err != nil || !strings.Contains(out, `"target":"bar"`) || strings.Count(out, said) != want {
+			t.Errorf("small %q: %s %v", small, out, err)
+		}
+	}
+}
+
 // the same list is in desk.test.mjs
 func TestAskHomeless(t *testing.T) {
 	for said, clean := range map[string]string{
