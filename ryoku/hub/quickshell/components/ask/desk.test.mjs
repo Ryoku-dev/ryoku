@@ -214,6 +214,9 @@ test("sign-in, agent access and switches that cut you off are shown only", () =>
     assert.equal(desk.warning("bluetooth/bluetooth-on", false), "bluetooth");
     assert.equal(desk.warning("bluetooth/bluetooth-on", true), "");
     assert.equal(desk.warning("constructor", true), "");
+    // reading aloud sends the words away unless the voice is the one on this computer
+    const speak = (voice, to = true) => desk.warning("voice-typing/vt-speak", to, !to, undefined, id => id === "voice-typing/vt-tts" ? voice : undefined);
+    assert.deepEqual([speak("openai"), speak("piper"), speak(undefined), speak("openai", false)], ["online", "", "online", ""]);
 });
 
 test("a row that opens the computer up, sends words away or deletes a way back is warned about", () => {
@@ -349,6 +352,7 @@ test("only a value that reads as asked is told as changed", () => {
 test("what is said holds no home folder", () => {
     assert.equal(desk.homeless("open /home/marta/.config/x: denied, /home/marta", "/home/marta"), "open ~/.config/x: denied, ~");
     assert.equal(desk.homeless("a/b", ""), "a/b");
+    assert.equal(desk.homeless("/run/media/marta/disk/a: denied", "/home/marta"), "/run/media/~/disk/a: denied");
 });
 
 test("the button hands its context over on stdin", () => {

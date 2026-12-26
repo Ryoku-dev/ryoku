@@ -245,7 +245,7 @@ func TestAskPutBackOutlivesSettings(t *testing.T) {
 func TestAskNamesNoAccountToTheModel(t *testing.T) {
 	t.Setenv("HOME", "/home/marta")
 	fakeSettings(t, map[string]string{
-		"find": `{"hits":[{"id":"a/b","now":"/home/marta/Videos"}]}`,
+		"find": `{"hits":[{"id":"a/b","now":"/home/marta/Videos","was":"/run/media/marta/disk"}]}`,
 		"plan": `{"error":"open /home/marta/.config/x: permission denied"}`,
 	})
 	out, err := ask(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}

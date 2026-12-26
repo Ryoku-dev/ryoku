@@ -328,6 +328,8 @@ func askTools() []mcpTool {
 	homeless := func(value string) string {
 		if len(home) > 1 {
 			value = strings.ReplaceAll(value, home, "~")
+			// a plugged-in disk is mounted under the account's name
+			value = strings.ReplaceAll(value, "/media/"+filepath.Base(home)+"/", "/media/~/")
 		}
 		return value
 	}

@@ -15,7 +15,8 @@ Scope {
 
     required property var hub
 
-    readonly property int planLife: 15 * 60 * 1000
+    // Ryoni keeps its card open for 30 minutes; the values are read again before a plan acts
+    readonly property int planLife: 31 * 60 * 1000
     // a password prompt waits on the person
     readonly property int writeLife: 100 * 1000
     property var plans: ({})

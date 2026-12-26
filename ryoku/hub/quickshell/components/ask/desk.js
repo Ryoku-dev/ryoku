@@ -73,6 +73,7 @@ var WARNINGS = {
     "voice-typing/vt-action": { warn: "voice", to: "control" },
     "voice-typing/vt-stt": { warn: "online", not: "local" },
     "voice-typing/vt-tts": { warn: "online", not: "piper" },
+    "voice-typing/vt-speak": { warn: "online", to: true, unless: { id: "voice-typing/vt-tts", is: "piper" } },
     "voice-typing/vt-decide": { warn: "online" },
     "voice-typing/vt-ask-ryoni": { warn: "online", to: true },
     "voice-typing/vt-wake": { warn: "microphone", to: true },
@@ -103,11 +104,13 @@ function hint(id, detail) {
     return HINTS.hasOwnProperty(id) ? HINTS[id] : detail;
 }
 
-function warning(id, to, from, row) {
+// value(id) tells what another row is, for a warning that hangs on it; unknown counts as a reason to warn
+function warning(id, to, from, row, value) {
     var key = row && row.provider ? row.bind.key : "";
     var w = WARNINGS.hasOwnProperty(id) ? WARNINGS[id]
         : MANAGER_WARNINGS.hasOwnProperty(key) ? MANAGER_WARNINGS[key] : null;
-    if (!w || (w.to !== undefined && w.to !== to) || (w.not !== undefined && w.not === to) || (w.lower && !(to < from)))
+    if (!w || (w.to !== undefined && w.to !== to) || (w.not !== undefined && w.not === to) || (w.lower && !(to < from))
+            || (w.unless && value && value(w.unless.id) === w.unless.is))
         return "";
     return w.warn;
 }
@@ -439,7 +442,10 @@ function plan(input, lookup, tr) {
         rows.push({ label: info.label, from: shown(info.row, now, tr), to: shown(info.row, read.value, tr) });
         if (info.note && notes.indexOf(info.note) < 0)
             notes.push(info.note);
-        var warn = warning(id, read.value, now, info.row);
+        var warn = warning(id, read.value, now, info.row, function (other) {
+            var info = lookup(other);
+            return info ? info.value : undefined;
+        });
         if (warn && warnings.indexOf(warn) < 0)
             warnings.push(warn);
     }
@@ -465,9 +471,11 @@ function outcome(parts, value, error) {
     return { took: took, failed: failed, why: why };
 }
 
-// the person's home folder holds the account's name
+// the person's home folder holds the account's name, and so does the folder of a plugged-in disk
 function homeless(text, home) {
-    return home && home.length > 1 ? String(text).split(home).join("~") : String(text);
+    if (!home || home.length < 2)
+        return String(text);
+    return String(text).split(home).join("~").split("/media/" + home.split("/").pop() + "/").join("/media/~/");
 }
 
 // which parts of an apply can still be put back: a value changed again since is
