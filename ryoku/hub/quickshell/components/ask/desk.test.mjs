@@ -233,6 +233,16 @@ test("a row that opens the computer up, sends words away or deletes a way back i
     ];
     for (const [id, to, from, want] of cases)
         assert.equal(desk.warning(id, to, from), want, `${id} ${from} -> ${to}`);
+    // and the way back is warned about by what it turns on again, whichever way the change went
+    const toggled = (id, value, to) => {
+        const made = desk.plan({ changes: [{ id, value: to }] }, other => other === id
+            ? { row: real.find(e => e.id === id).row, label: id, value, change: true } : { value: "piper" }, tr);
+        return plain([made.warnings, made.back]);
+    };
+    assert.deepEqual(toggled("voice-typing/vt-wake", true, "off"), [[], ["microphone"]]);
+    assert.deepEqual(toggled("voice-typing/vt-wake", false, "on"), [["microphone"], []]);
+    assert.deepEqual(toggled("wifi/wifi-on", true, "off"), [["network"], []]);
+    assert.deepEqual(toggled("keyboard/swap-alt-super", true, "off"), [["keys"], ["keys"]]);
     // every warning has its sentence
     const qml = source("AskDesk.qml");
     for (const w of [...Object.values(desk.WARNINGS), ...Object.values(desk.MANAGER_WARNINGS)])

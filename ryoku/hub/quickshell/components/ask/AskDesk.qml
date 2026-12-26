@@ -278,7 +278,8 @@ Scope {
         var id = desk.uid("p_");
         desk.plans[id] = { parts: made.parts, title: made.title, page: made.parts[0].id.split("/")[0], at: now };
         return { plan: { id: id, title: made.title, yes: I18n.tr("Change"), rows: made.rows, total: made.rows.length,
-                         note: Desk.clip([warned].concat(made.notes).join(" "), 300), warn: warned !== "", drawn: false } };
+                         note: Desk.clip([warned].concat(made.notes).join(" "), 300), warn: warned !== "", drawn: false,
+                         back: made.back.map(w => warnings[w]).join(" ") } };
     }
 
     // said reaches the person and then the model: no home folder, which names the account
