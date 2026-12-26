@@ -30,7 +30,7 @@ function settings(values) {
     const lives = {}, reads = [];
     root.outsider = (key, v) => { lives[key] = v; };
     root.readAgain = (binds, done) => {
-        const read = () => { (root.readsAll ? Object.keys(lives) : binds.map(b => b.key)).forEach(k => { if (k in lives) { values[k] = lives[k]; delete lives[k]; } }); done(true); };
+        const read = () => { (root.readsAll ? Object.keys(lives) : binds.map(b => b.key)).forEach(k => { if (k in lives) { values[k] = lives[k]; delete lives[k]; } }); if (root.gone) delete values[root.gone]; done(!root.gone); };
         root.slow && binds.length ? reads.push(read) : read();
     };
     root.answer = () => { while (reads.length) reads.pop()(); };
@@ -173,6 +173,21 @@ test("a helper change leaves alone only what another program wrote", () => {
     s.outsider("speed", 9);
     s.undoEntry(old);
     assert.deepEqual(values, { speed: 9, gap: 4 });
+});
+
+test("a store that cannot be read is not taken for a change made elsewhere", () => {
+    const values = { mic: true }, s = settings(values);
+    hand(s, "mic", false);
+    s.gone = "mic"; // its tool does not answer, so the store no longer knows the value
+    s.undo("");
+    assert.equal(values.mic, true); // tried: the store itself says why when it cannot
+    assert.deepEqual(s.shown(), []);
+    // a value another program took away is a change
+    hand(s, "mic", false);
+    s.gone = "";
+    s.outsider("mic", undefined);
+    s.undo("");
+    assert.deepEqual([values.mic, s.shown().length], [undefined, 1]);
 });
 
 test("what one undo's read brings in of other settings, the next undo leaves alone too", () => {

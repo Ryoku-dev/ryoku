@@ -524,10 +524,11 @@ Singleton {
         // one read can bring in more than was asked for, and a later undo has to know of that too
         var binds = again.length > 0 ? bindsOf([next.entry].concat(root.undoStack)) : [];
         var known = binds.map(b => root.clone(root.value(b)));
-        root.readAgain(again, function () {
+        root.readAgain(again, function (good) {
             binds.forEach(function (b, i) {
                 var now = root.value(b);
-                if (!root.same(now, known[i]))
+                // a store that could not be read knows nothing: no change to leave alone
+                if (!root.same(now, known[i]) && (good || now !== undefined))
                     root.outside[root.keyOf(b)] = root.clone(now);
             });
             try {
