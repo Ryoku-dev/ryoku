@@ -276,7 +276,11 @@ func TestAskGivesASmallModelNoPlan(t *testing.T) {
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
 	)
-	all, _ := json.Marshal(got)
+	// not the whole map: Go 1.23, which CI runs, has no JSON for float64 keys
+	all, err := json.Marshal([]any{got[1], got[2]})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if strings.Contains(string(all), "settings_plan") || !strings.Contains(string(all), "settings_show") {
 		t.Errorf("a small model was offered a plan: %s", all)
 	}
