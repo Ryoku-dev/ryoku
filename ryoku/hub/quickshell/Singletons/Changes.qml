@@ -472,6 +472,13 @@ Singleton {
         return (part.after === null || typeof part.after !== "object") && !root.same(now, part.after) && !root.same(now, before);
     }
 
+    // a later change still in the list wrote the same stored value. Asked beside changedSince(), as
+    // a page store can read back in a form of its own, which alone would look like a change
+    function writtenSince(entry) {
+        var key = root.keyOf(entry.bind);
+        return root.undoStack.some(e => e.at > entry.at && (e.parts || [e]).some(p => root.keyOf(p.bind) === key));
+    }
+
     function isMap(v) {
         return v !== null && typeof v === "object" && !Array.isArray(v);
     }
@@ -504,6 +511,11 @@ Singleton {
             root.undone(entry);
             if (spared.length > 0)
                 root.spared(spared.map(p => p.label));
+            return;
+        }
+        if (root.writtenSince(entry) && root.changedSince(entry)) {
+            root.undone(entry);
+            root.spared([entry.label]);
             return;
         }
         root.relist(e => root.sameSetting(e, entry));
