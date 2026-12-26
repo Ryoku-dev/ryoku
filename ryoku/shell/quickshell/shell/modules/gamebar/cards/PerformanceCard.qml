@@ -16,6 +16,9 @@ GameBarCard {
     property string displayMode: ""
 
     title: I18n.tr("Performance")
+    ordinal: "02"
+    gloss: "性能"
+    resizable: true
 
     readonly property var mon: Sysinfo.monitor
     readonly property int hz: Units.hz(card.displayMode)
@@ -23,16 +26,33 @@ GameBarCard {
     readonly property string resolution: {
         const base = card.displayMode.split("@")[0];
         if (base.length > 0)
-            return base.replace("x", " x ");
+            return base.replace("x", "×");
         if (card.monitorName.length === 0)
             return I18n.tr("n/a");
-        // The seam's size is logical; the panel's pixels are that times its scale.
         const out = Wm.outputByName(card.monitorName);
         if (!out)
             return I18n.tr("n/a");
         const scale = out.scale > 0 ? out.scale : 1;
-        return Math.round(out.width * scale) + " x " + Math.round(out.height * scale);
+        return Math.round(out.width * scale) + "×" + Math.round(out.height * scale);
     }
+
+    readonly property real cpuPeak: {
+        const list = card.mon.cpuHistory;
+        if (!list || list.length === 0)
+            return card.mon.cpuPercent / 100;
+        let m = 0;
+        for (let i = 0; i < list.length; i++)
+            if (list[i] > m) m = list[i];
+        return m;
+    }
+
+    readonly property string thirdSpecLabel: StatsFeed.gpuPowerW > 0 ? I18n.tr("Power")
+        : (StatsFeed.fanRpm > 0 ? I18n.tr("Fan") : I18n.tr("Temp"))
+    readonly property string thirdSpecValue: StatsFeed.gpuPowerW > 0
+        ? Math.round(StatsFeed.gpuPowerW) + " W"
+        : (StatsFeed.fanRpm > 0 ? Math.round(StatsFeed.fanRpm) + " RPM"
+        : (StatsFeed.graphics.gpuTempAvailable ? Units.temp(StatsFeed.graphics.gpuTemp, card.tempUnit)
+        : (card.mon.cpuTempAvailable ? Units.temp(card.mon.cpuTemp, card.tempUnit) : I18n.tr("n/a"))))
 
     function readMode(clear) {
         if (clear)
@@ -104,133 +124,268 @@ GameBarCard {
         }
     }
 
-    Column {
-        width: parent.width
-        spacing: card.space2
+    Item {
+        id: stage
+        anchors.fill: parent
+        readonly property bool wide: width >= Math.round(430 * card.s)
+        readonly property bool showSpec: height >= Math.round(182 * card.s)
+        readonly property real specH: showSpec ? Math.round(46 * card.s) : 0
+        readonly property real dialBoxH: wide
+            ? Math.max(Math.round(92 * card.s), height - (showSpec ? specH + card.space2 : 0))
+            : Math.min(Math.round(122 * card.s), Math.max(Math.round(82 * card.s), (height - specH) * 0.42))
 
-        Grid {
-            width: parent.width
-            columns: 2
-            columnSpacing: card.space3
-            rowSpacing: card.space3
+        // Left / Top cluster: Dual 240° Radial Dials
+        CutRect {
+            id: dialsPane
+            anchors.left: parent.left
+            anchors.top: parent.top
+            width: stage.wide ? Math.round(parent.width * 0.48) : parent.width
+            height: stage.dialBoxH
+            part: "card"
+            fill: GameBarTone.card
+            strokeColor: GameBarTone.cardStroke
+            strokeWidth: LithicTokens.size.hairline
 
-            Column {
-                width: (parent.width - card.space3) / 2
-                spacing: card.space1
+            Row {
+                anchors.fill: parent
+                anchors.margins: Math.round(6 * card.s)
+                spacing: Math.round(4 * card.s)
 
-                Label {
-                    text: I18n.tr("Processor")
-                    typeRole: "caption"
-                    inkRole: "fg2"
-                }
-                Label {
-                    text: Units.pct(card.mon.cpuPercent / 100)
-                    typeRole: "row"
-                    numeric: true
-                }
-                BladeMeter {
-                    width: parent.width
+                GameBarRadialGauge {
+                    width: (parent.width - parent.spacing) / 2
+                    height: parent.height
+                    label: I18n.tr("CPU")
+                    secondary: card.mon.cpuTempAvailable ? Units.temp(card.mon.cpuTemp, card.tempUnit) : ""
+                    secondaryHot: card.mon.cpuTemp >= 85
                     value: card.mon.cpuPercent / 100
+                    accent: GameBarTone.select
+                    live: card.polling
+                    unavailableText: I18n.tr("n/a")
                 }
-            }
 
-            Column {
-                width: (parent.width - card.space3) / 2
-                spacing: card.space1
-
-                Label {
-                    text: I18n.tr("Graphics")
-                    typeRole: "caption"
-                    inkRole: "fg2"
-                }
-                Label {
-                    text: StatsFeed.graphics.gpuAvailable ? Units.pct(StatsFeed.graphics.gpuPercent / 100) : I18n.tr("n/a")
-                    typeRole: "row"
-                    numeric: true
-                }
-                BladeMeter {
-                    width: parent.width
+                GameBarRadialGauge {
+                    width: (parent.width - parent.spacing) / 2
+                    height: parent.height
+                    label: I18n.tr("GPU")
+                    secondary: StatsFeed.graphics.gpuTempAvailable ? Units.temp(StatsFeed.graphics.gpuTemp, card.tempUnit) : ""
+                    secondaryHot: StatsFeed.graphics.gpuTemp >= 85
                     value: StatsFeed.graphics.gpuAvailable ? StatsFeed.graphics.gpuPercent / 100 : 0
-                }
-            }
-
-            Column {
-                width: (parent.width - card.space3) / 2
-                spacing: card.space1
-
-                Label {
-                    text: I18n.tr("Memory")
-                    typeRole: "caption"
-                    inkRole: "fg2"
-                }
-                Label {
-                    text: Units.gib(card.mon.memoryUsedGiB) + " / " + Units.gib(card.mon.memoryTotalGiB)
-                    typeRole: "row"
-                    numeric: true
-                }
-                BladeMeter {
-                    width: parent.width
-                    value: card.mon.memoryPercent / 100
-                }
-            }
-
-            Column {
-                width: (parent.width - card.space3) / 2
-                spacing: card.space1
-
-                Label {
-                    text: I18n.tr("Video memory")
-                    typeRole: "caption"
-                    inkRole: "fg2"
-                }
-                Label {
-                    text: StatsFeed.graphics.gpuMemoryAvailable
-                        ? Units.gib(StatsFeed.graphics.gpuMemoryUsedGiB) + " / " + Units.gib(StatsFeed.graphics.gpuMemoryTotalGiB)
-                        : I18n.tr("n/a")
-                    typeRole: "row"
-                    numeric: true
-                }
-                BladeMeter {
-                    width: parent.width
-                    value: StatsFeed.graphics.gpuMemoryAvailable && StatsFeed.graphics.gpuMemoryTotalGiB > 0
-                        ? StatsFeed.graphics.gpuMemoryUsedGiB / StatsFeed.graphics.gpuMemoryTotalGiB : 0
+                    available: StatsFeed.graphics.gpuAvailable
+                    accent: GameBarTone.gold
+                    live: card.polling
+                    unavailableText: I18n.tr("n/a")
                 }
             }
         }
 
-        EngravedChart {
-            width: parent.width
-            height: 44 * card.s
-            values: card.mon.cpuHistory
-            minimum: 0
-            maximum: 1
-            emptyText: ""
-            Accessible.name: I18n.tr("Processor history")
+        // Right / Middle cluster: Memory + VRAM + Live Waveform
+        Item {
+            id: detailPane
+            x: stage.wide ? dialsPane.width + card.space2 : 0
+            y: stage.wide ? 0 : dialsPane.height + card.space2
+            width: stage.wide ? parent.width - dialsPane.width - card.space2 : parent.width
+            height: Math.max(0,
+                (stage.wide ? parent.height - (stage.showSpec ? stage.specH + card.space2 : 0)
+                    : parent.height - dialsPane.height - card.space2 - (stage.showSpec ? stage.specH + card.space2 : 0)))
+            clip: true
+
+            // Memory + VRAM compact dual bar
+            CutRect {
+                id: memSlab
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: Math.round(46 * card.s)
+                part: "card"
+                fill: GameBarTone.card
+                strokeColor: GameBarTone.cardStroke
+                strokeWidth: LithicTokens.size.hairline
+
+                Row {
+                    anchors.fill: parent
+                    anchors.margins: Math.round(8 * card.s)
+                    spacing: Math.round(10 * card.s)
+
+                    Column {
+                        width: (parent.width - Math.round(21 * card.s)) / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Math.round(4 * card.s)
+
+                        Item {
+                            width: parent.width
+                            height: Math.round(14 * card.s)
+                            Label {
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("RAM")
+                                typeRole: "monoSm"
+                                inkRole: "fg3"
+                            }
+                            Label {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: Units.gib(card.mon.memoryUsedGiB) + " GiB"
+                                typeRole: "monoSm"
+                                ink: GameBarTone.ink
+                                numeric: true
+                            }
+                        }
+
+                        BladeMeter {
+                            width: parent.width
+                            value: card.mon.memoryPercent / 100
+                        }
+                    }
+
+                    Rectangle {
+                        width: LithicTokens.size.hairline
+                        height: parent.height
+                        color: GameBarTone.line
+                    }
+
+                    Column {
+                        width: (parent.width - Math.round(21 * card.s)) / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Math.round(4 * card.s)
+
+                        Item {
+                            width: parent.width
+                            height: Math.round(14 * card.s)
+                            Label {
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("VRAM")
+                                typeRole: "monoSm"
+                                inkRole: "fg3"
+                            }
+                            Label {
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: StatsFeed.graphics.gpuMemoryAvailable
+                                    ? Units.gib(StatsFeed.graphics.gpuMemoryUsedGiB) + " GiB" : I18n.tr("n/a")
+                                typeRole: "monoSm"
+                                ink: GameBarTone.ink
+                                numeric: true
+                            }
+                        }
+
+                        BladeMeter {
+                            width: parent.width
+                            value: StatsFeed.graphics.gpuMemoryAvailable && StatsFeed.graphics.gpuMemoryTotalGiB > 0
+                                ? StatsFeed.graphics.gpuMemoryUsedGiB / StatsFeed.graphics.gpuMemoryTotalGiB : 0
+                        }
+                    }
+                }
+            }
+
+            // Expandable live load waveform
+            CutRect {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: memSlab.bottom
+                anchors.topMargin: card.space2
+                anchors.bottom: parent.bottom
+                visible: height >= Math.round(42 * card.s)
+                part: "card"
+                fill: GameBarTone.card
+                strokeColor: GameBarTone.cardStroke
+                strokeWidth: LithicTokens.size.hairline
+
+                Item {
+                    anchors.fill: parent
+                    anchors.margins: Math.round(8 * card.s)
+
+                    Item {
+                        id: waveHead
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: Math.round(14 * card.s)
+
+                        Label {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: I18n.tr("Load trace")
+                            typeRole: "monoSm"
+                            font.capitalization: Font.AllUppercase
+                            font.letterSpacing: 0.9
+                            inkRole: "fg3"
+                        }
+                        Label {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: I18n.tr("Peak %1").arg(Units.pct(card.cpuPeak))
+                            typeRole: "monoSm"
+                            inkRole: "fg2"
+                            numeric: true
+                        }
+                    }
+
+                    EngravedChart {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: waveHead.bottom
+                        anchors.topMargin: Math.round(4 * card.s)
+                        anchors.bottom: parent.bottom
+                        values: card.mon.cpuHistory
+                        minimum: 0
+                        maximum: 1
+                        lineInk: GameBarTone.ink
+                        baselineInk: GameBarTone.line
+                        emptyText: ""
+                        Accessible.name: I18n.tr("Processor history")
+                    }
+                }
+            }
         }
 
-        GameBarDataRow {
-            width: parent.width
-            label: I18n.tr("Display")
-            value: card.resolution
-        }
-        GameBarDataRow {
-            width: parent.width
-            label: I18n.tr("Refresh")
-            value: card.hz > 0 ? card.hz + " Hz" : I18n.tr("n/a")
-        }
-        GameBarDataRow {
-            width: parent.width
-            label: I18n.tr("Temperature")
-            value: StatsFeed.graphics.gpuTempAvailable ? Units.temp(StatsFeed.graphics.gpuTemp, card.tempUnit)
-                : (card.mon.cpuTempAvailable ? Units.temp(card.mon.cpuTemp, card.tempUnit) : I18n.tr("n/a"))
-        }
+        // Bottom hardware spec footer
+        CutRect {
+            id: specBar
+            visible: stage.showSpec
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: stage.specH
+            part: "card"
+            fill: GameBarTone.card
+            strokeColor: GameBarTone.cardStroke
+            strokeWidth: LithicTokens.size.hairline
 
-        Label {
-            width: parent.width
-            text: I18n.tr("Display refresh, not a game's frame rate.")
-            wrapMode: Text.WordWrap
-            typeRole: "caption"
-            inkRole: "fg3"
+            Row {
+                anchors.fill: parent
+                anchors.margins: Math.round(6 * card.s)
+
+                Column {
+                    width: Math.floor(parent.width * 0.40)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1 * card.s
+                    Label { text: I18n.tr("Display"); typeRole: "monoSm"; font.capitalization: Font.AllUppercase; inkRole: "fg3" }
+                    Label { width: parent.width; text: card.resolution; elide: Text.ElideRight; typeRole: "caption"; ink: GameBarTone.ink; numeric: true }
+                }
+
+                Rectangle { width: LithicTokens.size.hairline; height: parent.height; color: GameBarTone.line }
+
+                Column {
+                    width: Math.floor(parent.width * 0.30)
+                    leftPadding: Math.round(8 * card.s)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1 * card.s
+                    Label { text: I18n.tr("Refresh"); typeRole: "monoSm"; font.capitalization: Font.AllUppercase; inkRole: "fg3" }
+                    Label { width: parent.width - Math.round(8 * card.s); text: card.hz > 0 ? card.hz + " Hz" : I18n.tr("n/a"); elide: Text.ElideRight; typeRole: "caption"; ink: GameBarTone.ink; numeric: true }
+                }
+
+                Rectangle { width: LithicTokens.size.hairline; height: parent.height; color: GameBarTone.line }
+
+                Column {
+                    width: Math.max(0, parent.width - Math.floor(parent.width * 0.70) - 2)
+                    leftPadding: Math.round(8 * card.s)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1 * card.s
+                    Label { text: card.thirdSpecLabel; typeRole: "monoSm"; font.capitalization: Font.AllUppercase; inkRole: "fg3" }
+                    Label { width: parent.width - Math.round(8 * card.s); text: card.thirdSpecValue; elide: Text.ElideRight; typeRole: "caption"; ink: GameBarTone.ink; numeric: true }
+                }
+            }
         }
     }
 }

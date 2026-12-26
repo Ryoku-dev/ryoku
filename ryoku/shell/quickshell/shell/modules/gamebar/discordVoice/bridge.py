@@ -24,7 +24,7 @@ from typing import Any
 APP_ID = "207646673902501888"  # Discord StreamKit, the public voice RPC client
 SCOPES = ("rpc", "rpc.voice.read", "rpc.voice.write")
 TOKEN_ENDPOINT = "https://streamkit.discord.com/overlay/token"
-AUTHORIZE_TIMEOUT = 12.0
+AUTHORIZE_TIMEOUT = 60.0
 HANDSHAKE_TIMEOUT = 2.0
 NATIVE_WRITE_TIMEOUT = 2.0
 COMPANION_WRITE_TIMEOUT = 2.0
@@ -50,6 +50,7 @@ class VoiceBridge:
         self.auth_tasks: dict[str, asyncio.Task[None]] = {}
         self.rejected: set[str] = set()
         self.users: dict[str, dict[str, Any]] = {}
+        self.user_cache: dict[str, dict[str, str]] = {}
         self.channel: dict[str, Any] | None = None
         self.subscribed_channel = ""
         self.muted = False
@@ -57,9 +58,12 @@ class VoiceBridge:
 
         cache = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache"))
         self.token_file = cache / "ryoku" / "discord-voice.json"
+        self.avatar_dir = cache / "ryoku" / "discord-avatars"
+        self.avatar_tasks: dict[str, asyncio.Task[None]] = {}
 
         runtime = os.environ.get("XDG_RUNTIME_DIR")
         self.companion_path = Path(runtime) / COMPANION_NAME if runtime else None
+        self.state_path = Path(runtime) / "ryoku-discord-voice-state.json" if runtime else None
         self.companion_server: asyncio.Server | None = None
         self.companion: asyncio.StreamWriter | None = None
         self.companion_inode: int | None = None
@@ -311,8 +315,21 @@ class VoiceBridge:
         self.companion_active = True
         self.companion_digest = digest
         self.channel = state.get("channel") or None
-        self.users = {str(user.get("id")): user for user in state.get("users") or []
-                      if isinstance(user, dict) and user.get("id")}
+        merged: dict[str, dict[str, Any]] = {}
+        for raw_user in state.get("users") or []:
+            if isinstance(raw_user, dict) and raw_user.get("id"):
+                uid = str(raw_user.get("id"))
+                prev = self.users.get(uid)
+                merged[uid] = self.merge_user({
+                    "id": uid,
+                    "username": str(raw_user.get("username") or ""),
+                    "nick": str(raw_user.get("nick") or raw_user.get("username") or ""),
+                    "avatar": str(raw_user.get("avatar") or ""),
+                    "mute": bool(raw_user.get("mute")),
+                    "deaf": bool(raw_user.get("deaf")),
+                    "speaking": bool(raw_user.get("speaking")),
+                }, prev)
+        self.users = merged
         self.muted = bool(state.get("mute"))
         self.deafened = bool(state.get("deaf"))
 
@@ -320,6 +337,7 @@ class VoiceBridge:
         emit("authenticated", user=state.get("user") or {})
         emit("voice_channel", channel=self.channel, users=list(self.users.values()))
         emit("voice_settings", mute=self.muted, deaf=self.deafened)
+        self._write_live_state()
 
     async def companion_command(self, **fields: bool) -> None:
         writer = self.companion
@@ -493,17 +511,140 @@ class VoiceBridge:
 
     @staticmethod
     def voice_user(state: dict[str, Any]) -> dict[str, Any]:
-        user = state.get("user", {})
-        voice = state.get("voice_state", {})
+        user = state.get("user") or {}
+        voice = state.get("voice_state") or {}
+        member = state.get("member") or {}
+        avatar = user.get("avatar") or member.get("avatar") or ""
+        username = user.get("username") or ""
+        nick = state.get("nick") or member.get("nick") or user.get("global_name") or username
         return {
-            "id": user.get("id", ""),
-            "username": user.get("username", ""),
-            "nick": state.get("nick") or user.get("global_name") or user.get("username", ""),
-            "avatar": user.get("avatar", ""),
+            "id": str(user.get("id") or ""),
+            "username": str(username),
+            "nick": str(nick),
+            "avatar": str(avatar),
             "mute": bool(voice.get("mute") or voice.get("self_mute")),
             "deaf": bool(voice.get("deaf") or voice.get("self_deaf")),
             "speaking": False,
         }
+
+    @staticmethod
+    def _default_avatar_index(uid: str) -> int:
+        try:
+            return (int(uid) >> 22) % 6
+        except ValueError:
+            return 0
+
+    def _avatar_target(self, uid: str, avatar_hash: str) -> tuple[Path, str] | None:
+        if not uid:
+            return None
+        safe_uid = "".join(ch for ch in uid if ch.isalnum() or ch in ("_", "-"))
+        if not safe_uid:
+            return None
+        if avatar_hash and not avatar_hash.startswith(("http://", "https://", "file://")):
+            safe_hash = "".join(ch for ch in avatar_hash if ch.isalnum() or ch in ("_", "-"))
+            if safe_hash:
+                return (
+                    self.avatar_dir / f"{safe_uid}_{safe_hash}.png",
+                    f"https://cdn.discordapp.com/avatars/{uid}/{avatar_hash}.png?size=128",
+                )
+        if uid.isdigit():
+            idx = self._default_avatar_index(uid)
+            return (
+                self.avatar_dir / f"{safe_uid}_default_{idx}.png",
+                f"https://cdn.discordapp.com/embed/avatars/{idx}.png",
+            )
+        return None
+
+    def _download_avatar(self, dest: Path, url: str) -> bool:
+        try:
+            self.avatar_dir.mkdir(parents=True, exist_ok=True)
+            req = urllib.request.Request(url, headers={"User-Agent": "Ryoku/DiscordVoice"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = resp.read()
+            if not data:
+                return False
+            tmp = dest.with_suffix(".tmp")
+            tmp.write_bytes(data)
+            tmp.replace(dest)
+            return True
+        except Exception:
+            return False
+
+    def _write_live_state(self) -> None:
+        if self.state_path is None:
+            return
+        try:
+            payload = {
+                "inVoice": self.channel is not None,
+                "channel": self.channel,
+                "users": list(self.users.values()),
+                "mute": self.muted,
+                "deaf": self.deafened,
+            }
+            tmp = self.state_path.with_suffix(".tmp")
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle, separators=(",", ":"))
+            tmp.replace(self.state_path)
+        except OSError:
+            pass
+
+    def _clear_live_state(self) -> None:
+        if self.state_path is not None:
+            try:
+                self.state_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    def _ensure_avatar_cached(self, uid: str, avatar_hash: str) -> str:
+        target = self._avatar_target(uid, avatar_hash)
+        if target is None:
+            return ""
+        dest, url = target
+        try:
+            if dest.is_file() and dest.stat().st_size > 0:
+                return dest.as_uri()
+        except OSError:
+            pass
+        key = str(dest)
+        if key not in self.avatar_tasks or self.avatar_tasks[key].done():
+            async def _fetch() -> None:
+                ok = await asyncio.to_thread(self._download_avatar, dest, url)
+                self.avatar_tasks.pop(key, None)
+                if ok and uid in self.users:
+                    self.users[uid]["avatar_file"] = dest.as_uri()
+                    self._write_live_state()
+                    emit("voice_state", users=list(self.users.values()))
+            try:
+                self.avatar_tasks[key] = asyncio.create_task(_fetch())
+            except RuntimeError:
+                pass
+        return ""
+
+    def merge_user(self, incoming: dict[str, Any], old: dict[str, Any] | None = None) -> dict[str, Any]:
+        uid = incoming.get("id", "")
+        if not uid:
+            return incoming
+        cached = self.user_cache.get(uid, {})
+        prev = old or {}
+        avatar = incoming.get("avatar") or prev.get("avatar") or cached.get("avatar") or ""
+        username = incoming.get("username") or prev.get("username") or cached.get("username") or ""
+        nick = incoming.get("nick") or prev.get("nick") or cached.get("nick") or username
+        avatar_file = self._ensure_avatar_cached(uid, avatar) or prev.get("avatar_file") or cached.get("avatar_file") or ""
+        if avatar or username or nick or avatar_file:
+            self.user_cache[uid] = {
+                "avatar": avatar,
+                "username": username,
+                "nick": nick,
+                "avatar_file": avatar_file,
+            }
+        merged = dict(incoming)
+        merged["avatar"] = avatar
+        merged["username"] = username
+        merged["nick"] = nick
+        merged["avatar_file"] = avatar_file
+        return merged
 
     async def select_channel(self, data: dict[str, Any] | None) -> None:
         if not data or not data.get("id"):
@@ -517,6 +658,7 @@ class VoiceBridge:
         # participants this same channel already reported instead of clearing
         # them for a response that carries no voice_states at all.
         previous = self.channel or {}
+        previous_users = dict(self.users)
         same = previous.get("id") == data["id"]
         if not same or "voice_states" in data:
             self.users.clear()
@@ -527,33 +669,43 @@ class VoiceBridge:
             "guild_id": data.get("guild_id") or (previous.get("guild_id") if same else ""),
         }
         for state in data.get("voice_states", []):
-            user = self.voice_user(state)
-            if user["id"]:
+            raw = self.voice_user(state)
+            if raw["id"]:
+                prev = previous_users.get(raw["id"])
+                user = self.merge_user(raw, prev)
+                if prev:
+                    user["speaking"] = bool(prev.get("speaking", False))
                 self.users[user["id"]] = user
         emit("voice_channel", channel=self.channel, users=list(self.users.values()))
+        self._write_live_state()
         await self.command("GET_VOICE_SETTINGS")
 
     async def dispatch(self, event: str, data: dict[str, Any]) -> None:
         if event == "VOICE_CHANNEL_SELECT":
             await self.command("GET_SELECTED_VOICE_CHANNEL")
         elif event in ("VOICE_STATE_CREATE", "VOICE_STATE_UPDATE"):
-            user = self.voice_user(data)
-            old = self.users.get(user["id"], {})
+            raw = self.voice_user(data)
+            old = self.users.get(raw["id"], {})
+            user = self.merge_user(raw, old)
             user["speaking"] = old.get("speaking", False)
             if user["id"]:
                 self.users[user["id"]] = user
+            self._write_live_state()
             emit("voice_state", users=list(self.users.values()))
         elif event == "VOICE_STATE_DELETE":
             self.users.pop((data.get("user") or {}).get("id", ""), None)
+            self._write_live_state()
             emit("voice_state", users=list(self.users.values()))
         elif event in ("SPEAKING_START", "SPEAKING_STOP"):
             user_id = data.get("user_id", "")
             if user_id in self.users:
                 self.users[user_id]["speaking"] = event == "SPEAKING_START"
+            self._write_live_state()
             emit("voice_state", users=list(self.users.values()))
         elif event == "VOICE_SETTINGS_UPDATE":
             self.muted = bool(data.get("mute"))
             self.deafened = bool(data.get("deaf"))
+            self._write_live_state()
             emit("voice_settings", mute=self.muted, deaf=self.deafened)
 
     async def input_loop(self) -> None:
@@ -575,6 +727,12 @@ class VoiceBridge:
                     await self.connect()
                 elif command == "authorize":
                     await self.authorize()
+                elif command == "cancel_authorize":
+                    for nonce, task in list(self.auth_tasks.items()):
+                        task.cancel()
+                        self.pending.pop(nonce, None)
+                    self.auth_tasks.clear()
+                    emit("auth_required")
                 elif command == "set_voice_settings":
                     fields = {key: bool(message[key]) for key in ("mute", "deaf") if key in message}
                     if self.companion_active:
@@ -587,6 +745,7 @@ class VoiceBridge:
                 emit("error", message="Invalid bridge command")
 
     async def shutdown(self) -> None:
+        self._clear_live_state()
         self.close_native()
         if self.companion:
             self.companion.close()

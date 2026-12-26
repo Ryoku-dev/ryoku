@@ -5,17 +5,18 @@ import Quickshell
 import Quickshell.Io
 import Ryoku.Ui.Singletons
 
-// Game Bar state: whether the strip is up, which monitor it belongs to, the
-// cards on screen, and each card's saved spot and size. All of it persists.
+// Game Bar state: whether the command deck is up, which monitor it belongs to,
+// the cards on screen, arrangement mode, and each card's saved spot and size.
 Singleton {
     id: root
 
-    readonly property var order: ["capture", "performance", "resources", "tasks", "media", "voice", "audio", "gallery"]
+    readonly property var order: [
+        "capture", "performance", "resources", "tasks",
+        "media", "voice", "audio", "gallery",
+        "tactical", "session"
+    ]
     readonly property string defaultCard: "performance"
 
-    // The state file is the shell's own, but it survives edits and older
-    // versions: a value of the wrong shape must read as empty instead of
-    // breaking every card binding that touches it.
     function asList(value) {
         return Array.isArray(value) ? value : [];
     }
@@ -64,6 +65,21 @@ Singleton {
         root.setPinned(id, !root.isPinned(id));
     }
 
+    function unpinAll() {
+        const pinned = root.asList(root.pinned);
+        if (pinned.length === 0)
+            return;
+        if (root.open) {
+            const opened = root.asList(root.opened).slice();
+            for (let i = 0; i < pinned.length; i++) {
+                if (opened.indexOf(pinned[i]) === -1)
+                    opened.push(pinned[i]);
+            }
+            root.opened = opened;
+        }
+        root.pinned = [];
+    }
+
     function closeCard(id) {
         root.opened = root.asList(root.opened).filter(x => x !== id);
         root.pinned = root.asList(root.pinned).filter(x => x !== id);
@@ -80,6 +96,10 @@ Singleton {
 
     function setLayout(list) {
         root.layout = list;
+    }
+
+    function clearLayout() {
+        root.layout = [];
     }
 
     function place(id, x, y, us) {
@@ -138,6 +158,7 @@ Singleton {
             property var sizes: []
             property string monitor: ""
             property int resourceTab: 0
+            property string arrangement: "wings"
         }
     }
 
@@ -148,13 +169,8 @@ Singleton {
     property alias sizes: adapter.sizes
     property alias monitor: adapter.monitor
     property alias resourceTab: adapter.resourceTab
+    property alias arrangement: adapter.arrangement
 
-    // The shell is the only writer, so the file is read once and never watched:
-    // a watch would reload the state just after saving it and could put back a
-    // card the pointer had already turned off.
-    //
-    // A file from before the open set was saved has no cards key, so seed it
-    // once from the pins, or with the card the bar used to open on.
     Component.onCompleted: {
         let saved = null;
         try {
@@ -162,7 +178,6 @@ Singleton {
         } catch (e) {
             saved = null;
         }
-        // JsonAdapter hands nested lists back as QML sequences, which asList rejects
         if (saved && typeof saved === "object") {
             const lists = ["pinned", "cards", "layout", "sizes"];
             for (let i = 0; i < lists.length; i++) {

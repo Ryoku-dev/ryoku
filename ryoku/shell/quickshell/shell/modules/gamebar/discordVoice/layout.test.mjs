@@ -3,7 +3,7 @@ import test from "node:test";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { PAD, HEADER, NAME, NAME_SIDE, SPACE, avatar, beside, nameWidth, cell, rowHeight, maxRows, columns, size } = require("./layout.js");
+const { PAD, HEADER, NAME, NAME_SIDE, SPACE, LAYOUTS, avatar, beside, nameWidth, cell, rowHeight, maxRows, columns, size, normalizeLayout, layoutUsesVertical, layoutUsesAlign, sizeForLayout } = require("./layout.js");
 
 test("avatar size is clamped to the setting range", () => {
     assert.equal(avatar(undefined), 52);
@@ -84,4 +84,31 @@ test("a higher character limit widens the name box", () => {
     assert.equal(nameWidth(20), 20 * 6);
     assert.equal(nameWidth(32), 32 * 6);
     assert.equal(cell(52, true, "below", 0, 32), 32 * 6);
+});
+
+test("voice layouts normalize safely and size deterministically", () => {
+    assert.deepEqual(LAYOUTS, ["grid", "pills", "strip", "spotlight", "roster"]);
+    assert.equal(normalizeLayout("unknown"), "grid");
+    assert.equal(layoutUsesVertical("grid"), true);
+    assert.equal(layoutUsesVertical("pills"), true);
+    assert.equal(layoutUsesVertical("strip"), false);
+    assert.equal(layoutUsesAlign("pills", true), true);
+    assert.equal(layoutUsesAlign("strip", true), false);
+
+    const grid = sizeForLayout("grid", 360, 4, 52, true, false, "below", 1, 12, true);
+    assert.deepEqual(grid, size(360, 4, 52, true, false, "below", 1, 12));
+
+    const strip = sizeForLayout("strip", 500, 4, 52, true, false, "below", 1, 12, true);
+    assert.ok(strip.h < grid.h, "strip should be shorter than multi-row grid");
+
+    const pillsH = sizeForLayout("pills", 500, 4, 52, true, false, "below", 1, 12, true);
+    const pillsV = sizeForLayout("pills", 500, 4, 52, true, true, "left", 1, 12, true);
+    assert.ok(pillsV.h > pillsH.h, "vertical pills should stack taller than horizontal pills");
+
+    const spot1 = sizeForLayout("spotlight", 380, 1, 52, true, false, "below", 1, 12, true);
+    const spot4 = sizeForLayout("spotlight", 380, 4, 52, true, false, "below", 1, 12, true);
+    assert.ok(spot4.h > spot1.h, "spotlight adds a quiet rail when more than 1 person is in voice");
+
+    const roster = sizeForLayout("roster", 380, 4, 52, true, false, "below", 1, 12, true);
+    assert.ok(roster.h > strip.h && roster.w <= 390);
 });

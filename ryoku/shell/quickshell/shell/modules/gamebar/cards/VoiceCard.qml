@@ -14,38 +14,29 @@ GameBarCard {
     id: card
 
     title: I18n.tr("Voice")
+    ordinal: "06"
+    gloss: "通話"
     resizable: true
-    // Set by the host to the number of avatars that fit below the strip.
     property int visibleAvatars: 8
     property int miniVisibleAvatars: 8
 
     readonly property var voice: DiscordVoice
+    readonly property string voiceLayout: VoiceLayout.normalizeLayout(Config.gamebar.voiceLayout)
     readonly property int avatarLimit: Math.max(1, Math.min(8, Config.gamebar.voiceAvatars || 8))
     readonly property bool dimOthers: Config.gamebar.voiceDim !== false
     readonly property real dimOpacity: Math.max(0.2, Math.min(1, Config.gamebar.voiceDimOpacity || 0.5))
-    readonly property bool vertical: Config.gamebar.voiceVertical !== false
-    // Off-centre alignment only fits a vertical stack; a horizontal row is
-    // always centered so the avatars stay inside the card.
+    readonly property bool vertical: VoiceLayout.layoutUsesVertical(card.voiceLayout)
+        && Config.gamebar.voiceVertical !== false
     readonly property string align: !card.vertical ? "center"
         : ["left", "right"].indexOf(Config.gamebar.voiceAlign) >= 0
             ? Config.gamebar.voiceAlign : "left"
-    // The name always sits opposite the aligned avatars. Horizontal still
-    // draws names below internally, where alignment is always centered.
     readonly property string namePosition: !card.vertical ? "below"
         : card.align === "right" ? "left" : "right"
     readonly property int nameGap: VoiceLayout.NAME_GAP
     readonly property int nameChars: typeof Config.gamebar.voiceNameChars === "number"
         ? Math.max(4, Math.min(32, Config.gamebar.voiceNameChars)) : 12
     readonly property real avatarLogical: VoiceLayout.avatar(Config.gamebar.voiceAvatarSize)
-    readonly property real avatarSpacing: 4 * card.s
-    readonly property real avatarCell: (VoiceLayout.beside(card.namePosition)
-        ? card.avatarLogical + VoiceLayout.nameWidth(card.nameChars) + (card.namePosition === "right" ? card.nameGap : 0)
-        : Math.max(card.avatarLogical, 58, VoiceLayout.nameWidth(card.nameChars))) * card.s
-    readonly property real avatarSize: card.avatarLogical * card.s
-    readonly property int avatarColumns: card.vertical ? 1 : Math.max(1, Math.min(8,
-        Math.floor((stage.width + card.avatarSpacing) / (card.avatarCell + card.avatarSpacing))))
 
-    readonly property real miniAvatarLogical: card.avatarLogical
     readonly property bool miniNames: Config.gamebar.voiceNames !== false
     readonly property bool miniControls: Config.gamebar.voiceControls !== false
     readonly property real miniBgOpacity: {
@@ -55,28 +46,9 @@ GameBarCard {
     readonly property real miniPad: VoiceLayout.PAD * card.s
     readonly property real miniGap: VoiceLayout.SPACE * card.s
     readonly property real miniHeaderHeight: VoiceLayout.HEADER * card.s
-    readonly property real miniCell: VoiceLayout.cell(card.miniAvatarLogical, card.miniNames, card.namePosition, card.nameGap, card.nameChars) * card.s
-    // The pinned header's Discord tile starts at miniPad; line the first
-    // avatar up with it when the grid is on the left. With names off the cell
-    // is just the avatar, so there is no name width to offset by.
-    readonly property real miniPlateOffset: !card.miniNames
-        ? (card.miniCell - card.miniAvatarLogical * card.s) / 2
-        : card.namePosition === "right" ? 0
-        : card.namePosition === "left" ? VoiceLayout.nameWidth(card.nameChars) * card.s
-        : (card.miniCell - card.miniAvatarLogical * card.s) / 2
-    // The avatar grid follows Avatar alignment, never the header mirror.
-    readonly property real miniLogoCenter: card.miniPad + 20 * card.s
-    readonly property real miniLeftX: Math.max(card.miniPad - card.miniPlateOffset,
-        card.miniLogoCenter - card.miniAvatarLogical * card.s / 2 - card.miniPlateOffset)
-    readonly property real miniNameShift: Math.max(0, -card.miniLeftX) + card.miniPad
-    // Right mirrors left around the avatar, not around the (wider) name cell.
-    readonly property real miniRightX: card.width - card.miniPad
-        - card.miniAvatarLogical * card.s - card.miniPlateOffset
-    // Size the grid from the same logical width the panel was sized with. The
-    // physical card width can round a hair below the column threshold.
-    readonly property int miniColumns: VoiceLayout.columns(card.host.voiceLimitWidth(),
-        Math.min(card.avatarLimit, card.miniVisibleAvatars, card.voice.participantCount),
-        card.miniAvatarLogical, card.miniNames, card.vertical, card.namePosition, card.nameGap, card.nameChars)
+    readonly property int openShownCount: Math.min(card.avatarLimit, card.visibleAvatars, card.voice.participantCount)
+    readonly property int miniShownCount: Math.min(card.avatarLimit, card.miniVisibleAvatars, card.voice.participantCount)
+
     readonly property string miniSubtitle: {
         if (card.voice.inVoice) {
             const n = card.voice.participantCount;
@@ -107,9 +79,8 @@ GameBarCard {
             const n = card.voice.participantCount;
             const line = n === 1 ? I18n.tr("1 person in voice") : I18n.tr("%1 people in voice").arg(n);
             return card.voice.backendLabel.length > 0
-                ? line + "  " + card.voice.backendLabel : line;
+                ? line + " · " + card.voice.backendLabel : line;
         }
-        // the bridge speaks English: these two are the lines a person meets
         if (card.voice.errorMessage === "Discord is not running")
             return I18n.tr("Discord is not running");
         if (card.voice.errorMessage.indexOf("does not support Discord voice") >= 0)
@@ -142,50 +113,97 @@ GameBarCard {
         anchors.fill: parent
         visible: !card.minimal
 
-        Item {
+        CutRect {
             id: header
             anchors.top: parent.top
             anchors.left: parent.left
             anchors.right: parent.right
-            height: 56 * card.s
+            height: Math.round(50 * card.s)
+            part: "card"
+            fill: card.voice.inVoice
+                ? Lithic.mix(GameBarTone.card, GameBarTone.jade, GameBarTone.dark ? 0.12 : 0.08)
+                : GameBarTone.card
+            strokeColor: card.voice.inVoice
+                ? Lithic.alpha(GameBarTone.jade, 0.55) : GameBarTone.cardStroke
+            strokeWidth: LithicTokens.size.hairline
 
-            CutRect {
-                id: glyphTile
-                anchors.left: parent.left
-                anchors.leftMargin: card.space3
-                anchors.verticalCenter: parent.verticalCenter
-                width: 40 * card.s
-                height: 40 * card.s
-                fill: card.voice.inVoice ? GameBarTone.select : GameBarTone.card
-                strokeColor: GameBarTone.cardStroke
-                strokeWidth: LithicTokens.size.hairline
-                cut: GameBarTone.cardCut
+            Item {
+                anchors.fill: parent
+                anchors.margins: Math.round(7 * card.s)
 
-                GameBarGlyph {
-                    anchors.centerIn: parent
-                    brand: "discord"
-                    size: 20
-                    ink: card.voice.inVoice ? GameBarTone.selectInk : GameBarTone.ink2
+                CutRect {
+                    id: glyphTile
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.round(34 * card.s)
+                    height: width
+                    part: "button"
+                    fill: card.voice.inVoice ? GameBarTone.jade : GameBarTone.field
+                    strokeColor: card.voice.inVoice ? "transparent" : GameBarTone.line
+                    strokeWidth: card.voice.inVoice ? 0 : LithicTokens.size.hairline
+
+                    GameBarGlyph {
+                        anchors.centerIn: parent
+                        brand: "discord"
+                        size: 17
+                        ink: card.voice.inVoice ? Lithic.inkOn(GameBarTone.jade) : GameBarTone.ink2
+                    }
                 }
-            }
 
-            Column {
-                anchors.left: glyphTile.right
-                anchors.leftMargin: card.space3
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 1 * card.s
+                Column {
+                    anchors.left: glyphTile.right
+                    anchors.leftMargin: card.space2
+                    anchors.right: liveBadge.left
+                    anchors.rightMargin: card.space2
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 1 * card.s
 
-                Label {
-                    width: parent.width
-                    text: card.headline
-                    typeRole: "title"
+                    Label {
+                        width: parent.width
+                        text: card.headline
+                        elide: Text.ElideRight
+                        typeRole: "row"
+                        font.weight: Font.DemiBold
+                        ink: GameBarTone.ink
+                    }
+                    Label {
+                        width: parent.width
+                        text: card.subtitle
+                        elide: Text.ElideRight
+                        typeRole: "caption"
+                        inkRole: "fg2"
+                    }
                 }
-                Label {
-                    width: parent.width
-                    text: card.subtitle
-                    typeRole: "detail"
-                    inkRole: "fg2"
+
+                CutRect {
+                    id: liveBadge
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: badgeRow.implicitWidth + Math.round(12 * card.s)
+                    height: Math.round(22 * card.s)
+                    part: "chip"
+                    fill: card.voice.inVoice ? Lithic.alpha(GameBarTone.jade, 0.18) : GameBarTone.field
+
+                    Row {
+                        id: badgeRow
+                        anchors.centerIn: parent
+                        spacing: Math.round(5 * card.s)
+
+                        Flake {
+                            anchors.verticalCenter: parent.verticalCenter
+                            tone: card.voice.inVoice ? "alive"
+                                : (card.voice.status === "authorizing" ? "becoming"
+                                : (card.voice.status === "unavailable" || card.voice.status === "stopped" ? "failed" : "idle"))
+                        }
+
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: card.voice.inVoice ? String(card.voice.participantCount) : I18n.tr("Off")
+                            typeRole: "monoSm"
+                            ink: card.voice.inVoice ? GameBarTone.jade : GameBarTone.ink3
+                            numeric: true
+                        }
+                    }
                 }
             }
         }
@@ -197,62 +215,51 @@ GameBarCard {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: footer.top
-            anchors.bottomMargin: card.space1
+            anchors.bottomMargin: footer.visible ? card.space2 : 0
+            clip: true
 
-            Grid {
-                anchors.verticalCenter: parent.verticalCenter
-                x: Math.max(card.pad, Math.min(parent.width - card.pad - implicitWidth,
-                    card.align === "left" ? card.pad + card.avatarSpacing
-                        : card.align === "right" ? parent.width - card.pad - card.avatarSpacing - card.avatarCell
-                        : (parent.width - implicitWidth) / 2))
-                columns: card.avatarColumns
-                spacing: card.avatarSpacing
+            Flickable {
+                id: stageFlick
+                anchors.fill: parent
                 visible: card.voice.participantCount > 0
+                contentWidth: width
+                contentHeight: Math.max(height, openRoster.implicitHeight)
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: contentHeight > height
+                clip: true
 
-                Repeater {
-                    model: Math.min(card.avatarLimit, card.visibleAvatars, card.voice.participantCount)
-
-                    delegate: ParticipantAvatar {
-                        required property int index
-                        participant: (card.voice.participantRevision, card.voice.participantAt(index))
-                        width: card.avatarCell
-                        avatarSize: card.avatarSize
-                        namePosition: card.namePosition
-                        nameGap: card.nameGap
-                        nameChars: card.nameChars
-                        dimOthers: card.dimOthers
-                        dimOpacity: card.dimOpacity
-                    }
+                VoiceRoster {
+                    id: openRoster
+                    width: stageFlick.width - (stageRail.visible ? Math.round(8 * card.s) : 0)
+                    height: Math.max(stageFlick.height, implicitHeight)
+                    layoutMode: card.voiceLayout
+                    shownCount: card.openShownCount
+                    avatarLogical: card.avatarLogical
+                    showNames: true
+                    vertical: card.vertical
+                    align: card.align
+                    namePosition: card.namePosition
+                    nameGap: card.nameGap
+                    nameChars: card.nameChars
+                    dimOthers: card.dimOthers
+                    dimOpacity: card.dimOpacity
+                    compact: false
                 }
+            }
+
+            ScrollRail {
+                id: stageRail
+                flickable: stageFlick
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
             }
 
             Column {
                 anchors.centerIn: parent
                 width: parent.width
-                spacing: card.space1 + 2 * card.s
+                spacing: card.space2
                 visible: card.voice.participantCount === 0
-
-                Item {
-                    width: parent.width
-                    height: 56 * card.s
-
-                    CutRect {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: 56 * card.s
-                        height: 56 * card.s
-                        fill: "transparent"
-                        strokeColor: GameBarTone.line
-                        strokeWidth: LithicTokens.size.hairline
-                        cut: GameBarTone.cardCut
-
-                        GameBarGlyph {
-                            anchors.centerIn: parent
-                            brand: "discord"
-                            size: 22
-                            ink: GameBarTone.ink3
-                        }
-                    }
-                }
 
                 Label {
                     width: parent.width
@@ -263,14 +270,13 @@ GameBarCard {
                     horizontalAlignment: Text.AlignHCenter
                 }
 
-                Item {
-                    width: parent.width
-                    height: visible ? authPlaque.implicitHeight : 0
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: card.space2
                     visible: card.voice.status !== "authenticated"
 
                     Plaque {
-                        id: authPlaque
-                        anchors.horizontalCenter: parent.horizontalCenter
+                        small: true
                         kind: card.voice.status === "auth_required" || card.voice.status === "authorizing" ? "gold" : "line"
                         text: card.voice.status === "authorizing"
                             ? I18n.tr("Waiting for Discord")
@@ -284,6 +290,14 @@ GameBarCard {
                             else
                                 card.voice.connect();
                         }
+                    }
+
+                    Plaque {
+                        visible: card.voice.status === "authorizing"
+                        small: true
+                        kind: "quiet"
+                        text: I18n.tr("Cancel")
+                        onClicked: card.voice.cancelAuthorize()
                     }
                 }
 
@@ -309,49 +323,58 @@ GameBarCard {
                         : I18n.tr("The companion install did not finish")
                     typeRole: "caption"
                     inkRole: "fg3"
+                    wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
                 }
             }
         }
 
-        Item {
+        CutRect {
             id: footer
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: visible ? 56 * card.s : 0
+            height: visible ? Math.round(42 * card.s) : 0
             visible: card.voice.authenticated && card.voice.status !== "authorizing"
+            part: "card"
+            fill: GameBarTone.card
+            strokeColor: GameBarTone.cardStroke
+            strokeWidth: LithicTokens.size.hairline
 
-            Row {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 6 * card.s
+            Item {
+                anchors.fill: parent
+                anchors.leftMargin: Math.round(6 * card.s)
+                anchors.rightMargin: Math.round(20 * card.s)
 
-                IconPlaque {
-                    small: true
-                    kind: card.voice.muted ? "tonal" : "quiet"
-                    glyph: card.voice.muted ? "mic_off" : "mic"
-                    Accessible.name: I18n.tr("Microphone")
-                    onClicked: card.voice.setMuted(!card.voice.muted)
+                Row {
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Math.round(6 * card.s)
+
+                    IconPlaque {
+                        small: true
+                        kind: card.voice.muted ? "dangerLine" : "quiet"
+                        glyph: card.voice.muted ? "mic_off" : "mic"
+                        Accessible.name: I18n.tr("Microphone")
+                        onClicked: card.voice.setMuted(!card.voice.muted)
+                    }
+
+                    IconPlaque {
+                        small: true
+                        kind: card.voice.deafened ? "dangerLine" : "quiet"
+                        glyph: card.voice.deafened ? "headset_off" : "headphones"
+                        Accessible.name: I18n.tr("Headphones")
+                        onClicked: card.voice.setDeafened(!card.voice.deafened)
+                    }
                 }
 
-                IconPlaque {
-                    small: true
-                    kind: card.voice.deafened ? "tonal" : "quiet"
-                    glyph: card.voice.deafened ? "headphones" : "headphones"
-                    Accessible.name: I18n.tr("Headphones")
-                    onClicked: card.voice.setDeafened(!card.voice.deafened)
+                Claim {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    tone: card.voice.deafened || card.voice.muted ? "failed" : "alive"
+                    text: card.voice.deafened ? I18n.tr("Deafened")
+                        : (card.voice.muted ? I18n.tr("Muted") : I18n.tr("Mic live"))
                 }
-            }
-
-            Label {
-                anchors.right: parent.right
-                anchors.rightMargin: card.resizable ? 22 * card.s : 0
-                anchors.verticalCenter: parent.verticalCenter
-                text: card.voice.deafened ? I18n.tr("Deafened")
-                    : (card.voice.muted ? I18n.tr("Muted") : I18n.tr("Mic on"))
-                typeRole: "detail"
-                inkRole: "fg2"
             }
         }
     }
@@ -363,119 +386,216 @@ GameBarCard {
 
         CutRect {
             anchors.fill: parent
+            visible: card.miniBgOpacity > 0.01
+            part: "pane"
             fill: Lithic.alpha(GameBarTone.pane, card.miniBgOpacity)
-            strokeColor: GameBarTone.paneStroke
-            strokeWidth: LithicTokens.size.hairline
-            cut: GameBarTone.paneCut
+            strokeColor: card.miniBgOpacity > 0.08 ? GameBarTone.paneStroke : "transparent"
+            strokeWidth: card.miniBgOpacity > 0.08 ? LithicTokens.size.hairline : 0
         }
 
         Item {
-            id: miniHeader
-            x: card.miniPad
-            y: card.miniPad
-            width: parent.width - card.miniPad * 2
-            height: card.miniHeaderHeight
+            visible: card.voiceLayout === "strip"
+            anchors.fill: parent
+            anchors.margins: card.miniPad
 
             CutRect {
-                id: miniTile
+                id: stripBadge
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                width: 40 * card.s
-                height: 40 * card.s
-                fill: card.voice.inVoice ? GameBarTone.select : GameBarTone.card
-                strokeColor: GameBarTone.cardStroke
-                strokeWidth: LithicTokens.size.hairline
-                cut: GameBarTone.cardCut
+                width: Math.round(34 * card.s)
+                height: width
+                part: "card"
+                fill: card.voice.inVoice ? GameBarTone.jade
+                    : Lithic.alpha(GameBarTone.card, Math.max(0.65, card.miniBgOpacity))
+                strokeColor: card.voice.inVoice ? "transparent" : GameBarTone.cardStroke
+                strokeWidth: card.voice.inVoice ? 0 : LithicTokens.size.hairline
 
                 GameBarGlyph {
                     anchors.centerIn: parent
                     brand: "discord"
-                    size: 20
-                    ink: card.voice.inVoice ? GameBarTone.selectInk : GameBarTone.ink2
+                    size: 16
+                    ink: card.voice.inVoice ? Lithic.inkOn(GameBarTone.jade) : GameBarTone.ink2
                 }
             }
 
             Row {
-                id: miniButtons
+                id: stripCtrls
                 readonly property bool active: card.miniControls && card.voice.authenticated
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 4 * card.s
+                spacing: Math.round(4 * card.s)
                 visible: active
                 width: active ? implicitWidth : 0
 
-                IconPlaque {
-                    small: true
-                    kind: card.voice.muted ? "tonal" : "quiet"
-                    glyph: card.voice.muted ? "mic_off" : "mic"
-                    Accessible.name: I18n.tr("Microphone")
-                    onClicked: card.voice.setMuted(!card.voice.muted)
+                CutRect {
+                    width: Math.round(26 * card.s)
+                    height: width
+                    part: "chip"
+                    fill: card.voice.muted ? GameBarTone.danger : Lithic.alpha(GameBarTone.field, 0.78)
+                    Glyph {
+                        anchors.centerIn: parent
+                        name: card.voice.muted ? "mic_off" : "mic"
+                        size: 13
+                        ink: card.voice.muted ? GameBarTone.dangerInk : GameBarTone.ink2
+                    }
                 }
-
-                IconPlaque {
-                    small: true
-                    kind: card.voice.deafened ? "tonal" : "quiet"
-                    glyph: "headphones"
-                    Accessible.name: I18n.tr("Headphones")
-                    onClicked: card.voice.setDeafened(!card.voice.deafened)
+                CutRect {
+                    width: Math.round(26 * card.s)
+                    height: width
+                    part: "chip"
+                    fill: card.voice.deafened ? GameBarTone.danger : Lithic.alpha(GameBarTone.field, 0.78)
+                    Glyph {
+                        anchors.centerIn: parent
+                        name: card.voice.deafened ? "headset_off" : "headphones"
+                        size: 13
+                        ink: card.voice.deafened ? GameBarTone.dangerInk : GameBarTone.ink2
+                    }
                 }
             }
 
-            Column {
-                anchors.left: miniTile.right
-                anchors.leftMargin: card.space3
-                anchors.right: miniButtons.left
-                anchors.rightMargin: 8 * card.s
+            VoiceRoster {
+                visible: card.miniShownCount > 0
+                anchors.left: stripBadge.right
+                anchors.leftMargin: Math.round(10 * card.s)
+                anchors.right: stripCtrls.left
+                anchors.rightMargin: stripCtrls.active ? Math.round(10 * card.s) : 0
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 0
+                height: parent.height
+                layoutMode: "strip"
+                shownCount: card.miniShownCount
+                avatarLogical: card.avatarLogical
+                showNames: card.miniNames
+                nameChars: card.nameChars
+                dimOthers: card.dimOthers
+                dimOpacity: card.dimOpacity
+                compact: true
+                bgOpacity: card.miniBgOpacity
+            }
 
-                Label {
-                    width: parent.width
-                    text: card.headline
-                    typeRole: "title"
-                }
-                Label {
-                    width: parent.width
-                    text: card.miniSubtitle
-                    typeRole: "detail"
-                    inkRole: "fg2"
-                }
+            Label {
+                visible: card.miniShownCount === 0
+                anchors.left: stripBadge.right
+                anchors.leftMargin: Math.round(10 * card.s)
+                anchors.right: stripCtrls.left
+                anchors.rightMargin: Math.round(8 * card.s)
+                anchors.verticalCenter: parent.verticalCenter
+                text: card.headline + " · " + card.miniSubtitle
+                elide: Text.ElideRight
+                typeRole: "caption"
+                ink: GameBarTone.ink2
             }
         }
 
-        Grid {
-            id: miniGrid
-            x: card.align === "left"
-                ? (card.namePosition === "left" ? Math.max(0, card.miniLeftX) : card.miniLeftX)
-                : card.align === "right" ? Math.max(card.miniPad, card.miniRightX)
-                : (parent.width - implicitWidth) / 2
-            y: card.miniPad + card.miniHeaderHeight + card.miniGap
-            columns: card.miniColumns
-            rowSpacing: card.miniGap
-            columnSpacing: card.miniGap
-            visible: card.voice.participantCount > 0
+        Column {
+            visible: card.voiceLayout !== "strip"
+            anchors.fill: parent
+            anchors.margins: card.miniPad
+            spacing: card.miniGap
 
-            Repeater {
-                model: Math.min(card.avatarLimit, card.miniVisibleAvatars, card.voice.participantCount)
+            Item {
+                id: miniHeader
+                width: parent.width
+                height: card.miniHeaderHeight
 
-                delegate: ParticipantAvatar {
-                    required property int index
-                    participant: (card.voice.participantRevision, card.voice.participantAt(index))
-                    width: card.miniCell
-                    // layout.js sizes the panel in logical units that GameBar
-                    // scales by s, so the delegate must use that scale too or
-                    // stacked rows overrun the panel.
-                    avatarSize: card.miniAvatarLogical * card.s
-                    showName: card.miniNames
-                    namePosition: card.namePosition
-                    nameGap: card.nameGap
-                    nameChars: card.nameChars
-                    nameShift: (card.align === "left" || card.align === "right")
-                        && card.namePosition === "below" ? card.miniNameShift : 0
-                    nameShiftMirrored: card.align === "right" && card.namePosition === "below"
-                    dimOthers: card.dimOthers
-                    dimOpacity: card.dimOpacity
+                CutRect {
+                    id: miniTile
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.round(36 * card.s)
+                    height: width
+                    part: "card"
+                    fill: card.voice.inVoice ? GameBarTone.jade
+                        : Lithic.alpha(GameBarTone.card, Math.max(0.65, card.miniBgOpacity))
+                    strokeColor: card.voice.inVoice ? "transparent" : GameBarTone.cardStroke
+                    strokeWidth: card.voice.inVoice ? 0 : LithicTokens.size.hairline
+
+                    GameBarGlyph {
+                        anchors.centerIn: parent
+                        brand: "discord"
+                        size: 18
+                        ink: card.voice.inVoice ? Lithic.inkOn(GameBarTone.jade) : GameBarTone.ink2
+                    }
                 }
+
+                Row {
+                    id: miniButtons
+                    readonly property bool active: card.miniControls && card.voice.authenticated
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Math.round(4 * card.s)
+                    visible: active
+                    width: active ? implicitWidth : 0
+
+                    CutRect {
+                        width: Math.round(26 * card.s)
+                        height: width
+                        part: "chip"
+                        fill: card.voice.muted ? GameBarTone.danger : Lithic.alpha(GameBarTone.field, 0.75)
+                        Glyph {
+                            anchors.centerIn: parent
+                            name: card.voice.muted ? "mic_off" : "mic"
+                            size: 14
+                            ink: card.voice.muted ? GameBarTone.dangerInk : GameBarTone.ink2
+                        }
+                    }
+
+                    CutRect {
+                        width: Math.round(26 * card.s)
+                        height: width
+                        part: "chip"
+                        fill: card.voice.deafened ? GameBarTone.danger : Lithic.alpha(GameBarTone.field, 0.75)
+                        Glyph {
+                            anchors.centerIn: parent
+                            name: card.voice.deafened ? "headset_off" : "headphones"
+                            size: 14
+                            ink: card.voice.deafened ? GameBarTone.dangerInk : GameBarTone.ink2
+                        }
+                    }
+                }
+
+                Column {
+                    anchors.left: miniTile.right
+                    anchors.leftMargin: Math.round(10 * card.s)
+                    anchors.right: miniButtons.left
+                    anchors.rightMargin: Math.round(8 * card.s)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 0
+
+                    Label {
+                        width: parent.width
+                        text: card.headline
+                        elide: Text.ElideRight
+                        typeRole: "label"
+                        font.weight: Font.DemiBold
+                        ink: GameBarTone.ink
+                    }
+                    Label {
+                        width: parent.width
+                        text: card.miniSubtitle
+                        elide: Text.ElideRight
+                        typeRole: "caption"
+                        inkRole: "fg2"
+                    }
+                }
+            }
+
+            VoiceRoster {
+                width: parent.width
+                height: implicitHeight
+                visible: card.miniShownCount > 0
+                layoutMode: card.voiceLayout
+                shownCount: card.miniShownCount
+                avatarLogical: card.avatarLogical
+                showNames: card.miniNames
+                vertical: card.vertical
+                align: card.align
+                namePosition: card.namePosition
+                nameGap: card.nameGap
+                nameChars: card.nameChars
+                dimOthers: card.dimOthers
+                dimOpacity: card.dimOpacity
+                compact: true
+                bgOpacity: card.miniBgOpacity
             }
         }
     }

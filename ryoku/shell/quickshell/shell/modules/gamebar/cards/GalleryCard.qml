@@ -13,14 +13,27 @@ GameBarCard {
     id: card
 
     title: I18n.tr("Gallery")
+    ordinal: "08"
+    gloss: "画廊"
+    resizable: true
 
     readonly property string shotsDir: Capture.shotsDir
     readonly property string clipsDir: Paths.recordingsDir
 
     property string mode: "shots"
 
+    readonly property int gridCols: Math.max(2, Math.min(6,
+        Math.floor((sheetFrame.width - Math.round(16 * card.s) + Math.round(8 * card.s)) / Math.round(102 * card.s))))
+    readonly property int gridRows: Math.max(1, Math.min(4,
+        Math.floor((sheetFrame.height - Math.round(16 * card.s) + Math.round(8 * card.s)) / Math.round(68 * card.s))))
+    readonly property int capacity: Math.min(12, card.gridCols * card.gridRows)
+
     function fileUrl(path) {
         return path ? "file://" + String(path).split("/").map(encodeURIComponent).join("/") : "";
+    }
+
+    function pad2(n) {
+        return n < 10 ? "0" + n : String(n);
     }
 
     function stamp(model, row) {
@@ -74,11 +87,11 @@ GameBarCard {
 
     readonly property var shots: {
         card.revision;
-        return card.newest(shotFiles, 6, "shot");
+        return card.newest(shotFiles, card.capacity, "shot");
     }
     readonly property var clips: {
         card.revision;
-        return card.newest(clipFiles, 6, "clip");
+        return card.newest(clipFiles, card.capacity, "clip");
     }
     readonly property var items: card.mode === "clips" ? card.clips : card.shots
     readonly property string folder: card.mode === "clips" ? card.clipsDir : card.shotsDir
@@ -109,17 +122,20 @@ GameBarCard {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            height: Lithic.style.size.plaqueHeightSmall * card.s
+            height: Math.round(32 * card.s)
 
             Label {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: card.items.length === 1
-                    ? (card.mode === "clips" ? I18n.tr("1 recent clip") : I18n.tr("1 recent shot"))
+                    ? (card.mode === "clips" ? I18n.tr("01 recent clip") : I18n.tr("01 recent shot"))
                     : (card.mode === "clips"
-                        ? I18n.tr("%1 recent clips") : I18n.tr("%1 recent shots")).arg(card.items.length)
-                typeRole: "detail"
+                        ? I18n.tr("%1 recent clips") : I18n.tr("%1 recent shots")).arg(card.pad2(card.items.length))
+                typeRole: "monoSm"
+                font.capitalization: Font.AllUppercase
+                font.letterSpacing: 0.9
                 inkRole: "fg2"
+                numeric: true
             }
 
             Plaque {
@@ -133,73 +149,123 @@ GameBarCard {
             }
         }
 
-        Grid {
-            id: grid
+        // Adaptive contact sheet frame
+        CutRect {
+            id: sheetFrame
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: header.bottom
-            anchors.topMargin: card.space2
-            columns: 3
-            spacing: card.space2
+            anchors.topMargin: Math.round(6 * card.s)
+            anchors.bottom: modeSwitch.top
+            anchors.bottomMargin: card.space2
+            part: "card"
+            fill: GameBarTone.card
+            strokeColor: GameBarTone.cardStroke
+            strokeWidth: LithicTokens.size.hairline
+            clip: true
 
-            Repeater {
-                model: card.items
+            Grid {
+                id: grid
+                anchors.fill: parent
+                anchors.margins: Math.round(8 * card.s)
+                columns: card.gridCols
+                spacing: Math.round(8 * card.s)
 
-                delegate: GameBarPlate {
-                    id: thumb
-                    required property var modelData
+                readonly property real cellW: (width - (columns - 1) * spacing) / columns
+                readonly property real cellH: Math.max(Math.round(28 * card.s),
+                    (height - (card.gridRows - 1) * spacing) / card.gridRows)
 
-                    width: (grid.width - (grid.columns - 1) * grid.spacing) / grid.columns
-                    height: 56 * card.s
-                    cut: GameBarTone.controlCut
-                    source: thumb.modelData.kind === "shot" ? thumb.modelData.url : ""
+                Repeater {
+                    model: card.items
 
-                    MouseArea {
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Spawn.run(["xdg-open", thumb.modelData.path])
-                    }
+                    delegate: Lift {
+                        id: tileLift
+                        required property var modelData
+                        required property int index
 
-                    Glyph {
-                        visible: thumb.modelData.kind === "clip"
-                        anchors.centerIn: parent
-                        name: "play_arrow"
-                        size: 22
-                        ink: GameBarTone.ink2
-                    }
+                        width: grid.cellW
+                        height: grid.cellH
+                        hovered: thumbPointer.containsMouse
+                        pressed: thumbPointer.pressed
 
-                    Label {
-                        visible: thumb.modelData.kind === "clip"
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        anchors.margins: 4 * card.s
-                        text: thumb.modelData.name
-                        typeRole: "monoSm"
-                        inkRole: "fg2"
-                        horizontalAlignment: Text.AlignHCenter
+                        GameBarPlate {
+                            anchors.fill: parent
+                            cut: GameBarTone.controlCut
+                            source: tileLift.modelData.kind === "shot" ? tileLift.modelData.url : ""
+                            artZoom: tileLift.zoom
+                            decodeSize: 220
+
+                            CutRect {
+                                visible: GameBarTone.engraved && tileLift.modelData.kind === "shot"
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.margins: Math.round(5 * card.s)
+                                width: Math.round(20 * card.s)
+                                height: Math.round(14 * card.s)
+                                part: "badge"
+                                fill: Lithic.alpha(GameBarTone.side, 0.85)
+
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: card.pad2(tileLift.index + 1)
+                                    typeRole: "monoSm"
+                                    font.pixelSize: Math.round(8 * card.s)
+                                    ink: tileLift.hovered ? GameBarTone.select : GameBarTone.ink2
+                                    numeric: true
+                                }
+                            }
+
+                            Glyph {
+                                visible: tileLift.modelData.kind === "clip"
+                                anchors.centerIn: parent
+                                anchors.verticalCenterOffset: -Math.round(5 * card.s)
+                                name: "play_arrow"
+                                size: 22
+                                ink: tileLift.hovered ? GameBarTone.select : GameBarTone.ink2
+                            }
+
+                            Label {
+                                visible: tileLift.modelData.kind === "clip"
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.margins: Math.round(4 * card.s)
+                                text: tileLift.modelData.name
+                                elide: Text.ElideRight
+                                typeRole: "monoSm"
+                                inkRole: "fg2"
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+
+                            MouseArea {
+                                id: thumbPointer
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: Spawn.run(["xdg-open", tileLift.modelData.path])
+                            }
+                        }
                     }
                 }
             }
-        }
 
-        Label {
-            visible: card.items.length === 0
-            anchors.top: grid.top
-            anchors.topMargin: card.space4
-            width: parent.width
-            text: card.mode === "clips"
-                ? I18n.tr("No recordings yet") : I18n.tr("No screenshots yet")
-            typeRole: "detail"
-            inkRole: "fg3"
-            horizontalAlignment: Text.AlignHCenter
+            Label {
+                visible: card.items.length === 0
+                anchors.centerIn: parent
+                width: parent.width - Math.round(16 * card.s)
+                text: card.mode === "clips"
+                    ? I18n.tr("No recordings yet") : I18n.tr("No screenshots yet")
+                typeRole: "detail"
+                inkRole: "fg3"
+                horizontalAlignment: Text.AlignHCenter
+            }
         }
 
         Segmented {
+            id: modeSwitch
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            width: Math.min(parent.width, Math.max(220 * card.s, implicitWidth))
+            width: Math.min(parent.width, Math.max(Math.round(220 * card.s), implicitWidth))
             model: [I18n.tr("Screenshots"), I18n.tr("Recordings")]
             currentIndex: card.mode === "clips" ? 1 : 0
             onActivated: index => card.mode = index === 1 ? "clips" : "shots"

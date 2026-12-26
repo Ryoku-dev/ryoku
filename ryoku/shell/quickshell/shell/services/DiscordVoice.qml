@@ -28,14 +28,33 @@ Singleton {
     property int restartAttempts: 0
     property int reconnectAttempts: 0
     property var pendingMessages: []
+    property bool authHold: false
+    property var avatarCache: ({})
+    property var avatarFileCache: ({})
+    property var nameCache: ({})
 
     readonly property bool authenticated: root.status === "authenticated" || root.channel !== null
     readonly property bool inVoice: root.channel !== null
 
-    // The bridge only runs while the Voice widget is on screen.
+    // keep bridge alive during oauth so tabbing to discord doesn't kill it
     readonly property bool wanted: Config.gamebar.enabled
-        && GameBarStore.visibleCards.indexOf("voice") !== -1
-    onWantedChanged: root.wanted ? root.start(false) : root.stop()
+        && (GameBarStore.visibleCards.indexOf("voice") !== -1
+            || root.authHold
+            || root.status === "authorizing")
+    onWantedChanged: {
+        if (root.wanted) {
+            stopGraceTimer.stop();
+            root.start(false);
+        } else if (!Config.gamebar.enabled) {
+            stopGraceTimer.stop();
+            root.authHold = false;
+            root.stop();
+        } else {
+            // Brief grace window prevents losing RPC state & avatars when
+            // quickly toggling the bar closed/open.
+            stopGraceTimer.restart();
+        }
+    }
     Component.onCompleted: if (root.wanted) root.start(false)
 
     readonly property bool companionNeeded: {
@@ -56,30 +75,84 @@ Singleton {
     function updateParticipants(users) {
         const incoming = users || [];
         const ids = new Set(incoming.map(user => String(user.id || "")));
+        let changed = false;
 
         for (let index = participantsModel.count - 1; index >= 0; --index) {
             const current = participantsModel.get(index).participant;
-            if (!ids.has(String(current && current.id ? current.id : "")))
+            if (!ids.has(String(current && current.id ? current.id : ""))) {
                 participantsModel.remove(index);
+                changed = true;
+            }
         }
 
         for (let i = 0; i < incoming.length; i++) {
-            const user = incoming[i];
-            const id = String(user.id || "");
+            const raw = incoming[i];
+            const id = String(raw.id || "");
+            if (!id)
+                continue;
             let found = -1;
+            let prev = null;
             for (let index = 0; index < participantsModel.count; index++) {
                 const current = participantsModel.get(index).participant;
                 if (String(current && current.id ? current.id : "") === id) {
                     found = index;
+                    prev = current;
                     break;
                 }
             }
-            if (found >= 0)
-                participantsModel.setProperty(found, "participant", user);
-            else
+
+            // discord loves sending VOICE_STATE_UPDATE with avatar: null, keep whatever we had
+            const avatar = String(raw.avatar || "")
+                || String(prev && prev.avatar ? prev.avatar : "")
+                || String(root.avatarCache[id] || "");
+            const avatarFile = String(raw.avatar_file || "")
+                || String(prev && prev.avatar_file ? prev.avatar_file : "")
+                || String(root.avatarFileCache[id] || "");
+            const username = String(raw.username || "")
+                || String(prev && prev.username ? prev.username : "")
+                || String(root.nameCache[id] ? root.nameCache[id].username : "");
+            const nick = String(raw.nick || "")
+                || String(prev && prev.nick ? prev.nick : "")
+                || String(root.nameCache[id] ? root.nameCache[id].nick : "")
+                || username;
+
+            if (avatar.length > 0 && root.avatarCache[id] !== avatar)
+                root.avatarCache[id] = avatar;
+            if (avatarFile.length > 0 && root.avatarFileCache[id] !== avatarFile)
+                root.avatarFileCache[id] = avatarFile;
+            if (username.length > 0 || nick.length > 0)
+                root.nameCache[id] = { username: username, nick: nick };
+
+            const user = {
+                id: id,
+                username: username,
+                nick: nick,
+                avatar: avatar,
+                avatar_file: avatarFile,
+                mute: raw.mute === true,
+                deaf: raw.deaf === true,
+                speaking: raw.speaking === true
+            };
+
+            if (found >= 0) {
+                if (!prev
+                    || prev.avatar !== user.avatar
+                    || prev.avatar_file !== user.avatar_file
+                    || prev.nick !== user.nick
+                    || prev.username !== user.username
+                    || prev.mute !== user.mute
+                    || prev.deaf !== user.deaf
+                    || prev.speaking !== user.speaking) {
+                    participantsModel.setProperty(found, "participant", user);
+                    changed = true;
+                }
+            } else {
                 participantsModel.append({ participant: user });
+                changed = true;
+            }
         }
-        root.participantRevision++;
+        if (changed)
+            root.participantRevision++;
     }
 
     function participantAt(index) {
@@ -87,11 +160,39 @@ Singleton {
         return entry ? entry.participant : null;
     }
 
+    function defaultAvatarIndex(userId) {
+        // doing snowflake >> 22 in decimal because qml js BigInt isn't worth the headache
+        const s = String(userId || "");
+        if (!/^\d+$/.test(s))
+            return 0;
+        let rem = 0;
+        const div = 4194304;
+        let quotMod6 = 0;
+        for (let i = 0; i < s.length; i++) {
+            const cur = rem * 10 + (s.charCodeAt(i) - 48);
+            const q = Math.floor(cur / div);
+            rem = cur % div;
+            quotMod6 = (quotMod6 * 10 + q) % 6;
+        }
+        return quotMod6;
+    }
+
     function avatarUrl(user, size) {
-        if (!user || !user.id || !user.avatar)
+        if (!user || !user.id)
             return "";
-        return "https://cdn.discordapp.com/avatars/" + user.id + "/" + user.avatar
-            + ".png?size=" + (size || 128);
+        const id = String(user.id);
+        const localFile = String(user.avatar_file || "") || String(root.avatarFileCache[id] || "");
+        if (localFile.startsWith("file://"))
+            return localFile;
+        const hash = String(user.avatar || "") || String(root.avatarCache[id] || "");
+        if (hash.startsWith("http://") || hash.startsWith("https://") || hash.startsWith("file://"))
+            return hash;
+        if (hash.length > 0)
+            return "https://cdn.discordapp.com/avatars/" + id + "/" + hash
+                + ".png?size=" + (size || 128);
+        if (/^\d+$/.test(id))
+            return "https://cdn.discordapp.com/embed/avatars/" + root.defaultAvatarIndex(id) + ".png";
+        return "";
     }
 
     function send(message) {
@@ -137,7 +238,18 @@ Singleton {
     }
 
     function authorize() {
+        root.authHold = true;
+        stopGraceTimer.stop();
+        root.errorMessage = "";
         root.send({ cmd: "authorize" });
+    }
+
+    function cancelAuthorize() {
+        root.authHold = false;
+        if (bridge.running)
+            root.send({ cmd: "cancel_authorize" });
+        if (root.status === "authorizing")
+            root.status = "auth_required";
     }
 
     function setMuted(value) {
@@ -162,8 +274,10 @@ Singleton {
     }
 
     function stop() {
+        stopGraceTimer.stop();
         restartTimer.stop();
         root.disarmReconnect();
+        root.authHold = false;
         if (bridge.running)
             bridge.running = false;
         root.status = "idle";
@@ -204,12 +318,15 @@ Singleton {
             root.disarmReconnect();
             break;
         case "auth_required":
+            root.authHold = false;
             root.status = "auth_required";
             break;
         case "authorizing":
+            root.authHold = true;
             root.status = "authorizing";
             break;
         case "authenticated":
+            root.authHold = false;
             root.status = "authenticated";
             root.restartAttempts = 0;
             root.disarmReconnect();
@@ -226,6 +343,7 @@ Singleton {
             root.deafened = message.deaf === true;
             break;
         case "unavailable":
+            root.authHold = false;
             root.status = "unavailable";
             root.errorMessage = message.message || "";
             root.channel = null;
@@ -236,6 +354,7 @@ Singleton {
             root.errorMessage = message.message || "";
             break;
         case "disconnected":
+            root.authHold = false;
             root.status = "disconnected";
             root.backend = "";
             root.channel = null;
@@ -245,6 +364,7 @@ Singleton {
             root.armReconnect();
             break;
         case "error":
+            root.authHold = false;
             root.status = "auth_required";
             root.errorMessage = message.message || "Discord RPC error";
             break;
@@ -257,6 +377,13 @@ Singleton {
         root.installerState = "running";
         root.installerLine = "";
         installer.running = true;
+    }
+
+    // q7v2k grace window so quick bar toggles don't churn the rpc socket
+    Timer {
+        id: stopGraceTimer
+        interval: 4000
+        onTriggered: if (!root.wanted) root.stop()
     }
 
     Timer {
