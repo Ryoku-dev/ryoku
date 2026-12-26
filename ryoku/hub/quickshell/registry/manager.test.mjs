@@ -46,3 +46,18 @@ test("Oni Helper stays in Apps and is searchable by browser and setup action", (
         assert.ok(index.includes(term), term);
     R.useManager(false);
 });
+
+test("the Oni Helper page says what is missing and the one step that brings it", () => {
+    const schema = vm.createContext({});
+    vm.runInContext(fs.readFileSync(new URL("../schema/oni-helper.js", import.meta.url), "utf8").replace(/^\.pragma .*$/gm, ""), schema);
+    const row = (ryoni, helper) => Object.assign({}, schema.rows[0], schema.state(ryoni, helper));
+    const said = r => [r.detail, r.actionText, r.control];
+    assert.deepEqual(said(row(true, true)), ["Switches, model and browser extension are in Ryoni.", "Open in Ryoni", "action"]);
+    assert.deepEqual(said(row(true, false)), ["Oni Helper is not installed. Install it from Ryoni.", "Open in Ryoni", "action"]);
+    assert.deepEqual(Array.from(row(true, false).command), ["ryoku-ryoni", "--oni-helper-settings"]);
+    assert.deepEqual(said(row(false, false)), ["Oni Helper is not installed. Install Ryoni first, then Oni Helper from it.", "Install Ryoni", "link"]);
+    assert.deepEqual(said(row(false, true)), ["Install Ryoni to open Oni Helper settings.", "Install Ryoni", "link"]);
+    const page = fs.readFileSync(new URL("../pages/OniHelper.qml", import.meta.url), "utf8");
+    assert.match(page, /command -v ryoku-ryoni; command -v oni-helper/);
+    assert.match(page, /onWindowActiveChanged: if \(root\.windowActive\) root\.look\(\)/);
+});

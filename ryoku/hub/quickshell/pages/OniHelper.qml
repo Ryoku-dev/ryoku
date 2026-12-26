@@ -10,20 +10,28 @@ Item {
 
     required property var hub
     property bool loaded: false
-    property bool ready: false
+    property bool ryoni: false
+    property bool helper: false
 
     function focusRow(id) {
         page.focusRow(id);
     }
 
-    Component.onCompleted: Changes.run(["sh", "-c", "command -v ryoku-ryoni"], function(ok) {
-        root.ready = ok;
-        root.loaded = true;
-    }, { timeout: 3000 })
+    function look() {
+        Changes.run(["sh", "-c", "command -v ryoku-ryoni; command -v oni-helper"], function(ok, out) {
+            root.ryoni = out.indexOf("/ryoku-ryoni") >= 0;
+            root.helper = out.indexOf("/oni-helper") >= 0;
+            root.loaded = true;
+        }, { timeout: 3000 });
+    }
+    Component.onCompleted: root.look()
+    // back from Ryoni, where the button that installs it is
+    readonly property bool windowActive: Window.active
+    onWindowActiveChanged: if (root.windowActive) root.look()
 
     readonly property var schema: ({
         title: Schema.title, lead: Schema.lead, sections: Schema.sections, related: Schema.related,
-        rows: !root.loaded ? [] : root.ready ? Schema.rows : Schema.rows.map(r => Object.assign({}, r, Schema.missing))
+        rows: !root.loaded ? [] : Schema.rows.map(r => Object.assign({}, r, Schema.state(root.ryoni, root.helper)))
     })
 
     SettingsPage {

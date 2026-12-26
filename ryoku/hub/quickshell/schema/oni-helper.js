@@ -19,9 +19,16 @@ var rows = [
       keywords: keywords }
 ];
 
-// The same row when Ryoni is not there. Ryoni installs Oni Helper itself,
-// so Ryoni alone is enough to open the page.
-var missing = { control: "link", link: "ryoku-apps", actionText: "Install Ryoni",
-                detail: "Install Ryoni to open Oni Helper settings." };
+// The same row while something is missing. Neither installing Ryoni nor opening it
+// brings Oni Helper: a button on Ryoni's own page does.
+function state(ryoni, helper) {
+    if (ryoni && helper)
+        return {};
+    if (ryoni)
+        return { detail: "Oni Helper is not installed. Install it from Ryoni." };
+    return { control: "link", link: "ryoku-apps", actionText: "Install Ryoni",
+             detail: helper ? "Install Ryoni to open Oni Helper settings."
+                 : "Oni Helper is not installed. Install Ryoni first, then Oni Helper from it." };
+}
 
 var related = ["ryoku-apps"];
