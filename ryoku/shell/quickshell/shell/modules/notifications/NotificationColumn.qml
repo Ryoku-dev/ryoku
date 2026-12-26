@@ -84,9 +84,9 @@ PanelWindow {
     onLeavingChanged: if (win.leaving === 0 && win.popups.length === 0) unmapTimer.restart()
 
     screen: modelData
-    // a style that owns the banners draws its own, unless the owner is a
-    // selected notification contribution, whose cards this column draws
-    visible: mapped && (!Config.styleOwnsBanners || win.host.selection !== null)
+    // a style that owns the banners draws its own while hosted; a selected
+    // notification contribution only draws here when no hosted style owns them
+    visible: mapped && !Shells.styleBannerHosted() && (!Config.styleOwnsBanners || win.host.selection !== null)
     color: "transparent"
     // Exclusive zone 0: reserve nothing, respect other layers' zones (contract
     // 12 sec 1). ExclusionMode.Ignore would request -1 instead.

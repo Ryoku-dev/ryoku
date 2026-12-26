@@ -27,6 +27,7 @@ cat > "$work/state/ryoku/store/shells.json" <<'JSON'
 {"schema":1,"active":"orpheus","fallback":"orpheus","items":[
  {"id":"orpheus","category":"subshells","name":"Orpheus","prepared":true},
  {"id":"barred","category":"subshells","name":"Barred","prepared":true,"owns":["notifications"],"ownsSetting":{"notifications":"fixture.bar"}},
+ {"id":"packed-bar","category":"subshells","name":"PackedBar","prepared":false,"owns":["notifications"]},
  {"id":"desk","category":"subshells","name":"Desk","prepared":true,"subshellEntry":"desk.qml","subshellOwns":["notifications"],"ownsSetting":{"notifications":"fixture.desk"}},
  {"id":"packed","category":"subshells","name":"Packed","prepared":false,"subshellEntry":"desk.qml","subshellOwns":["notifications"]},
  {"id":"cards","category":"subshells","name":"Cards","prepared":true,"provides":{"notification":[{"id":"paper-card","name":"Paper Card","entry":"/private/card.qml"}]}},

@@ -287,6 +287,46 @@ Singleton {
         };
     }
 
+    // Whether the active bar style is hosted on at least one display.
+    readonly property bool barHosted: root.activeEntry !== "" && (root.primaryHosted
+        ? ShellState.screens.length > 0
+        : ShellState.screens.some(s => Tokens.barEnabledFor(s.name)))
+
+    function subshellOwns(surface) {
+        const name = String(surface || "");
+        const fullOwns = String(root.subshellEntry) !== "" && root.subshellItem
+            && Array.isArray(root.subshellItem.subshellOwns) ? root.subshellItem.subshellOwns : [];
+        if (fullOwns.indexOf(name) < 0)
+            return false;
+        const key = String((root.subshellItem.ownsSetting || {})[name] || "");
+        return key === "" || Config.value(key) !== false;
+    }
+
+    function barOwns(surface) {
+        const name = String(surface || "");
+        if (root.activePending || root.activeItem === null)
+            return false;
+        const values = Array.isArray(root.activeItem.owns) ? root.activeItem.owns : [];
+        if (values.indexOf(name) < 0)
+            return false;
+        const switches = root.activeItem.ownsSetting || {};
+        const key = String(switches[name] || "");
+        return key === "" || Config.value(key) !== false;
+    }
+
+    // Whether the active subshell or bar style itself owns a surface (excluding
+    // standalone kind contributions such as designs.notification).
+    function styleOwns(surface) {
+        return root.subshellOwns(surface) || root.barOwns(surface);
+    }
+
+    // Whether the active subshell or a currently hosted bar style owns
+    // notification banners on screen.
+    function styleBannerHosted() {
+        return root.subshellOwns("notifications")
+            || (root.barOwns("notifications") && root.barHosted);
+    }
+
     // An item owns a surface while it is running, lists it in "owns", and the
     // shell.json switch it names in "ownsSetting" (if any) is not false. A
     // kind whose row names the surface in "owns" takes it too while a
@@ -296,21 +336,7 @@ Singleton {
         if (name !== "" && root.kinds.some(row => String(row?.owns || "") === name
                 && root.selected(row.id) !== null))
             return true;
-        const fullOwns = String(root.subshellEntry) !== "" && root.subshellItem
-            && Array.isArray(root.subshellItem.subshellOwns) ? root.subshellItem.subshellOwns : [];
-        if (fullOwns.indexOf(name) >= 0) {
-            const key = String((root.subshellItem.ownsSetting || {})[name] || "");
-            if (key === "" || Config.value(key) !== false)
-                return true;
-        }
-        if (root.activePending || root.activeItem === null)
-            return false;
-        const values = Array.isArray(root.activeItem.owns) ? root.activeItem.owns : [];
-        if (values.indexOf(name) < 0)
-            return false;
-        const switches = root.activeItem.ownsSetting || {};
-        const key = String(switches[name] || "");
-        return key === "" || Config.value(key) !== false;
+        return root.styleOwns(name);
     }
 
     function markBroken(id) {
