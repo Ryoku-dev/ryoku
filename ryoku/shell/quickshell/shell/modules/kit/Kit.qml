@@ -8,6 +8,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import shell.services as Services
 import "../ask/look"
+import "../../components" as Shared
 
 // One window follows the requested output; its frame rests during the linger.
 Scope {
@@ -53,7 +54,7 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ryoku-kit"
         Services.AgentHold { name: "kit-" + (root.screen ? root.screen.name : ""); held: panel.visible }
-        WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.active ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
 
         // the resting tabs float on the desktop; the scrim sets them off it
         Rectangle {
@@ -67,6 +68,14 @@ Scope {
             enabled: root.active
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onPressed: Qt.callLater(root.requestClose)
+        }
+
+        // The click-away area ends at this output; the grab hears a click on another.
+        Shared.FocusGrab {
+            id: focusGrab
+            active: root.active && panel.backingWindowVisible
+            windows: [panel]
+            onCleared: root.requestClose()
         }
 
         FocusScope {

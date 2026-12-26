@@ -1,6 +1,13 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A click on another display closes an open panel and gives the keyboard back.**
+  On Hyprland a panel only noticed clicks on its own display, so a window on
+  another one took the click while the typing still went to the panel. The
+  Orpheus and Kairos cards, launchers and settings, the clipboard, Quick
+  Settings, Kit, Ask, the power menu, plugin pop-outs and the `main` and
+  `okshell` launchers now close on that click. Compositors without focus grabs
+  behave as before.
 - **Intel GPUs show their real load and their power draw (#1249).** An Arc card
   read a constant 100% and 0 W, and a card on the xe driver showed no load. The
   load now comes from the engine time of each program using the GPU, and the

@@ -9,6 +9,7 @@ import shell.services as Ryoku
 import Ryoku.Ui.Singletons
 import Ryoku.Text
 import "../IslandMetrics.js" as Island
+import "../../../../components" as Shared
 import "../components" as Bar
 import "../kit"
 import "../settings" as S
@@ -195,7 +196,7 @@ Scope {
             WlrLayershell.namespace: "launcher"
             Ryoku.AgentHold { name: "launcher-" + (win.modelData ? win.modelData.name : ""); held: win.visible }
             WlrLayershell.keyboardFocus:
-                root.openRequested ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+                root.openRequested ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
             anchors { top: true; bottom: true; left: true; right: true }
 
             // derived, not latched: a Behavior started before the surface maps
@@ -214,6 +215,14 @@ Scope {
             readonly property real clockCentre:
                 Island.restHeight / 2
                     + (root.clockCentreY - Island.restHeight / 2) * p
+
+            // The click-away area ends at this output; the grab hears a click on another.
+            Shared.FocusGrab {
+                id: focusGrab
+                active: root.openRequested && win.backingWindowVisible
+                windows: [win]
+                onCleared: root.hide()
+            }
 
             property var menuEntry: null
             property Item menuReturn: null

@@ -8,6 +8,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import shell.services
 import "../ask/look"
+import "../../components" as Shared
 
 // Ryoku's own power menu, the built-in for kind `powerMenu`: Lock, Log out,
 // Suspend, Reboot and Power off on one small slip over a dimmed desktop. Lock
@@ -107,7 +108,7 @@ Scope {
             anchors { top: true; bottom: true; left: true; right: true }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-power"
-            WlrLayershell.keyboardFocus: win.up ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: win.up ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
 
             Component.onCompleted: Qt.callLater(function () { win.ready = true; })
             onUpChanged: if (win.up) keys.forceActiveFocus()
@@ -121,6 +122,14 @@ Scope {
                 }
             }
             readonly property real shownAmount: Math.max(0, Math.min(1, win.reveal))
+
+            // The click-away area ends at this output; the grab hears a click on another.
+            Shared.FocusGrab {
+                id: focusGrab
+                active: win.up && win.backingWindowVisible
+                windows: [win]
+                onCleared: root.hide()
+            }
 
             Rectangle {
                 anchors.fill: parent
