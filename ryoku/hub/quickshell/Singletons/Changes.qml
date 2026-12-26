@@ -549,14 +549,22 @@ Singleton {
             root.undoNext();
     }
 
-    // one at a time, each after its values were read again. While a write of our own is
-    // still out a read could give the value before it, so then it goes by what is known
-    function undoNext() {
+    // one at a time, each after its values were read again. While a write of our own is still
+    // out a read could give the value before it, so that write is sent at once and waited for.
+    // late: it takes too long, and this undo goes by what is known
+    function undoNext(late) {
         var next = root.undoing[0];
         if (!next)
             return;
+        root.undoWaits = root.writesOut && !late;
+        if (root.undoWaits) {
+            undoPatience.restart();
+            Settings.flushWrites();
+            root.saveDesktop();
+            return;
+        }
         var bindsOf = entries => entries.reduce((parts, e) => parts.concat(e.parts || [e]), []).map(p => p.bind);
-        var again = root.writing || root.storeWrites > 0 ? [] : bindsOf([next.entry]);
+        var again = root.writesOut ? [] : bindsOf([next.entry]);
         // one read can bring in more than was asked for, and a later undo has to know of that too
         var binds = again.length > 0 ? bindsOf([next.entry].concat(root.undoStack)) : [];
         var known = binds.map(b => root.clone(root.value(b)));
@@ -574,6 +582,21 @@ Singleton {
             }
             root.undoNext();
         });
+    }
+
+    property bool undoWaits: false
+    // asked again once all is quiet: a save moves from waiting to sent in several steps
+    onWritesOutChanged: if (root.undoWaits) Qt.callLater(root.undoGoesOn)
+    function undoGoesOn() {
+        if (!root.undoWaits || root.writesOut)
+            return;
+        undoPatience.stop();
+        root.undoNext();
+    }
+    Timer {
+        id: undoPatience
+        interval: 2000
+        onTriggered: root.undoNext(true)
     }
 
     function putBack(entry, settled) {
@@ -1183,6 +1206,7 @@ Singleton {
     // page stores that have not answered yet. Not part of writing: a password prompt can stay open
     // for minutes, and closing the window or reading a page again must not wait for it
     property int storeWrites: 0
+    readonly property bool writesOut: root.writing || root.storeWrites > 0
 
     function flush(callback) {
         root.flushCallback = callback;

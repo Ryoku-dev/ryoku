@@ -20,10 +20,12 @@ const body = (file, name) => {
 
 function settings(values) {
     const said = [], cards = [];
-    const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, storeWrites: 0, revision: 0, stores: {}, said, cards };
-    const scope = context({ root, Date, I18n: { tr: s => s } });
+    const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, storeWrites: 0, undoWaits: false, sent: 0, get writesOut() { return root.writing || root.storeWrites > 0; }, revision: 0, stores: {}, said, cards };
+    root.saveDesktop = () => root.sent++;
+    const undoPatience = { restart() { root.late = () => root.undoNext(true); }, stop() {} };
+    const scope = context({ root, Date, undoPatience, Settings: { flushWrites() {} }, I18n: { tr: s => s } });
     for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "absent", "after", "setMany", "set",
-                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside", "keysChangedSince", "entryGone"])
+                        "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "undoGoesOn", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside", "keysChangedSince", "entryGone"])
         root[name] = vm.runInContext(body("Changes.qml", name), scope);
     root.stored = bind => values[bind.key];
     root.write = root.writeChange = (bind, v, label, page, settled) => {
@@ -239,6 +241,7 @@ test("an undo while a page's own write is still out does not take the old value 
     keep(12);
     s.outsider("keep", 10); // the password prompt is open: nothing is on disk yet
     s.undo("");
+    s.late(); // the prompt stays open longer than an undo waits
     assert.equal(values.keep, 11);
     assert.ok(!s.shown().some(n => n.startsWith("Changed again")));
     // every write counted once, however often a store answers
@@ -263,11 +266,29 @@ test("undos pressed faster than the values are read go one after the other", () 
     assert.deepEqual(s.shown(), []);
 });
 
-test("an undo right after a change does not wait for a read", () => {
-    const values = { speed: 1 }, s = settings(values);
-    s.slow = s.writing = true;
-    hand(s, "speed", 2);
+test("an undo reads only once the writes before it have ended, and not at all behind one that hangs", () => {
+    const values = { speed: 1, gap: 4 }, s = settings(values);
+    hand(s, "gap", 8, "page");
+    hand(s, "speed", 2, "page");
     s.undo("");
+    assert.equal(values.speed, 1);
+    // the write of that undo is still out when the next is pressed
+    s.writing = true;
+    s.outsider("gap", 6);
+    s.undo("");
+    assert.deepEqual([values.gap, s.sent], [8, 1]);
+    s.undoGoesOn();
+    assert.equal(values.gap, 8);
+    s.writing = false;
+    s.undoGoesOn();
+    assert.equal(values.gap, 6);
+    assert.equal(s.undoing.length, 0);
+
+    hand(s, "speed", 3, "page");
+    s.writing = s.slow = true;
+    s.undo("");
+    assert.equal(values.speed, 3);
+    s.late();
     assert.equal(values.speed, 1);
 });
 
