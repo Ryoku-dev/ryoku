@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **No duplicate notification pop-ups when the active bar style draws its own.**
+  If a bar style or subshell owns `notifications` (such as Minflair) and
+  `designs.notification` also points to a store card, Ryoku's built-in
+  notification column now stays hidden so only the active style's pop-up is
+  shown.
 - **Intel GPUs show their real load and their power draw (#1249).** An Arc card
   read a constant 100% and 0 W, and a card on the xe driver showed no load. The
   load now comes from the engine time of each program using the GPU, and the

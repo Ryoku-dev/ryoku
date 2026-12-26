@@ -22,10 +22,15 @@ Item {
         page.focusRow(rowId);
     }
 
-    // the bar style in use may draw these overlays itself
+    // the effective bar style in use (falling back when the saved style is
+    // missing, unprepared, or installed without its bar part)
     readonly property var styleItem: {
         var id = String(Settings.get("barStyle") || "") || shells.index.fallback;
-        return ShellIndex.item(shells.index, id);
+        var item = ShellIndex.item(shells.index, id);
+        if (!item || item.prepared === false
+                || (item.parts !== undefined && String(item.entry || "") === ""))
+            return ShellIndex.item(shells.index, shells.index.fallback);
+        return item;
     }
     function styleOwns(surface) {
         var item = root.styleItem;
@@ -44,19 +49,18 @@ Item {
     }
 
     // who hides Ryoku's notification cards, "" when the shell draws them: the
-    // condition of NotificationColumn's `visible`, so a picked notification card
-    // (drawn in Ryoku's column) counts as shown
+    // condition of NotificationColumn's `visible`, so an active style that owns
+    // notifications wins even when a notification card is also selected
     function bannerOwner() {
-        var card = String(Settings.get("designs.notification") || "");
-        if (ShellIndex.contributions(shells.index, "notification").some(c => c.id === card && c.prepared && c.entry !== ""))
-            return "";
         var full = ShellIndex.item(shells.index, String(Settings.get("subshell") || ""));
         if (full && full.subshellEntry && full.prepared !== false && (full.subshellOwns || []).indexOf("notifications") >= 0) {
             var key = String((full.ownsSetting || {}).notifications || "");
             if (key === "" || Settings.get(key) !== false)
                 return full.name || full.id;
         }
-        return root.styleOwns("notifications") ? root.styleItem.name || root.styleItem.id : "";
+        if (root.styleOwns("notifications"))
+            return root.styleItem.name || root.styleItem.id;
+        return "";
     }
 
     // the connected displays by name, plus a saved one that is unplugged, so the
