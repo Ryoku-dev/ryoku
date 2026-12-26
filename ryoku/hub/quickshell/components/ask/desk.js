@@ -411,14 +411,14 @@ function readValue(row, raw, tr) {
 }
 
 // lookup(id) -> null or {row, label, value, change, note}
-// -> {title, parts, rows, notes, warnings}, or {say} when nothing would change, or {error}
+// -> {title, parts, rows, notes, warnings, back (the warnings of taking it back)}, or {say} when nothing would change, or {error}
 function plan(input, lookup, tr) {
     var changes = input && input.changes;
     if (!Array.isArray(changes) || changes.length === 0)
         return { error: "Give at least one change as {id, value}." };
     if (changes.length > MAX_CHANGES)
         return { error: "That is too much for one plan. Change at most " + MAX_CHANGES + " settings." };
-    var parts = [], rows = [], notes = [], warnings = [], already = [], seen = {};
+    var parts = [], rows = [], notes = [], warnings = [], back = [], already = [], seen = {};
     for (var i = 0; i < changes.length; i++) {
         var id = String(changes[i] && changes[i].id || "");
         var info = lookup(id);
@@ -442,18 +442,23 @@ function plan(input, lookup, tr) {
         rows.push({ label: info.label, from: shown(info.row, now, tr), to: shown(info.row, read.value, tr) });
         if (info.note && notes.indexOf(info.note) < 0)
             notes.push(info.note);
-        var warn = warning(id, read.value, now, info.row, function (other) {
-            var info = lookup(other);
+        var other = function (id) {
+            var info = lookup(id);
             return info ? info.value : undefined;
-        });
+        };
+        var warn = warning(id, read.value, now, info.row, other);
         if (warn && warnings.indexOf(warn) < 0)
             warnings.push(warn);
+        // taken back, everything is as it is now, so the other rows are read as they are
+        warn = warning(id, now, read.value, info.row, other);
+        if (warn && back.indexOf(warn) < 0)
+            back.push(warn);
     }
     if (parts.length === 0)
         return { say: clip(already.join(" "), 300) };
     // from the rows and never the model's words: it is what the person says yes to
     var title = tr("Change %1").replace("%1", function () { return listed(rows.map(function (r) { return r.label; }), tr); });
-    return { title: clip(title, 80), parts: parts, rows: rows, notes: notes, warnings: warnings };
+    return { title: clip(title, 80), parts: parts, rows: rows, notes: notes, warnings: warnings, back: back };
 }
 
 // what became of each part once its write is over: only a value that reads as
