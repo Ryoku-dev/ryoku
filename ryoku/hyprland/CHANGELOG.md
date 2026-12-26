@@ -8,6 +8,9 @@
   drive the connected monitors, from the next login. Every other machine keeps
   it. It was added for a black or inverted screen after a capture, and also cures
   some refused modes: if either shows up, set it back in `user.lua`.
+- **Spotify opens tiled like any other window.** Its float rule dated from when
+  Ryoku floated its music players; Ryotunes already chooses for itself. A window
+  rule in Ryoku Settings floats Spotify again.
 - **Moving onto the other screen no longer focuses a hidden scrolling column
   (#1267).** The scrolling layout keeps a few pixels of the next column on the
   screen edge, and passing over them focused it, so a click on the other screen

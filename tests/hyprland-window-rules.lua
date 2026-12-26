@@ -51,6 +51,12 @@ for _, rule in ipairs(rules) do
     end
 end
 
+-- Spotify opens tiled like any other window: Ryotunes picks for itself
+for _, rule in ipairs(rules) do
+    local class = rule.match and rule.match.class or ""
+    assert(not (rule.float and class:lower():find("potify", 1, true)), rule.name .. " floats Spotify")
+end
+
 local monitor = { x = 0, y = 0, width = 1920, height = 1080, scale = 1,
     reserved = { left = 0, top = 0, right = 0, bottom = 0 } }
 handlers["window.open"]({ class = "ryoku-hub", title = "Configuración de Ryoku", address = "0x1", monitor = monitor, floating = true })
