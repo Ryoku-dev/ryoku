@@ -201,9 +201,26 @@ Singleton {
         root.set(row.bind, root.clone(d), row.label, row.page || "");
     }
 
+    // what undo has to write back: a key that only follows another one had no value of
+    // its own, and a number written there would stop it following
+    function beforeOf(bind) {
+        var own = root.stored(bind);
+        return bind.follow && (own === undefined || own === null) ? undefined
+            : root.clone(root.changeValue(bind, root.value(bind), true));
+    }
+
+    // done() once n writes have ended, however they ended
+    function after(n, done) {
+        return done ? () => {
+            if (--n === 0)
+                done();
+        } : undefined;
+    }
+
     // several settings written as one change: one notice, and one Ctrl+Z puts every one back.
-    // parts: [{ bind, after, label }]; a part already at its value is left out
-    function setMany(parts, pageId, label, notice) {
+    // parts: [{ bind, after, label }]; a part already at its value is left out.
+    // settled() comes once every write has ended: error() then tells which failed
+    function setMany(parts, pageId, label, notice, settled) {
         var out = [];
         for (var i = 0; i < parts.length; i++) {
             var p = parts[i];
@@ -212,7 +229,7 @@ Singleton {
             var before = root.clone(root.changeValue(p.bind, root.value(p.bind), true));
             var after = root.clone(root.changeValue(p.bind, p.after, false));
             if (!root.same(before, after))
-                out.push({ bind: p.bind, before: before, after: after, label: String(p.label || "") });
+                out.push({ bind: p.bind, before: root.beforeOf(p.bind), after: after, label: String(p.label || "") });
         }
         if (out.length === 0)
             return false;
@@ -221,8 +238,15 @@ Singleton {
                       notice: String(notice || ""), at: Date.now() };
         root.undoStack = [entry].concat(root.undoStack).slice(0, 50);
         root.recent = [entry].concat(root.recent).slice(0, 12);
-        out.forEach(function (p) { root.writeChange(p.bind, p.after, p.label, pageId); });
-        root.announced(entry);
+        // someone waiting for the end also has the notice wait: a write can fail minutes later
+        var ended = root.after(out.length, settled ? () => {
+            if (out.every(p => root.error(p.bind) === ""))
+                root.announced(entry);
+            settled();
+        } : undefined);
+        out.forEach(function (p) { root.writeChange(p.bind, p.after, p.label, pageId, ended); });
+        if (!settled)
+            root.announced(entry);
         root.revision++;
         return true;
     }
@@ -337,7 +361,7 @@ Singleton {
         v = root.changeValue(bind, v, false);
         if (root.same(before, v))
             return;
-        var entry = { bind: bind, before: before, after: root.clone(v), label: String(label || ""), page: String(page || ""),
+        var entry = { bind: bind, before: root.beforeOf(bind), after: root.clone(v), label: String(label || ""), page: String(page || ""),
                       notice: String(notice || ""), at: Date.now() };
         var stack = root.undoStack;
         // a drag or held key is one change: keep the first value it started from
@@ -445,7 +469,7 @@ Singleton {
     // undo one entry wherever it sits in the stack
     // a delegate's modelData is a copy (its arrays turn into lists), so the entry is
     // found again by when it was made and which setting it changed
-    function undoEntry(given) {
+    function undoEntry(given, settled) {
         if (!given)
             return;
         var match = function (e) {
@@ -456,11 +480,14 @@ Singleton {
         root.recent = root.recent.filter(function (e) { return e !== entry; });
         // a page reset is several settings written at once; undo puts each back
         if (entry.parts) {
+            var ended = root.after(entry.parts.length, settled);
             entry.parts.forEach(function (p) {
                 root.relist(e => root.sameSetting(e, p));
                 var back = root.reverted(p);
                 if (back !== undefined || p.bind.store !== "settings")
-                    root.write(p.bind, back, p.label, entry.page);
+                    root.write(p.bind, back, p.label, entry.page, ended);
+                else if (ended)
+                    ended();
             });
             root.undone(entry);
             return;
@@ -474,8 +501,15 @@ Singleton {
         root.undone(entry);
     }
 
+    // settled(ok) comes once the write has ended, which can be long after this returns
     function write(bind, v, label, page, settled) {
         root.setError(bind, "", undefined);
+        var ended = function (ok) {
+            var tell = settled;
+            settled = undefined;
+            if (tell)
+                tell(ok);
+        };
         var ak = root.keyOf(bind);
         if (root.writingChange)
             delete root.actionKeys[ak];
@@ -486,6 +520,8 @@ Singleton {
             var answered = function (ok, err) {
                 if (!ok)
                     root.setError(bind, err || "The settings service did not take the change.", v, label, page);
+                if (!ok || !bind.after)
+                    ended(ok);
             };
             // no value puts the key back to its default
             if (v === undefined)
@@ -498,25 +534,29 @@ Singleton {
                 Settings.afterWrites(() => Bus.run(bind.after, function (ok, out, err) {
                     if (!ok)
                         root.setError(bind, String(err || "").trim() || "The change did not apply.", v, label, page);
+                    ended(ok);
                 }));
             }
             root.revision++;
             break;
         case "desktop":
             root.desktopEdit(bind, v, label, page);
+            if (settled)
+                root.afterDesktopSave(ended);
             break;
         case "command":
             root.runCommand(bind, v, label, page, settled);
             break;
         default:
             var h = root.stores[bind.store];
-            if (!h)
+            if (!h) {
+                ended(false);
                 break;
+            }
             h.write(bind.key, v, function (ok, err) {
                 if (!ok)
                     root.setError(bind, err || "The change did not apply.", v, label, page);
-                if (settled)
-                    settled(ok);
+                ended(ok);
             });
             root.revision++;
             break;
@@ -554,7 +594,8 @@ Singleton {
         root.saving = true;
         root.saveSeq++;
         // a save that hangs ends as a failure after 10 s, so no control shows a value that is not real
-        root.run(["ryoku-hub", "desktop", "save", JSON.stringify(root.savingDraft)], function (ok, out, err, code, late) {
+        // only the paths edited here are written, so what another program saved meanwhile stays
+        root.run(["ryoku-hub", "desktop", "save", JSON.stringify(root.savingDraft), JSON.stringify(Object.keys(root.desktopInFlight))], function (ok, out, err, code, late) {
             root.saving = false;
             if (late)
                 root.desktopSaved(false, I18n.tr("The window manager did not answer in time. Retry, and if it fails again, check that the window manager is running."), true);

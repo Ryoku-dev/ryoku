@@ -19,6 +19,11 @@ func fakeSettings(t *testing.T, answers map[string]string) func() string {
 	if err := os.WriteFile(filepath.Join(dir, "qs"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// never the real one: it would open Settings on the desktop of whoever runs the tests
+	if err := os.WriteFile(filepath.Join(dir, "ryoku-shell"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	for name, answer := range answers {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(answer+"\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -44,8 +49,7 @@ func TestAskSettingsVerbs(t *testing.T) {
 	calls := fakeSettings(t, map[string]string{
 		"context": `{"where":"Bar","about":"","data":{"page":"bar","screens":[]}}`,
 		"apply":   `{"job":"j_1"}`,
-		"job":     `{"ok":true,"said":"Bar on DELL changed","undo":"r_1"}`,
-		"undo":    `{"ok":true,"said":"Put back","undo":""}`,
+		"job":     `{"ok":true,"said":"Bar on DELL changed"}`,
 		"drop":    `{"ok":true}`,
 		"open":    `{"ok":true}`,
 	})
@@ -54,8 +58,7 @@ func TestAskSettingsVerbs(t *testing.T) {
 		want string
 	}{
 		{[]string{"context"}, `"where":"Bar"`},
-		{[]string{"apply", "p_1"}, `"undo":"r_1"`},
-		{[]string{"undo", "r_1"}, `"said":"Put back"`},
+		{[]string{"apply", "p_1"}, `"undo":""`},
 		{[]string{"drop", "p_1"}, ""},
 		{[]string{"open", "bar/show-bar-DP-2"}, ""},
 	} {
@@ -64,7 +67,7 @@ func TestAskSettingsVerbs(t *testing.T) {
 			t.Errorf("%v = %q, %v", c.args, out, err)
 		}
 	}
-	for _, want := range []string{"-c hub ipc call ask apply -- p_1", "ipc call ask job -- j_1", "ipc call ask undo -- r_1", "ipc call ask open -- bar/show-bar-DP-2"} {
+	for _, want := range []string{"-c hub ipc call ask apply -- p_1", "ipc call ask job -- j_1", "ipc call ask open -- bar/show-bar-DP-2"} {
 		if !strings.Contains(calls(), want) {
 			t.Errorf("no call %q in %q", want, calls())
 		}
@@ -103,8 +106,8 @@ func TestAskSettingsNotOpen(t *testing.T) {
 // a transport error is never "gone", and silence after a change was sent says
 // the change may have landed
 func TestAskSettingsUnanswered(t *testing.T) {
-	defer func(was time.Duration) { askTimeout = was }(askTimeout)
-	askTimeout = 500 * time.Millisecond
+	defer func(was time.Duration) { askWriteTimeout = was }(askWriteTimeout)
+	askWriteTimeout = 500 * time.Millisecond
 	for name, answers := range map[string]map[string]string{
 		"window closed after the send":  {"apply": `{"job":"j_1"}`},
 		"still waiting at the deadline": {"apply": `{"job":"j_1"}`, "job": `{"wait":true}`},
@@ -114,10 +117,6 @@ func TestAskSettingsUnanswered(t *testing.T) {
 		if err == nil || !strings.Contains(out, `"code":"failed"`) || !strings.Contains(out, "may have been changed") {
 			t.Errorf("%s: %q, %v", name, out, err)
 		}
-	}
-	fakeSettings(t, nil)
-	if out, _ := ask(t, "", "undo", "r_1"); !strings.Contains(out, `"code":"failed"`) || strings.Contains(out, "may have been") {
-		t.Errorf("not open: %q", out)
 	}
 }
 
@@ -196,5 +195,76 @@ func TestAskSettingsTools(t *testing.T) {
 	}
 	if !strings.Contains(calls(), `ipc call ask plan -- {"changes":[{"id":"bar/show-bar-DP-2","value":"off"}],"title":"Hide the bar"}`) {
 		t.Errorf("calls = %q", calls())
+	}
+}
+
+// Put back has to work after Settings was closed, and more than once if it fails
+func TestAskPutBackOutlivesSettings(t *testing.T) {
+	calls := fakeSettings(t, map[string]string{
+		"apply": `{"ok":true,"said":"Show the dock is now On.","back":{"at":1,"page":"dock","parts":[{"id":"dock/dock-show"}]}}`,
+	})
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	out, err := ask(t, "", "apply", "p_1")
+	var done struct{ Undo string }
+	if err != nil || json.Unmarshal([]byte(out), &done) != nil || !strings.HasPrefix(done.Undo, "r_") || strings.Contains(out, "back") {
+		t.Fatalf("%s %v", out, err)
+	}
+	if info, err := os.Stat(filepath.Join(state, "ryoku", "ask-undo", done.Undo)); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("%v %v", info, err)
+	}
+
+	// closed, and it does not open: the receipt is still good
+	fake := os.Getenv("FAKE")
+	if out, err = ask(t, "", "undo", done.Undo); err == nil || !strings.Contains(out, `"undo":"`+done.Undo+`"`) {
+		t.Fatalf("%s %v", out, err)
+	}
+
+	// closed, and opening it brings the desk up on the page of the change
+	opener := "#!/bin/sh\nprintf '%s\\n' \"$*\" >> \"$FAKE/opened\"\nprintf '{\"where\":\"Dock\"}\\n' > \"$FAKE/context\"\nprintf '{\"ok\":true,\"said\":\"Put back\"}\\n' > \"$FAKE/undo\"\n"
+	if err := os.WriteFile(filepath.Join(fake, "ryoku-shell"), []byte(opener), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if out, err = ask(t, "", "undo", done.Undo); err != nil || !strings.Contains(out, `"said":"Put back"`) {
+		t.Fatalf("%s %v", out, err)
+	}
+	if opened, _ := os.ReadFile(filepath.Join(fake, "opened")); string(opened) != "hub open dock\n" {
+		t.Errorf("opened %q", opened)
+	}
+	if !strings.Contains(calls(), `ask undo -- {"at":1,"page":"dock","parts":[{"id":"dock/dock-show"}]}`) {
+		t.Errorf("the desk was asked %s", calls())
+	}
+	if out, _ = ask(t, "", "undo", done.Undo); !strings.Contains(out, `"code":"gone"`) {
+		t.Errorf("used twice: %s", out)
+	}
+	if out, _ = ask(t, "", "undo", "../../secret"); !strings.Contains(out, `"code":"gone"`) {
+		t.Errorf("a path was taken: %s", out)
+	}
+}
+
+func TestAskNamesNoAccountToTheModel(t *testing.T) {
+	t.Setenv("HOME", "/home/marta")
+	fakeSettings(t, map[string]string{
+		"find": `{"hits":[{"id":"a/b","now":"/home/marta/Videos"}]}`,
+		"plan": `{"error":"open /home/marta/.config/x: permission denied"}`,
+	})
+	out, err := ask(t, `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"settings_find","arguments":{"query":"videos"}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"settings_plan","arguments":{"title":"t","changes":[]}}}
+`, "mcp")
+	if err != nil || strings.Contains(out, "marta") || !strings.Contains(out, "~/Videos") || !strings.Contains(out, "~/.config/x") {
+		t.Errorf("%s %v", out, err)
+	}
+}
+
+func TestAskStopsAnEndlessSearch(t *testing.T) {
+	fakeSettings(t, map[string]string{"find": `{"hits":[{"id":"a/b"}]}`, "context": `{"where":"Home","data":{"screens":[]}}`})
+	in := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}` + "\n"
+	for i := range 3 {
+		in += `{"jsonrpc":"2.0","id":` + string(rune('2'+i)) + `,"method":"tools/call","params":{"name":"settings_find","arguments":{"query":"fps"}}}` + "\n"
+	}
+	out, err := ask(t, in, "mcp")
+	if err != nil || strings.Count(out, "Stop searching now") != 1 {
+		t.Errorf("%s %v", out, err)
 	}
 }
