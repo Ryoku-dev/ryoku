@@ -512,7 +512,6 @@ Scope {
     }
 
     function context() {
-        var page = Registry.page(desk.hub.pageId);
-        return JSON.stringify(Desk.context(desk.hub.pageId, page ? I18n.tr(page.title) : I18n.tr("Home"), Quickshell.screens));
+        return JSON.stringify(desk.hub.askContext());
     }
 }

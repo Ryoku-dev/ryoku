@@ -274,6 +274,8 @@ FocusScope {
         walk(overlayLayer);
     }
 
+    function askContext() { return askButton.context(); }
+
     // a page id, alias or "page/row"; unknown lands on Home
     // quiet: the frame chose the page (a category's tile), so it is not remembered as where the
     // reader left off
@@ -1190,6 +1192,7 @@ FocusScope {
             }
 
             AskButton {
+                id: askButton
                 hub: hub
                 anchors.right: closeButton.left
                 anchors.rightMargin: 4
