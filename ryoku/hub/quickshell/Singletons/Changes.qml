@@ -520,7 +520,7 @@ Singleton {
         if (!next)
             return;
         var bindsOf = entries => entries.reduce((parts, e) => parts.concat(e.parts || [e]), []).map(p => p.bind);
-        var again = root.writing ? [] : bindsOf([next.entry]);
+        var again = root.writing || root.storeWrites > 0 ? [] : bindsOf([next.entry]);
         // one read can bring in more than was asked for, and a later undo has to know of that too
         var binds = again.length > 0 ? bindsOf([next.entry].concat(root.undoStack)) : [];
         var known = binds.map(b => root.clone(root.value(b)));
@@ -624,7 +624,12 @@ Singleton {
                 ended(false);
                 break;
             }
+            root.storeWrites++;
+            var out = true;
             h.write(bind.key, v, function (ok, err) {
+                if (out)
+                    root.storeWrites--;
+                out = false;
                 if (!ok)
                     root.setError(bind, err || "The change did not apply.", v, label, page);
                 ended(ok);
@@ -1126,6 +1131,9 @@ Singleton {
             || Object.keys(root.stores).some(n => root.stores[n] && root.stores[n].unsettled === true);
     }
     onUnsettledChanged: root.checkFlushed()
+    // page stores that have not answered yet. Not part of writing: a password prompt can stay open
+    // for minutes, and closing the window or reading a page again must not wait for it
+    property int storeWrites: 0
 
     function flush(callback) {
         root.flushCallback = callback;

@@ -14,7 +14,7 @@ const body = (file, name) => {
 
 function settings(values) {
     const said = [], cards = [];
-    const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, revision: 0, stores: {}, said, cards };
+    const root = { undoStack: [], recent: [], undoing: [], outside: {}, writing: false, storeWrites: 0, revision: 0, stores: {}, said, cards };
     const scope = vm.createContext({ root, Date, I18n: { tr: s => s } });
     for (const name of ["keyOf", "clone", "stable", "same", "value", "beforeOf", "changeValue", "after", "setMany", "set",
                         "sameSetting", "relist", "reverted", "isMap", "undoEntry", "undoNext", "putBack", "undo", "changedSince", "writtenSince", "writtenOutside"])
@@ -185,6 +185,26 @@ test("what one undo's read brings in of other settings, the next undo leaves alo
     s.undo("");
     assert.deepEqual(values, { gap: 13, rounding: 1 });
     assert.equal(s.shown()[0], "Changed again since, so left as it is: gap.");
+});
+
+test("an undo while a page's own write is still out does not take the old value on disk for a change", () => {
+    const values = { keep: 10 }, s = settings(values), out = [];
+    s.stores = { page: { write: (key, v, done) => { values[key] = v; out.push(done); } } };
+    s.setError = () => {};
+    s.actionKeys = {};
+    s.write = s.writeChange = vm.runInNewContext(body("Changes.qml", "write"), { root: s });
+    const keep = v => { s.set({ store: "page", key: "keep" }, v, "Snapshots kept", ""); s.undoStack[0].at = clock += 5000; };
+    keep(11);
+    keep(12);
+    s.outsider("keep", 10); // the password prompt is open: nothing is on disk yet
+    s.undo("");
+    assert.equal(values.keep, 11);
+    assert.ok(!s.shown().some(n => n.startsWith("Changed again")));
+    // every write counted once, however often a store answers
+    out.forEach(done => { done(true); done(true); });
+    assert.equal(s.storeWrites, 0);
+    s.undo("");
+    assert.equal(values.keep, 10);
 });
 
 test("undos pressed faster than the values are read go one after the other", () => {
