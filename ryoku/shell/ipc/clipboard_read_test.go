@@ -318,15 +318,20 @@ func TestClipReaderOffForgets(t *testing.T) {
 	s.mu.Lock()
 	on = false
 	s.mu.Unlock()
+	poke(s.readKick)
+	clipWait(t, "the reader to stop", func() bool { return !clipIsReading(s) })
+	// a reader still busy with its last picture, held here because a real one can
+	// be done before the frame is read
+	s.mu.Lock()
+	s.reading = true
+	s.mu.Unlock()
 	s.publish()
-	if !clipIsReading(s) || clipReadingFrame(t, s) != -1 {
+	if clipReadingFrame(t, s) != -1 {
 		t.Error("the frame still says reading while the reader winds down after the switch went off")
 	}
 	s.mu.Lock()
-	s.readUntil = time.Now()
+	s.reading = false
 	s.mu.Unlock()
-	poke(s.readKick)
-	clipWait(t, "the reader to stop", func() bool { return !clipIsReading(s) })
 	calls := len(fake.reads())
 	s.wake()
 	if clipIsReading(s) {
