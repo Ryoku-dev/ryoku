@@ -97,6 +97,7 @@ Item {
             id: mirrored
             width: parent.width
             title: "Night light"
+            detail: "Warmer colours in the evening"
             Item { id: mirroredControl; implicitWidth: 200; implicitHeight: 30 }
         }
     }
@@ -280,6 +281,35 @@ Item {
             tryCompare(slot, "width", 200);
             fuzzyCompare(slot.x, data.x, 0.5);
             verify(data.row._textWidth > 300, "the words keep their room: " + data.row._textWidth);
+        }
+
+        // right to left the words start at the right edge and the control ends at the left one
+        function test_mirroredWordsStandClearOfTheControl_data() {
+            return [{ tag: "beside", width: 600, changed: false }, { tag: "beside, changed", width: 600, changed: true },
+                    { tag: "under, changed", width: 300, changed: true }];
+        }
+
+        function test_mirroredWordsStandClearOfTheControl(data) {
+            mirrored.width = data.width;
+            mirrored.changed = data.changed;
+            waitForRendering(mirrored);
+            const area = item => item.mapToItem(mirrored, 0, 0, item.width, item.height);
+            const title = area(labelWithText(mirrored, mirrored.title));
+            const detail = labelWithText(mirrored, mirrored.detail);
+            const right = data.width - mirrored._side;
+            fuzzyCompare(title.right, right, 0.5, "the title starts at the right edge");
+            fuzzyCompare(area(detail).right, right, 0.5);
+            compare(detail.effectiveHorizontalAlignment, Text.AlignRight, "Latin words in a mirrored row too");
+            if (data.width === 600)
+                verify(area(mirroredControl).right < area(detail).left, "the words clear the control");
+            if (data.changed) {
+                const reset = area(named(mirrored, "Reset " + mirrored.title));
+                verify(reset.right <= title.left, "the reset clears the title");
+                const mark = area(Lithic.style.look.changed === "dot" ? notchIn(mirrored) : labelWithText(mirrored, "Changed"));
+                verify(mark.right <= title.left && mark.left >= reset.right - 0.5, "the mark stands after the title");
+            }
+            mirrored.changed = false;
+            mirrored.width = 600;
         }
 
         function test_topAlignedSingleControl() {
