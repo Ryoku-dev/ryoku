@@ -1,7 +1,7 @@
 %global debug_package %{nil}
 
 Name:           ryofiles
-Version:        0.36.1.r231
+Version:        0.36.1.r297
 Release:        1%{?dist}
 Summary:        Experimental file manager in your Ryoku style
 License:        GPL-3.0-only
