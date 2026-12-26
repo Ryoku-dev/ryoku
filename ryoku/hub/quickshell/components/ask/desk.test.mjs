@@ -219,7 +219,7 @@ test("a row that opens the computer up, sends words away or deletes a way back i
         ["updates/snapshots-kept", 4, 30, "snapshots"], ["updates/snapshots-kept", 50, 30, ""],
         ["phone/wireless", true, false, "wireless"], ["phone/auto-unlock", true, false, "unlock"],
         ["wifi/wifi-on", false, true, "network"], ["wifi/wifi-on", true, false, ""],
-        ["voice-typing/vt-action", "control", "type", "online"], ["voice-typing/vt-enabled", true, false, "voice"],
+        ["voice-typing/vt-action", "control", "type", "voice"], ["voice-typing/vt-enabled", true, false, "voice"],
         ["wifi/hotspot-on", true, false, "hotspot"], ["wifi/hotspot-on", false, true, ""]
     ];
     for (const [id, to, from, want] of cases)
