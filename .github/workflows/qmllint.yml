@@ -13,6 +13,9 @@ on:
       - '**/*.qml'
       - '**/qmldir'
       - '**/*.js'
+      - 'ryoku/hub/quickshell/studio/editor/QtEngine.test.mjs'
+      - 'ryoku/hub/quickshell/components/about/CardFigure.test.mjs'
+      - 'ryoku/hub/quickshell/components/about/CardMusic.test.mjs'
       - 'tests/qml-engine-lint.sh'
       - 'tests/qml-qt612-lint.sh'
       - '.github/workflows/qmllint.yml'
@@ -25,6 +28,9 @@ on:
       - '**/*.qml'
       - '**/qmldir'
       - '**/*.js'
+      - 'ryoku/hub/quickshell/studio/editor/QtEngine.test.mjs'
+      - 'ryoku/hub/quickshell/components/about/CardFigure.test.mjs'
+      - 'ryoku/hub/quickshell/components/about/CardMusic.test.mjs'
       - 'tests/qml-engine-lint.sh'
       - 'tests/qml-qt612-lint.sh'
       - '.github/workflows/qmllint.yml'
@@ -70,7 +76,9 @@ jobs:
           set -euo pipefail
           for attempt in 1 2; do
             if sudo apt-get update -o Acquire::Retries=3 \
-              && sudo apt-get install -y -o Acquire::Retries=3 qt6-declarative-dev; then
+              && sudo apt-get install -y -o Acquire::Retries=3 qt6-declarative-dev qml-qt6 \
+                qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-effects \
+                qml6-module-qttest qml6-module-qtqml-workerscript; then
               break
             fi
             if (( attempt == 2 )); then
@@ -84,6 +92,21 @@ jobs:
           [[ -x $qmllint_bin ]] || qmllint_bin="$(command -v qmllint || true)"
           [[ -n $qmllint_bin ]] || { echo "::warning::qmllint not found; skipping."; exit 0; }
           echo "QMLLINT_BIN=$qmllint_bin" >> "$GITHUB_ENV"
+
+      # node runs code that Qt's engine does not, and the unit test job has no
+      # Qt, so it skips these. here a skip is a failure: it would guard nothing.
+      - name: Run the tests that need Qt's engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ryoku/hub/quickshell
+          node --test --test-reporter=tap studio/editor/QtEngine.test.mjs \
+            components/about/CardFigure.test.mjs components/about/CardMusic.test.mjs \
+            | tee "$RUNNER_TEMP/qt-tests.tap"
+          if grep -q '# SKIP' "$RUNNER_TEMP/qt-tests.tap"; then
+            echo "::error::a test that needs Qt was skipped"
+            exit 1
+          fi
 
       - name: Collect QML files
         id: files
