@@ -106,12 +106,13 @@ Item {
                 readonly property string resetDay: resets ? Qt.locale().monthName(resets.getUTCMonth(), Locale.ShortFormat) + " " + resets.getUTCDate() : ""
                 text: !visible ? ""
                     // without the plan, a number of free asks each month
+                    : usage.reason === "free_asks_paused" ? I18n.tr("Free asks are used up for everyone right now")
                     : usage.asks ? I18n.tr("%1 of %2 free asks left this month").arg(Number(usage.asks.left)).arg(Number(usage.asks.limit))
                     : (usage.reason === "limit_reached" ? I18n.tr("Used up, resets %1") : I18n.tr("%2% used, resets %1"))
                         .replace("%1", resetDay).replace("%2", Math.round(Number(usage.usedPercent || 0)))
                 typeRole: "label"
                 numeric: true
-                inkRole: visible && (usage.asks ? usage.asks.left < 1 : usage.usedPercent >= 85) ? "amber" : "fg2"
+                inkRole: visible && (usage.asks ? usage.asks.left < 1 || usage.reason === "free_asks_paused" : usage.usedPercent >= 85) ? "amber" : "fg2"
             }
             Plaque {
                 anchors.verticalCenter: parent.verticalCenter
