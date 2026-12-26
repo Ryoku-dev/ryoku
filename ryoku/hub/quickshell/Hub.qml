@@ -935,8 +935,8 @@ FocusScope {
         function onAnnounced(entry) { placards.announce(entry); }
         function onUndone(entry) {
             var key = Changes.keyOf(entry.bind);
-            // several at once close their own notice only: another one for the first of them still holds
-            placards.cards.filter(p => entry.parts ? p.entry.at === entry.at : p.key === key).forEach(p => p.close());
+            // several at once and one alone close their own notice only: the other still holds
+            placards.cards.filter(p => entry.parts || (p.entry.parts || []).length > 1 ? p.entry.at === entry.at : p.key === key).forEach(p => p.close());
         }
         function onSpared(labels) {
             placards.announce({ notice: I18n.tr("Changed again since, so left as it is: %1.").replace("%1", Desk.listed(labels, I18n.tr, 40)) });

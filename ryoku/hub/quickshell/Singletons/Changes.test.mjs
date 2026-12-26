@@ -138,3 +138,11 @@ test("a later change to another part of one stored map keeps its part, and the o
     assert.equal(JSON.stringify(values), '{"map":{"a":1,"b":5}}');
     assert.ok(!s.shown().some(n => n.startsWith("Changed again")));
 });
+
+test("undoing a change by hand leaves the notice of several changed at once", () => {
+    const values = { speed: 1, gap: 4 }, s = settings(values);
+    helper(s, [part("speed", 2), part("gap", 8)], "2 settings");
+    s.undoEntry(hand(s, "speed", 3));
+    assert.deepEqual(s.shown(), ["2 settings"]);
+    assert.deepEqual(values, { speed: 2, gap: 8 });
+});
