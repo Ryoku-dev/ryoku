@@ -480,7 +480,7 @@ Scope {
             var done = Desk.outcome(found.back.map(p => ({ bind: p.bind, label: p.label, from: p.to, to: p.follows ? Changes.value(p.bind.follow) : p.from })), b => Changes.value(b), b => Changes.error(b));
             if (done.failed.length > 0)
                 return desk.result(false, "failed", I18n.tr("Not put back: %1.").replace("%1", desk.names(done.failed)) + " " + done.why);
-            return desk.result(true, "", [I18n.tr("Put back"), found.left].join(found.left ? ". " : ""));
+            return desk.result(true, "", [I18n.tr("It was put back"), found.left].join(found.left ? ". " : ""));
         });
     }
 
