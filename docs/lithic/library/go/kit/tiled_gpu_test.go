@@ -268,7 +268,7 @@ func TestRegistrationSheetIsTheOnePathSheet(t *testing.T) {
 	w := tiledWindow(t, canvas)
 	th := designTheme(design.Lithic)
 	for _, scale := range []float32{1, 1.25, 1.3, 2} {
-		for _, size := range []image.Point{{X: 960, Y: 660}, {X: 481, Y: 299}, {X: 120, Y: 90}} {
+		for _, size := range []image.Point{{X: 960, Y: 660}, {X: 481, Y: 299}, {X: 120, Y: 90}, {X: 54, Y: 60}, {X: 40, Y: 36}, {X: 28, Y: 28}, {X: 28, Y: 400}} {
 			for _, at := range []f32.Point{f32.Pt(0, 0), f32.Pt(13, 7), f32.Pt(10.5, 10.25)} {
 				shot := func(draw func(gtx layout.Context)) *image.RGBA {
 					return tiledShot(t, w, canvas, func(ops *op.Ops) {

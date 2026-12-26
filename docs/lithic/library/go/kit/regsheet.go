@@ -3,6 +3,7 @@ package kit
 import (
 	"image"
 	"image/color"
+	"slices"
 	"sync"
 
 	"gioui.org/layout"
@@ -109,12 +110,19 @@ func recordRegSheet(gtx layout.Context, key regKey) *regSheet {
 		fillPath(ops, pluses.End(), plusInk)
 	}
 
-	for _, at := range [4]image.Point{{margin, margin}, {width - margin, margin}, {margin, height - margin}, {width - margin, height - margin}} {
-		var cross clip.Path
-		cross.Begin(ops)
-		addRect(&cross, image.Rect(at.X-crossArm, at.Y, at.X+crossArm+hair, at.Y+hair))
-		addRect(&cross, image.Rect(at.X, at.Y-crossArm, at.X+hair, at.Y+crossArm+hair))
-		fillPath(ops, cross.End(), crossInk)
+	corners := []image.Point{{margin, margin}, {width - margin, margin}, {margin, height - margin}, {width - margin, height - margin}}
+	each := 1
+	if min(width, height)-2*margin <= 2*crossArm+hair {
+		each = len(corners) // crosses that touch share a path, or their faint ink would double
+	}
+	for group := range slices.Chunk(corners, each) {
+		var crosses clip.Path
+		crosses.Begin(ops)
+		for _, at := range group {
+			addRect(&crosses, image.Rect(at.X-crossArm, at.Y, at.X+crossArm+hair, at.Y+hair))
+			addRect(&crosses, image.Rect(at.X, at.Y-crossArm, at.X+hair, at.Y+crossArm+hair))
+		}
+		fillPath(ops, crosses.End(), crossInk)
 	}
 	sheet.call = macro.Stop()
 	return sheet
