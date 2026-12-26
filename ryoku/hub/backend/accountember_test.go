@@ -140,6 +140,44 @@ const (
 	machineTwo = "fedcba9876543210fedcba9876543210"
 )
 
+// The mark's test value is the account server's own (contract of the free asks).
+func TestAccountEmberMark(t *testing.T) {
+	id := filepath.Join(t.TempDir(), "machine-id")
+	old := accountEmberMachineID
+	defer func() { accountEmberMachineID = old }()
+	accountEmberMachineID = id
+	var sent []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent = append(sent, r.Header.Get("X-Ember-Computer-Key"))
+		fmt.Fprint(w, `{"active":true,"plan":"free","asks":{"limit":20,"left":13}}`)
+	}))
+	defer server.Close()
+	for _, c := range []struct{ on, machine, want string }{
+		{"1", machineOne, "d57ef2747c4d15ae58b31c33b68f578552f563cc949825ba63b0fadc7964c736"},
+		{"", machineOne, ""}, {"1", "", ""}, {"1", machineOne[:30], ""},
+	} {
+		t.Setenv("RYONI_EMBER_JOB_HEADERS", c.on)
+		if err := os.WriteFile(id, []byte(c.machine+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var status map[string]any
+		if _, err := accountEmberAsk(t.Context(), server.URL, accountEmberKey{Key: "emb_x"}, &status); err != nil {
+			t.Fatal(err)
+		}
+		if got := sent[len(sent)-1]; got != c.want {
+			t.Errorf("switch %q, id %q: sent %q", c.on, c.machine, got)
+		}
+		if asks, _ := status["asks"].(map[string]any); asks["left"] != 13.0 {
+			t.Errorf("status lost the asks: %v", status)
+		}
+	}
+	// no other call to the account server carries it
+	t.Setenv("RYONI_EMBER_JOB_HEADERS", "1")
+	if _, err := cardAccountRequest(t.Context(), "GET", server.URL+"/v1/account", "x", "", nil, nil); err != nil || sent[len(sent)-1] != "" {
+		t.Errorf("another call: %v, sent %q", err, sent[len(sent)-1])
+	}
+}
+
 func TestAccountEmberName(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	id := filepath.Join(t.TempDir(), "machine-id")

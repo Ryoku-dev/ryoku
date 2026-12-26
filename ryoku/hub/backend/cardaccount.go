@@ -249,6 +249,9 @@ func cardAccountRequest(ctx context.Context, method, endpoint, token, contentTyp
 		req.Header.Set("Content-Type", contentType)
 	}
 	req.Header.Set("Accept", "application/json")
+	if mark, _ := ctx.Value(accountEmberMarkKey{}).(string); mark != "" {
+		req.Header.Set("X-Ember-Computer-Key", mark)
+	}
 	res, e := cardAccountHTTP.Do(req)
 	if e != nil {
 		return 0, cardAccountUnavailable
