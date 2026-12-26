@@ -36,6 +36,7 @@ cd "` + dir + `" || exit 9
 echo "$*" >>calls
 case $1 in
 -Q) [[ -f db/$2 ]] || exit 1; echo "$2 $(<db/$2)" ;;
+-Qu) for f in db/*; do n=${f#db/}; [[ ! -f list/$n || $(<$f) == $(<list/$n) ]] || echo "$n $(<$f) -> $(<list/$n)"; done; echo "linux 7.1-1 -> 7.2-1" ;;
 -Sl) for f in list/*; do echo "ryoku ${f#list/} $(<$f)"; done ;;
 -Sy*) [[ ! -e offline ]] || exit 1; rm -f list/*; cp server/* list/ ;;
 -S) for a; do [[ $a != ryoku/* ]] || cp "list/${a#ryoku/}" "db/${a#ryoku/}" || exit 1; done ;;
@@ -104,6 +105,18 @@ func TestUpdateAppsMovesWhatTheSourceBuildDoesNotLay(t *testing.T) {
 	again, _ := os.ReadFile(filepath.Join(dir, "calls"))
 	if strings.Contains(string(again[len(calls):]), "-S --needed") {
 		t.Errorf("a second run installed again:\n%s", again[len(calls):])
+	}
+}
+
+// After an update the list is fresh and the desktop's packages trail the
+// checkout, but only what the distribution has is said to wait for it.
+func TestTheDesktopsPackagesAreNotSaidToWait(t *testing.T) {
+	chooseApps(t, `{"prowl": "off"}`)
+	trackBox(t,
+		map[string]string{"ryoku-desktop": "1-1", "ryoku-shell": "1-1", "ryofiles": "2-1", "prowl-engine": "1-1"},
+		map[string]string{"ryoku-desktop": "2-1", "ryoku-shell": "2-1", "ryofiles": "2-1", "prowl-engine": "2-1"}, nil)
+	if said := captureUpdaterOutput(t, reportSourceBoxLane); !strings.Contains(said, "1 system package(s) waiting") {
+		t.Errorf("only linux waits; said:\n%s", said)
 	}
 }
 

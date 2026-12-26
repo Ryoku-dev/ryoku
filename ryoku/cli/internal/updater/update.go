@@ -315,10 +315,7 @@ func Update(args []string) (err error) {
 		runFreshDoctor(true)
 		progress.at("finalize")
 		if !withSystem {
-			// The desktop's packages trail the checkout by design; they are not
-			// the distribution's, so they are not counted as waiting.
-			desktop, _, _ := installedRyokuSet(true)
-			reportSystemLane(systemLanePending(desktop))
+			reportSourceBoxLane()
 		}
 		snapperPost(pre, "ryoku-update")
 		return finishRun()
@@ -636,6 +633,14 @@ func runSystemLane(pending []updateItem) {
 	} else {
 		progress.skip("flatpak")
 	}
+}
+
+// reportSourceBoxLane leaves the desktop's own packages out: they trail the
+// checkout by design and are not the distribution's. Nor does an app wait that
+// was turned off.
+func reportSourceBoxLane() {
+	desktop, _, _ := installedRyokuSet(true)
+	reportSystemLane(systemLanePending(append(desktop, ryokuapps.HeldPackages()...)))
 }
 
 // reportSystemLane names what the other lane is holding and the one command
