@@ -14,8 +14,8 @@ const body = name => {
 };
 
 function page(rows) {
-    const store = { ffDone: [], ffSaving: null, ffModel: null, ffCommitted: null, ffDisk: "", ffNoting: false, deadline: 1,
-                    get unsettled() { return store.ffDone.length > 0 || store.ffSaving !== null; } };
+    const store = { ffDone: [], ffSaving: null, ffModel: null, ffCommitted: null, ffDisk: "", ffLoaded: false, ffReadError: "", ffNoting: false, deadline: 1,
+                    get unsettled() { return vm.runInNewContext(source.match(/property bool unsettled: (.*)/)[1], { store }); } };
     const disk = { rows }, waiting = [];
     const get = () => JSON.stringify({ rows: disk.rows.filter(r => r.enabled).map(r => ({ key: r.key, enabled: true, raw: "raw " + r.key })) }) + "\n";
     const answer = (argv, done) => {
@@ -32,6 +32,7 @@ function page(rows) {
     store.reread("ff.rows", () => {});
     store.change = rows => { store.ffModel = { rows }; store.ffDone = [() => {}]; store.saveNow(); };
     store.outside = rows => { disk.rows = rows; };
+    store.comeBack = () => store.takeGreeting(get()); // what ffGet does with its answer
     store.next = () => waiting.shift()();
     store.shown = () => { let ok; store.reread("ff.rows", r => { ok = r; }); assert.equal(ok, true); return JSON.parse(JSON.stringify(store.ffModel.rows)); };
     return store;
@@ -44,6 +45,25 @@ test("lines changed here stay as the window has them, hidden ones too", () => {
     s.change(mine);
     assert.deepEqual(s.shown(), mine);
     assert.deepEqual(s.shown(), mine);
+});
+
+test("coming back to the page keeps the window's list while the file says the same", () => {
+    const s = page([line("OS"), line("KERNEL"), line("CPU")]);
+    const mine = [line("OS"), line("CORE"), line("CPU", false)];
+    s.change(mine);
+    s.comeBack();
+    assert.deepEqual(JSON.parse(JSON.stringify(s.ffModel.rows)), mine);
+    // a file that could not be read and then says the same again is no longer an error
+    s.takeGreeting("{");
+    assert.notEqual(s.ffReadError, "");
+    s.comeBack();
+    assert.equal(s.ffReadError, "");
+    // nothing read at all is an error, not "the same as before"
+    const none = page([line("OS")]);
+    none.ffDisk = "";
+    none.ffLoaded = false;
+    none.takeGreeting("");
+    assert.notEqual(none.ffReadError, "");
 });
 
 test("a line another program wrote is read", () => {

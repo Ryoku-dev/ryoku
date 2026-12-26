@@ -384,13 +384,13 @@ QtObject {
     function reread(key, done) {
         var greeting = key.indexOf("ff.") === 0;
         // a greeting still being saved is newer than the file
-        if (greeting && (store.unsettled || store.ffNoting)) {
+        if (greeting && store.unsettled) {
             done(true);
             return;
         }
         var get = greeting ? ffGet : key.indexOf("starship") === 0 ? starshipGet : shellGet;
         store.run(get.command, function (ok, out) {
-            done(ok && (greeting ? out === store.ffDisk || store.takeGreeting(out) : get === starshipGet ? store.takeStarship(out) : store.takeShell(out)));
+            done(ok && (greeting ? store.takeGreeting(out) : get === starshipGet ? store.takeStarship(out) : store.takeShell(out)));
         });
     }
 
@@ -427,6 +427,8 @@ QtObject {
     }
 
     function takeGreeting(text) {
+        if (store.ffLoaded && text === store.ffDisk && store.ffReadError === "")
+            return true;
         try {
             var m = JSON.parse(text);
             store.ffDisk = text;
@@ -537,8 +539,9 @@ QtObject {
         }
     }
 
-    // the window closing waits for the greeting to reach disk
-    readonly property bool unsettled: store.ffDone.length > 0 || store.ffSaving !== null
+    // the window closing waits for the greeting to reach disk, and coming back to the page does not
+    // read it again before the window knows what the file looks like now
+    readonly property bool unsettled: store.ffDone.length > 0 || store.ffSaving !== null || store.ffNoting
 
     Component.onCompleted: {
         Changes.registerStore("terminal", store);
