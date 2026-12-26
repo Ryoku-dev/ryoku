@@ -265,6 +265,7 @@ QtObject {
             return;
         if (ok) {
             store.ffCommitted = batch.model;
+            store.noteDisk();
         } else if (store.ffDone.length === 0) {
             store.setModel(store.clone(store.ffCommitted));
         }
@@ -273,6 +274,19 @@ QtObject {
         Changes.touch();
         if (store.ffDone.length > 0)
             saveDelay.restart();
+    }
+
+    // the greeting as its file last gave it. The file holds no hidden line and gives a line back in
+    // a form of its own, so while it says the same, the window's own list is the one to go by
+    property string ffDisk: ""
+    property bool ffNoting: false
+    function noteDisk() {
+        store.ffNoting = true;
+        store.run(ffGet.command, function (ok, out) {
+            store.ffNoting = false;
+            if (ok)
+                store.ffDisk = out;
+        });
     }
 
     function dither(on, done) {
@@ -370,13 +384,13 @@ QtObject {
     function reread(key, done) {
         var greeting = key.indexOf("ff.") === 0;
         // a greeting still being saved is newer than the file
-        if (greeting && store.unsettled) {
+        if (greeting && (store.unsettled || store.ffNoting)) {
             done(true);
             return;
         }
         var get = greeting ? ffGet : key.indexOf("starship") === 0 ? starshipGet : shellGet;
         store.run(get.command, function (ok, out) {
-            done(ok && (greeting ? store.takeGreeting(out) : get === starshipGet ? store.takeStarship(out) : store.takeShell(out)));
+            done(ok && (greeting ? out === store.ffDisk || store.takeGreeting(out) : get === starshipGet ? store.takeStarship(out) : store.takeShell(out)));
         });
     }
 
@@ -415,6 +429,7 @@ QtObject {
     function takeGreeting(text) {
         try {
             var m = JSON.parse(text);
+            store.ffDisk = text;
             if (!m.rows)
                 m.rows = [];
             store.ffCommitted = store.clone(m);
