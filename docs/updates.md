@@ -49,7 +49,8 @@ also install a newer Ryoku, and only part of an update happens:
 - With none signed in (a TTY or the login screen), the old config stays. Signing
   in does not lay the new one: the bootstrap only fills a missing config.
 - The doctor does not run either way. Settings a release moved are not carried
-  over yet, so the desktop can look reset. They are not erased.
+  over yet, so the desktop can look reset. The upgrade itself deletes none of
+  them.
 - Ryoku's release checks, boot guard and release package list are skipped, so a
   package a release adds may be missing.
 - Snapshots are the distribution's own. Arch and CachyOS ISO installs have
