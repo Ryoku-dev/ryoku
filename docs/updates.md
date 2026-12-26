@@ -140,18 +140,19 @@ Ryoku set without moving the Fedora base or kernel.
 
 Ryoku on NixOS lives in
 [Ryoku-dev/Ryoku-on-NixOS](https://github.com/Ryoku-dev/Ryoku-on-NixOS). It
-carries its own copy of this tree plus the NixOS module, installer and ISO, and
-installed systems follow one of its branches through their `/etc/nixos` flake:
-`unstable-dev` for unstable, `main` for stable. `ryoku update` there bumps that
-flake input, builds the new system generation and switches to it, rolling back
-the lock and the generation if any step fails.
+carries its own copy of this tree plus the NixOS module, installer and ISO. It
+has one rolling branch, `main`, and no stable and unstable channel: installed
+systems follow `main` through their `/etc/nixos` flake. Run `ryoku update`
+there as your own user. It moves that flake input forward, builds the new system
+generation and switches to it, asking for your password where it needs root, and
+puts the lock and the generation back if any step fails. `/etc/nixos` belongs to
+root, so a flake command you run by hand needs `sudo`.
 
-The port's **Sync Ryoku** workflow keeps it on the same two lanes as every
-other edition. Every 20 minutes it opens or updates one pull request per lane:
-the newest `unstable-dev` commit whose Testing gate passed, and the newest `v*`
-tag (which only exists after Stable Release). Nothing reaches NixOS users until
-a NixOS maintainer merges that pull request; after the merge, the port's cache
-workflow pushes the built system to the binary cache installed systems trust.
+The port's **Sync Ryoku** workflow follows this repository's `unstable-dev`.
+Every 20 minutes it opens or updates one pull request into `main` with the
+newest commit whose Testing gate passed. Nothing reaches NixOS users until a
+NixOS maintainer merges it; after the merge, the port's cache workflow pushes
+the built system to the binary cache installed systems trust.
 How a sync merges and how to resolve a conflicted one is in the port's
 `docs/nixos.md`.
 
@@ -823,9 +824,9 @@ on one origin.
    repository variable. It posts each tag once (`refs/notify/announced/<tag>`);
    if it never arrived, dispatch it on the tag by hand, with `force` to repeat
    one that did.
-8. NixOS: within 20 minutes of the tag, Ryoku-on-NixOS opens a
-   `sync: Ryoku <version> (stable)` pull request into its `main`. Stable NixOS
-   users get the release once a NixOS maintainer merges it.
+8. NixOS needs no step of its own: Ryoku-on-NixOS is one rolling branch that
+   follows `unstable-dev`, so the released commit reaches it through its normal
+   sync pull request.
 9. Publish the script installer the site shows: upload `main`'s
    `ryoku-shell-installer/install.sh` to the `ryoku-iso` R2 bucket as
    `install.sh` (`wrangler r2 object put ryoku-iso/install.sh --remote --file
