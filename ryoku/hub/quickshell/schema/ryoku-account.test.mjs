@@ -29,6 +29,22 @@ test("every other state keeps its words", () => {
     assert.equal(says(null, null, false, false), "Sign in to check");
 });
 
+// `account status` carries no consent since 2026-12-21; the assistant's status names missing terms
+test("Review terms shows only when the terms are what is missing", () => {
+    const review = page.match(/readonly property bool reviewTerms: (.*)/)[1];
+    const asks = (usage, signedIn = true) => {
+        const root = { signedIn, status: { state: "signed_in", ember: plan } };
+        const accepted = page.match(/readonly property bool accountTermsAccepted: ([^]*?)\n\n/);
+        if (accepted) root.accountTermsAccepted = vm.runInNewContext(accepted[1], { root });
+        return vm.runInNewContext(review, { root, CardAccount: { emberUsage: usage } });
+    };
+    assert.equal(asks({ connected: true, active: true, reason: null }), false, "accepted");
+    assert.equal(asks({ connected: true, active: false, reason: "consent_required" }), true, "not accepted, or a version that no longer counts");
+    assert.equal(asks({ connected: true, active: false, reason: "consent_required" }, false), false, "signed out");
+    assert.equal(asks(null), false, "not known: Manage leads to the account, and Ember itself says when terms are missing");
+    assert.equal(asks(abroad), false, "another reason");
+});
+
 test("Available waits for the answer that knows the country", () => {
     assert.equal(says(plan, null, false), "Checking…");
     const root = { signedIn: true, emberUsage: null, emberRead: false };

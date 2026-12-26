@@ -16,9 +16,6 @@ Item {
     readonly property string phase: String(root.status.state || "unread")
     readonly property bool signedIn: CardAccount.signedIn
     readonly property var ember: root.signedIn ? (root.status.ember || null) : null
-    // the account terms accepted on the website, which the assistant needs
-    readonly property bool accountTermsAccepted: root.signedIn && !!root.status.consent
-        && !!root.status.consent.account && root.status.consent.account.accepted === true
 
     readonly property var schema: ({
         title: Schema.title,
@@ -75,7 +72,8 @@ Item {
         id: emberControl
         Row {
             property var row: null
-            readonly property bool reviewTerms: root.signedIn && !root.accountTermsAccepted
+            // only when the terms are what is missing; not known, the account page is the better place
+            readonly property bool reviewTerms: root.signedIn && !!CardAccount.emberUsage && CardAccount.emberUsage.reason === "consent_required"
             // signed out, the account pages are only a sign-in wall: show what the plan gives instead
             function activate() { root.visit(reviewTerms ? "/account/terms" : root.signedIn ? "/account/billing" : "/pricing"); }
             spacing: LithicTokens.space.s3
