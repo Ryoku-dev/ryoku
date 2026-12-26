@@ -1333,18 +1333,25 @@ func reconcilePacmanLock(checkOnly bool) recResult {
 	if result, applicable := pacmanHost(i18n.T("the pacman database lock check")); !applicable {
 		return result
 	}
-	const lock = "/var/lib/pacman/db.lck"
+	lock := sys.PacmanLock
 	if !sys.Exists(lock) {
 		return okRes(i18n.T("no stale pacman lock"))
 	}
-	if processRunning("pacman") {
-		return okRes(i18n.T("pacman is running; lock is in use"))
-	}
-	if checkOnly {
-		return wouldRes(i18n.T("stale pacman lock present (no pacman running)")).withFix("sudo rm %s", lock)
-	}
-	if err := sys.Run("sudo", "rm", "-f", lock); err != nil {
+	// a check only looks, without the password; the repair looks as root
+	holder, unsure, err := sys.PacmanUnlock(!checkOnly)
+	switch {
+	case err != nil:
 		return failRes(i18n.T("could not remove stale lock: %v"), err).withFix("sudo rm %s", lock)
+	case unsure && checkOnly:
+		return wouldRes(i18n.T("pacman lock present; the repair removes it only if no program holds pacman's library"))
+	case unsure:
+		return warnRes(i18n.T("Leaving the pacman lock: cannot tell whether %s holds pacman's library"), holder)
+	case holder == "pacman":
+		return okRes(i18n.T("pacman is running; lock is in use"))
+	case holder != "":
+		return warnRes(i18n.T("Leaving the pacman lock: %s has pacman's library loaded"), holder)
+	case checkOnly:
+		return wouldRes(i18n.T("stale pacman lock present (no pacman running)")).withFix("sudo rm %s", lock)
 	}
 	return fixedRes(i18n.T("removed stale pacman lock"))
 }

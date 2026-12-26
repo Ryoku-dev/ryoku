@@ -66,6 +66,8 @@ func upgradeIndependentApps() {
 			}
 		}
 		switch {
+		case err != nil && st.Installed != "":
+			leaveApp(trackApp{name: app.DisplayName, have: st.Installed}, err.Error())
 		case err != nil:
 			progress.logf(i18n.T("Could not update %s: %v"), app.DisplayName, err)
 		case st.Installed == "":

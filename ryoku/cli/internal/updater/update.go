@@ -18,7 +18,6 @@ import (
 	"ryoku-cli/internal/vault"
 	i18n "ryoku-i18n"
 	wm "ryoku-wm"
-	"slices"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -346,7 +345,9 @@ func Update(args []string) (err error) {
 		// box already carries at a newer version than [ryoku] serves (a distro
 		// repo ahead of our vendored copy, a split package whose pinned dep a
 		// forced downgrade would break).
+		os.Unsetenv(listErrorEnv)
 		if err := sys.Sudo(refreshDBArgs(false)[1:]...); err != nil {
+			os.Setenv(listErrorEnv, err.Error())
 			if filteredErr := filteredDNSUpdateError(packagedRepoURL()); filteredErr != nil {
 				progress.fail(filteredErr)
 				return filteredErr
@@ -1261,6 +1262,7 @@ func updateStage2(pre string, withSystem bool) (err error) {
 	_ = powerCutoverLock.Close()
 	powerCutoverLock = nil
 	vaultRefresh()
+	leaveAppsIfListFailed()
 	upgradeIndependentApps()
 
 	progress.at("doctor")
@@ -1623,24 +1625,22 @@ func vaultRefresh() {
 	}
 }
 
-var pacmanLock = "/var/lib/pacman/db.lck"
-
-// clearStalePacmanLock mirrors doctor's reconcilePacmanLock right before the
-// system upgrade: a db.lck left by a crashed pacman would fail the very update
-// the user is running to heal the box. A lock owned by a live pacman is left
-// alone. Composed from sys primitives, same reason as snapHelpers below.
+// clearStalePacmanLock takes away a db.lck a crashed pacman left, which would
+// fail the very update the user is running to heal the box.
 func clearStalePacmanLock() {
-	if updatePackageManager() != host.Pacman {
+	if updatePackageManager() != host.Pacman || !sys.Exists(sys.PacmanLock) {
 		return
 	}
-	if !sys.Exists(pacmanLock) {
-		return
+	switch holder, unsure, err := sys.PacmanUnlock(true); {
+	case err != nil:
+		progress.logf(i18n.T("could not remove stale lock: %v"), err)
+	case unsure:
+		progress.logf(i18n.T("Leaving the pacman lock: cannot tell whether %s holds pacman's library"), holder)
+	case holder != "":
+		progress.logf(i18n.T("Leaving the pacman lock: %s has pacman's library loaded"), holder)
+	default:
+		progress.logf(i18n.T("Removed a stale pacman lock"))
 	}
-	if exec.Command("pgrep", "-x", "pacman").Run() == nil {
-		return
-	}
-	progress.logf(i18n.T("Removing a stale pacman lock (no pacman running)"))
-	_ = privileged("rm", "-f", pacmanLock)
 }
 
 func snapshotCapability() (supported bool, reason string) {
@@ -1779,21 +1779,21 @@ func runFreshDoctor(checkout bool) {
 	progress.setIssues(openIssues(began))
 }
 
-// openIssues is what doctor left open in the run that began then. An older
-// saved run says nothing about this update.
+// openIssues is what the run that began then leaves open. An older saved
+// doctor run says nothing about this update.
 func openIssues(began int64) []runIssue {
-	issues := slices.Clone(appsLeft)
+	var issues []runIssue
 	if said := os.Getenv(systemErrorEnv); said != "" {
 		issues = append(issues, runIssue{ID: "system-packages", Name: i18n.T("system packages"), Detail: said})
 	}
 	run, err := findings.Load()
-	if err != nil || run.At < began {
-		return issues
+	if err == nil && run.At >= began {
+		for _, f := range run.Open() {
+			issues = append(issues, runIssue{ID: f.ID, Name: f.Name, Detail: f.Detail})
+		}
 	}
-	for _, f := range run.Open() {
-		issues = append(issues, runIssue{ID: f.ID, Name: f.Name, Detail: f.Detail})
-	}
-	return issues
+	// Settings shows the first few, so the apps come last
+	return append(issues, appsLeft...)
 }
 
 // doctorBin is the CLI that was just updated. A packaged box's is /usr/bin:

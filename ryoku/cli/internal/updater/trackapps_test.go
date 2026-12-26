@@ -2,6 +2,7 @@ package updater
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,8 @@ import (
 	"testing"
 
 	"ryoku-cli/internal/apprelease"
+	"ryoku-cli/internal/findings"
+	"ryoku-cli/internal/sys"
 )
 
 // trackBox is a pacman box in a directory: db/<name> holds an installed
@@ -40,7 +43,7 @@ case $1 in
 -Sl) for f in list/*; do echo "ryoku ${f#list/} $(<$f)"; done ;;
 -Sy*) [[ ! -e lock && ! -e offline && ! -e dead ]] || exit 1; rm -f list/*; cp server/* list/ ;;
 --config) [[ ! -e lock && ! -e offline && $(<$2) != *dead* ]] || exit 1; rm -f list/*; cp server/* list/ ;;
--S) for a; do [[ $a != ryoku/* ]] || cp "list/${a#ryoku/}" "db/${a#ryoku/}" || exit 1; done ;;
+-S) [[ ! -e broken ]] || { echo "error: failed to commit transaction (conflicting files)"; exit 1; }; for a; do [[ $a != ryoku/* ]] || cp "list/${a#ryoku/}" "db/${a#ryoku/}" || exit 1; done ;;
 esac
 `
 	for name, body := range map[string]string{
@@ -208,16 +211,71 @@ func TestUpdateAppsOfflineInstallsNothing(t *testing.T) {
 func TestALockLeftBehindKeepsNoAppBack(t *testing.T) {
 	chooseApps(t, `{}`)
 	dir, versions := trackBox(t, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "2-1"})
-	writeFile(t, filepath.Join(dir, "bin", "pgrep"), "#!/bin/sh\nexit 1\n")
-	if err := os.Chmod(filepath.Join(dir, "bin", "pgrep"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	old := pacmanLock
-	pacmanLock = filepath.Join(dir, "lock")
-	t.Cleanup(func() { pacmanLock = old })
-	writeFile(t, pacmanLock, "")
+	pacmanBox(t, dir, "")
 	if said := captureUpdaterOutput(t, UpdateApps); versions()["ryofiles"] != "2-1" {
 		t.Fatalf("ryofiles stayed at %s; said:\n%s", versions()["ryofiles"], said)
+	}
+}
+
+// pacmanBox gives the box a lock and a process table with one program in it.
+func pacmanBox(t *testing.T, dir, maps string) {
+	t.Helper()
+	oldLock, oldProc := sys.PacmanLock, sys.ProcDir
+	t.Cleanup(func() { sys.PacmanLock, sys.ProcDir = oldLock, oldProc })
+	sys.PacmanLock, sys.ProcDir = filepath.Join(dir, "lock"), filepath.Join(dir, "proc")
+	if err := os.MkdirAll(filepath.Join(sys.ProcDir, "7"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(sys.ProcDir, "7", "comm"), "packagekitd\n")
+	writeFile(t, filepath.Join(sys.ProcDir, "7", "maps"), maps)
+	writeFile(t, sys.PacmanLock, "")
+}
+
+func TestALockAProgramHoldsIsLeftAndSaid(t *testing.T) {
+	chooseApps(t, `{}`)
+	old := map[string]string{"ryofiles": "1-1"}
+	dir, versions := trackBox(t, old, old, map[string]string{"ryofiles": "2-1"})
+	pacmanBox(t, dir, "7f00-7f01 r-xp 00000000 00:00 1 /usr/lib/libalpm.so.15.0.0\n")
+	said := captureUpdaterOutput(t, UpdateApps)
+	if versions()["ryofiles"] != "1-1" || !sys.Exists(sys.PacmanLock) || !strings.Contains(said, "packagekitd has pacman's library loaded") {
+		t.Fatalf("ryofiles %s; said:\n%s", versions()["ryofiles"], said)
+	}
+}
+
+// Arch takes three apps from GitHub; one that stays old is named like the rest.
+func TestAnAppFromGitHubThatStaysOldIsNamed(t *testing.T) {
+	chooseApps(t, `{"hikari": "off"}`)
+	trackBox(t, nil, nil, nil)
+	failed := func(have string) func(context.Context) (apprelease.Status, error) {
+		return func(context.Context) (apprelease.Status, error) {
+			return apprelease.Status{Installed: have}, errors.New("no route to github.com")
+		}
+	}
+	// Ryoport is not installed, Hikari is turned off
+	upgradeRyotunesRelease, upgradeRyoportRelease, upgradeHikariRelease = failed("1-1"), failed(""), failed("1-1")
+	UpdateApps()
+	want := []runIssue{{ID: appLeftID, Name: "Ryotunes", Detail: "stays at 1-1, no route to github.com"}}
+	if got := openIssues(nowMs()); !slices.Equal(got, want) {
+		t.Fatalf("left open: %v", got)
+	}
+}
+
+// Settings shows the first four: the apps must not stand before the faults.
+func TestTheAppsComeAfterTheFaultsThatMatterMore(t *testing.T) {
+	isolateHome(t)
+	appsLeft = []runIssue{{ID: appLeftID, Name: "Ryoni"}}
+	t.Cleanup(func() { appsLeft = nil })
+	t.Setenv(systemErrorEnv, "exit status 1")
+	began := nowMs()
+	if err := findings.Save(findings.Run{At: nowMs(), Findings: []findings.Finding{{ID: "disk", Name: "disk", Status: "todo"}}}); err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, issue := range openIssues(began) {
+		ids = append(ids, issue.ID)
+	}
+	if want := []string{"system-packages", "disk", appLeftID}; !slices.Equal(ids, want) {
+		t.Fatalf("order %v, want %v", ids, want)
 	}
 }
 
@@ -265,5 +323,37 @@ func TestChannelMoveSaysWhichAppsGoBack(t *testing.T) {
 	}
 	if got := versions(); got["ryofiles"] != stable["ryofiles"] || got["ryoni"] != stable["ryoni"] || got["prowl-engine"] != "0.20.0-1" {
 		t.Errorf("after the move: %v", got)
+	}
+}
+
+func TestAFailedInstallSaysWhatPacmanSaid(t *testing.T) {
+	chooseApps(t, `{}`)
+	old := map[string]string{"ryofiles": "1-1"}
+	dir, _ := trackBox(t, old, old, map[string]string{"ryofiles": "2-1"})
+	writeFile(t, filepath.Join(dir, "broken"), "")
+	said := captureUpdaterOutput(t, UpdateApps)
+	if !strings.Contains(said, "stays at 1-1, 2-1 could not be installed (failed to commit transaction (conflicting files))") {
+		t.Fatalf("said:\n%s", said)
+	}
+}
+
+// A packaged box names the apps in the second half of the update, a new
+// process, so the failed refresh has to travel there.
+func TestAPackagedBoxNamesTheAppsAnOldListKeeps(t *testing.T) {
+	chooseApps(t, `{}`)
+	old := map[string]string{"ryofiles": "1-1", "ryoku-desktop": "1-1"}
+	trackBox(t, old, old, old)
+	appsLeft = nil
+	t.Cleanup(func() { appsLeft = nil })
+	t.Setenv(listErrorEnv, "")
+	leaveAppsIfListFailed()
+	if len(appsLeft) != 0 {
+		t.Fatalf("named after a good refresh: %v", appsLeft)
+	}
+	t.Setenv(listErrorEnv, "exit status 1")
+	leaveAppsIfListFailed()
+	want := []runIssue{{ID: appLeftID, Name: "Ryofiles (experimental)", Detail: "stays at 1-1, the package list could not be refreshed"}}
+	if !slices.Equal(appsLeft, want) {
+		t.Fatalf("left: %v", appsLeft)
 	}
 }

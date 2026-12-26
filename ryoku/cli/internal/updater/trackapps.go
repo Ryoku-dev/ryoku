@@ -1,6 +1,8 @@
 package updater
 
 import (
+	"errors"
+	"os"
 	"strings"
 
 	"ryoku-cli/internal/host"
@@ -21,12 +23,7 @@ func UpdateApps() {
 	appsLeft = nil
 	clearStalePacmanLock()
 	if repoSync(false) != nil {
-		// nothing is taken from an old list
-		for _, a := range trackApps() {
-			if !a.held && !a.laned() {
-				leaveApp(a, i18n.T("the package list could not be refreshed"))
-			}
-		}
+		leaveAppsOnOldList()
 	} else {
 		updateRepoApps()
 	}
@@ -40,7 +37,12 @@ func updateRepoApps() {
 		case a.held || a.laned():
 		case a.compared < 0:
 			if _, err := runRyokuUpgrade([]string{ryokuTarget(a.pkg)}); err != nil {
-				leaveApp(a, i18n.Tf("%s could not be installed", a.serves))
+				why := i18n.Tf("%s could not be installed", a.serves)
+				var said *transactionError
+				if errors.As(err, &said) {
+					why += " (" + strings.Join(append(said.reasons, said.details...), "; ") + ")"
+				}
+				leaveApp(a, why)
 				continue
 			}
 			progress.logf(i18n.T("%s updated to %s"), a.name, a.serves)
@@ -52,10 +54,28 @@ func updateRepoApps() {
 	}
 }
 
+// listErrorEnv carries a failed list refresh across the stage2 handoff.
+const listErrorEnv = "RYOKU_UPDATE_LIST_ERROR"
+
+func leaveAppsIfListFailed() {
+	if os.Getenv(listErrorEnv) != "" {
+		leaveAppsOnOldList()
+	}
+}
+
+// leaveAppsOnOldList names the apps: nothing is taken from an old list.
+func leaveAppsOnOldList() {
+	for _, a := range trackApps() {
+		if !a.held && !a.laned() {
+			leaveApp(a, i18n.T("the package list could not be refreshed"))
+		}
+	}
+}
+
 // appLeftID marks an app in the list of what still needs a look after a run.
 const appLeftID = "ryoku-app"
 
-// appsLeft is what the last UpdateApps could not move.
+// appsLeft is what this run could not move.
 var appsLeft []runIssue
 
 func leaveApp(a trackApp, why string) {

@@ -409,6 +409,12 @@ Column {
                 maximumLineCount: 2
             }
         }
+        Label {
+            width: parent.width
+            visible: view.run.issues.length > 4
+            text: I18n.tr("And %1 more, not shown here.").arg(view.run.issues.length - 4)
+            typeRole: "detail"
+        }
     }
 
     Label {

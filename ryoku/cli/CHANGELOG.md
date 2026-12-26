@@ -10,9 +10,14 @@
   version on the update checks the key itself and drops the old one.
 - **An update says which Ryoku apps stayed old, and why.** The closing lines and
   Settings name each one: the package list could not be refreshed, or the new
-  version could not be installed. On Arch a package source that no longer
-  answers does not keep Ryofiles and Ryoni back any more, and neither does the
+  version could not be installed. On an Arch source install a package source that
+  no longer answers does not keep Ryofiles and Ryoni back any more, and neither does the
   lock a killed update left behind.
+  This holds for Ryotunes, Ryoport and Hikari too, and a failed install gives
+  pacman's reason. Settings lists a failed system upgrade and what doctor found
+  before the apps, and says how many lines it leaves out. Pacman's lock now stays
+  while any program that has pacman's library loaded runs, such as packagekitd or
+  pamac, and the update names it.
 - **A PC on the unstable track gets the newest Ryofiles and Ryoni.** `ryoku track
   unstable` pointed the package list at the track but never fetched it, and `ryoku
   update` then moved Ryotunes, Ryoport and Hikari only. The switch and each update

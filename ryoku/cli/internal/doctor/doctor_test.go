@@ -3463,3 +3463,34 @@ func TestMissingIconFamiliesNamesEveryAbsentCut(t *testing.T) {
 		t.Fatalf("missing = %v, want none", got)
 	}
 }
+
+func TestAPacmanLockAProgramHoldsIsLeftAndNamed(t *testing.T) {
+	oldManager, oldHas, oldLock, oldProc := doctorPackageManager, hasPacman, sys.PacmanLock, sys.ProcDir
+	t.Cleanup(func() {
+		doctorPackageManager, hasPacman, sys.PacmanLock, sys.ProcDir = oldManager, oldHas, oldLock, oldProc
+	})
+	doctorPackageManager = func() (host.PackageManager, error) { return host.Pacman, nil }
+	hasPacman = func() bool { return true }
+	dir := t.TempDir()
+	sys.PacmanLock, sys.ProcDir = filepath.Join(dir, "db.lck"), filepath.Join(dir, "proc")
+	if err := os.MkdirAll(filepath.Join(sys.ProcDir, "7"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{
+		sys.PacmanLock:                          "",
+		filepath.Join(dir, "sudo"):              "#!/bin/sh\nexec \"$@\"\n",
+		filepath.Join(sys.ProcDir, "7", "comm"): "packagekitd\n",
+		filepath.Join(sys.ProcDir, "7", "maps"): "7f00-7f01 r-xp 00000000 00:00 1 /usr/lib/libalpm.so.15.0.0\n",
+	} {
+		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	for _, checkOnly := range []bool{true, false} {
+		got := reconcilePacmanLock(checkOnly)
+		if got.status != recWarn || !strings.Contains(got.detail, "packagekitd") || !sys.Exists(sys.PacmanLock) {
+			t.Fatalf("checkOnly %v: %+v, lock kept %v", checkOnly, got, sys.Exists(sys.PacmanLock))
+		}
+	}
+}
