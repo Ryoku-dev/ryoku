@@ -84,8 +84,10 @@ Item {
                     : CardAccount.emberUsage && CardAccount.emberUsage.reason === "unsupported_country" ? I18n.tr("Ember isn't available in your country yet.")
                     : !root.ember.entitlement ? I18n.tr("Not active")
                     : !root.ember.available ? I18n.tr("Access paused")
-                    // only the assistant's own answer knows the country
-                    : CardAccount.emberRead ? I18n.tr("Available") : I18n.tr("Checking…")
+                    // only the assistant's own answer knows the country, so without it nothing is called available
+                    : !CardAccount.emberRead ? I18n.tr("Checking…")
+                    : !CardAccount.emberUsage || (!CardAccount.emberUsage.connected && !CardAccount.emberUsage.reason) ? I18n.tr("Status unavailable")
+                    : CardAccount.emberUsage.active ? I18n.tr("Available") : I18n.tr("Access paused")
                 typeRole: "label"
                 inkRole: "fg2"
             }

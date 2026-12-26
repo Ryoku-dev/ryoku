@@ -22,11 +22,17 @@ test("where Ember is not offered the page says so, with or without the plan", ()
 test("every other state keeps its words", () => {
     assert.equal(says(plan, { connected: true, active: true, reason: null }), "Available");
     assert.equal(says(plan, { connected: true, active: true, reason: "limit_reached" }), "Available");
-    assert.equal(says(plan, null), "Available");
     assert.equal(says({ entitlement: { id: "e" }, available: false }, null), "Access paused");
     assert.equal(says({ entitlement: null, available: false }, null), "Not active");
     assert.equal(says(null, null), "Status unavailable");
     assert.equal(says(null, null, false, false), "Sign in to check");
+});
+
+test("the page never says Available when Ember did not say so", () => {
+    assert.equal(says(plan, null), "Status unavailable", "the question failed");
+    assert.equal(says(plan, { connected: false }), "Status unavailable", "this computer got no key to ask with");
+    assert.equal(says(plan, { connected: true, active: false, reason: "account_on_hold" }), "Access paused");
+    assert.equal(says(plan, { connected: false, reason: "key_revoked" }), "Access paused");
 });
 
 // `account status` carries no consent since 2026-12-21; the assistant's status names missing terms
