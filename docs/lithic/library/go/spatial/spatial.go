@@ -266,6 +266,9 @@ func Outline(box Box, cuts Corners, bows Edges, soften float64, round bool) Path
 		close()
 }
 
+// Reach is how far along an edge the turn of a Cut this long runs from its corner.
+func Reach(cut float64) float64 { return cut * (1 + restEdge) }
+
 // Cut is the cut box at rest: Outline with nothing bowed, in lines and one curve a turn. A cut
 // may be as long as the shorter side, for a shape cut on some of its corners only.
 func Cut(box Box, cuts Corners) Path {

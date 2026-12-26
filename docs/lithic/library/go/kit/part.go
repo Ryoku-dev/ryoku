@@ -3,6 +3,7 @@ package kit
 import (
 	"image"
 	"image/color"
+	"slices"
 
 	"gioui.org/layout"
 	"gioui.org/op/clip"
@@ -58,7 +59,18 @@ func fillPart(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, c cor
 	if bounds.Empty() || ink.A == 0 {
 		return
 	}
-	paint.FillShape(gtx.Ops, ink, clip.Outline{Path: partPath(gtx, th, bounds, c)}.Op())
+	if !th.Spec().Round {
+		FillCutCorners(gtx.Ops, bounds, int(c[0]+.5), int(c[1]+.5), int(c[2]+.5), int(c[3]+.5), ink)
+		return
+	}
+	if c == (corners{}) {
+		plainRect(gtx.Ops, bounds, ink)
+		return
+	}
+	shape := clip.Outline{Path: roundPath(gtx.Ops, bounds, c)}.Op()
+	if !splitFill(gtx.Ops, bounds, slices.Max(c[:]), ink, shape) {
+		paint.FillShape(gtx.Ops, ink, shape)
+	}
 }
 
 // strokePart draws an even stroke wholly inside bounds. A round stroke is the ring between the
@@ -71,6 +83,7 @@ func strokePart(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, c c
 		StrokeCutCorners(gtx.Ops, bounds, int(c[0]+.5), int(c[1]+.5), int(c[2]+.5), int(c[3]+.5), width, ink)
 		return
 	}
+	deepest := slices.Max(c[:])
 	var path clip.Path
 	path.Begin(gtx.Ops)
 	appendRoundRect(&path, float32(bounds.Min.X), float32(bounds.Min.Y), float32(bounds.Max.X), float32(bounds.Max.Y), c, false)
@@ -80,7 +93,10 @@ func strokePart(gtx layout.Context, th *theme.Theme, bounds image.Rectangle, c c
 		}
 		appendRoundRect(&path, float32(inner.Min.X), float32(inner.Min.Y), float32(inner.Max.X), float32(inner.Max.Y), c, true)
 	}
-	paint.FillShape(gtx.Ops, ink, clip.Outline{Path: path.End()}.Op())
+	ring := clip.Outline{Path: path.End()}.Op()
+	if !splitStroke(gtx.Ops, bounds, deepest, width, ink, ring) {
+		paint.FillShape(gtx.Ops, ink, ring)
+	}
 }
 
 // hairline is the style's thinnest line, never less than a pixel.
