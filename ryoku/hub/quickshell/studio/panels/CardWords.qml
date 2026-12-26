@@ -124,8 +124,9 @@ Column {
         label: I18n.tr("Badge kanji, up to four")
         stored: root.card.badge.kanji
         placeholderText: "力"
-        // four characters, not four UTF-16 units: a kanji outside the BMP is one
-        onWritten: text => root.project.setCard({ badge: { kanji: Array.from(text).slice(0, 4).join("") } }, "")
+        // four characters, not four UTF-16 units: a kanji outside the BMP is one.
+        // spread, because Array.from cuts it in two in Qt
+        onWritten: text => root.project.setCard({ badge: { kanji: [...text].slice(0, 4).join("") } }, "")
     }
     ColourRow {
         width: parent.width

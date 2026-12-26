@@ -16,7 +16,9 @@ var MARKS = "\u0300-\u036f\u0483-\u0489\u0591-\u05bd\u05bf\u05c1\u05c2\u05c4\u05
     + "\u2cef-\u2cf1\u2d7f\u2de0-\u2dff\u302a-\u302f\u3099\u309a\ua66f-\ua672\ua674-\ua67d\ua69e\ua69f\ua6f0\ua6f1\ua802\ua806\ua80b\ua823-\ua827\ua82c"
     + "\ua880\ua881\ua8b4-\ua8c5\ua8e0-\ua8f1\ua8ff\ua926-\ua92d\ua947-\ua953\ua980-\ua983\ua9b3-\ua9c0\ua9e5\uaa29-\uaa36\uaa43\uaa4c\uaa4d\uaa7b-\uaa7d"
     + "\uaab0\uaab2-\uaab4\uaab7\uaab8\uaabe\uaabf\uaac1\uaaeb-\uaaef\uaaf5\uaaf6\uabe3-\uabea\uabec\uabed\ufb1e\ufe00-\ufe0f\ufe20-\ufe2f";
-var JOINS = new RegExp("[" + MARKS + "\\u200d\\u{1f3fb}-\\u{1f3ff}]", "u");
+var JOINS = new RegExp("[" + MARKS + "\\u200d\\u{1f3fb}-\\u{1f3ff}\\u{e0020}-\\u{e007f}]", "u");
+// a flag is two of these letters; England's and Scotland's use the tags above instead
+var FLAG = /^[\u{1f1e6}-\u{1f1ff}]$/u;
 
 // Keep accents, emoji modifiers and joiner sequences attached to the glyph
 // they modify. No line breaks on a single baseline.
@@ -26,7 +28,7 @@ function clusters(text) {
     var out = [];
     for (var i = 0; i < units.length; i++) {
         var c = units[i];
-        if (i && (units[i - 1] === "\u200d" || JOINS.test(c)))
+        if (i && (units[i - 1] === "\u200d" || JOINS.test(c) || FLAG.test(c) && FLAG.test(out[out.length - 1])))
             out[out.length - 1] += c;
         else
             out.push(c);

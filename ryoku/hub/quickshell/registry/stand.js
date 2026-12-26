@@ -54,7 +54,8 @@ function standName(tagline, stockTagline) {
     var clauses = s.split(/[,;:!?.。、！？]+/).map(c => c.trim()).filter(c => c.length > 0);
     var words = (clauses.length ? clauses[clauses.length - 1] : s).replace(/\band\b/gi, "&").split(/\s+/).filter(w => w.length > 0);
     if (words.length === 1)
-        return Array.from(words[0]).slice(-20).join("").toUpperCase();
+        // spread, not Array.from: in Qt that one cuts an emoji in two
+        return [...words[0]].slice(-20).join("").toUpperCase();
     var kept = [];
     for (var i = words.length - 1; i >= 0; i--) {
         if ([words[i]].concat(kept).join(" ").length > 20)
@@ -64,7 +65,7 @@ function standName(tagline, stockTagline) {
     while (kept.length > 1 && stop.indexOf(kept[0].toLowerCase()) >= 0)
         kept.shift();
     if (kept.length === 0)
-        kept = [Array.from(words[words.length - 1]).slice(0, 20).join("")];
+        kept = [[...words[words.length - 1]].slice(0, 20).join("")];
     return kept.join(" ").toUpperCase();
 }
 

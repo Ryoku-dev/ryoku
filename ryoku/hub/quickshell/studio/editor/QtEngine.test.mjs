@@ -30,6 +30,16 @@ test("a letter on a path keeps its accent, and an emoji stays whole", { skip }, 
     assert.deepEqual(inQt(t, "Lettering.js", "clusters", words.map(w => w.join(""))), words);
 });
 
+test("a flag on a path stays one flag", { skip }, t => {
+    const words = [["🇪🇸", "🇫🇷", "x"], ["🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🇯🇵", "🇪"], ["a", "🇪", "b", "🇸"], ["🏳️‍🌈", "🇩🇪"]];
+    assert.deepEqual(inQt(t, "Lettering.js", "clusters", words.map(w => w.join(""))), words);
+});
+
+test("a long word in a Stand's name is not cut inside an emoji", { skip }, t => {
+    const fires = "🔥".repeat(20);
+    assert.deepEqual(inQt(t, "../../registry/stand.js", "standName", ["a" + fires, "hi " + fires + "a"]), [fires, fires]);
+});
+
 test("the font menu offers installed fonts, and only names a design may keep", { skip }, t => {
     const good = ["Inter", "Noto Sans CJK JP", "Baloo 2", "IBM Plex Sans", "Font Awesome 6 Free", "源ノ角ゴシック", "나눔고딕", "Señor", "Шрифт", "D'Hanis (Bold)", "A&B_c+d.e-f"];
     const bad = ["", "a/b", "a\"b", "a,b", "a:b", "x".repeat(65), "a\nb", "😀"];
