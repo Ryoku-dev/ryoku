@@ -199,8 +199,8 @@ When a request would change the system, in order:
    `ryoku-hub desktop plugins rebuild --stale`.
 5. **Is it a theme or wallpaper?** Drive it through `ryogami` and `ryoku-hub`,
    which own the colour master; never write the palette or theme shadow by hand.
-6. **Is it a package?** `ryoku update` for the whole system; pacman/yay for one
-   package.
+6. **Is it a package?** `ryoku update` for Ryoku, `ryoku update --system` for
+   the base system too; pacman/yay for one package.
 7. **Unsure a command exists?** Read the tool's `--help`, or `desktop.md`.
 
 ## Example requests

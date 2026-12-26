@@ -73,14 +73,12 @@ pair inside it. What the update runs next depends on the world:
   `--system` updates the base packages first, so the desktop is built against
   the new libraries. Without it the run names how many are waiting.
 - **Packaged install:** moves the packages the signed Ryoku repository serves,
-  by name. Pacman hosts leave Arch or CachyOS system updates to `sudo pacman
-  -Syu`. Void uses `xbps-install -Sfy`; `sudo xbps-install -Syu` remains the
-  separate system lane. Because XBPS has no snapshot hooks, use `ryoku update
-  --system` when that lane should be included in Ryoku's snapshot pair. Fedora
-  gives DNF the exact RPM versions in the selected repository, so the same
-  transaction handles upgrades and downgrades; `sudo dnf5 upgrade --refresh`
-  remains the separate Fedora lane. The run reports how many packages the
-  system lane is holding.
+  by name, and leaves the base system alone unless `--system`. Void uses
+  `xbps-install`; Fedora gives DNF the exact RPM versions in the selected
+  repository, so the same transaction handles upgrades and downgrades. The run
+  reports how many packages the system lane is holding. A bare distribution
+  upgrade also installs newer Ryoku packages but runs no doctor; see
+  [A bare distribution upgrade](updates.md#a-bare-distribution-upgrade).
 
 Fedora packages are published per release. If the running release has no Ryoku
 repository, `ryoku update` leaves the installed Ryoku RPMs in place and says
