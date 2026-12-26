@@ -236,6 +236,26 @@ test("a row that opens the computer up, sends words away or deletes a way back i
         assert.match(qml, new RegExp("^ +" + w.warn + ": I18n\\.tr\\(", "m"), w.warn);
 });
 
+test("free words are only shown, whatever the row is called and whoever brings it", () => {
+    assert.deepEqual(real.filter(e => e.row.control === "text" && e.change).map(e => e.id).sort(), plain(desk.OPEN_TEXT));
+    const items = vm.createContext({ LauncherSettings: load("../../LauncherSettings.js") });
+    vm.runInContext(source("../../schema/ItemSchemas.js").replace(/^\.(pragma|import) .*$/gm, ""), items);
+    const labels = ["Webhook", "Private calendar address", "PIN", "API key", "Custom text"];
+    for (const store of ["shell", "item"]) {
+        const rows = labels.map((label, i) => ({ id: "row-" + i, label, key: "row" + i, default: "", control: "text" }))
+            .concat({ id: "file", label: "Notes file", key: "file", default: "", control: "path" }, { id: "on", label: "On", key: "on", default: true, control: "toggle" });
+        const got = items.descriptor({ kinds: [] }, { id: "made-up", name: "Made up" },
+            { id: "main", data: { schema: 1, store, prefix: "madeup", pages: [{ id: "p", title: "Page", rows }] } });
+        const made = got.rows.map(row => desk.entry(items.PAGE, { title: "Subshell settings" }, row, "", tr));
+        assert.equal(made.length, labels.length + 2);
+        assert.deepEqual(plain(made.filter(e => e.change).map(e => e.name)), ["On"], store);
+    }
+    // a value the row does not offer was written by hand: it is not read out either
+    assert.equal(desk.shown(style, "https://example.org/private", tr), "Custom");
+    assert.equal(desk.shown({ control: "color" }, "hunter2", tr), "Custom");
+    assert.equal(desk.shown({ control: "color" }, "#e2342a", tr), "#e2342a");
+});
+
 test("a window manager's rows: free words are shown only, and its own warnings hold", () => {
     const map = load("../../registry/provider-map.js");
     const keys = new Set();
