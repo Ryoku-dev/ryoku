@@ -74,10 +74,10 @@ Column {
     property bool selfDeafened: false
 
     readonly property var fallbackRoster: [
-        { id: "1", nick: "Alex", tag: "A", hue: Lithic.jade, avatar_file: "", mute: false, deaf: false, speaking: false },
-        { id: "2", nick: "Maya", tag: "M", hue: Lithic.lapis, avatar_file: "", mute: false, deaf: false, speaking: false },
-        { id: "3", nick: "Kai", tag: "K", hue: Lithic.gold, avatar_file: "", mute: true, deaf: false, speaking: false },
-        { id: "4", nick: "Samira", tag: "S", hue: Lithic.terracotta, avatar_file: "", mute: true, deaf: true, speaking: false }
+        { id: "1", nick: "neur0map", tag: "A", hue: Lithic.jade, avatar_file: "", mute: false, deaf: false, speaking: false },
+        { id: "2", nick: "aethctl", tag: "M", hue: Lithic.lapis, avatar_file: "", mute: false, deaf: false, speaking: false },
+        { id: "3", nick: "dodo986", tag: "K", hue: Lithic.gold, avatar_file: "", mute: true, deaf: false, speaking: false },
+        { id: "4", nick: "fywth", tag: "S", hue: Lithic.terracotta, avatar_file: "", mute: true, deaf: true, speaking: false }
     ]
 
     readonly property var activeUsers: {

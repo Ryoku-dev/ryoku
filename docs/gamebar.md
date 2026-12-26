@@ -1,9 +1,10 @@
 # Game bar
 
 The game bar is Ryoku's in-game overlay: one passive surface per output that
-sits above a fullscreen game, with a strip of widget buttons and up to eight
-cards for capture, performance, system load, tasks, media, Discord voice, audio
-and recent captures. `Super+Shift+G` toggles it on the focused monitor.
+sits above a fullscreen game, with a command deck and up to ten cards for
+capture, performance, system load, tasks, media, Discord voice, audio, recent
+captures, tactical quick controls and session timing. `Super+Shift+G` toggles it
+on the focused monitor.
 
 Everything is configured under `gamebar` in `~/.config/ryoku/shell.json` and
 through **Ryoku Settings > Desktop > Game bar** (`ryoku-shell hub open
@@ -27,18 +28,22 @@ and Escape goes to the game. The bar has no close key of its own; press
 Nothing of the bar exists while it is closed and no card is pinned: the shortcut
 builds the surface, and closing it tears the surface down once the fade ends.
 
-## The strip
+## The command deck
 
-The strip is centred at the top of the screen. Each button shows one widget;
-pressing it again hides that widget. The set of open widgets is remembered, so
-the next press of the shortcut brings back the same arrangement.
+Each design language places and draws its own command deck (`designs/<Style>Deck.qml`):
+`lithic` welds a flush top engraved rule and bottom colophon tab to the screen
+edges, `material` floats a bottom morphing capsule and Game Mode/REC FAB,
+`adwaita` floats a bottom card with a corner close orb and shutter button, and
+`fluent` floats an opaque top strip with gliding accent underlines.
 
-To the right of the widget buttons, the grid button toggles snapping, then come
-the clock and, on a machine with a battery, its charge. The strip is the only
-part of the overlay that takes focus while the bar is open, and it hides itself
-before a capture so it is never in its own screenshot or recording. A recording
-holds the bar away until it stops; press the shortcut again to bring it back
-and use the Capture card's Stop button.
+Each module button toggles one widget; pressing it again hides that widget. The
+set of open widgets is remembered, so the next press of the shortcut brings back
+the same arrangement. Alongside the widget toggles are the **Wings**, **Grid**
+and **Focus** arrangement presets, a snapping toggle, unpin all, settings,
+live vitals, the clock and, on a machine with a battery, its charge. The overlay
+hides itself before a capture so it is never in its own screenshot or
+recording. A recording holds the bar away until it stops; press the shortcut
+again to bring it back and use the Capture card's Stop button.
 
 ## Widgets
 
@@ -64,6 +69,10 @@ and use the Capture card's Stop button.
 - **Gallery** shows the newest screenshots as their own thumbnails and
   recordings as titled play tiles, with a switch between the two lists and a
   button to open the current folder.
+- **Tactical** groups quick switches (Game mode, Quiet, Awake, Night), power
+  profile, brightness, network status and microphone mute in one card.
+- **Session** provides a stopwatch with split intervals and a countdown timer
+  with presets alongside the focused app's playtime today.
 
 ## Placement
 
@@ -72,7 +81,8 @@ another card pulls to that line; when nothing is near it falls back to the
 snapping grid. The guide grid appears while a drag can snap. The grid button in
 the strip turns snapping on and off, and the choice is saved.
 
-The Voice, Media and Audio cards resize: drag the bottom-right grip. A card that
+All ten cards resize from the bottom-right grip. Card limits and deck scaling
+clamp to the active monitor across `gamebar.scale` (0.5 to 2.0), and a card that
 does not fit after a monitor change is pulled back onto the screen. Each card
 keeps its own position and a resized card keeps its size, both in the persisted
 state.
@@ -106,13 +116,23 @@ need a bot. Two clients are supported, through two different paths.
 ### Official Discord
 
 The bridge speaks Discord's local RPC. On the first connection the card asks
-you to **Authorize Discord**. The bar steps aside while you confirm the request
-inside Discord and returns when the request finishes. Ryoku can
+you to **Authorize Discord**. While waiting for confirmation (up to 60 seconds,
+with a Cancel button), the overlay stays mounted, drops pointer input, fades
+aside and shows a passive banner so you can confirm inside Discord and return
+without losing the bridge. Ryoku can
 then read the channel, participants and speaking state and can set mute and
 deafen. The grant uses the public StreamKit voice RPC client with
 `rpc`, `rpc.voice.read` and `rpc.voice.write` only. The resulting token is kept
 in `~/.cache/ryoku/discord-voice.json` with mode `0600`; delete that file to
-force a fresh authorization.
+force a fresh authorization. Avatars are cached locally under
+`~/.cache/ryoku/discord-avatars/` and sparse `VOICE_STATE_UPDATE` frames merge
+against cached metadata so profile pictures do not disappear mid-call or when
+switching styles or layouts.
+
+The bridge also writes a runtime snapshot to
+`$XDG_RUNTIME_DIR/ryoku-discord-voice-state.json` while a call is active, which
+**Ryoku Settings > Desktop > Game bar** reads to show live call state and cached
+avatars inside its preview stage and five layout cards.
 
 ### Vesktop and Equibop
 
@@ -175,8 +195,9 @@ colours look is the desktop's appearance, not a game bar setting.
 | `damping` | `0.58` | Settle damping. |
 | `mass` | `1` | Settle weight. |
 | `voiceAvatars` | `8` | Participant avatars shown before the list stops. A vertical stack shows fewer when the screen cannot fit them all. |
-| `voiceVertical` | `false` | Participant layout: rows by default, or one column when on. |
-| `voiceAlign` | `"left"` | Where a vertical stack sits: `left` or `right`. A horizontal row is always centered. |
+| `voiceLayout` | `"grid"` | Voice participant layout: `grid`, `pills`, `strip`, `spotlight` or `roster`. |
+| `voiceVertical` | `false` | Participant layout: rows by default, or one column when on (`grid` and `pills`). |
+| `voiceAlign` | `"left"` | Where a vertical stack sits: `left` or `right` (`grid` and `pills`). A horizontal row is always centered. |
 | `voiceNameChars` | `12` | Characters of a name shown before an ellipsis. |
 | `voiceDim` | `true` | Fade participants who are not speaking. |
 | `voiceDimOpacity` | `0.5` | How far a quiet participant fades. |
