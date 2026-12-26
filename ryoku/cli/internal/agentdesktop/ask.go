@@ -24,13 +24,17 @@ import (
 func settingsClosed() error { return errors.New(i18n.T("Open Settings first.")) }
 
 // askDesk calls one function of the desk in Settings and waits for its answer.
+// It asks qs itself: `ryoku-shell ipc call` only reaches the shell's targets.
 func askDesk(ctx context.Context, function string, args ...string) (map[string]any, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	for {
-		out, err := exec.CommandContext(ctx, "ryoku-shell", append([]string{"ipc", "call", "ask", function}, args...)...).Output()
+		argv := append([]string{"-c", "hub", "ipc", "call", "ask", function, "--"}, args...)
+		out, err := exec.CommandContext(ctx, "qs", argv...).Output()
+		// qs may warn on stdout first; the answer is the last line
+		lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 		var answer map[string]any
-		if err != nil || json.Unmarshal(out, &answer) != nil {
+		if err != nil || json.Unmarshal([]byte(lines[len(lines)-1]), &answer) != nil {
 			return nil, settingsClosed()
 		}
 		if id, ok := answer["job"].(string); ok {
@@ -223,7 +227,7 @@ func askTools() []mcpTool {
 			Annotations: hints(true, false),
 			answer: func(ctx context.Context, args map[string]any) (map[string]any, error) {
 				id, _ := args["id"].(string)
-				answer, err := call(ctx, "show", id)
+				answer, err := call(ctx, "card", id)
 				if err != nil {
 					return nil, err
 				}
