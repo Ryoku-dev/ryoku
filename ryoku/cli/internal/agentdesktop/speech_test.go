@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Each provider gets its own endpoint, auth header and form, and every one
@@ -181,4 +182,102 @@ func TestJevGoesThroughEmberWithoutAnOwnKey(t *testing.T) {
 	if err := runConfig([]string{"set", "decide", "ember"}); err != nil || agentSetting("decide") != "ember" {
 		t.Fatalf("decide ember not saved: %v", err)
 	}
+}
+
+// An account without the plan is refused every time. The refusal is kept a while, so voice asks
+// Ember once, and the owner's own TypeSafe key answers without a setting to change first.
+func TestARefusalFromEmberIsKept(t *testing.T) {
+	type stand struct {
+		status  int
+		body    string
+		asked   int
+		lastKey string
+	}
+	serve := func(t *testing.T, s *stand) string {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			s.asked, s.lastKey = s.asked+1, r.Header.Get("Authorization")
+			w.WriteHeader(s.status)
+			_, _ = io.WriteString(w, s.body)
+		}))
+		t.Cleanup(server.Close)
+		return server.URL
+	}
+	const yes = `{"answers":{"q":{"choice":"a","probabilities":{"a":1}}}}`
+	refused := func(message, reason string) string {
+		return `{"error":{"message":"` + message + `","type":"forbidden","reason":"` + reason + `"}}`
+	}
+	noPlan := refused("Ember's assistant comes with Ryoku Ember.", "not_entitled")
+	setup := func(t *testing.T, ownKey bool, ember *stand) *stand {
+		t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+		t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+		bin := t.TempDir()
+		t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+		if err := os.WriteFile(filepath.Join(bin, "secret-tool"), []byte("#!/bin/sh\necho ts_owner\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if ownKey {
+			if err := setAgentSetting("typesafe", "true"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		own := &stand{status: 200, body: yes}
+		oldJev, oldEmber, oldKey := jevURL, emberDecideURL, emberKey
+		t.Cleanup(func() { jevURL, emberDecideURL, emberKey = oldJev, oldEmber, oldKey })
+		jevURL, emberDecideURL = serve(t, own), serve(t, ember)
+		emberKey = func(context.Context) (string, error) { return "emb_device", nil }
+		return own
+	}
+	q := map[string]jevQuestion{"q": {Type: "choice"}}
+	ask := func() error { _, err := decide(context.Background(), "s", q); return err }
+
+	t.Run("their own key answers", func(t *testing.T) {
+		ember := &stand{status: 403, body: noPlan}
+		own := setup(t, true, ember)
+		for range 5 {
+			if err := ask(); err != nil {
+				t.Errorf("with an own key: %v", err)
+			}
+		}
+		if ember.asked != 1 || own.asked != 5 || own.lastKey != "Bearer ts_owner" {
+			t.Errorf("Ember was asked %d times, want 1; TypeSafe %d with %q, want 5", ember.asked, own.asked, own.lastKey)
+		}
+	})
+	t.Run("without one, Ember is asked once and the reason stays", func(t *testing.T) {
+		ember := &stand{status: 403, body: noPlan}
+		own := setup(t, false, ember)
+		for range 5 {
+			if err := ask(); err == nil || err.Error() != "Ember's assistant comes with Ryoku Ember" {
+				t.Errorf("said %v", err)
+			}
+		}
+		if ember.asked != 1 || own.asked != 0 {
+			t.Errorf("Ember was asked %d times, want 1; TypeSafe %d, want 0", ember.asked, own.asked)
+		}
+	})
+	t.Run("a new key or some minutes ask again", func(t *testing.T) {
+		ember := &stand{status: 403, body: noPlan}
+		setup(t, false, ember)
+		_ = ask()
+		ember.status, ember.body = 200, yes
+		emberKey = func(context.Context) (string, error) { return "emb_other", nil }
+		if err := ask(); err != nil || ember.lastKey != "Bearer emb_other" {
+			t.Errorf("another account's key went %q: %v", ember.lastKey, err)
+		}
+		emberKey = func(context.Context) (string, error) { return "emb_device", nil }
+		dir, _ := agentRuntime()
+		old := time.Now().Add(-emberRefusedFor - time.Second)
+		_ = os.Chtimes(filepath.Join(dir, "ember-refused.json"), old, old)
+		if err := ask(); err != nil {
+			t.Errorf("after the wait: %v", err)
+		}
+	})
+	t.Run("a busy moment is not a refusal", func(t *testing.T) {
+		ember := &stand{status: 503, body: `{"error":{"message":"Ember is busy. Try again in a moment.","type":"upstream_unavailable"}}`}
+		own := setup(t, true, ember)
+		_ = ask()
+		_ = ask()
+		if ember.asked != 2 || own.asked != 0 {
+			t.Errorf("Ember was asked %d times, want 2; TypeSafe %d, want 0", ember.asked, own.asked)
+		}
+	})
 }

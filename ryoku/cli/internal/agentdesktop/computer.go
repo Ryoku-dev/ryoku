@@ -801,7 +801,7 @@ func locateOnScreen(ctx context.Context, argv []string) (string, error) {
 	}
 	key, err := jevAccess(ctx)
 	if err != nil {
-		return "", errors.New("finding things by picture needs Ryoku Ember or a TypeSafe key: the owner can set either up in Ryoku Settings")
+		return "", fmt.Errorf("finding things by picture needs Ryoku Ember or a TypeSafe key: %w", err)
 	}
 	// in the pixels look uses: the next click is aimed from the reading before this
 	shot, err := screenshot(ctx, wm.Open(), "", lookEdge)
