@@ -494,11 +494,11 @@ SeatProbe {
         Performance.shadowsDisabled = true;
         yield probe.pause(500);
         yield* probe.settleAway(r, "shadows off");
-        const short = probe.face.inkRect.width;
+        const narrow = probe.face.inkRect.width;
         probe.geometry(r, "a short date");
         opens = r.opened;
         Now.date = probe.september;
-        probe.check(probe.face.inkRect.width > short + 10, "the hidden face did not measure the new date");
+        probe.check(probe.face.inkRect.width > narrow + 10, "the hidden face did not measure the new date");
         yield probe.expect(() => probe.away(r) && r.opened > opens, "no window with room for the longer date came out", 4000);
         probe.geometry(r, "a long date rolled over while away");
         probe.check(probe.same(probe.twin(r).inkRect, probe.face.inkRect), "the two faces paint different boxes");

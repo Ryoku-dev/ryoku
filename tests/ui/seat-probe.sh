@@ -4,8 +4,11 @@
 # the real window, cover and stage layer, a headless weston whose frames really
 # swap, and the picture comparison. Needs weston and python-pillow.
 
-# seat_tree <probe>: needs $here, $repo. Sets $work, $src and the tree $t.
+# seat_tree <probe>: sets $work, $src and the tree $t.
 seat_tree() {
+    local here repo
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    repo="$(cd "$here/../.." && pwd)"
     src="$repo/ryoku/shell/quickshell"
     work="$(mktemp -d)"
     trap 'seat_stop; rm -rf "$work"' EXIT

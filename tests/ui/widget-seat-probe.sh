@@ -280,7 +280,8 @@ for lane in "${lanes[@]}"; do
     ) &
 done
 wait
-for pick in ${lanes[*]}; do
+read -ra picks <<<"${lanes[*]}"
+for pick in "${picks[@]}"; do
     kind_of "$pick"
     shots="$work/shots/$pick"
     seat_verdict widget-seat-probe "$pick" || continue
