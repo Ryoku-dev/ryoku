@@ -122,7 +122,7 @@ Item {
         }
         if (ownerProbe.running)
             return;
-        ownerProbe.command = ["sh", "-c", "tr '\\0' ' ' < /proc/\"$1\"/cmdline 2>/dev/null", "sh", "" + run.ownerPid];
+        ownerProbe.command = ["sh", "-c", "tr '\\0\\n' '  ' < /proc/\"$1\"/cmdline 2>/dev/null; echo; cat \"$2\" 2>/dev/null", "sh", "" + run.ownerPid, run.statePath];
         ownerProbe.running = true;
     }
 
@@ -130,10 +130,15 @@ Item {
         id: ownerProbe
         stdout: StdioCollector {
             onStreamFinished: {
-                var cmd = this.text;
+                var cut = this.text.indexOf("\n");
+                var cmd = this.text.slice(0, cut);
                 if (!run.live || (/ryoku/.test(cmd) && /\bupdate\b/.test(cmd)))
                     return;
-                run.settleOrphan();
+                // a run that ended since the file was read said why itself: read that first
+                if (this.text.slice(cut + 1) === run.lastText)
+                    run.settleOrphan();
+                else
+                    stateFile.reload();
             }
         }
     }
@@ -141,6 +146,7 @@ Item {
     // a vanished run is recorded as stopped in the run-state itself, keeping
     // the steps it reached, so every reader agrees whatever ryoku the box has
     property var lastDoc: ({})
+    property string lastText: ""
     function settleOrphan() {
         var o = Object.assign({}, run.lastDoc);
         o.phase = "error";
@@ -181,6 +187,7 @@ Item {
         if (!o || typeof o !== "object")
             o = { phase: "idle" };
         run.lastDoc = o;
+        run.lastText = t;
         run.phase = o.phase || "idle";
         run.progress = typeof o.progress === "number" ? o.progress : 0;
         run.label = o.label || "";

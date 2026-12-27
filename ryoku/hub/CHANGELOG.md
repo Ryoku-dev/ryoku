@@ -22,6 +22,9 @@
   Undo lasts only while the window is open; after closing it there is nothing to
   undo, and nothing says so. Copying the keyboard layout to the sign-in screen
   cannot be undone at all.
+- **Updates shows why an update stopped, even when it stopped at once.** A run that
+  ended within its first moment was called "no longer running", and its own reason
+  was lost from the page and from the file it stood in.
 - **Unlock with your face shows on the Lock screen page even where it cannot run (#1271).**
   Search found the row but the page hid it. It now shows switched off and says it
   needs Howdy or FaceLock set up with an infrared camera.
