@@ -46,7 +46,9 @@ if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 ||
       sudo pacman -S --needed --noconfirm cmake ninja gcc pkgconf libpipewire wayland libxkbcommon shaderc vulkan-headers vulkan-icd-loader spirv-headers
       ;;
     xbps)
-      sudo xbps-install -Sy cmake ninja gcc pkgconf pipewire-devel wayland-devel libxkbcommon-devel shaderc Vulkan-Headers vulkan-loader-devel SPIRV-Headers
+      # No input: XBPS asks on its own about a signing key this system does not
+      # have, and sudo takes its password from the terminal, not from here.
+      sudo xbps-install -Sy cmake ninja gcc pkgconf pipewire-devel wayland-devel libxkbcommon-devel shaderc Vulkan-Headers vulkan-loader-devel SPIRV-Headers </dev/null
       ;;
     dnf)
       sudo "$host" pkg install cmake ninja-build gcc-c++ pkgconf-pkg-config pipewire-devel wayland-devel libxkbcommon-devel glslc vulkan-headers vulkan-loader-devel spirv-headers-devel

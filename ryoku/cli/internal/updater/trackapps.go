@@ -7,7 +7,6 @@ import (
 
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/ryokuapps"
-	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
 )
@@ -25,7 +24,12 @@ func UpdateApps() {
 	os.Unsetenv(listErrorEnv) // said right here
 	if busy := clearStalePacmanLock(); busy != nil {
 		leaveAppsOnOldList(busy.Error())
-	} else if repoSync(false) != nil {
+	} else if err := repoSync(false); err != nil {
+		// The way out of a key this system does not know names a file, so it is
+		// said in full; the apps stay on the list they have either way.
+		if unknownKey(err) {
+			progress.logf("%v", err)
+		}
 		leaveAppsOnOldList(i18n.T("the package list could not be refreshed"))
 	} else {
 		updateRepoApps()
@@ -65,7 +69,7 @@ const listErrorEnv = "RYOKU_UPDATE_LIST_ERROR"
 
 func refreshList() error {
 	os.Unsetenv(listErrorEnv)
-	err := sys.Sudo(refreshDBArgs(false)[1:]...)
+	err := syncDatabases()
 	if err != nil {
 		os.Setenv(listErrorEnv, err.Error())
 	}

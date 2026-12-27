@@ -159,6 +159,110 @@ func TestUpdateOnASourceBoxMovesTheApps(t *testing.T) {
 	}
 }
 
+// A repository signed with a key this box does not know ends the update with the
+// sentence that names it, and nothing after the stop runs. Both lanes hold a
+// stop: the source checkout syncs for itself, the packaged one through
+// ryoku-host, which over sudo leaves only an exit code and its own output. The
+// apps step has no stop of its own, so it says the sentence and leaves them be.
+func TestUnknownKeyStopsBothUpdateLanes(t *testing.T) {
+	const other = "http://127.0.0.1:8001/other"
+	for _, tc := range []struct {
+		name     string
+		checkout bool
+		inLane   bool
+	}{
+		{"source checkout", true, true},
+		{"packaged", false, true},
+		{"apps step", true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			private := os.Getenv("PATH")
+			chooseApps(t, `{}`)
+			old := map[string]string{"ryofiles": "1-1", "ryoku-desktop": "1-1"}
+			dir, versions := trackBox(t, old, old, map[string]string{"ryofiles": "2-1", "ryoku-desktop": "2-1"})
+			// A stop leaves the run state up for the Hub, as a real one does; this
+			// process goes on to other tests.
+			t.Cleanup(progress.idle)
+			// XBPS's own output for a key this box does not have, given no
+			// input: it names the repository on stdout and asks the question on
+			// stderr. \140 and \047 keep a backquote and a quote out of the shell's
+			// own quoting, where a backquote would run a command.
+			const record = `printf '[*] Updating repository \140http://127.0.0.1:8001/new/x86_64-repodata\047 ...\n'
+printf '[*] Updating repository \140%s/x86_64-repodata\047 ...\n' "$OTHER"
+printf 'x86_64-repodata: [1010B 100%%] 161MB/s ETA: 00m00s\n'
+printf 'x86_64-repodata: 1010B [avg rate: 161MB/s]\n'
+printf '[*] Updating repository \140https://repo-default.voidlinux.org/current/x86_64-repodata\047 ...\n'
+printf '\140%s\047 repository has been RSA signed by "third-b"\n' "$OTHER"
+printf 'Fingerprint: c0:71:4f:d3:e8:bb:15:82:76:d9:bf:8c:be:d5:db:fe\n'
+printf 'Do you want to import this public key? [Y/n] ERROR: Failed to import pubkey from %s: Resource temporarily unavailable\n' "$OTHER" >&2
+`
+			host := "#!/bin/sh\ncase \"$*\" in\n*repo\\ sync*)\n" + record + "\texit 6\n\t;;\nesac\nexec pacman -Sy\n"
+			writeFile(t, filepath.Join(dir, "bin", "ryoku-host"), host)
+			if err := os.Chmod(filepath.Join(dir, "bin", "ryoku-host"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", filepath.Join(dir, "bin")+":"+private)
+			t.Setenv("OTHER", other)
+			args := []string{"--force", "--verbose", "--system"}
+			if !tc.inLane {
+				// No --system: the lane's own sync is skipped, and the apps step
+				// refreshes through the host running in this process, which asks
+				// xbps-install directly and finds the file to remove in its own dir.
+				args = []string{"--force", "--verbose"}
+				xbps := filepath.Join(dir, "xbps.d")
+				if err := os.MkdirAll(xbps, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				writeFile(t, filepath.Join(xbps, "99-other.conf"), "repository="+other+"\n")
+				install := "#!/bin/sh\n" + record + "exit 1\n"
+				writeFile(t, filepath.Join(dir, "bin", "xbps-install"), install)
+				if err := os.Chmod(filepath.Join(dir, "bin", "xbps-install"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				t.Setenv("RYOKU_HOST_PKGMGR", "xbps")
+				t.Setenv("RYOKU_XBPS_CONFIG_DIR", xbps)
+			}
+			if tc.checkout {
+				origin, work := filepath.Join(dir, "origin.git"), filepath.Join(dir, "work")
+				mustGit(t, "", "init", "--bare", "-b", "main", origin)
+				mustGit(t, "", "clone", origin, work)
+				deploy := filepath.Join(work, "ryoku", "shell", "deploy.sh")
+				writeFile(t, deploy, "#!/bin/sh\necho \"$RYOKU_UPDATE_APPS\" >"+dir+"/told\n")
+				if err := os.Chmod(deploy, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				mustGit(t, work, "add", "-A")
+				mustGit(t, work, "commit", "-m", "seed with deploy stub")
+				mustGit(t, work, "push", "origin", "main")
+				t.Setenv("RYOKU_REPO", work)
+				t.Setenv("RYOKU_CHANNEL", "main")
+			}
+			t.Setenv("XDG_RUNTIME_DIR", dir)
+			t.Setenv(appsUpdatedEnv, "")
+			t.Setenv("RYOKU_UPDATE_PROGRESS", "")
+			var err error
+			said := captureUpdaterOutput(t, func() { err = Update(args) })
+			want := "The package repository " + other + " has a new signing key, so this stopped. Run sudo xbps-install -S to see the key's fingerprint, and type y only if the repository publishes the same one."
+			if tc.inLane {
+				if err == nil || !strings.Contains(err.Error(), want) {
+					t.Fatalf("Update returned %v, want the sentence:\n%s\nrun said:\n%s", err, want, said)
+				}
+				if told, err := os.Stat(filepath.Join(dir, "told")); err == nil {
+					t.Errorf("deploy.sh ran after the stop: %v", told)
+				}
+			} else if !strings.Contains(said, want) {
+				t.Fatalf("the run did not say the sentence:\n%s", said)
+			}
+			if got := versions(); got["ryofiles"] != "1-1" || got["ryoku-desktop"] != "1-1" {
+				t.Errorf("packages moved after the stop: %v", got)
+			}
+			if calls, _ := os.ReadFile(filepath.Join(dir, "calls")); strings.Contains(string(calls), "-S ") {
+				t.Errorf("a transaction ran after the stop:\n%s", calls)
+			}
+		})
+	}
+}
+
 // After an update the list is fresh and the desktop's packages trail the
 // checkout, but only what the distribution has is said to wait for it.
 func TestTheDesktopsPackagesAreNotSaidToWait(t *testing.T) {

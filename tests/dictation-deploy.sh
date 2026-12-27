@@ -26,11 +26,16 @@ run_deploy() {
 	stub cmake "case \"\$*\" in *SPIRV-Headers*) [ '$2' = yes ] ;; *) exit 1 ;; esac"
 	for tool in ninja c++ glslc pkg-config; do stub "$tool" 'exit 0'; done
 	stub ryoku-host "case \"\$1\" in init) echo systemd ;; pkgmgr) echo $1 ;; *) exit 0 ;; esac"
-	stub sudo "echo \"\$*\" >> '$work/sudo.log'; exit 99"
+	stub sudo "echo \"\$*\" >> '$work/sudo.log'; if [ \"\$1\" = xbps-install ] && read -r answer; then printf '%s\n' \"\$answer\" >> '$work/stdin.log'; fi; exit 99"
 	stub pacman "[ '${3:-no}' = yes ] && [ \"\$*\" = '-Q ryoku-desktop' ]"
-	PATH="$work/bin:/usr/bin:/bin" bash "$DEPLOY" --no-reload >"$work/out" 2>&1 || true
+	PATH="$work/bin:/usr/bin:/bin" bash "$DEPLOY" --no-reload <"$work/tty" >"$work/out" 2>&1 || true
 	cat "$work/sudo.log" 2>/dev/null || true
 }
+
+# What a terminal would hand a package tool that asks about a key of its own,
+# and the answer the xbps-install call could read.
+printf 'y\n' >"$work/tty"
+: >"$work/stdin.log"
 
 for case_ in pacman:spirv-headers xbps:SPIRV-Headers dnf:spirv-headers-devel; do
 	mgr=${case_%%:*} want=${case_#*:}
@@ -38,6 +43,11 @@ for case_ in pacman:spirv-headers xbps:SPIRV-Headers dnf:spirv-headers-devel; do
 	[[ $got == *" $want"* || $got == *" $want" ]] \
 		|| fail "$mgr: a host without SPIRV-Headers must have $want installed, ran: ${got:-nothing}"
 done
+
+# XBPS asks about a new signing key even under -y and waits for an answer nobody
+# can see, so the install must be handed no input at all.
+[[ ! -s $work/stdin.log ]] ||
+	fail "xbps-install was handed terminal input: $(cat "$work/stdin.log")"
 
 got=$(run_deploy pacman yes)
 [[ -z $got ]] || fail "SPIRV-Headers is present, nothing should be installed, ran: $got"

@@ -107,7 +107,7 @@ func moveRyokuSetToChannel() ([]string, error) {
 	}
 	if err := syncRepoForMove(true); err != nil {
 		if unknownKey(err) {
-			return nil, errUnknownKey()
+			return nil, stopUnknownKey(err, "")
 		}
 		return nil, fmt.Errorf("%w: %v", errChannelUnreachable, err)
 	}

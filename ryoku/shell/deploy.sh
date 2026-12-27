@@ -196,14 +196,16 @@ converge_void_packages() {
   }
   if (( ${#missing_repos[@]} > 0 )); then
     say "enabling required Void repositories: ${missing_repos[*]}"
-    if ! sudo xbps-install -Sy "${missing_repos[@]}"; then
+    # No input: XBPS asks on its own about a signing key this system does not
+    # have, and sudo takes its password from the terminal, not from here.
+    if ! sudo xbps-install -Sy "${missing_repos[@]}" </dev/null; then
       say "could not enable the required Void repositories; deploy stopped before building" >&2
       return 1
     fi
   fi
   if (( ${#missing[@]} > 0 )); then
     say "installing missing Void packages: ${missing[*]}"
-    if ! sudo xbps-install -Sy "${missing[@]}"; then
+    if ! sudo xbps-install -Sy "${missing[@]}" </dev/null; then
       say "could not install the missing Void packages; deploy stopped before building" >&2
       return 1
     fi

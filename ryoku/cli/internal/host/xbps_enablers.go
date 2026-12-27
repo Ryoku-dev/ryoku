@@ -73,7 +73,7 @@ func (a *App) ensureXBPSEnablers(enablers []string) int {
 	if len(missing) == 0 {
 		return ExitOK
 	}
-	return commandExit(a.run("xbps-install", append([]string{"-Sy"}, missing...)...))
+	return a.xbpsStop(a.xbpsInstall(append([]string{"-Sy"}, missing...)...))
 }
 
 func (a *App) universalRepoEnabled() bool {

@@ -20,6 +20,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+
+	i18n "ryoku-i18n"
 
 	"ryoku-cli/internal/sys"
 )
@@ -569,25 +572,174 @@ func replaceFile(path, body string, mode os.FileMode) error {
 	return os.Rename(name, path)
 }
 
-// ErrUnknownKey stops a sync at a repository whose signing key is new here.
-var ErrUnknownKey = errors.New("a package repository is signed with a key this system does not know. Run sudo xbps-install -S, which shows the key's fingerprint, and type n unless it is the one the repository publishes")
+// ErrUnknownKey stops an XBPS run at a repository whose signing key is new
+// here. The sentence that says what to do about it is UnknownKeyError.
+var ErrUnknownKey = errors.New("a package repository has a new signing key")
 
-// xbpsSync refreshes the package lists without XBPS's own question about a new
-// key: callers hide its output, so nobody would see it. With no input XBPS
-// refuses the key, prints the fingerprint and fails.
-func (a *App) xbpsSync() error {
-	var said bytes.Buffer
+// xbpsKeyQuestion is what XBPS asks before it imports a key, even under -y.
+// Given no input it refuses, prints the fingerprint and fails.
+const xbpsKeyQuestion = "import this public key?"
+
+// xbpsSignedBy names the repository in the words XBPS prints: the address sits between a
+// backquote and a straight quote, and other lines quote an address the same way, so the
+// rest of the wording has to match too. Both streams are read together.
+var xbpsSignedBy = regexp.MustCompile("`([^'`\n]+)' repository has been RSA signed by")
+
+// UnknownKeyAddress is the repository an XBPS run stopped at, read from what it
+// printed. Empty when the text shows no question or names no repository.
+func UnknownKeyAddress(said string) string {
+	if !strings.Contains(said, xbpsKeyQuestion) {
+		return ""
+	}
+	found := xbpsSignedBy.FindStringSubmatch(said)
+	if found == nil {
+		return ""
+	}
+	return cleanRepoAddress(found[1])
+}
+
+// cleanRepoAddress keeps XBPS's own text safe to show: printable, and no quote
+// a shell or a terminal could take for the end of a word.
+func cleanRepoAddress(raw string) string {
+	var kept strings.Builder
+	for _, r := range raw {
+		if !unicode.IsPrint(r) || r == '\'' || r == '"' || r == '`' {
+			continue
+		}
+		kept.WriteRune(r)
+	}
+	return strings.TrimSpace(kept.String())
+}
+
+// UnknownKeyError says which repository stopped the run, and where it was found.
+// Own keeps quiet about removing it: a box with no Ryoku repository gets no
+// updates at all, so the sentence stops after the fingerprint. File sits in Dir
+// when a person can remove it, and in the shipped folder when a package owns it.
+type UnknownKeyError struct {
+	Address string // what XBPS printed, "" when it could not be read
+	File    string // the file that selects the repository, "" when none does
+	Dir     string // the config directory a person writes in
+	Shipped string // the config directory a package writes in
+	Own     bool   // the Ryoku repository itself, however it is pinned
+}
+
+func (e *UnknownKeyError) Error() string {
+	if e.Address == "" {
+		return i18n.T("A package repository has a new signing key, so this stopped. Run sudo xbps-install -S to see the key's fingerprint, and type y only if the repository publishes the same one.")
+	}
+	said := i18n.Tf("The package repository %s has a new signing key, so this stopped. Run sudo xbps-install -S to see the key's fingerprint, and type y only if the repository publishes the same one.", e.Address)
+	if e.Own {
+		return said
+	}
+	if e.File == "" {
+		return said + " " + i18n.Tf("Ryoku could not find the file that names this repository. XBPS reads %s and %s.", e.Dir, e.Shipped)
+	}
+	if filepath.Dir(e.File) != e.Dir {
+		return said + " " + i18n.Tf("It is named in %s, which belongs to a package. To update without it, put an empty file of the same name in %s, then update again.", e.File, e.Dir)
+	}
+	return said + " " + i18n.Tf("To update without this repository, remove %s, then update again.", e.File)
+}
+
+func (e *UnknownKeyError) Unwrap() error { return ErrUnknownKey }
+
+// UnknownKey names the repository XBPS stopped at, and the file that points at
+// it. The address comes from UnknownKeyAddress, or from an XBPS run that printed
+// the question without a readable name, which leaves it empty.
+func (a *App) UnknownKey(address string) *UnknownKeyError {
+	dir := a.xbpsConfigDir()
+	stop := &UnknownKeyError{Address: cleanRepoAddress(address), Dir: dir, Shipped: filepath.Dir(a.xbpsShippedConfig())}
+	if stop.Address == "" {
+		return stop
+	}
+	for _, base := range []string{XBPSRepoBase, repoBaseFor(XBPS)} {
+		if base != "" && strings.HasPrefix(stop.Address, base) {
+			stop.Own = true
+		}
+	}
+	if own, err := a.RepoURL(); err == nil && own == stop.Address {
+		stop.Own = true
+	}
+	// These are the files XBPS reads, in its order: the .conf files in its own
+	// directory, then the one .repo file a shipped .conf includes by name, then the
+	// .conf files a package shipped, which a file of the same name here overrides.
+	var named []string
+	if files, err := filepath.Glob(filepath.Join(dir, "*.conf")); err == nil {
+		named = append(named, files...)
+	}
+	named = append(named, filepath.Join(dir, universalRepoFile))
+	if files, err := filepath.Glob(filepath.Join(stop.Shipped, "*.conf")); err == nil {
+		for _, path := range files {
+			if _, err := os.Stat(filepath.Join(dir, filepath.Base(path))); err != nil {
+				named = append(named, path)
+			}
+		}
+	}
+	for _, path := range named {
+		if !confSelects(path, stop.Address) {
+			continue
+		}
+		stop.File = path
+		if path == filepath.Join(dir, xbpsRepoConfig) || path == a.xbpsShippedConfig() {
+			stop.Own = true
+		}
+		return stop
+	}
+	return stop
+}
+
+// confSelects reports a repository=<address> line in one XBPS config file, however
+// it is spaced around the sign.
+func confSelects(path, address string) bool {
+	file, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	sc := bufio.NewScanner(file)
+	for sc.Scan() {
+		key, value, ok := strings.Cut(sc.Text(), "=")
+		if ok && strings.TrimSpace(key) == "repository" && strings.TrimSpace(value) == address {
+			return true
+		}
+	}
+	return false
+}
+
+// xbpsInstall runs XBPS with no terminal input, so a key it does not have is
+// refused instead of waiting for an answer nobody can see: these calls run from
+// the updater, the doctor and a deploy, where the terminal belongs to someone
+// else or to nobody. Each stream is kept beside where it is shown, because the
+// question and the line naming the repository do not share one.
+func (a *App) xbpsInstall(args ...string) error {
+	var out, errs bytes.Buffer
 	result := a.cfg.Runner.Run(Command{
-		Name: "xbps-install", Args: []string{"-S"}, Stdin: strings.NewReader(""),
-		Stdout: a.cfg.Stdout, Stderr: io.MultiWriter(a.cfg.Stderr, &said),
+		Name: "xbps-install", Args: args, Stdin: strings.NewReader(""),
+		Stdout: io.MultiWriter(a.cfg.Stdout, &out),
+		Stderr: io.MultiWriter(a.cfg.Stderr, &errs),
 	})
 	if result.Code == 0 {
 		return nil
 	}
-	if bytes.Contains(said.Bytes(), []byte("import this public key?")) {
-		return ErrUnknownKey
+	said := out.String() + errs.String()
+	if strings.Contains(said, xbpsKeyQuestion) {
+		return a.UnknownKey(UnknownKeyAddress(said))
 	}
-	return fmt.Errorf("xbps-install -S: exit %d", result.Code)
+	return fmt.Errorf("xbps-install %s: exit %d", strings.Join(args, " "), result.Code)
+}
+
+// xbpsStop is the code for a failed xbps-install: ExitUnknownKey with the
+// sentence, and ExitFailure in silence as before, where XBPS has already said
+// its own piece.
+func (a *App) xbpsStop(err error) int {
+	if err == nil {
+		return ExitOK
+	}
+	var key *UnknownKeyError
+	if errors.As(err, &key) {
+		a.failf("%v", key)
+		return ExitUnknownKey
+	}
+	return ExitFailure
 }
 
 func (a *App) RepoSync(force bool) error {
@@ -598,7 +750,7 @@ func (a *App) RepoSync(force bool) error {
 	name, args := "pacman", []string{"-Sy", "--noconfirm"}
 	if manager == XBPS {
 		a.renewUniversalKey()
-		return a.xbpsSync()
+		return a.xbpsInstall("-S")
 	} else if manager == DNF {
 		name, args = a.dnfCommand(), []string{"makecache", "-y", "--refresh", "--repo=" + ryokuRepoName}
 	} else if force {
@@ -1097,7 +1249,7 @@ func (a *App) enableUniversalRepo() int {
 	if code := a.importUniversalKey(); code != ExitOK {
 		return code
 	}
-	return commandExit(a.run("xbps-install", "-S"))
+	return a.xbpsStop(a.xbpsInstall("-S"))
 }
 
 // renewUniversalKey replaces a retired key on a host that already uses the

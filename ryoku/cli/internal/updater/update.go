@@ -305,9 +305,8 @@ func Update(args []string) (err error) {
 	// to the freshly installed binary (stage2).
 	if checkout {
 		if withSystem {
-			if err := sys.Sudo(refreshDBArgs(false)[1:]...); err != nil {
+			if err := syncDatabases(); err != nil {
 				if unknownKey(err) {
-					err = errUnknownKey()
 					progress.fail(err)
 					return err
 				}
@@ -358,7 +357,6 @@ func Update(args []string) (err error) {
 		// forced downgrade would break).
 		if err := refreshList(); err != nil {
 			if unknownKey(err) {
-				err = errUnknownKey()
 				progress.fail(err)
 				return err
 			}
