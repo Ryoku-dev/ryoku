@@ -102,7 +102,9 @@ func ryokuTarget(name string) string {
 // this only moves packages. Returns the set it moved so the caller can exclude
 // it from the system lane.
 func moveRyokuSetToChannel() ([]string, error) {
-	clearStalePacmanLock()
+	if err := clearStalePacmanLock(); err != nil {
+		return nil, err
+	}
 	if err := syncRepoForMove(true); err != nil {
 		return nil, fmt.Errorf("%w: %v", errChannelUnreachable, err)
 	}

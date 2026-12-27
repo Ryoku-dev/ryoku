@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -3480,11 +3481,14 @@ func TestAPacmanLockAProgramHoldsIsLeftAndNamed(t *testing.T) {
 		sys.PacmanLock:                          "",
 		filepath.Join(dir, "sudo"):              "#!/bin/sh\nexec \"$@\"\n",
 		filepath.Join(sys.ProcDir, "7", "comm"): "packagekitd\n",
-		filepath.Join(sys.ProcDir, "7", "maps"): "7f00-7f01 r-xp 00000000 00:00 1 /usr/lib/libalpm.so.15.0.0\n",
 	} {
 		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	fd := filepath.Join(sys.ProcDir, "7", "fd")
+	if err := errors.Join(os.Mkdir(fd, 0o755), os.Symlink(sys.PacmanLock, filepath.Join(fd, "5"))); err != nil {
+		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+":/usr/bin:/bin")
 	for _, checkOnly := range []bool{true, false} {
@@ -3492,5 +3496,15 @@ func TestAPacmanLockAProgramHoldsIsLeftAndNamed(t *testing.T) {
 		if got.status != recWarn || !strings.Contains(got.detail, "packagekitd") || !sys.Exists(sys.PacmanLock) {
 			t.Fatalf("checkOnly %v: %+v, lock kept %v", checkOnly, got, sys.Exists(sys.PacmanLock))
 		}
+	}
+	// it is done now: a check only looks, the repair takes the lock away
+	if err := os.Remove(filepath.Join(fd, "5")); err != nil {
+		t.Fatal(err)
+	}
+	if got := reconcilePacmanLock(true); got.status != recWouldFix || !sys.Exists(sys.PacmanLock) || strings.Contains(got.remedy, "rm ") {
+		t.Fatalf("a check: %+v, lock kept %v", got, sys.Exists(sys.PacmanLock))
+	}
+	if got := reconcilePacmanLock(false); got.status != recFixed || sys.Exists(sys.PacmanLock) {
+		t.Fatalf("the repair: %+v, lock kept %v", got, sys.Exists(sys.PacmanLock))
 	}
 }

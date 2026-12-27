@@ -2,6 +2,7 @@ package updater
 
 import (
 	"context"
+	"os"
 	"time"
 
 	"ryoku-cli/internal/apprelease"
@@ -49,6 +50,9 @@ func independentReleaseApps() [3]independentReleaseApp {
 // upgradeIndependentApps follows independently published Arch packages between
 // repository imports. Native package managers use their normal Ryoku repository.
 func upgradeIndependentApps() {
+	if os.Getenv(listErrorEnv) != "" {
+		leaveAppsOnOldList(i18n.T("the package list could not be refreshed"))
+	}
 	if updatePackageManager() != host.Pacman {
 		return
 	}

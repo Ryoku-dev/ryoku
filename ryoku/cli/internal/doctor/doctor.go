@@ -1341,17 +1341,17 @@ func reconcilePacmanLock(checkOnly bool) recResult {
 	holder, unsure, err := sys.PacmanUnlock(!checkOnly)
 	switch {
 	case err != nil:
-		return failRes(i18n.T("could not remove stale lock: %v"), err).withFix("sudo rm %s", lock)
+		return failRes(i18n.T("could not remove stale lock: %v"), err)
 	case unsure && checkOnly:
-		return wouldRes(i18n.T("pacman lock present; the repair removes it only if no program holds pacman's library"))
+		return wouldRes(i18n.T("pacman lock present; the repair removes it only if no program is using it"))
 	case unsure:
-		return warnRes(i18n.T("Leaving the pacman lock: cannot tell whether %s holds pacman's library"), holder)
+		return warnRes(i18n.T("Leaving the pacman lock: cannot tell whether %s is using it"), holder)
 	case holder == "pacman":
 		return okRes(i18n.T("pacman is running; lock is in use"))
 	case holder != "":
-		return warnRes(i18n.T("Leaving the pacman lock: %s has pacman's library loaded"), holder)
+		return warnRes(i18n.T("Leaving the pacman lock: %s is using it"), holder)
 	case checkOnly:
-		return wouldRes(i18n.T("stale pacman lock present (no pacman running)")).withFix("sudo rm %s", lock)
+		return wouldRes(i18n.T("stale pacman lock present (no pacman running)"))
 	}
 	return fixedRes(i18n.T("removed stale pacman lock"))
 }

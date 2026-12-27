@@ -287,6 +287,13 @@ func Update(args []string) (err error) {
 		return err
 	}
 
+	if !checkout {
+		if err := clearStalePacmanLock(); err != nil {
+			progress.fail(err)
+			return err
+		}
+	}
+
 	progress.at("snapshot")
 	pre := snapperPre(snapshotDesc())
 	progress.setSnapshot(pre)
@@ -340,14 +347,15 @@ func Update(args []string) (err error) {
 		}
 		set = s
 	} else {
-		clearStalePacmanLock()
 		// Refresh first, then read the set: an ordinary update drops names the
 		// box already carries at a newer version than [ryoku] serves (a distro
 		// repo ahead of our vendored copy, a split package whose pinned dep a
 		// forced downgrade would break).
-		os.Unsetenv(listErrorEnv)
-		if err := sys.Sudo(refreshDBArgs(false)[1:]...); err != nil {
-			os.Setenv(listErrorEnv, err.Error())
+		if err := refreshList(); err != nil {
+			if busy := clearStalePacmanLock(); busy != nil {
+				progress.fail(busy)
+				return busy
+			}
 			if filteredErr := filteredDNSUpdateError(packagedRepoURL()); filteredErr != nil {
 				progress.fail(filteredErr)
 				return filteredErr
@@ -389,13 +397,15 @@ func Update(args []string) (err error) {
 			} else {
 				progress.logf(i18n.T("Updating %d Ryoku package(s); the base system stays as it is"), len(set))
 			}
-			if conflicts, err := runRyokuUpgrade(set); err != nil {
+			conflicts, err := runRyokuUpgrade(set)
+			var busy packagesBusy
+			if err != nil && !errors.As(err, &busy) {
 				// One in-place recovery, then a single retry: clear the unowned files a
 				// new package now claims (an installer/deploy stray), or, with nothing to
 				// clear, drop a stale [ryoku] db whose signature no longer matches and
 				// refresh it clean.
 				healPackageUpgrade(conflicts, err)
-				if _, err = runRyokuUpgrade(set); err != nil {
+				if _, err = runRyokuUpgrade(set); err != nil && !errors.As(err, &busy) {
 					// only advertise `ryoku rollback` when the pre snapshot it needs exists;
 					// snapperPre is best-effort and returns "" when it was skipped.
 					hint := i18n.T("no pre-update snapshot exists (snapper was unavailable), so `ryoku rollback` cannot revert this; recover with pacman directly")
@@ -415,6 +425,10 @@ func Update(args []string) (err error) {
 					progress.fail(e)
 					return e
 				}
+			}
+			if busy != "" {
+				progress.fail(busy)
+				return busy
 			}
 		}
 	}
@@ -616,6 +630,8 @@ func runSystemLane(pending []updateItem) {
 	if err := runInhibited("System package upgrade", systemUpgradeArgs()); err != nil {
 		os.Setenv(systemErrorEnv, err.Error())
 		fmt.Fprintf(os.Stderr, i18n.T("warning: the system upgrade reported errors: %v\n"), err)
+	} else {
+		os.Unsetenv(listErrorEnv) // it fetched the list as well
 	}
 	if manager == host.Pacman && sys.Has("yay") {
 		progress.at("aur")
@@ -1265,7 +1281,6 @@ func updateStage2(pre string, withSystem bool) (err error) {
 	_ = powerCutoverLock.Close()
 	powerCutoverLock = nil
 	vaultRefresh()
-	leaveAppsIfListFailed()
 	upgradeIndependentApps()
 
 	progress.at("doctor")
@@ -1628,22 +1643,31 @@ func vaultRefresh() {
 	}
 }
 
+// packagesBusy is why an update stops at pacman's lock, and what to do about it.
+// Nothing may tell a person to delete the lock: two programs that write at once
+// can damage the package database.
+type packagesBusy string
+
+func (b packagesBusy) Error() string { return string(b) }
+
 // clearStalePacmanLock takes away a db.lck a crashed pacman left, which would
-// fail the very update the user is running to heal the box.
-func clearStalePacmanLock() {
+// fail the very update the user is running to heal the box. The lock of a
+// program that is still at work stays, and comes back as packagesBusy.
+func clearStalePacmanLock() error {
 	if updatePackageManager() != host.Pacman || !sys.Exists(sys.PacmanLock) {
-		return
+		return nil
 	}
 	switch holder, unsure, err := sys.PacmanUnlock(true); {
 	case err != nil:
-		progress.logf(i18n.T("could not remove stale lock: %v"), err)
+		return packagesBusy(i18n.Tf("could not remove stale lock: %v", err))
 	case unsure:
-		progress.logf(i18n.T("Leaving the pacman lock: cannot tell whether %s holds pacman's library"), holder)
+		progress.logf(i18n.T("Leaving the pacman lock: cannot tell whether %s is using it"), holder)
+		return packagesBusy(i18n.T("Another program may be using the package system. Wait until it is done, or restart the PC, then update again."))
 	case holder != "":
-		progress.logf(i18n.T("Leaving the pacman lock: %s has pacman's library loaded"), holder)
-	default:
-		progress.logf(i18n.T("Removed a stale pacman lock"))
+		return packagesBusy(i18n.Tf("%s is using the package system. Wait until it is done, or restart the PC, then update again.", holder))
 	}
+	progress.logf(i18n.T("Removed a stale pacman lock"))
+	return nil
 }
 
 func snapshotCapability() (supported bool, reason string) {

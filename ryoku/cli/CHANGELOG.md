@@ -15,9 +15,13 @@
   lock a killed update left behind.
   This holds for Ryotunes, Ryoport and Hikari too, and a failed install gives
   pacman's reason. Settings lists a failed system upgrade and what doctor found
-  before the apps, and says how many lines it leaves out. Pacman's lock now stays
-  while any program that has pacman's library loaded runs, such as packagekitd or
-  pamac, and the update names it.
+  before the apps, and says how many lines it leaves out.
+- **An update stops when another program is using the package system, and says
+  what to do.** "packagekitd is using the package system. Wait until it is done,
+  or restart the PC, then update again." stands in the terminal and in Settings.
+  Before, the end named nobody and sent people to pacman, which tells them to
+  delete the lock. The lock stays while a program has the lock file open, and
+  goes when it was left behind, also beside a package program that only waits.
 - **A PC on the unstable track gets the newest Ryofiles and Ryoni.** `ryoku track
   unstable` pointed the package list at the track but never fetched it, and `ryoku
   update` then moved Ryotunes, Ryoport and Hikari only. The switch and each update

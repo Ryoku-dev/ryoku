@@ -41,13 +41,14 @@ case $1 in
 -Q) [[ -f db/$2 ]] || exit 1; echo "$2 $(<db/$2)" ;;
 -Qu) for f in db/*; do n=${f#db/}; [[ ! -f list/$n || $(<$f) == $(<list/$n) ]] || echo "$n $(<$f) -> $(<list/$n)"; done; echo "linux 7.1-1 -> 7.2-1" ;;
 -Sl) for f in list/*; do echo "ryoku ${f#list/} $(<$f)"; done ;;
--Sy*) [[ ! -e lock && ! -e offline && ! -e dead ]] || exit 1; rm -f list/*; cp server/* list/ ;;
---config) [[ ! -e lock && ! -e offline && $(<$2) != *dead* ]] || exit 1; rm -f list/*; cp server/* list/ ;;
+-Sy*) [[ ! -e db.lck && ! -e offline && ! -e dead ]] || exit 1; rm -f list/*; cp server/* list/ ;;
+--config) [[ ! -e db.lck && ! -e offline && $(<$2) != *dead* ]] || exit 1; rm -f list/*; cp server/* list/ ;;
 -S) [[ ! -e broken ]] || { echo "error: failed to commit transaction (conflicting files)"; exit 1; }; for a; do [[ $a != ryoku/* ]] || cp "list/${a#ryoku/}" "db/${a#ryoku/}" || exit 1; done ;;
 esac
 `
 	for name, body := range map[string]string{
 		"pacman": pacman, "pacman-conf": "#!/bin/sh\nprintf '[options]\\n[dead]\\n[ryoku]\\n'\n", "sudo": "#!/bin/sh\nexec \"$@\"\n",
+		"yay": "#!/bin/sh\n", "flatpak": "#!/bin/sh\n", // never this PC's own
 		"vercmp": "#!/bin/bash\n[[ $1 == \"$2\" ]] && echo 0 && exit\n[[ $(printf '%s\\n' \"$1\" \"$2\" | sort -V | tail -1) == \"$1\" ]] && echo 1 || echo -1\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, "bin", name), []byte(body), 0o755); err != nil {
@@ -211,34 +212,78 @@ func TestUpdateAppsOfflineInstallsNothing(t *testing.T) {
 func TestALockLeftBehindKeepsNoAppBack(t *testing.T) {
 	chooseApps(t, `{}`)
 	dir, versions := trackBox(t, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "1-1"}, map[string]string{"ryofiles": "2-1"})
-	pacmanBox(t, dir, "")
+	pacmanBox(t, dir, false)
 	if said := captureUpdaterOutput(t, UpdateApps); versions()["ryofiles"] != "2-1" {
 		t.Fatalf("ryofiles stayed at %s; said:\n%s", versions()["ryofiles"], said)
 	}
 }
 
-// pacmanBox gives the box a lock and a process table with one program in it.
-func pacmanBox(t *testing.T, dir, maps string) {
+const packagekitBusy = "packagekitd is using the package system. Wait until it is done, or restart the PC, then update again."
+
+// pacmanBox gives the box a lock and a process table with one program in it,
+// which has the lock open or not.
+func pacmanBox(t *testing.T, dir string, atWork bool) {
 	t.Helper()
 	oldLock, oldProc := sys.PacmanLock, sys.ProcDir
 	t.Cleanup(func() { sys.PacmanLock, sys.ProcDir = oldLock, oldProc })
-	sys.PacmanLock, sys.ProcDir = filepath.Join(dir, "lock"), filepath.Join(dir, "proc")
-	if err := os.MkdirAll(filepath.Join(sys.ProcDir, "7"), 0o755); err != nil {
+	sys.PacmanLock, sys.ProcDir = filepath.Join(dir, "db.lck"), filepath.Join(dir, "proc")
+	writeFile(t, sys.PacmanLock, "")
+	writeFile(t, filepath.Join(sys.ProcDir, "7", "comm"), "packagekitd\n")
+	if err := os.MkdirAll(filepath.Join(sys.ProcDir, "7", "fd"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(sys.ProcDir, "7", "comm"), "packagekitd\n")
-	writeFile(t, filepath.Join(sys.ProcDir, "7", "maps"), maps)
-	writeFile(t, sys.PacmanLock, "")
+	if atWork {
+		if err := os.Symlink(sys.PacmanLock, filepath.Join(sys.ProcDir, "7", "fd", "5")); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 func TestALockAProgramHoldsIsLeftAndSaid(t *testing.T) {
 	chooseApps(t, `{}`)
 	old := map[string]string{"ryofiles": "1-1"}
 	dir, versions := trackBox(t, old, old, map[string]string{"ryofiles": "2-1"})
-	pacmanBox(t, dir, "7f00-7f01 r-xp 00000000 00:00 1 /usr/lib/libalpm.so.15.0.0\n")
+	pacmanBox(t, dir, true)
 	said := captureUpdaterOutput(t, UpdateApps)
-	if versions()["ryofiles"] != "1-1" || !sys.Exists(sys.PacmanLock) || !strings.Contains(said, "packagekitd has pacman's library loaded") {
+	if versions()["ryofiles"] != "1-1" || !sys.Exists(sys.PacmanLock) || !strings.Contains(said, "Ryofiles (experimental): stays at 1-1, "+packagekitBusy) {
 		t.Fatalf("ryofiles %s; said:\n%s", versions()["ryofiles"], said)
+	}
+}
+
+// The update of a packaged box stops there, before it changed anything, and
+// that sentence is all Settings gets: no word of deleting the lock.
+func TestAnUpdateStopsAtAHeldLockAndSaysWhatToDo(t *testing.T) {
+	chooseApps(t, `{}`)
+	old := map[string]string{"ryoku-desktop": "1-1"}
+	dir, versions := trackBox(t, old, old, map[string]string{"ryoku-desktop": "2-1"})
+	pacmanBox(t, dir, true)
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv("RYOKU_UPDATE_PROGRESS", "")
+	t.Cleanup(func() { progress, con = &publisher{}, nil })
+	var err error
+	captureUpdaterOutput(t, func() { err = Update([]string{"--force", "--verbose"}) })
+	if err == nil || err.Error() != packagekitBusy || progress.errMsg != packagekitBusy {
+		t.Errorf("the update ends with %v, Settings gets %q", err, progress.errMsg)
+	}
+	if calls, _ := os.ReadFile(filepath.Join(dir, "calls")); strings.Contains(string(calls), "-S") || versions()["ryoku-desktop"] != "1-1" {
+		t.Errorf("pacman was asked all the same:\n%s", calls)
+	}
+}
+
+// One that begins in the middle of the update. pacman says it in the language
+// of the PC, so its words are not read.
+func TestAProgramThatTakesTheLockMeanwhileIsNamed(t *testing.T) {
+	dir, _ := trackBox(t, nil, nil, nil)
+	pacmanBox(t, dir, true)
+	_, err := runUpgradeCollecting("test", []string{"sh", "-c", "echo 'fout: kan database niet vergrendelen'; exit 1"})
+	if err == nil || err.Error() != packagekitBusy {
+		t.Errorf("a failed transaction says %v", err)
+	}
+	if _, err := moveRyokuSetToChannel(); err == nil || err.Error() != packagekitBusy {
+		t.Errorf("a channel move says %v", err)
+	}
+	if _, err := runUpgradeCollecting("test", []string{"sh", "-c", "exit 0"}); err != nil {
+		t.Errorf("one that worked says %v", err)
 	}
 }
 
@@ -340,20 +385,44 @@ func TestAFailedInstallSaysWhatPacmanSaid(t *testing.T) {
 // A packaged box names the apps in the second half of the update, a new
 // process, so the failed refresh has to travel there.
 func TestAPackagedBoxNamesTheAppsAnOldListKeeps(t *testing.T) {
-	chooseApps(t, `{}`)
-	old := map[string]string{"ryofiles": "1-1", "ryoku-desktop": "1-1"}
-	trackBox(t, old, old, old)
-	appsLeft = nil
-	t.Cleanup(func() { appsLeft = nil })
-	t.Setenv(listErrorEnv, "")
-	leaveAppsIfListFailed()
-	if len(appsLeft) != 0 {
-		t.Fatalf("named after a good refresh: %v", appsLeft)
+	chooseApps(t, `{"prowl": "off"}`)
+	old := map[string]string{"ryofiles": "1-1", "ryoku-desktop": "1-1", "prowl-engine": "1-1", "ryotunes": "1-1"}
+	dir, _ := trackBox(t, old, old, old)
+	left := func() []runIssue {
+		appsLeft = nil
+		upgradeIndependentApps()
+		return appsLeft
 	}
-	t.Setenv(listErrorEnv, "exit status 1")
-	leaveAppsIfListFailed()
+	t.Cleanup(func() { appsLeft = nil })
+	t.Setenv(listErrorEnv, "an older run")
+	if err := refreshList(); err != nil || len(left()) != 0 {
+		t.Fatalf("named after a good refresh: %v, %v", appsLeft, err)
+	}
+	writeFile(t, filepath.Join(dir, "offline"), "")
+	if err := refreshList(); err == nil {
+		t.Fatal("the refresh worked offline")
+	}
+	// Prowl is turned off, and Ryotunes comes from GitHub
 	want := []runIssue{{ID: appLeftID, Name: "Ryofiles (experimental)", Detail: "stays at 1-1, the package list could not be refreshed"}}
-	if !slices.Equal(appsLeft, want) {
-		t.Fatalf("left: %v", appsLeft)
+	if got := left(); !slices.Equal(got, want) {
+		t.Fatalf("left: %v", got)
+	}
+	// the whole system was updated after all, and the apps with it
+	if err := os.Remove(filepath.Join(dir, "offline")); err != nil {
+		t.Fatal(err)
+	}
+	runSystemLane(nil)
+	if got := left(); len(got) != 0 {
+		t.Fatalf("named although it was updated: %v", got)
+	}
+}
+
+// The old fault could leave a source box with no list at all.
+func TestAppsAreNamedWithoutAnyList(t *testing.T) {
+	chooseApps(t, `{}`)
+	dir, _ := trackBox(t, map[string]string{"ryofiles": "1-1"}, nil, nil)
+	writeFile(t, filepath.Join(dir, "offline"), "")
+	if said := captureUpdaterOutput(t, UpdateApps); !strings.Contains(said, "Ryofiles (experimental): stays at 1-1, the package list could not be refreshed") {
+		t.Fatalf("said:\n%s", said)
 	}
 }

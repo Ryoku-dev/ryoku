@@ -117,7 +117,9 @@ func repoSync(force bool) error {
 		if sync() == nil {
 			return nil
 		}
-		clearStalePacmanLock()
+		if busy := clearStalePacmanLock(); busy != nil {
+			return busy
+		}
 		return sync()
 	}
 	app := repositoryHost()

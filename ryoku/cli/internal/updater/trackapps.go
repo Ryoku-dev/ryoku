@@ -7,6 +7,7 @@ import (
 
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/ryokuapps"
+	"ryoku-cli/internal/sys"
 
 	i18n "ryoku-i18n"
 )
@@ -21,9 +22,11 @@ const appsUpdatedEnv = "RYOKU_UPDATE_APPS"
 // left alone: the checkout is the desktop there (#1155).
 func UpdateApps() {
 	appsLeft = nil
-	clearStalePacmanLock()
-	if repoSync(false) != nil {
-		leaveAppsOnOldList()
+	os.Unsetenv(listErrorEnv) // said right here
+	if busy := clearStalePacmanLock(); busy != nil {
+		leaveAppsOnOldList(busy.Error())
+	} else if repoSync(false) != nil {
+		leaveAppsOnOldList(i18n.T("the package list could not be refreshed"))
 	} else {
 		updateRepoApps()
 	}
@@ -39,7 +42,10 @@ func updateRepoApps() {
 			if _, err := runRyokuUpgrade([]string{ryokuTarget(a.pkg)}); err != nil {
 				why := i18n.Tf("%s could not be installed", a.serves)
 				var said *transactionError
-				if errors.As(err, &said) {
+				var busy packagesBusy
+				if errors.As(err, &busy) {
+					why = busy.Error()
+				} else if errors.As(err, &said) {
 					why += " (" + strings.Join(append(said.reasons, said.details...), "; ") + ")"
 				}
 				leaveApp(a, why)
@@ -57,17 +63,20 @@ func updateRepoApps() {
 // listErrorEnv carries a failed list refresh across the stage2 handoff.
 const listErrorEnv = "RYOKU_UPDATE_LIST_ERROR"
 
-func leaveAppsIfListFailed() {
-	if os.Getenv(listErrorEnv) != "" {
-		leaveAppsOnOldList()
+func refreshList() error {
+	os.Unsetenv(listErrorEnv)
+	err := sys.Sudo(refreshDBArgs(false)[1:]...)
+	if err != nil {
+		os.Setenv(listErrorEnv, err.Error())
 	}
+	return err
 }
 
 // leaveAppsOnOldList names the apps: nothing is taken from an old list.
-func leaveAppsOnOldList() {
+func leaveAppsOnOldList(why string) {
 	for _, a := range trackApps() {
 		if !a.held && !a.laned() {
-			leaveApp(a, i18n.T("the package list could not be refreshed"))
+			leaveApp(a, why)
 		}
 	}
 }
@@ -116,11 +125,11 @@ func trackApps() (apps []trackApp) {
 			continue
 		}
 		serves, _ := repo.RepoTransactionVersion(app.Package)
-		if serves == "" {
-			continue
-		}
 		_, held := ryokuapps.Held(app.Package)
-		c := repo.CompareVersions(updatePackageManager(), have, serves)
+		c := 0 // no list, or it is not in there
+		if serves != "" {
+			c = repo.CompareVersions(updatePackageManager(), have, serves)
+		}
 		plain := func(v string) string { return strings.TrimPrefix(v, "0:") } // RPM's empty epoch
 		apps = append(apps, trackApp{app.Name, app.Package, plain(have), plain(serves), c, held})
 	}
