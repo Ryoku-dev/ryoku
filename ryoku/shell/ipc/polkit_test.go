@@ -222,6 +222,66 @@ func TestPolkitConverseFingerprintSuccessWithoutResponse(t *testing.T) {
 	}
 }
 
+// pam_faillock sends its locked-account notice as two info lines before the
+// prompt; the window must show both, in PAM's order and words.
+func TestPolkitConverseKeepsEveryInfoLine(t *testing.T) {
+	useFakeHelper(t, fakePolkitHelper(t,
+		"read u\nread c\nprintf 'PAM_TEXT_INFO The account is locked due to 3 failed logins.\\n'\nprintf 'PAM_TEXT_INFO (10 minutes left to unlock)\\n'\nprintf 'PAM_PROMPT_ECHO_OFF Password: \\n'\nread pw\nprintf 'SUCCESS\\n'\n"))
+	d := &daemon{}
+	a := &polkitAgent{topic: d.registerTopic("polkit")}
+	p := &polkitPrompt{cookie: "C", respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	p.respCh <- "hunter2"
+	if gained, _, err := a.converse("me", "C", p); err != nil || !gained {
+		t.Fatalf("converse gained = %v err = %v", gained, err)
+	}
+	want := []string{"The account is locked due to 3 failed logins.", "(10 minutes left to unlock)"}
+	if got := strings.Split(a.state.Info, "\n"); len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("info = %q, want the two lines in order", a.state.Info)
+	}
+}
+
+// A retry runs a fresh helper, so the attempt's info lines must show once, not
+// twice: converse starts each attempt with none.
+func TestPolkitConverseRetryShowsInfoOnce(t *testing.T) {
+	useFakeHelper(t, fakePolkitHelper(t,
+		"read u\nread c\nprintf 'PAM_TEXT_INFO The account is locked due to 3 failed logins.\\n'\nprintf 'PAM_TEXT_INFO (10 minutes left to unlock)\\n'\nprintf 'PAM_PROMPT_ECHO_OFF Password: \\n'\nread pw\n[ \"$pw\" = \"hunter2\" ] && printf 'SUCCESS\\n' || printf 'FAILURE\\n'\n"))
+	d := &daemon{}
+	a := &polkitAgent{topic: d.registerTopic("polkit")}
+	first := &polkitPrompt{cookie: "C", respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	first.respCh <- "wrong"
+	if gained, _, err := a.converse("me", "C", first); err != nil || gained {
+		t.Fatalf("first converse gained = %v err = %v", gained, err)
+	}
+	second := &polkitPrompt{cookie: "C", respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	second.respCh <- "hunter2"
+	if gained, _, err := a.converse("me", "C", second); err != nil || !gained {
+		t.Fatalf("second converse gained = %v err = %v", gained, err)
+	}
+	want := []string{"The account is locked due to 3 failed logins.", "(10 minutes left to unlock)"}
+	if got := strings.Split(a.state.Info, "\n"); len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("info after retry = %q, want the two lines once", a.state.Info)
+	}
+}
+
+// pam_fprintd repeats its narration, so a finger line replaces the previous
+// finger line instead of piling up, and neither may throw away the locked
+// account lines that came before them.
+func TestPolkitConverseFingerprintInfoReplacesInsteadOfPiling(t *testing.T) {
+	useFakeHelper(t, fakePolkitHelper(t,
+		"read u\nread c\nprintf 'PAM_TEXT_INFO The account is locked due to 3 failed logins.\\n'\nprintf 'PAM_TEXT_INFO Place your finger on the reader\\n'\nprintf 'PAM_TEXT_INFO Still waiting for your finger\\n'\nprintf 'PAM_PROMPT_ECHO_OFF Password: \\n'\nread pw\nprintf 'SUCCESS\\n'\n"))
+	d := &daemon{}
+	a := &polkitAgent{topic: d.registerTopic("polkit")}
+	p := &polkitPrompt{cookie: "C", respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	p.respCh <- "hunter2"
+	if gained, _, err := a.converse("me", "C", p); err != nil || !gained {
+		t.Fatalf("converse gained = %v err = %v", gained, err)
+	}
+	want := []string{"The account is locked due to 3 failed logins.", "Still waiting for your finger"}
+	if got := strings.Split(a.state.Info, "\n"); len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("info = %q, want the locked line then the newest finger line", a.state.Info)
+	}
+}
+
 func TestMentionsFinger(t *testing.T) {
 	for _, m := range []string{"Place your finger on the reader", "Swipe your finger", "Failed to match fingerprint"} {
 		if !mentionsFinger(m) {

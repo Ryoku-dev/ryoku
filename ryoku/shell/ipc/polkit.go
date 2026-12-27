@@ -157,10 +157,12 @@ type polkitSubject struct {
 type polkitFrame struct {
 	Active  bool   `json:"active"`
 	Message string `json:"message"`
-	Info    string `json:"info"`
-	Error   string `json:"error"`
-	Prompt  string `json:"prompt"`
-	Echo    bool   `json:"echo"`
+	// Info holds every PAM_TEXT_INFO line of the running attempt, in the order
+	// PAM sent them, one per line, in PAM's own words.
+	Info   string `json:"info"`
+	Error  string `json:"error"`
+	Prompt string `json:"prompt"`
+	Echo   bool   `json:"echo"`
 	// Fingerprint narrates pam_fprintd's own PAM messages to the reader
 	// animation: "" none, "scanning" a finger is being read, "fail" no match.
 	Fingerprint string `json:"fingerprint"`
@@ -528,6 +530,7 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 	awaiting := false // a prompt is on screen, waiting for the QML response
 	answered := false // the helper said SUCCESS or FAILURE, so PAM saw the password
 	a.setFingerprint("")
+	a.clearInfo()
 	for {
 		// Only accept a QML response while a prompt is actually pending, so a
 		// queued submit is never consumed before its prompt appears.
@@ -665,11 +668,28 @@ func (a *polkitAgent) setError(msg string) {
 	a.publish()
 }
 
+// setInfo adds a line to those of this attempt. pam_fprintd repeats itself, so a
+// finger line takes the place of the finger line before it.
 func (a *polkitAgent) setInfo(msg string) {
 	a.mu.Lock()
-	a.state.Info = msg
+	lines := strings.Split(a.state.Info, "\n")
+	last := len(lines) - 1
+	if lines[last] == "" || mentionsFinger(msg) && mentionsFinger(lines[last]) {
+		lines[last] = msg
+	} else {
+		lines = append(lines, msg)
+	}
+	a.state.Info = strings.Join(lines, "\n")
 	a.mu.Unlock()
 	a.publish()
+}
+
+// clearInfo starts an attempt without the lines of the one before. The next
+// frame carries it; one of its own would only make the window jump.
+func (a *polkitAgent) clearInfo() {
+	a.mu.Lock()
+	a.state.Info = ""
+	a.mu.Unlock()
 }
 
 func (a *polkitAgent) setFingerprint(state string) {
