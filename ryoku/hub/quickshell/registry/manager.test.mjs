@@ -57,14 +57,28 @@ test("the Oni Helper page says what is missing and the one step that brings it",
     assert.deepEqual(Array.from(row(true, false).command), ["ryoku-ryoni", "--oni-helper-settings"]);
     assert.deepEqual(said(row(false, false)), ["Oni Helper is not installed. Install Ryoni first, then Oni Helper from it.", "Install Ryoni", "link"]);
     assert.deepEqual(said(row(false, true)), ["Install Ryoni to open Oni Helper settings.", "Install Ryoni", "link"]);
+    // Fedora and Void Linux have no Ryoni yet: said, and no button that leads nowhere
+    for (const [out, system] of [["/usr/bin/pacman", ""], ["/usr/bin/pacman\n/usr/bin/rpm\n/usr/bin/dnf", ""], ["/usr/bin/rpm\n/usr/bin/dnf\n", "Fedora"],
+        ["/usr/bin/rpm\n/usr/sbin/dnf5", "Fedora"], ["/usr/bin/xbps-install\n", "Void Linux"], ["/usr/bin/rpm\n", ""], ["", ""]]) {
+        assert.equal(schema.without(out), system, out);
+        for (const helper of [true, false]) {
+            const row = Object.assign({}, schema.rows[0], schema.state(false, helper, system));
+            if (system)
+                assert.deepEqual(said(row), ["Oni Helper needs Ryoni, and Ryoni is not available for " + system + " yet.", "Open in Ryoni", ""]);
+            else
+                assert.equal(row.actionText, "Install Ryoni");
+            // a Ryoni from its own installer still opens
+            assert.equal(Object.assign({}, schema.rows[0], schema.state(true, helper, system)).control, "action");
+        }
+    }
     const page = fs.readFileSync(new URL("../pages/OniHelper.qml", import.meta.url), "utf8");
     assert.match(page, /onWindowActiveChanged: if \(root\.windowActive\) root\.look\(\)/);
 
     // the page's own look, over answers of the shell
-    const root = { ryoni: false, helper: false, known: false, loaded: false }, again = { runs: 0, restart() { this.runs++; } };
+    const root = { ryoni: false, helper: false, system: "", known: false, loaded: false }, again = { runs: 0, restart() { this.runs++; } };
     let answer;
-    const look = vm.runInNewContext("(" + page.match(/ {4}(function look\(\) \{[^]*?\n {4}\})/)[1] + ")", { root, again, Changes: { run: (argv, done) => {
-        assert.equal(argv[2], "command -v ryoku-ryoni; command -v oni-helper; true");
+    const look = vm.runInNewContext("(" + page.match(/ {4}(function look\(\) \{[^]*?\n {4}\})/)[1] + ")", { root, again, Schema: schema, Changes: { run: (argv, done) => {
+        assert.match(argv[2], /^for name in ryoku-ryoni oni-helper pacman xbps-install rpm dnf dnf5; do command -v \$name; done; true$/);
         done(...answer);
     } } });
     const seen = () => [root.loaded, root.known, root.ryoni, root.helper, again.runs];
@@ -72,8 +86,11 @@ test("the Oni Helper page says what is missing and the one step that brings it",
     assert.deepEqual(seen(), [true, false, false, false, 1]);
     answer = [true, "/usr/bin/ryoku-ryoni\n/usr/bin/oni-helper\n"]; look();
     assert.deepEqual(seen(), [true, true, true, true, 1]);
+    answer = [true, "/usr/bin/xbps-install\n"]; look();
+    assert.deepEqual([...seen(), root.system], [true, true, false, false, 1, "Void Linux"]);
+    answer = [true, "/usr/bin/ryoku-ryoni\n/usr/bin/oni-helper\n"]; look();
     answer = [false, ""]; look();
     assert.deepEqual(seen(), [true, true, true, true, 2], "a failed look forgot what an earlier one found");
-    assert.match(page, /root\.known \? Schema\.state\(root\.ryoni, root\.helper\) : Schema\.unknown/);
+    assert.match(page, /root\.known \? Schema\.state\(root\.ryoni, root\.helper, root\.system\) : Schema\.unknown/);
     assert.deepEqual(said(Object.assign({}, schema.rows[0], schema.unknown)), ["Could not check for Oni Helper. Looking again.", "Open in Ryoni", "action"]);
 });

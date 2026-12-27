@@ -15658,6 +15658,8 @@
   "Oni Helper is not installed. Install Ryoni first, then Oni Helper from it.": "Oni Helper no está instalado. Instala primero Ryoni y, desde ahí, Oni Helper.",
   "Oni Helper is not installed. Install it from Ryoni.": "Oni Helper no está instalado. Instálalo desde Ryoni.",
   "Oni Helper is set up in Ryoni.": "Oni Helper se configura en Ryoni.",
+  "Oni Helper needs Ryoni, and Ryoni is not available for Fedora yet.": "Oni Helper necesita Ryoni, y Ryoni aún no está disponible para Fedora.",
+  "Oni Helper needs Ryoni, and Ryoni is not available for Void Linux yet.": "Oni Helper necesita Ryoni, y Ryoni aún no está disponible para Void Linux.",
   "Oni Helper settings": "Ajustes de Oni Helper",
   "Oni Helper settings…": "Ajustes de Oni Helper…",
   "Oni Helper: Ask about selection": "Oni Helper: preguntar sobre la selección",

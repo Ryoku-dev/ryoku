@@ -13,6 +13,8 @@ Item {
     property bool known: false
     property bool ryoni: false
     property bool helper: false
+    // the system's name where Ryoni has no package
+    property string system: ""
 
     function focusRow(id) {
         page.focusRow(id);
@@ -21,10 +23,11 @@ Item {
     // a look that failed says nothing about what is installed: what an earlier one
     // found stays, and it looks again
     function look() {
-        Changes.run(["sh", "-c", "command -v ryoku-ryoni; command -v oni-helper; true"], function(ok, out) {
+        Changes.run(["sh", "-c", "for name in ryoku-ryoni oni-helper pacman xbps-install rpm dnf dnf5; do command -v $name; done; true"], function(ok, out) {
             if (ok) {
                 root.ryoni = out.indexOf("/ryoku-ryoni") >= 0;
                 root.helper = out.indexOf("/oni-helper") >= 0;
+                root.system = Schema.without(out);
                 root.known = true;
             } else {
                 again.restart();
@@ -40,7 +43,7 @@ Item {
 
     readonly property var schema: ({
         title: Schema.title, lead: Schema.lead, sections: Schema.sections, related: Schema.related,
-        rows: !root.loaded ? [] : Schema.rows.map(r => Object.assign({}, r, root.known ? Schema.state(root.ryoni, root.helper) : Schema.unknown))
+        rows: !root.loaded ? [] : Schema.rows.map(r => Object.assign({}, r, root.known ? Schema.state(root.ryoni, root.helper, root.system) : Schema.unknown))
     })
 
     SettingsPage {

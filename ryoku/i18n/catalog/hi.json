@@ -15675,6 +15675,8 @@
   "Oni Helper is not installed. Install Ryoni first, then Oni Helper from it.": "Oni Helper इंस्टॉल नहीं है। पहले Ryoni इंस्टॉल करें, फिर उसी से Oni Helper।",
   "Oni Helper is not installed. Install it from Ryoni.": "Oni Helper इंस्टॉल नहीं है। इसे Ryoni से इंस्टॉल करें।",
   "Oni Helper is set up in Ryoni.": "Oni Helper Ryoni में सेट होता है।",
+  "Oni Helper needs Ryoni, and Ryoni is not available for Fedora yet.": "Oni Helper को Ryoni चाहिए, और Ryoni अभी Fedora के लिए उपलब्ध नहीं है।",
+  "Oni Helper needs Ryoni, and Ryoni is not available for Void Linux yet.": "Oni Helper को Ryoni चाहिए, और Ryoni अभी Void Linux के लिए उपलब्ध नहीं है।",
   "Oni Helper settings": "Oni Helper सेटिंग्स",
   "Oni Helper settings…": "Oni Helper सेटिंग्स…",
   "Oni Helper: Ask about selection": "Oni Helper: चुने हुए के बारे में पूछें",
