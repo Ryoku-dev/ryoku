@@ -46,7 +46,7 @@ Item {
 
     Row {
         id: lead
-        x: 0
+        anchors.left: parent.left
         anchors.verticalCenter: words.verticalCenter
         spacing: 10
 
@@ -157,11 +157,12 @@ Item {
     Rectangle {
         visible: root.progress >= 0
         anchors.bottom: ruler.bottom
-        x: ruler.x + Math.max(0, Math.min(1, root.progress)) * Math.max(0, ruler.width - width)
+        anchors.left: ruler.left
+        anchors.leftMargin: Math.max(0, Math.min(1, root.progress)) * Math.max(0, ruler.width - width)
         width: 24
         height: 3
         color: Tone.accent
-        Behavior on x {
+        Behavior on anchors.leftMargin {
             NumberAnimation { duration: Tone.quick; easing.type: Easing.OutCubic }
         }
     }

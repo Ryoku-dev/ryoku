@@ -778,6 +778,7 @@ Item {
 
                             Label {
                                 id: hint
+                                anchors.left: parent.left
                                 width: arrangeFoot.stacked ? parent.width : Math.min(implicitWidth, parent.width - actions.width - LithicTokens.space.s4)
                                 anchors.verticalCenter: arrangeFoot.stacked ? undefined : parent.verticalCenter
                                 text: I18n.tr("Drag a display to where it sits on your desk. Edges snap together.")

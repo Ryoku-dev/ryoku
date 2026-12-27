@@ -14,8 +14,9 @@ Item {
     implicitHeight: 48
 
     Label {
-        x: root.hub.wide ? 28 : 56
-        width: root.width - x - 96
+        anchors.left: parent.left
+        anchors.leftMargin: root.hub.wide ? 28 : 56
+        width: Math.min(implicitWidth, root.width - anchors.leftMargin - 96)
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.scrolled ? 0 : 6
         opacity: root.scrolled ? 1 : 0

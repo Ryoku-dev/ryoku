@@ -47,7 +47,8 @@ T.AbstractButton {
         Glyph {
             id: lead
             visible: root.glyph.length > 0
-            x: LithicTokens.space.s3
+            anchors.left: parent.left
+            anchors.leftMargin: LithicTokens.space.s3
             anchors.verticalCenter: parent.verticalCenter
             name: root.glyph
             size: Lithic.style.size.menuIcon
@@ -65,6 +66,7 @@ T.AbstractButton {
             Label {
                 width: parent.width
                 text: root.text
+                horizontalAlignment: Text.AlignLeft
                 typeRole: "row"
                 ink: root._ink
             }
@@ -72,6 +74,7 @@ T.AbstractButton {
                 width: parent.width
                 visible: root.summary.length > 0
                 text: root.summary
+                horizontalAlignment: Text.AlignLeft
                 typeRole: "detail"
                 ink: root._ink2
             }

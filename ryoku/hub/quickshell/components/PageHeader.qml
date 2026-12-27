@@ -55,6 +55,7 @@ Item {
 
             Label {
                 id: titleLabel
+                anchors.left: parent.left
                 width: Math.min(implicitWidth, parent.width - actionRow.width - 12)
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.title
@@ -75,7 +76,9 @@ Item {
         }
 
         Label {
+            anchors.left: parent.left
             width: root.sideWidth > 0 ? parent.width : Math.min(parent.width - 44, 720)
+            horizontalAlignment: Text.AlignLeft
             visible: root.lead.length > 0
             topPadding: 4
             text: root.lead
@@ -85,7 +88,9 @@ Item {
             elide: Text.ElideNone
         }
         Label {
+            anchors.left: parent.left
             width: root.sideWidth > 0 ? parent.width : Math.min(parent.width - 44, 720)
+            horizontalAlignment: Text.AlignLeft
             visible: root.stateLine.length > 0
             topPadding: 6
             text: root.stateLine
@@ -103,6 +108,7 @@ Item {
             onClicked: Changes.reloadDesktop()
         }
         Row {
+            anchors.left: parent.left
             visible: root.note.length > 0
             topPadding: 8
             spacing: 6
@@ -124,6 +130,7 @@ Item {
         }
 
         Row {
+            anchors.left: parent.left
             visible: root.facts.length > 0 && Tone.engraved
             topPadding: 16
             spacing: 18
@@ -163,7 +170,8 @@ Item {
     Tategaki {
         id: tategaki
         visible: root.glossed
-        x: root.width - root.sideWidth + 2
+        anchors.left: parent.left
+        anchors.leftMargin: root.width - root.sideWidth + 2
         y: 4
         gloss: Registry.gloss(root.pageId)
         category: root.category ? Registry.gloss(root.category.id) : ""

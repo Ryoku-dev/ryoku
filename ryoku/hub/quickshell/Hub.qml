@@ -1049,9 +1049,11 @@ FocusScope {
                 id: masthead
                 visible: Tone.engraved
                 hub: hub
-                x: hub.wide ? 28 : 52
+                anchors.left: parent.left
+                anchors.leftMargin: hub.wide ? 28 : 52
+                anchors.right: parent.right
+                anchors.rightMargin: 10
                 y: 4
-                width: parent.width - x - 10
                 progress: hub.readProgress
             }
 
@@ -1181,15 +1183,18 @@ FocusScope {
                 id: colophon
                 visible: Tone.engraved
                 hub: hub
-                x: 28
+                anchors.left: parent.left
+                anchors.leftMargin: 28
+                anchors.right: parent.right
+                anchors.rightMargin: 20
                 y: parent.height - height - 6
-                width: parent.width - x - 20
             }
 
             // a narrow window keeps its sidebar in a drawer, drawn out from here
             IconButton {
                 visible: !hub.wide
-                x: 10
+                anchors.left: parent.left
+                anchors.leftMargin: 10
                 y: 10
                 glyph: "menu"
                 accessibleName: I18n.tr("Show all settings")

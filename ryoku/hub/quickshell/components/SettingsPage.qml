@@ -964,7 +964,8 @@ Item {
 
         Column {
             id: body
-            x: page.columnX
+            anchors.left: parent.left
+            anchors.leftMargin: page.columnX
             width: page.columnWidth
             spacing: 0
 

@@ -55,7 +55,11 @@ T.Control {
             placeholderText: root.placeholder
             errorText: root.errorText
             enabled: root.enabled
-            rightPadding: root._s.size.textFieldSecretAction + root._s.size.textFieldSecretInset * 2
+            // LayoutMirroring never swaps paddings: keep the room on the side where the button stands
+            leftPadding: LayoutMirroring.enabled
+                         ? root._s.size.textFieldSecretAction + root._s.size.textFieldSecretInset * 2 : _inset
+            rightPadding: LayoutMirroring.enabled ? _inset
+                          : root._s.size.textFieldSecretAction + root._s.size.textFieldSecretInset * 2
             // the field's own focus shows on the path
             previewState: root.previewState === "chooseFocus" ? ""
                         : root.visualFocus ? "focus" : root.previewState

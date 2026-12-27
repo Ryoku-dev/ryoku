@@ -40,7 +40,8 @@ Item {
     }
 
     Label {
-        visible: UiPreferences.showJapaneseGloss && root.gloss !== "" && x >= 0
+        // it gives up when it has no room on either side: left in a normal sheet, right in a mirrored one
+        visible: UiPreferences.showJapaneseGloss && root.gloss !== "" && x >= 0 && x + width <= parent.width
         anchors.right: incoming.left
         anchors.rightMargin: 18
         anchors.bottom: incoming.bottom

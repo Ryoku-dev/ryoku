@@ -248,6 +248,8 @@ T.AbstractButton {
             text: root.text
             wrapMode: Text.WordWrap
             maximumLineCount: 2
+            // named, or a Latin name follows its own direction and strays from its number when mirrored
+            horizontalAlignment: Text.AlignLeft
             typeRole: root._top ? "row" : !root._engraved ? (Lithic.typeStyle("label", root._s).weight > Font.Medium ? "row" : "label") : root.numeral !== "" ? "group" : root.folder ? "label" : "detail"
             ink: root._seg ? (root._on ? root._onInk : Lithic.fg)
                 : !root._engraved ? root.ink : root.selected ? root._onInk : root._lit || root.holdsSelection ? Lithic.fg : root.folder ? Lithic.fg : Lithic.fg2
@@ -262,8 +264,11 @@ T.AbstractButton {
         Rectangle {
             visible: root._engraved && root.numeral !== "" && width > 6
             anchors.verticalCenter: parent.verticalCenter
-            x: name.x + name.contentWidth + 10
-            width: (glossLabel.visible ? glossLabel.x : tail.x) - 8 - x
+            // from the name's drawn end; anchors, not x, so it mirrors
+            anchors.left: name.right
+            anchors.leftMargin: name.contentWidth + 10 - name.width
+            anchors.right: glossLabel.visible ? glossLabel.left : tail.left
+            anchors.rightMargin: 8
             height: 1
             color: root._lit || root.expanded ? Tone.guideLit : Tone.guide
             Behavior on color {

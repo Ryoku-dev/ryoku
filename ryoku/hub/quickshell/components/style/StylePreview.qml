@@ -76,7 +76,8 @@ DesignScope {
 
         Label {
             id: heading
-            x: 18
+            anchors.left: parent.left
+            anchors.leftMargin: 18
             y: 14
             text: I18n.tr("Sample section")
             typeRole: "section"
