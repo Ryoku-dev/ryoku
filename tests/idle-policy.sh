@@ -9,6 +9,8 @@ replacement_pid=""
 cleanup() {
   [[ -z $idle_pid ]] || kill "$idle_pid" 2>/dev/null || true
   [[ -z $replacement_pid ]] || kill "$replacement_pid" 2>/dev/null || true
+  [[ ! -r $tmp/output-state/wake.pid ]] ||
+    kill "$(<"$tmp/output-state/wake.pid")" 2>/dev/null || true
   rm -rf "$tmp"
 }
 trap cleanup EXIT
@@ -278,6 +280,10 @@ printf '1\n' >"$tmp/power/usb-c/online"
 rm -rf "$tmp/power/usb-c"
 "$helper" on-ac
 
+# The stub fails at once, so the ordinary resume edge owns the wake below.
+printf '#!/bin/sh\nexit 1\n' >"$bin/hypridle"
+chmod +x "$bin/hypridle"
+
 # Ordinary idle-DPMS resume retries transient WM failures and clears its
 # generation only after outputs are confirmed on.
 : >"$RYOKU_IDLE_WM_LOG"
@@ -322,6 +328,57 @@ unset RYOKU_IDLE_WM_FAIL_ALWAYS
 last_action="$(tail -n 1 "$RYOKU_IDLE_WM_LOG")"
 [[ $last_action == 'wm act output.power off' ]]
 [[ -s $RYOKU_IDLE_OUTPUT_STATE_DIR/generation ]]
+
+# While the input watcher runs, a resume without input (a window mapped, focus
+# moved) leaves the screens off, a display that reconnects is turned off again,
+# and only real input wakes them and retires the watcher.
+wake_lock="$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.lock"
+wait_wake_lock() {  # held|free
+  local _
+  for _ in {1..200}; do
+    if flock -n "$wake_lock" true; then
+      [[ $1 == held ]] || return 0
+    else
+      [[ $1 == free ]] || return 0
+    fi
+    sleep 0.01
+  done
+  printf 'the input watcher lock never became %s\n' "$1" >&2
+  return 1
+}
+"$helper" output-on
+wait_wake_lock free
+printf '#!/bin/sh\nexec sleep 60\n' >"$bin/hypridle"
+: >"$RYOKU_IDLE_WM_LOG"
+"$helper" output-off
+wait_wake_lock held
+grep -Fxq '    ignore_inhibit = true' "$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.conf"
+# hypridle skips on-resume for a listener that ran no on-timeout.
+grep -Fxq '    on-timeout = true' "$RYOKU_IDLE_OUTPUT_STATE_DIR/wake.conf"
+"$helper" output-on
+"$helper" output-sync
+[[ $(grep -Fxc 'wm act output.power off' "$RYOKU_IDLE_WM_LOG") == 2 ]]
+if grep -Fxq 'wm act output.power on' "$RYOKU_IDLE_WM_LOG"; then
+  printf 'a resume without input woke the screens\n' >&2
+  exit 1
+fi
+[[ -s $RYOKU_IDLE_OUTPUT_STATE_DIR/generation ]]
+"$helper" output-wake
+grep -Fxq 'wm act output.power on' "$RYOKU_IDLE_WM_LOG"
+[[ ! -e $RYOKU_IDLE_OUTPUT_STATE_DIR/generation ]]
+wait_wake_lock free
+
+# Awake screens are left alone when a display is plugged in.
+: >"$RYOKU_IDLE_WM_LOG"
+"$helper" output-sync
+[[ ! -s $RYOKU_IDLE_WM_LOG ]]
+
+# Stopping the idle daemon also ends the watcher and forgets the dark state.
+"$helper" output-off
+wait_wake_lock held
+"$helper" stop
+wait_wake_lock free
+[[ ! -e $RYOKU_IDLE_OUTPUT_STATE_DIR/generation ]]
 
 # An update can begin with the old generated hooks still on disk. `apply`
 # replaces them immediately and sends every idle suspend through the shell's

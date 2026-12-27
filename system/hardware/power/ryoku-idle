@@ -19,6 +19,9 @@ BRIGHTNESS_LOCK="$BRIGHTNESS_STATE_DIR/lock"
 WM_CALL_TIMEOUT="${RYOKU_WM_CALL_TIMEOUT:-2s}"
 OUTPUT_ON_RETRIES="${RYOKU_OUTPUT_ON_RETRIES:-20}"
 OUTPUT_ON_RETRY_DELAY="${RYOKU_OUTPUT_ON_RETRY_DELAY:-0.1}"
+WAKE_WATCH_CONF="$OUTPUT_STATE_DIR/wake.conf"
+WAKE_WATCH_LOCK="$OUTPUT_STATE_DIR/wake.lock"
+WAKE_WATCH_PID="$OUTPUT_STATE_DIR/wake.pid"
 
 hw_laptop() {
   if command -v ryoku-hw-laptop >/dev/null 2>&1; then
@@ -65,6 +68,56 @@ wm_output_action() {
   RYOKU_WM_CALL_TIMEOUT="$WM_CALL_TIMEOUT" ryoku wm act output.power "$1"
 }
 
+# The wake watcher holds WAKE_WATCH_LOCK for as long as it runs.
+wake_watch_running() (
+  exec 7>"$WAKE_WATCH_LOCK" || return 1
+  ! flock -n 7
+)
+
+# A compositor may restart the ordinary idle timers when a window maps or focus
+# moves, which reads as a resume although nobody touched the machine. While the
+# screens are off, a second hypridle listens for real input only. It needs its
+# own process: hypridle recreates every listener when any one of them resumes,
+# so an input listener beside the ordinary ones would forget it was idle.
+# on-timeout has nothing to do, but hypridle skips on-resume without one.
+start_wake_watch() {
+  command -v hypridle >/dev/null 2>&1 || return 0
+  cat >"$WAKE_WATCH_CONF" <<'CONF'
+general {
+    inhibit_sleep = 0
+    ignore_dbus_inhibit = true
+    ignore_systemd_inhibit = true
+}
+
+listener {
+    timeout = 1
+    ignore_inhibit = true
+    on-timeout = true
+    on-resume = ryoku-idle output-wake 7>&-
+}
+CONF
+  (
+    exec 7>"$WAKE_WATCH_LOCK" 8>&-
+    flock -n 7 || exit 0
+    printf '%s\n' "$BASHPID" >"$WAKE_WATCH_PID"
+    exec setsid hypridle -q -c "$WAKE_WATCH_CONF" >/dev/null 2>&1
+  ) &
+}
+
+stop_wake_watch() {
+  local pid
+  [[ -d $OUTPUT_STATE_DIR ]] && wake_watch_running || return 0
+  pid="$(cat "$WAKE_WATCH_PID" 2>/dev/null || true)"
+  [[ ! $pid =~ ^[0-9]+$ ]] || kill "$pid" 2>/dev/null || true
+}
+
+# With no idle daemon left to report a resume, a marker that survived it would
+# let a later hotplug blank the screens of someone at the keyboard.
+reset_output_state() {
+  stop_wake_watch
+  rm -f "$OUTPUT_STATE_DIR/generation"
+}
+
 # Every idle-off edge publishes a generation while holding the same lock used
 # by wake retries. A later off therefore waits out at most one bounded provider
 # call, replaces the generation, and is guaranteed to be the final display
@@ -79,12 +132,41 @@ output_off() {
   tmp="$OUTPUT_STATE_DIR/generation.$$"
   (umask 077; printf '%s\n' "$token" >"$tmp")
   mv -f "$tmp" "$OUTPUT_STATE_DIR/generation"
+  start_wake_watch
   wm_output_action off
+}
+
+# A display that leaves and returns while the screens are idle-off, as many do
+# on entering deep standby, comes back powered on. Turn it off again.
+output_sync() {
+  [[ -e $OUTPUT_STATE_DIR/generation ]] || return 0
+  exec 8>"$OUTPUT_STATE_DIR/lock"
+  flock 8
+  [[ -e $OUTPUT_STATE_DIR/generation ]] || return 0
+  wm_output_action off
+}
+
+# The idle daemon's resume edge. The watcher, when it runs, decides instead.
+output_on() {
+  mkdir -p "$OUTPUT_STATE_DIR"
+  ! wake_watch_running || return 0
+  restore_outputs
+}
+
+# Real input: restore the screens, then retire the watcher unless a newer off
+# edge still needs it.
+output_wake() {
+  local status=0
+  restore_outputs || status=$?
+  flock 8
+  [[ -e $OUTPUT_STATE_DIR/generation ]] || stop_wake_watch
+  flock -u 8
+  return "$status"
 }
 
 # Retry an ordinary idle-DPMS wake with a bounded provider call. The generation
 # check cancels stale retries when the idle daemon emits a newer off edge.
-output_on() {
+restore_outputs() {
   local token current attempt
   mkdir -p "$OUTPUT_STATE_DIR"
   chmod 700 "$OUTPUT_STATE_DIR"
@@ -121,10 +203,14 @@ output_on() {
 }
 
 idle_daemon_pids() {
-  local proc comm state uid key value self_uid
+  local proc comm state uid key value self_uid watcher=""
   self_uid="$(id -u)"
+  if [[ -r $WAKE_WATCH_PID ]] && wake_watch_running; then
+    watcher="$(<"$WAKE_WATCH_PID")"
+  fi
 
   for proc in "$PROC_DIR"/[0-9]*; do
+    [[ ${proc##*/} != "$watcher" ]] || continue
     [[ -r $proc/comm && -r $proc/status ]] || continue
     comm="$(<"$proc/comm")"
     [[ $comm == "hypridle" || $comm == "swayidle" ]] || continue
@@ -349,6 +435,7 @@ render_swayidle_args() {
 # alive.
 stop_idle_daemon() {
   brightness_restore
+  reset_output_state
   local pids
   for _generation in 1 2; do
     pids="$(idle_daemon_pids)"
@@ -422,7 +509,7 @@ apply_policy() {
 
 usage() {
   cat <<'USAGE'
-Usage: ryoku-idle [start|stop|apply|render|status|is-laptop|on-battery|on-ac|brightness-dim|brightness-restore|output-off|output-on]
+Usage: ryoku-idle [start|stop|apply|render|status|is-laptop|on-battery|on-ac|brightness-dim|brightness-restore|output-off|output-on|output-wake|output-sync]
 
 start      restore an interrupted dim, render policy, then launch the idle daemon
 stop       stop every current-user idle daemon process and verify it is gone
@@ -435,7 +522,10 @@ on-ac      return 0 on AC, 1 on battery (gates the AC idle timeouts)
 brightness-dim lower the panel to 20% only when its current level is higher
 brightness-restore restore the exact raw panel level saved by brightness-dim
 output-off mark a new idle-display generation and turn outputs off
-output-on  retry output wake for the current generation; a newer off cancels it
+output-on  retry output wake for the current generation; a newer off cancels it.
+           Does nothing while the input watcher started by output-off runs
+output-wake restore the outputs after real input and stop the input watcher
+output-sync turn outputs off again if they are meant to be idle-off (hotplug)
 
 The idle policy (enabled, onDesktops, and the per-stage dim/lock/screen-off/
 suspend timeouts for battery and AC) lives in ~/.config/ryoku/power.json under
@@ -473,6 +563,7 @@ case "$cmd" in
       exit 1
     fi
     idle_daemon_running && exit 0
+    reset_output_state
     if [[ $daemon == hypridle ]]; then
       exec hypridle -c "$IDLE_CONF"
     fi
@@ -536,6 +627,12 @@ case "$cmd" in
     ;;
   output-on)
     output_on
+    ;;
+  output-wake)
+    output_wake
+    ;;
+  output-sync)
+    output_sync
     ;;
   -h|--help|help)
     usage

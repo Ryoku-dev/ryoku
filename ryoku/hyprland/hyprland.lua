@@ -52,6 +52,7 @@ require("modules.resize")
 require("modules.record")
 require("modules.ryoshot")
 require("modules.lid")
+require("modules.idle")
 require("modules.window_rules")
 require("modules.autostart")
 -- temporary until Hyprland ignores hover on a parked scrolling column
