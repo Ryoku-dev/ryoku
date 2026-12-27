@@ -43,7 +43,7 @@ for n in spoke silent; do
     printf '{"phase":"running","pid":%d,"steps":[]}' "$other" >"$work/$n/begun/state.json"
 done
 mkdir "$work/spoke/end"
-printf '{"phase":"error","pid":%d,"steps":[],"error":"packagekitd is using the package system."}' "$other" >"$work/spoke/end/state.json"
-ends spoke "packagekitd is using the package system."
+printf '{"phase":"error","pid":%d,"steps":[],"error":"The package system is in use by packagekitd."}' "$other" >"$work/spoke/end/state.json"
+ends spoke "The package system is in use by packagekitd."
 ends silent "The update was no longer running."
 echo "update-end-probe: a run's own last words stay, and a silent end is told"

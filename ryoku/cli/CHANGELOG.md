@@ -17,8 +17,9 @@
   pacman's reason. Settings lists a failed system upgrade and what doctor found
   before the apps, and says how many lines it leaves out.
 - **An update stops when another program is using the package system, and says
-  what to do.** "packagekitd is using the package system. Wait until it is done,
-  or restart the PC, then update again." stands in the terminal and in Settings.
+  what to do.** "The package system is in use by packagekitd. Wait until it is
+  done, or restart the PC, then update again." stands in the terminal and in
+  Settings.
   Before, the end named nobody and sent people to pacman, which tells them to
   delete the lock. The lock stays while a program has the lock file open, and
   goes when it was left behind, also beside a package program that only waits.

@@ -218,7 +218,7 @@ func TestALockLeftBehindKeepsNoAppBack(t *testing.T) {
 	}
 }
 
-const packagekitBusy = "packagekitd is using the package system. Wait until it is done, or restart the PC, then update again."
+const packagekitBusy = "The package system is in use by packagekitd. Wait until it is done, or restart the PC, then update again."
 
 // pacmanBox gives the box a lock and a process table with one program in it,
 // which has the lock open or not.

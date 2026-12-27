@@ -1664,7 +1664,7 @@ func clearStalePacmanLock() error {
 		progress.logf(i18n.T("Leaving the pacman lock: cannot tell whether %s is using it"), holder)
 		return packagesBusy(i18n.T("Another program may be using the package system. Wait until it is done, or restart the PC, then update again."))
 	case holder != "":
-		return packagesBusy(i18n.Tf("%s is using the package system. Wait until it is done, or restart the PC, then update again.", holder))
+		return packagesBusy(i18n.Tf("The package system is in use by %s. Wait until it is done, or restart the PC, then update again.", holder))
 	}
 	progress.logf(i18n.T("Removed a stale pacman lock"))
 	return nil
