@@ -13,6 +13,9 @@
   items under it; it now reads from the bar's own layer instead. Hovering keeps
   the bar in view, the top edge still reveals it, and tooltips, clicks and the
   recording bubble work as before.
+- **Peek on hover works on the Orpheus bar while auto-hide is on.** The setting
+  did nothing then: the same strip kept the pointer from the middle island, so
+  its page never opened.
 - **No duplicate notification pop-ups when the active bar style draws its own.**
   If a bar style or subshell owns `notifications` (such as Minflair) and
   `designs.notification` also points to a store card, Ryoku's built-in
