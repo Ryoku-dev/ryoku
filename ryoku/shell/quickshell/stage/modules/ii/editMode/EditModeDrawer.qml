@@ -230,6 +230,11 @@ Item {
         }).map(result => result.obj);
     }
 
+    function withNeedle(apps) {
+        const q = Fuzzy.plain(root.needle);
+        return apps.filter(app => [app.name, app.id, app.genericName].some(text => Fuzzy.plain(text).includes(q)));
+    }
+
     function releaseSearchFocus() {
         root.searchWanted = false;
         root.searchHeld = false;
@@ -520,7 +525,6 @@ Item {
         if (root.section !== "apps")
             return [];
         void GlobalStates.homeScreenAppsRevision;
-        const q = root.needle;
         const all = Array.from(AppSearch.list ?? []).filter(e => e && e.id && !e.noDisplay);
         const isAppOnHome = GlobalStates.isAppOnHomeScreenHandler ?? (() => false);
         const mapped = all.map(entry => ({
@@ -530,11 +534,7 @@ Item {
             "comment": entry.comment ?? "",
             "onScreen": isAppOnHome(entry.id)
         }));
-        if (!q)
-            return mapped;
-        return mapped.filter(item => item.name.toLowerCase().includes(q)
-            || item.id.toLowerCase().includes(q)
-            || item.genericName.toLowerCase().includes(q));
+        return root.withNeedle(mapped);
     }
     property string desktopAppsDestination: ""
     // Read the adapter property explicitly: itemsFor() is a function call, and
@@ -562,7 +562,6 @@ Item {
         void Persistent.states.desktopShortcutsJson;
         if (root.section !== "widgets" || root.page !== "desktopApps")
             return [];
-        const q = root.needle;
         const all = Array.from(AppSearch.list ?? []).filter(e => e && e.id && !e.noDisplay);
         const mapped = all.map(entry => {
             const location = DesktopShortcuts.locate(root.screenName, entry.id);
@@ -582,11 +581,7 @@ Item {
                 "placement": placement
             };
         });
-        if (!q)
-            return mapped;
-        return mapped.filter(item => item.name.toLowerCase().includes(q)
-            || item.id.toLowerCase().includes(q)
-            || item.genericName.toLowerCase().includes(q));
+        return root.withNeedle(mapped);
     }
     readonly property int desktopAppCount: {
         void Persistent.states.desktopShortcutsJson;

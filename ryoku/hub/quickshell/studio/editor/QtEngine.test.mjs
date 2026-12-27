@@ -46,6 +46,11 @@ test("the font menu offers installed fonts, and only names a design may keep", {
     assert.deepEqual(inQt(t, "Studio.js", "fontName", [...good, ...bad]), [...good.map(() => true), ...bad.map(() => false)]);
 });
 
+test("the font menu asks that check", () => {
+    const menu = readFileSync(new URL("../panels/WordsControls.qml", import.meta.url), "utf8");
+    assert.match(menu, /Qt\.fontFamilies\(\)\.filter\(Studio\.fontName\)/);
+});
+
 test("every letter the menu lets through is one the Hub lets a design save", () => {
     const pattern = readFileSync(new URL("Studio.js", import.meta.url), "utf8").match(/return (\/\^\[0-9A-Za-z.*\$\/)\.test/)[1];
     const menu = new RegExp(pattern.slice(1, -1)), hub = /^[\p{L}\p{N} ._+&'()-]{0,64}$/u;
@@ -58,4 +63,25 @@ test("a search typed without accents finds a name that has them", { skip }, t =>
     const names = ["Música", "Météo", "Việt", "Ångström", "メガ", "Files"];
     assert.deepEqual(inQt(t, "../../../../shell/quickshell/stage/modules/common/functions/fuzzysort.js", "remove_accents", names),
         ["Musica", "Meteo", "Viet", "Angstrom", "メガ", "Files"]);
+});
+
+// The two lists of apps look for a part of a name. Their own lines are asked, taken from the files.
+test("Edit Desktop's lists of apps find a name with accents too", { skip }, t => {
+    const stage = path => new URL(`../../../../shell/quickshell/stage/modules/${path}`, import.meta.url);
+    const drawer = readFileSync(stage("ii/editMode/EditModeDrawer.qml"), "utf8");
+    const fuzzy = readFileSync(stage("common/functions/Fuzzy.qml"), "utf8");
+    const own = (source, name) => source.match(new RegExp(`^    function ${name}\\([^]*?^    \\}`, "m"))[0];
+    const temp = mkdtempSync(join(tmpdir(), "ryoku-drawer-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    writeFileSync(join(temp, "lists.js"), `.import "${stage("common/functions/fuzzysort.js").href}" as FuzzySort
+const root = {};
+${own(fuzzy, "plain")}
+const Fuzzy = { plain };
+${own(drawer, "withNeedle")}
+const apps = [{ name: "Música", id: "a.player", genericName: "" }, { name: "Sky", id: "b.sky", genericName: "Météo" }, { name: "Files", id: "c.files" }];
+function find(needle) { root.needle = needle; return withNeedle(apps).map(app => app.name).join(); }`);
+    const asked = { musica: "Música", "música": "Música", meteo: "Sky", "b.sky": "Sky", nothing: "", "": "Música,Sky,Files" };
+    assert.deepEqual(inQt(t, `file://${temp}/lists.js`, "find", Object.keys(asked)), Object.values(asked));
+    for (const list of ["homeAppsItems", "desktopAppsItems"])
+        assert.match(drawer.match(new RegExp(`property var ${list}: \\{[^]*?^    \\}`, "m"))[0], /return root\.withNeedle\(mapped\);/, list);
 });
