@@ -1801,7 +1801,7 @@ func reconcileRyokuSyncDB(checkOnly bool) recResult {
 	if !sys.PkgInstalled("ryoku-keyring") || sys.RyokuServer() == "" {
 		return okRes(i18n.T("[ryoku] repo or keyring absent; nothing to verify"))
 	}
-	if !sys.Exists("/var/lib/pacman/sync/ryoku.db") {
+	if !sys.Exists(filepath.Join(sys.PacmanSyncDir, "ryoku.db")) {
 		return okRes(i18n.T("no cached [ryoku] sync db to check"))
 	}
 	out, err := sys.RunOut("sh", "-c", "LC_ALL=C pacman -Sl ryoku 2>&1")
