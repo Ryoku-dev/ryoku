@@ -6,6 +6,13 @@
   a login restart did so twice. It reads the volume in the background now,
   asks again until the sound system answers, and that first answer shows no
   volume pop-up.
+- **Workspace tooltips no longer linger on the Orpheus bar (#1318).** With
+  auto-hide on, a workspace tooltip and the slot's hover mark could stay on
+  screen after the pointer left the bar. The invisible strip that keeps the bar
+  open while you hover it lay over the bar and swallowed the hover ends of the
+  items under it; it now reads from the bar's own layer instead. Hovering keeps
+  the bar in view, the top edge still reveals it, and tooltips, clicks and the
+  recording bubble work as before.
 - **No duplicate notification pop-ups when the active bar style draws its own.**
   If a bar style or subshell owns `notifications` (such as Minflair) and
   `designs.notification` also points to a store card, Ryoku's built-in

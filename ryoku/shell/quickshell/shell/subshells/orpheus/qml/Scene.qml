@@ -135,6 +135,7 @@ Item {
         || leftBarHover.hovered || voiceBarHover.hovered || rightBarHover.hovered
         || leftBubbleHover.hovered || recHover.hovered
     readonly property bool bandHovered: bandHover.hovered
+        && bandHover.bandCovers(bandHover.point.position)
     readonly property var activeWorkspace: workspaceForOutput()
     readonly property bool activeWorkspaceOccupied: workspaceOccupied(activeWorkspace)
     readonly property bool hideRequested: prefs.autoHide === "always"
@@ -1327,36 +1328,32 @@ Item {
 
             }
 
-            Item {
-                id: hoverBand
+            // On the layer, not over the bar as an item: an overlay handler
+            // swallows the hover ends of the items below it.
+            HoverHandler {
+                id: bandHover
                 parent: frameLayer.rest
-                z: 4
-                anchors { top: parent.top; left: parent.left; right: parent.right }
-                height: K.Style.barH
-                visible: scene.prefs.autoHide !== "off"
-                containmentMask: QtObject {
-                    function contains(point: point): bool {
-                        if (point.y < 0 || point.y > hoverBand.height)
-                            return false;
-                        if (point.y <= 4)
-                            return true;
-                        if (scene.autoHidden)
-                            return false;
-                        if (win.full)
-                            return true;
-                        const inLeft = point.x >= leftGeom.x
-                            && point.x <= leftGeom.x + leftGeom.width;
-                        const inVoice = point.x >= voiceGeom.x
-                            && point.x <= voiceGeom.x + voiceGeom.width;
-                        const inRight = point.x >= rightGeom.x
-                            && point.x <= rightGeom.x + rightGeom.width;
-                        const inRecord = scene.recordBubble.w > 0.5
-                            && point.x >= scene.recordBubble.x
-                            && point.x <= scene.recordBubble.x + scene.recordBubble.w;
-                        return inLeft || inVoice || inRight || inRecord;
-                    }
+                enabled: scene.prefs.autoHide !== "off"
+                function bandCovers(point: point): bool {
+                    if (point.y < 0 || point.y > K.Style.barH)
+                        return false;
+                    if (point.y <= 4)
+                        return true;
+                    if (scene.autoHidden)
+                        return false;
+                    if (win.full)
+                        return true;
+                    const inLeft = point.x >= leftGeom.x
+                        && point.x <= leftGeom.x + leftGeom.width;
+                    const inVoice = point.x >= voiceGeom.x
+                        && point.x <= voiceGeom.x + voiceGeom.width;
+                    const inRight = point.x >= rightGeom.x
+                        && point.x <= rightGeom.x + rightGeom.width;
+                    const inRecord = scene.recordBubble.w > 0.5
+                        && point.x >= scene.recordBubble.x
+                        && point.x <= scene.recordBubble.x + scene.recordBubble.w;
+                    return inLeft || inVoice || inRight || inRecord;
                 }
-                HoverHandler { id: bandHover }
             }
         }
 
