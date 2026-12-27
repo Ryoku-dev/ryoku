@@ -1071,3 +1071,133 @@ func parseUint32(s string) (uint32, error) {
 	v, err := strconv.ParseUint(s, 10, 32)
 	return uint32(v), err
 }
+
+// polkitWaitAsked blocks until the window asks again and hands back the new count.
+func polkitWaitAsked(t *testing.T, a *polkitAgent, prev int) int {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for polkitStateOf(a).Asked <= prev {
+		if time.Now().After(deadline) {
+			t.Fatalf("the window stopped asking after prompt %d", prev)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return polkitStateOf(a).Asked
+}
+
+// A retry under the very same error text still has to reach the window as a
+// new ask, or QML leaves the field stuck on "Checking..." after the second
+// wrong password and only Cancel works.
+func TestPolkitAskedRisesAfterEachWrongPassword(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	<-asked
+	first := polkitWaitAsked(t, a, 0)
+	a.submit("nope")
+	<-asked
+	second := polkitWaitAsked(t, a, first)
+	a.submit("nope")
+	<-asked
+	third := polkitWaitAsked(t, a, second)
+	if st := polkitStateOf(a); st.Error != polkitRetryError {
+		t.Fatalf("the second retry carried %q, want the same text %q", st.Error, polkitRetryError)
+	}
+	if !(first < second && second < third) {
+		t.Errorf("the ask counts %d, %d, %d did not rise with each wrong password", first, second, third)
+	}
+	a.submit("nope")
+	if e := <-errs; e == nil || e.Name != polkitErrorFailed {
+		t.Fatalf("three wrong passwords answered %v", e)
+	}
+}
+
+// A helper that went away is asked again with no error text at all, so the
+// count is the only thing telling QML the window is live again.
+func TestPolkitAskedRisesAfterAHelperVanishes(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		if n == 1 {
+			_ = c.CloseWrite() // ended mid-prompt, before any answer reached PAM
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	<-asked
+	polkitWaitAsked(t, a, 0) // the first prompt is ask 1 on a fresh agent
+	<-asked                  // the silent exit asked the window again
+	second := polkitWaitAsked(t, a, 1)
+	if st := polkitStateOf(a); st.Error != "" {
+		t.Errorf("a helper that went away put %q in the window, want no error text", st.Error)
+	}
+	if second != 2 {
+		t.Errorf("the retry after a helper that went away was ask %d, want 2", second)
+	}
+	a.submit("nope")
+	if !nextAsked(asked, 3*time.Second) {
+		t.Fatal("the window never asked again after the wrong password")
+	}
+	a.cancelCurrent()
+	if e := <-errs; e == nil || e.Name != polkitErrorCancelled {
+		t.Fatalf("the dismissed request answered %v", e)
+	}
+}
+
+// A second request follows the first closely enough that QML may never see the
+// empty frame between them; its prompts must still carry a higher count.
+func TestPolkitAskedRisesBetweenBackToBackRequests(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "SUCCESS\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	firstErrs := beginPolkit(t, a, "one")
+	<-asked
+	first := polkitWaitAsked(t, a, 0)
+	a.submit("alpha")
+	if e := <-firstErrs; e != nil {
+		t.Fatalf("the first request answered %v, want success", e)
+	}
+	secondErrs := beginPolkit(t, a, "two")
+	<-asked
+	second := polkitWaitAsked(t, a, first)
+	if second <= first {
+		t.Errorf("the second request asked at %d, not above the first at %d", second, first)
+	}
+	a.submit("beta")
+	if e := <-secondErrs; e != nil {
+		t.Fatalf("the second request answered %v, want success", e)
+	}
+}

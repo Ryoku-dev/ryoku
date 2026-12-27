@@ -11,6 +11,10 @@
   used to replace the first one's window, so the first program waited for an
   answer that could never come. The second window now opens when the first one
   has ended.
+- **The password window takes a third try after two wrong passwords.** After the
+  second wrong password its field and button stayed off and only Cancel worked,
+  so even the right password could not be typed. The field now comes back each
+  time the password is asked for.
 - **Login no longer waits for the sound system (#1310).** The desktop asked for
   the volume up to five times, two seconds each, before it started the shell, and
   a login restart did so twice. It reads the volume in the background now,

@@ -24,6 +24,7 @@ Singleton {
     property string prompt: ""      // PAM_PROMPT_ECHO_OFF/ON text
     property bool echo: false       // true when the answer may be shown
     property bool busy: false       // an answer is with PAM, awaiting the verdict
+    property int asked: 0           // the daemon's ask count last drawn; a bigger one is a fresh prompt
     property string fingerprint: "" // "" none, "scanning", "fail" (pam_fprintd)
 
     // Fired whenever a fresh frame arrives, so the surface clears the field and
@@ -37,8 +38,6 @@ Singleton {
             root.busy = false;
             return;
         }
-        const wasActive = root.active;
-        const hadError = root.error;
         root.active = f.active === true;
         root.message = f.message || "";
         root.info = f.info || "";
@@ -46,10 +45,12 @@ Singleton {
         root.prompt = f.prompt || "";
         root.echo = f.echo === true;
         root.fingerprint = f.fingerprint || "";
-        // A new prompt (or a new error on a retry) means PAM answered; drop
-        // the busy state so the field is live again.
-        if (!root.active || !wasActive || root.error !== hadError)
+        // The error text can repeat and the frame between two requests can be
+        // joined away, so only the daemon's count tells a fresh prompt. An info
+        // or fingerprint frame asks nothing new and leaves the wait on.
+        if (!root.active || f.asked !== root.asked)
             root.busy = false;
+        root.asked = f.asked || 0;
         if (root.active)
             root.refreshed();
     }

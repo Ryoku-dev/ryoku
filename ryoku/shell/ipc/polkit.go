@@ -164,6 +164,9 @@ type polkitFrame struct {
 	// Fingerprint narrates pam_fprintd's own PAM messages to the reader
 	// animation: "" none, "scanning" a finger is being read, "fail" no match.
 	Fingerprint string `json:"fingerprint"`
+	// Asked counts every new prompt and carries across windows, so QML can
+	// wake a field stuck on "Checking..." even when the retry's text repeats.
+	Asked int `json:"asked"`
 }
 
 // polkitPrompt is one BeginAuthentication in flight. respCh carries the password
@@ -361,7 +364,7 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 
 	a.mu.Lock()
 	a.current = p
-	a.state = polkitFrame{Active: true, Message: message}
+	a.state = polkitFrame{Active: true, Message: message, Asked: a.state.Asked}
 	secureSurface("polkit", true)
 	a.mu.Unlock()
 	a.publish()
@@ -370,7 +373,7 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 		a.mu.Lock()
 		if a.current == p {
 			a.current = nil
-			a.state = polkitFrame{}
+			a.state = polkitFrame{Asked: a.state.Asked}
 			secureSurface("polkit", false)
 		}
 		a.mu.Unlock()
@@ -627,6 +630,7 @@ func (a *polkitAgent) setPrompt(prompt string, echo bool) {
 	a.mu.Lock()
 	a.state.Prompt = prompt
 	a.state.Echo = echo
+	a.state.Asked++
 	a.mu.Unlock()
 	a.publish()
 }
