@@ -21,6 +21,9 @@ Item {
 
     implicitWidth: root._s.size.listMedium
     implicitHeight: root._s.size.bladeTrack
+    // read on the item: a transform is not an Item, so it inherits no mirroring of its own
+    readonly property bool _mirrored: LayoutMirroring.enabled
+    transform: Scale { origin.x: root.width / 2; xScale: root._mirrored ? -1 : 1 }
     clip: true
 
     Component.onCompleted: {

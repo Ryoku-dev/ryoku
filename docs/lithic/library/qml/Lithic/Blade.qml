@@ -15,6 +15,9 @@ Item {
     readonly property real bladeWidth: Math.max(0, Math.min(width,
         explicitWidth >= 0 ? explicitWidth : fraction * width))
     implicitHeight: root._s.size.bladeTrack
+    // read on the item: a transform is not an Item, so it inherits no mirroring of its own
+    readonly property bool _mirrored: LayoutMirroring.enabled
+    transform: Scale { origin.x: root.width / 2; xScale: root._mirrored ? -1 : 1 }
 
     readonly property bool _round: root._s.shape === "round"
     readonly property real _between: root._s.look.progress === "gap" && bladeWidth > 0 && track.a > 0 ? Math.min(root._s.size.progressGap, height) : 0
