@@ -27,6 +27,8 @@
   `okshell` launchers now close on that click. Compositors without focus grabs
   behave as before. A panel also closes when the only keyboard goes away
   while it is open, since Hyprland gives the next one to the window behind.
+  Ask closes too when the lock screen or a password prompt takes the keyboard,
+  and keeps what you typed.
 - **Intel GPUs show their real load and their power draw (#1249).** An Arc card
   read a constant 100% and 0 W, and a card on the xe driver showed no load. The
   load now comes from the engine time of each program using the GPU, and the
