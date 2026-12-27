@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 import Ryoku.Ui.Singletons
 import "Singletons"
+import "WallpaperUrl.js" as WallpaperUrl
 
 // An extra Background-layer surface that draws the current wallpaper for niri's
 // overview backdrop and the gaps it exposes during workspace switches.
@@ -124,7 +125,7 @@ Item {
     readonly property string source: {
         const custom = OverviewBackdropConfig.customPath;
         if (!OverviewBackdropConfig.followWallpaper && custom.length > 0)
-            return custom.indexOf("file://") === 0 ? custom : "file://" + custom;
+            return custom.indexOf("file://") === 0 ? custom : WallpaperUrl.file(custom);
         return root.wallpaperUrl;
     }
 
