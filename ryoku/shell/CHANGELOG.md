@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The password window no longer vanishes after the last wrong password.** It
+  used to close without a word. It now stays, shows what the system says about
+  it, for example that the account is locked and for how long, and waits for you
+  to close it.
 - **The password window says when your account is locked.** The system sends two
   lines about it, and the window showed only the second, "(10 minutes left to
   unlock)". It now shows both, in the system's own words.

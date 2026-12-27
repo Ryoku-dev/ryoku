@@ -169,6 +169,9 @@ type polkitFrame struct {
 	// Asked counts every new prompt and carries across windows, so QML can
 	// wake a field stuck on "Checking..." even when the retry's text repeats.
 	Asked int `json:"asked"`
+	// Refused marks the last frame of a run whose final attempt PAM said no to:
+	// the system's own lines, no field, and a way out that is not a cancel.
+	Refused bool `json:"refused"`
 }
 
 // polkitPrompt is one BeginAuthentication in flight. respCh carries the password
@@ -386,6 +389,7 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 		turn <- struct{}{}
 	}()
 
+	refused := false
 	for attempt, vanished := 0, 0; attempt < polkitMaxAttempts; {
 		ok, cancelled, err := a.converse(username, cookie, p)
 		if cancelled {
@@ -405,11 +409,111 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 		if ok {
 			return nil
 		}
+		// Only the helper's own FAILURE counts as a refusal: a conversation that
+		// broke some other way never let PAM judge the password.
+		refused = err == nil
 		if attempt < polkitMaxAttempts {
 			a.setError(polkitRetryError)
 		}
 	}
+	if refused {
+		// pam_faillock's words arrive at the start of the next conversation, so
+		// hold the window on one more, unscored, and let the reader see why.
+		// Not where a reader or a security key was asked first: it would only be
+		// started again, before any word about a lock.
+		var notices []string
+		if !a.askedForTouch() {
+			notices = polkitListenNotices(username, cookie, p)
+		}
+		if !p.withdrawn() {
+			a.showRefused(message, p, notices)
+		}
+	}
 	return dbus.NewError(polkitErrorFailed, []interface{}{polkitFailed})
+}
+
+// polkitListenWait bounds how long the listening conversation may hold the
+// window shut before its frame shows without lines.
+var polkitListenWait = 2 * time.Second
+
+// polkitListenNotices opens one more conversation after the last attempt was
+// refused, only to hear what PAM says before its first prompt. No answer is ever
+// written and the helper is left the way a cancel leaves it, so nothing is
+// counted. A helper that cannot be opened simply has no lines.
+func polkitListenNotices(username, cookie string, p *polkitPrompt) []string {
+	h, initial, err := openPolkitHelper(username, cookie)
+	if err != nil {
+		return nil
+	}
+	if _, err := io.WriteString(h.w, initial); err != nil {
+		h.stop()
+		return nil
+	}
+	lines := make(chan string)
+	scanErr := make(chan error, 1)
+	done := make(chan struct{})
+	go func() {
+		sc := bufio.NewScanner(h.r)
+		for sc.Scan() {
+			select {
+			case lines <- sc.Text():
+			case <-done:
+				return
+			}
+		}
+		scanErr <- sc.Err()
+		close(lines)
+	}()
+	var notices []string
+	timer := time.NewTimer(polkitListenWait)
+	defer timer.Stop()
+listen:
+	for {
+		select {
+		case line, ok := <-lines:
+			if !ok {
+				break listen
+			}
+			msg, said := strings.CutPrefix(line, "PAM_TEXT_INFO ")
+			if !said {
+				msg, said = strings.CutPrefix(line, "PAM_ERROR_MSG ")
+			}
+			if !said || mentionsTouch(msg) {
+				// A prompt, a finger or key to touch or the verdict: PAM has nothing
+				// more to tell, and nothing is answered here.
+				break listen
+			}
+			notices = append(notices, unescapeGStr(msg))
+		case <-p.cancelCh:
+			break listen
+		case <-timer.C:
+			break listen
+		}
+	}
+	if h.killable {
+		close(done)
+		h.stop()
+	} else {
+		retirePolkitHelper(h, lines, scanErr)
+	}
+	return notices
+}
+
+// showRefused holds the last frame of a refused request until the window is
+// closed, so the next waiting request takes its turn only after the reader has
+// seen what PAM said.
+func (a *polkitAgent) showRefused(message string, p *polkitPrompt, notices []string) {
+	a.mu.Lock()
+	a.state = polkitFrame{
+		Active:  true,
+		Message: message,
+		Info:    strings.Join(notices, "\n"),
+		Refused: true,
+		Asked:   a.state.Asked,
+	}
+	a.mu.Unlock()
+	a.publish()
+	<-p.cancelCh
 }
 
 // CancelAuthentication is polkitd withdrawing the request for a cookie, which may
@@ -705,6 +809,19 @@ func (a *polkitAgent) setFingerprint(state string) {
 func mentionsFinger(msg string) bool {
 	m := strings.ToLower(msg)
 	return strings.Contains(m, "finger") || strings.Contains(m, "swipe")
+}
+
+// mentionsTouch also spots pam_u2f's cue ("Please touch the device.").
+func mentionsTouch(msg string) bool {
+	return mentionsFinger(msg) || strings.Contains(strings.ToLower(msg), "touch")
+}
+
+// askedForTouch reports whether the last attempt called on a fingerprint reader
+// or a security key.
+func (a *polkitAgent) askedForTouch() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.state.Fingerprint != "" || mentionsTouch(a.state.Info)
 }
 
 func (a *polkitAgent) publish() {

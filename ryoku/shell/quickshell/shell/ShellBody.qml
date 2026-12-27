@@ -1054,6 +1054,12 @@ Scope {
             else
                 ShellState.closeSurface("polkit", "");
         }
+        // Another shell's own window knows no last card and would show a field
+        // that takes no answer, so there the request ends as it always did.
+        function onRefusedChanged() {
+            if (Polkit.refused && (Shells.selected("polkit") !== null || Shells.owns("polkit")))
+                Polkit.cancel();
+        }
     }
 
     // Daemon-facing surface channel. Target "shell" avoids the live pill's

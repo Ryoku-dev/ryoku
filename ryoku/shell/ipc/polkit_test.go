@@ -559,6 +559,33 @@ func nextAsked(asked <-chan int, wait time.Duration) bool {
 	}
 }
 
+// drainAsked drops connection notices queued before a refusal.
+func drainAsked(asked chan int) {
+	for {
+		select {
+		case <-asked:
+		default:
+			return
+		}
+	}
+}
+
+// waitRefused blocks until the refused frame of an ended run is on screen.
+func waitRefused(t *testing.T, a *polkitAgent) polkitFrame {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		st := polkitStateOf(a)
+		if st.Refused {
+			return st
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no refused frame reached the window")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 // helperClosed reports whether the fake helper sees our end shut within wait,
 // which it does as soon as the shell closes the connection.
 func helperClosed(c *net.UnixConn, wait time.Duration) bool {
@@ -747,13 +774,20 @@ func TestPolkitThreeWrongPasswordsAnswerFailed(t *testing.T) {
 	a.submit("nope")
 	<-asked
 	a.submit("nope")
+	// The last refusal holds the window on a listening conversation, which
+	// answers nothing here, so it shows with no system lines.
+	if !nextAsked(asked, 3*time.Second) {
+		t.Fatal("a refusal did not open the listening conversation")
+	}
+	waitRefused(t, a)
+	a.cancelCurrent()
 	e := <-errs
 	if e == nil || e.Name != polkitErrorFailed {
 		t.Fatalf("three wrong passwords answered %v, want %q", e, polkitErrorFailed)
 	}
 	select {
 	case n := <-asked:
-		t.Errorf("a fourth helper ran (connection %d), three wrong passwords are the limit", n)
+		t.Errorf("a further helper ran (connection %d), one listening conversation is the limit", n)
 	case <-time.After(200 * time.Millisecond):
 	}
 }
@@ -773,6 +807,10 @@ func TestPolkitSilentHelperExitSpendsNoAttempt(t *testing.T) {
 		helpers++
 		mu.Unlock()
 		asked <- n
+		if n > 4 {
+			_ = c.CloseWrite() // the listening conversation, which says nothing here
+			return
+		}
 		if !writeHelperPrompt(t, c, "Password: ") {
 			return
 		}
@@ -799,14 +837,16 @@ func TestPolkitSilentHelperExitSpendsNoAttempt(t *testing.T) {
 			t.Fatal("the silent exit cost an attempt: the run ended before three wrong passwords")
 		}
 	}
+	waitRefused(t, a)
+	a.cancelCurrent()
 	e := <-errs
 	if e == nil || e.Name != polkitErrorFailed {
 		t.Fatalf("three wrong passwords after a silent exit answered %v", e)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if helpers != 4 {
-		t.Errorf("the run took %d helpers, want 1 silent exit then 3 wrong passwords", helpers)
+	if helpers != 5 {
+		t.Errorf("the run took %d helpers, want 1 silent exit, 3 wrong passwords and the listening conversation", helpers)
 	}
 }
 
@@ -1179,6 +1219,8 @@ func TestPolkitAskedRisesAfterEachWrongPassword(t *testing.T) {
 		t.Errorf("the ask counts %d, %d, %d did not rise with each wrong password", first, second, third)
 	}
 	a.submit("nope")
+	waitRefused(t, a)
+	a.cancelCurrent()
 	if e := <-errs; e == nil || e.Name != polkitErrorFailed {
 		t.Fatalf("three wrong passwords answered %v", e)
 	}
@@ -1259,5 +1301,427 @@ func TestPolkitAskedRisesBetweenBackToBackRequests(t *testing.T) {
 	a.submit("beta")
 	if e := <-secondErrs; e != nil {
 		t.Fatalf("the second request answered %v, want success", e)
+	}
+}
+
+// After the last refusal the window stays, holding PAM's own words, and the
+// extra conversation is heard but never answered. pam_faillock speaks there,
+// before the first prompt, and its end is what the reader has to see.
+func TestPolkitRefusalCarriesTheSystemLines(t *testing.T) {
+	var mu sync.Mutex
+	var listener *net.UnixConn
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		if n > polkitMaxAttempts {
+			_, _ = io.WriteString(c,
+				"PAM_TEXT_INFO The account is locked due to 3 failed logins.\n"+
+					"PAM_ERROR_MSG (10 minutes left\\tto unlock)\n"+
+					"PAM_TEXT_INFO Place your finger on the reader\n"+
+					"PAM_PROMPT_ECHO_OFF Password: \n")
+			mu.Lock()
+			listener = c
+			mu.Unlock()
+			return // stays open, so the test itself sees any byte written to it
+		}
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	for i := 0; i < polkitMaxAttempts; i++ {
+		waitAwaiting(t, a)
+		a.submit("nope")
+	}
+	st := waitRefused(t, a)
+	if !st.Active || st.Message != "Install" || st.Refused != true {
+		t.Errorf("the last frame is %+v, want an active refused Install frame", st)
+	}
+	if st.Info != "The account is locked due to 3 failed logins.\n(10 minutes left\tto unlock)" {
+		t.Errorf("the frame carries %q, want pam_faillock's own lines in order", st.Info)
+	}
+	if st.Asked != polkitMaxAttempts {
+		t.Errorf("the ask count is %d on the last card, want %d", st.Asked, polkitMaxAttempts)
+	}
+	if st.Prompt != "" || st.Error != "" || st.Fingerprint != "" {
+		t.Errorf("the refused frame asks something: %+v", st)
+	}
+	a.cancelCurrent()
+	if e := <-errs; e == nil || e.Name != polkitErrorFailed {
+		t.Fatalf("closing the window answered %v, want %q", e, polkitErrorFailed)
+	}
+	mu.Lock()
+	c := listener
+	mu.Unlock()
+	if c == nil {
+		t.Fatal("the listening helper never connected")
+	}
+	// The prompt it showed is never answered: an answer would count as another
+	// wrong password, and closing our end would count as one too.
+	if err := c.SetReadDeadline(time.Now().Add(300 * time.Millisecond)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Read(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("the listening helper was written to: %v", err)
+	}
+	if err := c.SetWriteDeadline(time.Now().Add(300 * time.Millisecond)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write([]byte(".")); err != nil {
+		t.Fatalf("the listening helper's connection was closed by us: %v", err)
+	}
+}
+
+// A typed answer while the refused frame is up goes nowhere: it is not consumed
+// and no further helper starts.
+func TestPolkitAnswerToARefusedFrameGoesNowhere(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if n > polkitMaxAttempts {
+			return // holds the refusal open, says nothing before its timeout
+		}
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	oldWait := polkitListenWait
+	polkitListenWait = 300 * time.Millisecond
+	t.Cleanup(func() { polkitListenWait = oldWait })
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	for i := 0; i < polkitMaxAttempts; i++ {
+		<-asked
+		a.submit("nope")
+	}
+	waitRefused(t, a)
+	drainAsked(asked)
+	a.submit("late")
+	a.cancelCurrent()
+	if e := <-errs; e == nil || e.Name != polkitErrorFailed {
+		t.Fatalf("the window answered %v, want Failed after the close", e)
+	}
+	if nextAsked(asked, 300*time.Millisecond) {
+		t.Fatal("a refused frame that took an answer started another helper")
+	}
+}
+
+// The refusal frame shows with no lines when PAM says none, so the window never
+// waits on words that are not there.
+func TestPolkitRefusalWithoutSystemLines(t *testing.T) {
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		if n > polkitMaxAttempts {
+			_ = c.CloseWrite() // openable but silent: the frame has no lines
+			return
+		}
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	for i := 0; i < polkitMaxAttempts; i++ {
+		waitAwaiting(t, a)
+		a.submit("nope")
+	}
+	if st := waitRefused(t, a); st.Info != "" {
+		t.Errorf("a silent PAM left %q in the refused frame", st.Info)
+	}
+	a.cancelCurrent()
+	if e := <-errs; e == nil || e.Name != polkitErrorFailed {
+		t.Fatalf("the refusal answered %v, want Failed", e)
+	}
+}
+
+// polkitd taking the request back closes the refused window, and the answer
+// stays Failed: the password was refused, however the window went away.
+func TestPolkitWithdrawalClosesARefusedFrame(t *testing.T) {
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		if n > polkitMaxAttempts {
+			_, _ = io.WriteString(c, "PAM_TEXT_INFO The account is locked.\n")
+			buf := make([]byte, 1)
+			for {
+				if _, err := c.Read(buf); err != nil {
+					return
+				}
+			}
+		}
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	for i := 0; i < polkitMaxAttempts; i++ {
+		waitAwaiting(t, a)
+		a.submit("nope")
+	}
+	waitRefused(t, a)
+	if e := a.CancelAuthentication("C"); e != nil {
+		t.Fatalf("CancelAuthentication answered %v", e)
+	}
+	if e := <-errs; e == nil || e.Name != polkitErrorFailed {
+		t.Fatalf("a withdrawn refusal answered %v, want Failed, never Cancelled", e)
+	}
+}
+
+// The refused window is the one window: the next request takes its turn only
+// once the reader has closed it.
+func TestPolkitRefusedWindowHoldsTheNextRequest(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if n == 4 {
+			_, _ = io.WriteString(c, "PAM_TEXT_INFO The account is locked.\nPAM_PROMPT_ECHO_OFF Password: \n")
+			buf := make([]byte, 1)
+			for {
+				if _, err := c.Read(buf); err != nil {
+					return
+				}
+			}
+		}
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		if n <= polkitMaxAttempts {
+			readHelperLine(t, r)
+			_, _ = io.WriteString(c, "FAILURE\n")
+			_ = c.CloseWrite()
+			return
+		}
+		buf := make([]byte, 1)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+		}
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	first := beginPolkit(t, a, "C")
+	for i := 0; i < polkitMaxAttempts; i++ {
+		<-asked
+		a.submit("nope")
+	}
+	waitRefused(t, a)
+	drainAsked(asked)
+	second := beginPolkit(t, a, "D")
+	if nextAsked(asked, 300*time.Millisecond) {
+		t.Fatal("the waiting request opened a helper while the refusal held the window")
+	}
+	a.cancelCurrent()
+	if e := <-first; e == nil || e.Name != polkitErrorFailed {
+		t.Fatalf("the refused request answered %v, want Failed", e)
+	}
+	<-asked
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		st := polkitStateOf(a)
+		if st.Active && !st.Refused && st.Prompt != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the waiting request never got its window")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	a.cancelCurrent()
+	if e := <-second; e == nil || e.Name != polkitErrorCancelled {
+		t.Fatalf("the dismissed second request answered %v, want Cancelled", e)
+	}
+}
+
+// A dismissal answers Cancelled and costs nothing: no listening conversation,
+// no refused frame.
+func TestPolkitCancelDoesNotListen(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		buf := make([]byte, 1)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+		}
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	<-asked
+	waitAwaiting(t, a)
+	a.cancelCurrent()
+	if e := <-errs; e == nil || e.Name != polkitErrorCancelled {
+		t.Fatalf("a dismissed window answered %v, want Cancelled", e)
+	}
+	if polkitStateOf(a).Refused {
+		t.Error("a cancel left a refused frame")
+	}
+	if nextAsked(asked, 300*time.Millisecond) {
+		t.Fatal("a cancel opened the listening conversation")
+	}
+}
+
+// A right password ends the run: nothing is asked of PAM after the SUCCESS.
+func TestPolkitSuccessDoesNotListen(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "SUCCESS\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	<-asked
+	a.submit("right")
+	if e := <-errs; e != nil {
+		t.Fatalf("a success answered %v", e)
+	}
+	if polkitStateOf(a).Refused {
+		t.Error("a success left a refused frame")
+	}
+	if nextAsked(asked, 300*time.Millisecond) {
+		t.Fatal("a success opened the listening conversation")
+	}
+}
+
+// A request polkitd takes back while the extra conversation is still being heard
+// ends at once and never shows the last card.
+func TestPolkitWithdrawalWhileListening(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if n > polkitMaxAttempts {
+			_, _ = c.Read(make([]byte, 1)) // silent until the test ends
+			return
+		}
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	old := polkitListenWait
+	polkitListenWait = time.Minute
+	t.Cleanup(func() { polkitListenWait = old })
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	for i := 0; i < polkitMaxAttempts; i++ {
+		<-asked
+		a.submit("nope")
+	}
+	<-asked
+	if e := a.CancelAuthentication("C"); e != nil {
+		t.Fatalf("CancelAuthentication answered %v", e)
+	}
+	select {
+	case e := <-errs:
+		if e == nil || e.Name != polkitErrorFailed {
+			t.Fatalf("the withdrawn request answered %v, want Failed", e)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the withdrawal waited for the listening to end")
+	}
+}
+
+// A helper that cannot even be started judged no password, so there is nothing
+// to say about one: the request fails and no window is left behind.
+func TestPolkitBrokenHelperShowsNoRefusal(t *testing.T) {
+	polkitFakeSocket(t, func(*net.UnixConn, int) {})
+	polkitHelperSocket += ".gone"
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	select {
+	case e := <-errs:
+		if e == nil || e.Name != polkitErrorFailed {
+			t.Fatalf("a broken helper answered %v, want Failed", e)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a broken helper left a window saying the password was refused")
+	}
+}
+
+// A reader or a security key asked before the password would be started again by
+// the extra conversation, ahead of any word about a lock. It is not opened, and
+// the last card shows our line alone.
+func TestPolkitRefusalDoesNotStartAReaderAgain(t *testing.T) {
+	for _, line := range []string{
+		"PAM_TEXT_INFO Place your finger on the reader",
+		"PAM_ERROR_MSG Failed to match fingerprint",
+		"PAM_TEXT_INFO Please touch the device.",
+	} {
+		t.Run(line, func(t *testing.T) {
+			asked := make(chan int, 8)
+			polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+				r := bufio.NewReader(c)
+				readHelperLine(t, r)
+				readHelperLine(t, r)
+				asked <- n
+				_, _ = io.WriteString(c, line+"\n")
+				if n > polkitMaxAttempts || !writeHelperPrompt(t, c, "Password: ") {
+					return
+				}
+				readHelperLine(t, r)
+				_, _ = io.WriteString(c, "FAILURE\n")
+				_ = c.CloseWrite()
+			})
+			a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+			errs := beginPolkit(t, a, "C")
+			for i := 0; i < polkitMaxAttempts; i++ {
+				<-asked
+				waitAwaiting(t, a)
+				a.submit("nope")
+			}
+			if st := waitRefused(t, a); st.Info != "" || st.Fingerprint != "" {
+				t.Errorf("the last card asks for a touch: %+v", st)
+			}
+			if nextAsked(asked, 300*time.Millisecond) {
+				t.Error("the reader was started again")
+			}
+			a.cancelCurrent()
+			if e := <-errs; e == nil || e.Name != polkitErrorFailed {
+				t.Fatalf("the refusal answered %v, want Failed", e)
+			}
+		})
 	}
 }

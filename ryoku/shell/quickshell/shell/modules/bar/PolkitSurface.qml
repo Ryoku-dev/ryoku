@@ -39,7 +39,12 @@ PillSurface {
 
     function reset() {
         field.text = "";
-        field.forceActiveFocus();
+        // With the field taken away the island itself has to hold the keyboard,
+        // or Enter and Escape would reach nothing.
+        if (Polkit.refused)
+            root.forceActiveFocus();
+        else
+            field.forceActiveFocus();
     }
 
     function trySubmit() {
@@ -58,6 +63,14 @@ PillSurface {
     }
 
     Keys.onEscapePressed: root.requestClose()
+    Keys.onReturnPressed: (event) => {
+        if (Polkit.refused)
+            root.requestClose();
+    }
+    Keys.onEnterPressed: (event) => {
+        if (Polkit.refused)
+            root.requestClose();
+    }
 
     Column {
         id: col
@@ -137,9 +150,20 @@ PillSurface {
             wrapMode: Text.WordWrap
         }
 
+        Text {
+            width: parent.width
+            visible: Polkit.refused
+            text: I18n.tr("The password was not accepted.")
+            color: Theme.onSurfaceVariant
+            font.family: Theme.fontPrimary
+            font.pixelSize: 10.5 * root.s
+            wrapMode: Text.WordWrap
+        }
+
         Rectangle {
             width: parent.width
             height: 36 * root.s
+            visible: !Polkit.refused
             radius: Theme.radiusWidget
             color: Theme.surfaceContainerHigh
             border.width: 1
@@ -191,6 +215,7 @@ PillSurface {
             Rectangle {
                 width: (parent.width - parent.spacing) / 2
                 height: 34 * root.s
+                visible: !Polkit.refused
                 radius: Theme.radiusWidget
                 color: okArea.containsMouse ? Theme.vermLit : Theme.primary
                 opacity: Polkit.busy ? 0.6 : 1
@@ -218,6 +243,7 @@ PillSurface {
             Rectangle {
                 width: (parent.width - parent.spacing) / 2
                 height: 34 * root.s
+                visible: !Polkit.refused
                 radius: Theme.radiusWidget
                 color: cancelArea.containsMouse ? Theme.frameBg : Theme.surfaceContainerHigh
                 border.width: 1
@@ -235,6 +261,32 @@ PillSurface {
 
                 MouseArea {
                     id: cancelArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.requestClose()
+                }
+            }
+
+            Rectangle {
+                width: (parent.width - parent.spacing) / 2
+                height: 34 * root.s
+                visible: Polkit.refused
+                radius: Theme.radiusWidget
+                color: closeArea.containsMouse ? Theme.vermLit : Theme.primary
+                Behavior on color { ColorAnimation { duration: Motion.fast } }
+
+                Text {
+                    anchors.centerIn: parent
+                    text: I18n.tr("Close")
+                    color: "#fdeee6"
+                    font.family: Theme.fontPrimary
+                    font.pixelSize: 12 * root.s
+                    font.weight: Font.DemiBold
+                }
+
+                MouseArea {
+                    id: closeArea
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor

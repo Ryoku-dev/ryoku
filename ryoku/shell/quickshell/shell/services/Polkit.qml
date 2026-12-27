@@ -26,6 +26,7 @@ Singleton {
     property bool busy: false       // an answer is with PAM, awaiting the verdict
     property int asked: 0           // the daemon's ask count last drawn; a bigger one is a fresh prompt
     property string fingerprint: "" // "" none, "scanning", "fail" (pam_fprintd)
+    property bool refused: false    // the last attempt was refused; no answer is asked for
 
     // Fired whenever a fresh frame arrives, so the surface clears the field and
     // takes focus again on a retry without the island closing in between.
@@ -45,10 +46,12 @@ Singleton {
         root.prompt = f.prompt || "";
         root.echo = f.echo === true;
         root.fingerprint = f.fingerprint || "";
+        root.refused = f.refused === true;
         // The error text can repeat and the frame between two requests can be
         // joined away, so only the daemon's count tells a fresh prompt. An info
-        // or fingerprint frame asks nothing new and leaves the wait on.
-        if (!root.active || f.asked !== root.asked)
+        // or fingerprint frame asks nothing new and leaves the wait on. A refused
+        // frame is the verdict itself, so nothing is waited for any more.
+        if (!root.active || root.refused || f.asked !== root.asked)
             root.busy = false;
         root.asked = f.asked || 0;
         if (root.active)
@@ -56,7 +59,9 @@ Singleton {
     }
 
     function submit(secret) {
-        if (!root.active || root.busy)
+        // A refused window asks nothing: the answer would count as another
+        // wrong password, so it goes nowhere.
+        if (!root.active || root.busy || root.refused)
             return;
         root.busy = true;
         root.send("polkit.submit", { password: secret });

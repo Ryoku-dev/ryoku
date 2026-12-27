@@ -10,6 +10,7 @@ import "modules/polkit" as P
 ShellRoot {
     id: root
     property int phase: 0
+    property var events: null
 
     function find(item, out) {
         if (!item)
@@ -25,6 +26,15 @@ ShellRoot {
             return;
         console.log("POLKIT-PROMPT-PROBE-FAIL " + what);
         Qt.quit();
+    }
+    function findAll(item, out) {
+        if (!item)
+            return out;
+        if (item.visible && typeof item.text === "string")
+            out.push(item);
+        for (const child of item.children || [])
+            root.findAll(child, out);
+        return out;
     }
 
     LazyLoader {
@@ -82,6 +92,44 @@ ShellRoot {
                 // The helper went away and the window asks again, still with no
                 // error text: the empty frames between never reached us.
                 Polkit.apply({ active: true, message: "Mount", info: "Touch the reader", error: "", prompt: "Password: ", echo: false, asked: 5 });
+            } else if (root.phase === 7) {
+                // The last refusal: the field and Authenticate go, PAM's own
+                // lines stay, and one plain line and one button close it. The
+                // answer it refuses left the wait on, and that ends here.
+                Polkit.submit("nope");
+                Polkit.apply({ active: true, message: "Install", info: "The account is locked due to 3 failed logins.\n(10 minutes left to unlock)", error: "", prompt: "", echo: false, refused: true, asked: 5 });
+                root.check(Polkit.refused, "the refused frame did not reach the window");
+                root.check(!Polkit.busy, "the refused frame still waits for a verdict");
+                root.check(root.find(card.item.contentItem, []).length === 0, "a refused frame still shows the field");
+                const ts = root.findAll(card.item.contentItem, []);
+                const sys = ts.filter(i => i.text.includes("locked due to 3 failed logins."));
+                root.check(sys.length === 1 && sys[0].text.indexOf("(10 minutes left to unlock)") > sys[0].text.indexOf("locked due to"), "the system lines are missing or out of order");
+                root.check(ts.some(i => i.text === "The password was not accepted."), "our own line is missing");
+                const cls = ts.filter(i => i.kind !== undefined);
+                root.check(cls.length === 1 && cls[0].text === "Close", "not exactly one button, Close");
+                root.check(!ts.some(i => (i.text === "Authenticate" || i.text === "Cancel") && i.visible), "a refused frame still offers an answer");
+                card.item.trySubmit();
+                Polkit.submit("late");
+                root.check(!Polkit.busy, "an answer reached a refused frame");
+                Polkit.busy = true;
+                root.events = Qt.createQmlObject("import QtTest; TestEvent {}", sys[0]);
+                root.events.keyClick(Qt.Key_Return, Qt.NoModifier, 0);
+                root.check(!Polkit.busy, "Enter did not close the refused frame");
+            } else if (root.phase === 8) {
+                Polkit.apply({ active: true, message: "Install", info: "The account is locked due to 3 failed logins.\n(10 minutes left to unlock)", error: "", prompt: "", echo: false, refused: true, asked: 5 });
+                Polkit.busy = true;
+                root.events.keyClick(Qt.Key_Escape, Qt.NoModifier, 0);
+                root.check(!Polkit.busy, "Escape did not close the refused frame");
+            } else if (root.phase === 9) {
+                // PAM may say nothing: the frame stands with only our line.
+                Polkit.apply({ active: true, message: "Install", info: "", error: "", prompt: "", echo: false, refused: true, asked: 5 });
+                const ts = root.findAll(card.item.contentItem, []);
+                root.check(ts.some(i => i.text === "The password was not accepted."), "the silent refusal lost our line");
+                root.check(!ts.some(i => i.text.includes("locked")), "a silent refusal invented a system line");
+                const c2 = ts.filter(i => i.kind !== undefined);
+                root.check(c2.length === 1 && c2[0].text === "Close", "the silent refusal lost its button");
+                Polkit.apply({ active: false, message: "", info: "", error: "", prompt: "", echo: false, refused: false, asked: 5 });
+                root.check(!Polkit.refused, "the closed window left the refusal on");
             } else {
                 root.check(!Polkit.busy, "a prompt under unchanged text is stuck");
                 Polkit.apply({ active: false, message: "", info: "", error: "", prompt: "", echo: false, asked: 5 });
