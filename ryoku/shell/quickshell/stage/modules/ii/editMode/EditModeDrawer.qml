@@ -262,6 +262,14 @@ Item {
     }
 
     onSectionChanged: root.clearSearch()
+    // What was typed for the desktop's apps is not meant for the widgets behind that page.
+    property bool wasOnDesktopApps: false
+    Component.onCompleted: root.wasOnDesktopApps = root.page === "desktopApps"
+    onPageChanged: {
+        if (root.wasOnDesktopApps)
+            root.clearSearch();
+        root.wasOnDesktopApps = root.page === "desktopApps";
+    }
 
     // Ctrl+F, from the canvas. Only the screen being edited answers: every
     // screen draws a panel, and the keyboard is on one of them.
@@ -959,7 +967,8 @@ Item {
                 // it belongs to the catalogue rather than to a page inside it.
                 // Typing on a page still works - the results take the panel
                 // over and clearing the field puts the page back.
-                visible: root.searchable && root.atRoot
+                // The desktop's apps are a catalogue of their own, so that page has the field too.
+                visible: root.searchable && (root.atRoot || root.page === "desktopApps")
                 Layout.fillWidth: true
                 Layout.leftMargin: Appearance.sizes.space1
                 Layout.rightMargin: Appearance.sizes.space1

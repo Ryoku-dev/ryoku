@@ -85,3 +85,42 @@ function find(needle) { root.needle = needle; return withNeedle(apps).map(app =>
     for (const list of ["homeAppsItems", "desktopAppsItems"])
         assert.match(drawer.match(new RegExp(`property var ${list}: \\{[^]*?^    \\}`, "m"))[0], /return root\.withNeedle\(mapped\);/, list);
 });
+
+// The drawer needs Quickshell, so its own lines are taken from the files and run in Qt around a stand-in.
+test("the desktop's apps page has a search of its own", { skip }, t => {
+    const shell = path => readFileSync(new URL(`../../../../shell/quickshell/${path}`, import.meta.url), "utf8");
+    const drawer = shell("stage/modules/ii/editMode/EditModeDrawer.qml");
+    const shown = drawer.match(/id: searchRow[^]*?visible: (.*)/)[1];
+    const leaving = drawer.match(/^    property bool wasOnDesktopApps[^]*?^    onPageChanged: \{[^]*?^    \}/m)[0];
+    const keys = shell("shell/modules/stage/StageSelection.qml").match(/if \(control && event\.key === Qt\.Key_F\) (\{[^]*?^        \})/m)[1];
+    const temp = mkdtempSync(join(tmpdir(), "ryoku-drawer-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    writeFileSync(join(temp, "ask.qml"), `import QtQuick
+Item {
+    id: root
+    QtObject { id: states; property string editDrawerSection: "widgets"; property string editDrawerPage: ""; property bool editDrawerOpen: false; signal editSearchFocusRequested() }
+    readonly property string page: states.editDrawerPage
+    property string query: ""
+    readonly property bool searchable: true
+    readonly property bool searching: query !== ""
+    readonly property bool atRoot: page === "" || searching
+    readonly property bool shown: ${shown}
+    function clearSearch() { query = ""; }
+${leaving}
+    function ctrlF(event) ${keys.replaceAll("GlobalStates", "states")}
+    function from(section, page) { states.editDrawerSection = section; states.editDrawerPage = page; ctrlF({}); return states.editDrawerSection + ":" + states.editDrawerPage; }
+    function visit(page) { states.editDrawerPage = page; return shown; }
+    Timer { interval: 1; running: true; onTriggered: {
+        Qt.callLater(Qt.quit);
+        const said = [visit(""), visit("desktopApps"), visit("desktopIcons")];
+        visit("desktopApps"); query = "musica"; said.push(shown); visit(""); said.push(query);
+        query = "meteo"; visit("category:x"); said.push(query);
+        said.push(from("widgets", "desktopApps"), from("widgets", ""), from("widgets", "desktopIcons"), from("dock", "appearance"));
+        console.log("ANSWER " + JSON.stringify(said).replace(/ /g, "_"));
+    } }
+}`);
+    const env = { PATH: "/usr/bin", HOME: temp, XDG_RUNTIME_DIR: temp, QT_QPA_PLATFORM: "offscreen", QT_FORCE_STDERR_LOGGING: "1", LANG: "C.UTF-8" };
+    const ran = spawnSync(qml, [join(temp, "ask.qml")], { env, encoding: "utf8", timeout: 20000 });
+    assert.deepEqual(JSON.parse(ran.stderr.match(/ANSWER (\S+)/)?.[1] ?? "null"),
+        [true, true, false, true, "", "meteo", "widgets:desktopApps", "widgets:", "widgets:", "widgets:"], ran.stderr);
+});
