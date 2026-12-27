@@ -1,6 +1,10 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **The Oni Helper page offers no Ryoni where there is none.** On Fedora and Void
+  Linux its button opened Ryoku apps, which does not list Ryoni there. The page
+  now says that Ryoni is not available for the system yet. A Ryoni from its own
+  installer opens as before.
 - **Undo in Settings leaves alone what another program changed since.** It reads
   the setting again first. A value it did not write stays, and Settings says so.
   The same goes for one line of a list, one part of the system card, several
