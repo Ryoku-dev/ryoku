@@ -1,6 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Closing the password window is no longer a wrong password.** Cancelling the
+  Ryoku password prompt three times used to lock the account as if the password
+  had been wrong three times, and the right password was then refused for ten
+  minutes. A cancelled prompt now leaves its authentication helper to its own
+  five-minute timeout instead of shutting it off in the middle of a sentence,
+  and pkexec reports the request as dismissed rather than failed.
 - **Login no longer waits for the sound system (#1310).** The desktop asked for
   the volume up to five times, two seconds each, before it started the shell, and
   a login restart did so twice. It reads the volume in the background now,

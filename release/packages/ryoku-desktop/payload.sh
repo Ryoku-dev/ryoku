@@ -389,6 +389,10 @@ EOF
     # scan after wake reaches a fresh daemon, not one holding the reset reader.
     install -Dm644 "$_repo/ryoku/lockscreen/sddm/ryoku-fprintd-sleep.service" \
       "$pkgdir/usr/lib/systemd/system/ryoku-fprintd-sleep.service"
+    # Dismissing the password window leaves its helper waiting on purpose, so the
+    # dismiss is not counted as a wrong password; this is what ends the waiter.
+    install -Dm644 "$_repo/system/policy/polkit-agent-helper-timeout.conf" \
+      "$pkgdir/usr/lib/systemd/system/polkit-agent-helper@.service.d/20-ryoku-timeout.conf"
   fi
 
   if [[ $RYOKU_INIT_MODE == systemd ]]; then

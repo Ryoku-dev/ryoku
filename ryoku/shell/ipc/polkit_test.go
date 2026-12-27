@@ -2,12 +2,18 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"errors"
+	"io"
+	"log"
+	"net"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -409,6 +415,469 @@ func TestPolkitAgentReturnsAfterPolkitRestarts(t *testing.T) {
 	wait("the prompt of the stopped polkitd stayed open", p.cancelCh)
 	startPolkitd()
 	wait("the agent did not register again", registered)
+}
+
+// polkitFakeSocket stands in for the systemd-activated helper socket that polkit
+// 126 and newer use instead of a setuid binary: openPolkitHelper dials it and
+// systemd spawns a privileged helper on that connection, which we cannot signal.
+// script owns every connection it accepts.
+func polkitFakeSocket(t *testing.T, script func(c *net.UnixConn, n int)) {
+	t.Helper()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "a.sock")
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oldSocket, oldPath := polkitHelperSocket, polkitHelperPath
+	polkitHelperSocket = path
+	// No setuid binary down this road: falling back to exec would talk to the
+	// real helper on the machine running the test.
+	polkitHelperPath = filepath.Join(dir, "no-helper-binary")
+	go func() {
+		for n := 1; ; n++ {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			uc, ok := c.(*net.UnixConn)
+			if !ok {
+				_ = c.Close()
+				continue
+			}
+			go script(uc, n)
+		}
+	}()
+	t.Cleanup(func() {
+		polkitHelperSocket, polkitHelperPath = oldSocket, oldPath
+		_ = ln.Close()
+	})
+}
+
+// readHelperLine takes one line the shell wrote to a fake helper.
+func readHelperLine(t *testing.T, r *bufio.Reader) string {
+	t.Helper()
+	line, err := r.ReadString('\n')
+	if err != nil {
+		t.Errorf("fake helper lost its input: %v", err)
+		return ""
+	}
+	return strings.TrimSpace(line)
+}
+
+func writeHelperPrompt(t *testing.T, c net.Conn, prompt string) bool {
+	t.Helper()
+	_, err := io.WriteString(c, "PAM_PROMPT_ECHO_OFF "+prompt+"\n")
+	if err != nil {
+		t.Errorf("fake helper could not ask: %v", err)
+		return false
+	}
+	return true
+}
+
+// waitAwaiting blocks until a prompt is on screen and the conversation is
+// waiting for the answer, which is the state a cancel is judged in.
+func waitAwaiting(t *testing.T, a *polkitAgent) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for polkitStateOf(a).Prompt == "" {
+		if time.Now().After(deadline) {
+			t.Fatal("no prompt reached the window")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(10 * time.Millisecond)
+}
+
+func polkitStateOf(a *polkitAgent) polkitFrame {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.state
+}
+
+// beginPolkit has the agent authenticate the current user, and hands back the
+// answer it gives polkitd.
+func beginPolkit(t *testing.T, a *polkitAgent, cookie string) <-chan *dbus.Error {
+	t.Helper()
+	me, err := user.Current()
+	if err != nil {
+		t.Skip("no current user")
+	}
+	uid, err := parseUint32(me.Uid)
+	if err != nil {
+		t.Skipf("non-numeric uid %q", me.Uid)
+	}
+	ids := []polkitIdentity{{Kind: "unix-user", Details: map[string]dbus.Variant{"uid": dbus.MakeVariant(uid)}}}
+	out := make(chan *dbus.Error, 1)
+	go func() { out <- a.BeginAuthentication("x", "Install", "", nil, cookie, ids) }()
+	return out
+}
+
+// nextAsked waits for the next helper to run.
+func nextAsked(asked <-chan int, wait time.Duration) bool {
+	select {
+	case <-asked:
+		return true
+	case <-time.After(wait):
+		return false
+	}
+}
+
+// helperClosed reports whether the fake helper sees our end shut within wait,
+// which it does as soon as the shell closes the connection.
+func helperClosed(c *net.UnixConn, wait time.Duration) bool {
+	deadline := time.Now().Add(wait)
+	for {
+		if _, err := c.Write([]byte(".")); err != nil {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// lockedWriter collects log lines written from other goroutines.
+type lockedWriter struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (w *lockedWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.buf.Write(p)
+}
+
+func (w *lockedWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.buf.String()
+}
+
+// Dismissing the window must not read as a wrong password. On polkit 126 we
+// cannot kill the helper, so the connection stays open and the drop-in ends the
+// helper: pam_faillock counts an end of file that arrives first.
+func TestPolkitCancelKeepsTheSocketHelperOpen(t *testing.T) {
+	ready := make(chan *net.UnixConn, 1)
+	polkitFakeSocket(t, func(c *net.UnixConn, _ int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r) // username
+		readHelperLine(t, r) // cookie
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		ready <- c
+		buf := make([]byte, 1)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+		}
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	p := &polkitPrompt{cookie: "C", respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	done := make(chan bool, 1)
+	go func() {
+		gained, cancelled, _ := a.converse("me", "C", p)
+		done <- cancelled && !gained
+	}()
+	c := <-ready
+	waitAwaiting(t, a)
+	p.cancel()
+	if !<-done {
+		t.Fatal("converse kept the connection but did not answer the cancel")
+	}
+	// A second with no end of file: the drop-in ends the helper, not the shell.
+	if err := c.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Read(make([]byte, 1)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("the helper read %v, want its connection still open after a second", err)
+	}
+	// Once the helper has gone our end goes with it.
+	if err := c.CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
+		t.Fatalf("our end stayed open after the helper went away: %v", err)
+	}
+}
+
+// A helper that keeps waiting holds the fingerprint reader, so a dismiss during
+// a scan gives the connection up as it always did.
+func TestPolkitCancelDuringAScanClosesTheHelper(t *testing.T) {
+	ready := make(chan *net.UnixConn, 1)
+	closed := make(chan error, 1)
+	polkitFakeSocket(t, func(c *net.UnixConn, _ int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		if !writeHelperPrompt(t, c, "Fingerprint or password: ") {
+			return
+		}
+		ready <- c
+		buf := make([]byte, 1)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				closed <- err
+				return
+			}
+		}
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	p := &polkitPrompt{cookie: "C", respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	done := make(chan bool, 1)
+	go func() {
+		_, cancelled, _ := a.converse("me", "C", p)
+		done <- cancelled
+	}()
+	<-ready
+	waitAwaiting(t, a)
+	a.mu.Lock()
+	a.state.Fingerprint = "scanning"
+	a.mu.Unlock()
+	p.cancel()
+	if !<-done {
+		t.Fatal("converse did not answer the cancel during a scan")
+	}
+	select {
+	case <-closed:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the connection stayed open during a fingerprint scan")
+	}
+}
+
+// A dismissed window answers polkitd with Cancelled, so pkexec says "Request
+// dismissed" and exits 126 instead of reporting an authentication failure.
+func TestPolkitCancelAnswersCancelled(t *testing.T) {
+	ready := make(chan struct{}, 1)
+	polkitFakeSocket(t, func(c *net.UnixConn, _ int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		ready <- struct{}{}
+		buf := make([]byte, 1)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+		}
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	<-ready
+	waitAwaiting(t, a)
+	a.cancelCurrent()
+	e := <-errs
+	if e == nil {
+		t.Fatal("a dismissed window answered no error at all")
+	}
+	if e.Name != polkitErrorCancelled {
+		t.Errorf("a dismissed window answered %q, want %q", e.Name, polkitErrorCancelled)
+	}
+}
+
+// A wrong password still costs an attempt and ends in Failed.
+func TestPolkitThreeWrongPasswordsAnswerFailed(t *testing.T) {
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		asked <- n
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		readHelperLine(t, r) // the password, always wrong here
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	<-asked
+	a.submit("nope")
+	<-asked
+	if got := polkitStateOf(a).Error; got != polkitRetryError {
+		t.Errorf("one wrong password left %q in the window, want %q", got, polkitRetryError)
+	}
+	a.submit("nope")
+	<-asked
+	a.submit("nope")
+	e := <-errs
+	if e == nil || e.Name != polkitErrorFailed {
+		t.Fatalf("three wrong passwords answered %v, want %q", e, polkitErrorFailed)
+	}
+	select {
+	case n := <-asked:
+		t.Errorf("a fourth helper ran (connection %d), three wrong passwords are the limit", n)
+	case <-time.After(200 * time.Millisecond):
+	}
+}
+
+// A helper that its unit timeout ends never let PAM see the password, so it is
+// not a wrong answer: the window asks again with no error text, and the three
+// attempts are still there afterwards.
+func TestPolkitSilentHelperExitSpendsNoAttempt(t *testing.T) {
+	var mu sync.Mutex
+	var helpers int
+	asked := make(chan int, 8)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		mu.Lock()
+		helpers++
+		mu.Unlock()
+		asked <- n
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		if n == 1 {
+			_ = c.CloseWrite() // ended mid-prompt, without an answer
+			return
+		}
+		readHelperLine(t, r)
+		_, _ = io.WriteString(c, "FAILURE\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	errs := beginPolkit(t, a, "C")
+	<-asked // the helper that is ended mid-prompt
+	if !nextAsked(asked, 3*time.Second) {
+		t.Fatal("a helper that went away silently was not asked again")
+	}
+	if got := polkitStateOf(a).Error; got != "" {
+		t.Errorf("a helper that went away silently put %q in the window, want nothing", got)
+	}
+	for i := 0; i < 3; i++ {
+		a.submit("nope")
+		if i < 2 && !nextAsked(asked, 3*time.Second) {
+			t.Fatal("the silent exit cost an attempt: the run ended before three wrong passwords")
+		}
+	}
+	e := <-errs
+	if e == nil || e.Name != polkitErrorFailed {
+		t.Fatalf("three wrong passwords after a silent exit answered %v", e)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if helpers != 4 {
+		t.Errorf("the run took %d helpers, want 1 silent exit then 3 wrong passwords", helpers)
+	}
+}
+
+// Our own limit is only the backstop: when it ends a waiting connection the
+// drop-in is missing, and the log has to say so.
+func TestPolkitHelperGraceNamesTheDropIn(t *testing.T) {
+	oldGrace, oldOut := polkitHelperGrace, log.Default().Writer()
+	var got lockedWriter
+	gotLog := "ryoku-shell: polkit helper outlived its limit; is 20-ryoku-timeout.conf in place?"
+	polkitHelperGrace = 100 * time.Millisecond
+	log.SetOutput(&got)
+	t.Cleanup(func() {
+		log.SetOutput(oldOut)
+		polkitHelperGrace = oldGrace
+	})
+	ready := make(chan *net.UnixConn, 1)
+	polkitFakeSocket(t, func(c *net.UnixConn, _ int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		ready <- c
+		buf := make([]byte, 1)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+		}
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	p := &polkitPrompt{cookie: "C", respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	done := make(chan bool, 1)
+	go func() {
+		_, cancelled, _ := a.converse("me", "C", p)
+		done <- cancelled
+	}()
+	c := <-ready
+	waitAwaiting(t, a)
+	p.cancel()
+	if !<-done {
+		t.Fatal("converse did not answer the cancel at its limit")
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for !strings.Contains(got.String(), gotLog) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the log said %q, want %q", got.String(), gotLog)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !helperClosed(c, 2*time.Second) {
+		t.Fatal("the connection outlived the limit")
+	}
+}
+
+// The password typed in the new window belongs to the new helper: the one the
+// dismissed window left waiting must never see it.
+func TestPolkitSecondWindowReachesOnlyTheNewHelper(t *testing.T) {
+	waiting := make(chan *net.UnixConn, 1)
+	cookies := make(chan string, 4)
+	answers := make(chan string, 4)
+	polkitFakeSocket(t, func(c *net.UnixConn, n int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r) // username
+		cookie := readHelperLine(t, r)
+		if n > 1 {
+			cookies <- cookie
+		}
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		if n == 1 {
+			waiting <- c
+			return // dismissed: it waits for an answer that never comes
+		}
+		answers <- readHelperLine(t, r)
+		_, _ = io.WriteString(c, "SUCCESS\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	first := beginPolkit(t, a, "cookie-one")
+	c1 := <-waiting
+	waitAwaiting(t, a)
+	a.cancelCurrent()
+	if e := <-first; e == nil || e.Name != polkitErrorCancelled {
+		t.Fatalf("the dismissed window answered %v", e)
+	}
+	second := beginPolkit(t, a, "cookie-two")
+	if got := <-cookies; got != "cookie-two" {
+		t.Fatalf("the new helper was opened with cookie %q, want cookie-two", got)
+	}
+	waitAwaiting(t, a)
+	a.submit("hunter2")
+	if got := <-answers; got != "hunter2" {
+		t.Fatalf("the new helper received %q, want hunter2", got)
+	}
+	if e := <-second; e != nil {
+		t.Fatalf("the new window failed: %v", e)
+	}
+	// The abandoned helper got its username and cookie and nothing after them.
+	_ = c1.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	if n, err := c1.Read(make([]byte, 1)); err == nil || n != 0 {
+		t.Errorf("the dismissed helper received %d more bytes", n)
+	} else if !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("the dismissed helper connection read %v, want it open and silent", err)
+	}
 }
 
 func parseUint32(s string) (uint32, error) {

@@ -441,6 +441,14 @@ for pkg in "${packages[@]}"; do
       || fail "ryoku-desktop Void package must not ship the systemd Secret Service override"
     [[ ! -e $work/staged/$pkg-void/usr/lib/environment.d/98-ryoku-dbus.conf ]] \
       || fail "ryoku-desktop Void package must not ship the systemd D-Bus data path"
+    for edition in arch fedora fedora-spec; do
+      dropin="$work/staged/$pkg-$edition/usr/lib/systemd/system/polkit-agent-helper@.service.d/20-ryoku-timeout.conf"
+      [[ -f $dropin ]] || fail "ryoku-desktop $edition package is missing the polkit helper timeout"
+      grep -qxF 'TimeoutStartSec=5min' "$dropin" \
+        || fail "ryoku-desktop $edition polkit helper timeout does not end a waiting helper in five minutes"
+    done
+    [[ ! -e $work/staged/$pkg-void/usr/lib/systemd/system/polkit-agent-helper@.service.d/20-ryoku-timeout.conf ]] \
+      || fail "ryoku-desktop Void package must not ship a systemd polkit helper timeout"
   fi
 
   jobs=()

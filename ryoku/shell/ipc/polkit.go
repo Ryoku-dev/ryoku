@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -47,6 +48,10 @@ const (
 	polkitAgentIface     = "org.freedesktop.PolicyKit1.AuthenticationAgent"
 	polkitAgentPath      = "/org/freedesktop/PolicyKit1/AuthenticationAgent"
 	polkitErrorFailed    = "org.freedesktop.PolicyKit1.Error.Failed"
+	// Cancelled is what polkitd expects back when the user dismissed the window;
+	// it knows the name, so pkexec says "Request dismissed" and exits 126 instead
+	// of reporting a failure.
+	polkitErrorCancelled = "org.freedesktop.PolicyKit1.Error.Cancelled"
 
 	polkitMaxAttempts = 3
 
@@ -65,6 +70,16 @@ var (
 	polkitRegisterBackoff = 250 * time.Millisecond
 )
 
+// polkitHelperGrace bounds how long a cancelled conversation may leave a helper
+// connection open. 20-ryoku-timeout.conf ends the helper in five minutes; this is
+// the backstop for a box that has no such drop-in. Package var so tests can
+// shrink it.
+var polkitHelperGrace = 6 * time.Minute
+
+// A helper that went away without saying SUCCESS or FAILURE never let PAM check
+// anything, so it must not be counted as a wrong password.
+var errPolkitHelperGone = errors.New("polkit helper ended without an answer")
+
 // polkitHelperPath is the setuid helper; a package var so tests can substitute a
 // fake. The real path is fixed by the polkit install.
 var polkitHelperPath = "/usr/lib/polkit-1/polkit-agent-helper-1"
@@ -80,9 +95,13 @@ var polkitHelperSocket = "/run/polkit/agent-helper.socket"
 // polkitHelperIO is one helper conversation, whichever way it was opened: the
 // same line protocol either way, so converse does not care which it got.
 type polkitHelperIO struct {
-	w    io.WriteCloser
-	r    io.Reader
+	w io.WriteCloser
+	r io.Reader
+	// stop closes the transport, and kills the helper first when it may be killed.
 	stop func()
+	// killable is true only for a helper we started ourselves: a systemd-spawned
+	// socket instance cannot be signalled, so cancelling it is a different job.
+	killable bool
 }
 
 // openPolkitHelper dials the socket when systemd is listening, else runs the
@@ -113,9 +132,11 @@ func openPolkitHelper(username, cookie string) (*polkitHelperIO, string, error) 
 	if err := cmd.Start(); err != nil {
 		return nil, "", err
 	}
-	return &polkitHelperIO{w: stdin, r: stdout, stop: func() {
-		_ = stdin.Close()
+	return &polkitHelperIO{w: stdin, r: stdout, killable: true, stop: func() {
+		// Kill before the close: an end of file read first fails the PAM
+		// conversation, and pam_faillock counts that as a wrong password.
 		_ = cmd.Process.Kill()
+		_ = stdin.Close()
 		_ = cmd.Wait()
 	}}, initial, nil
 }
@@ -300,8 +321,9 @@ func transientPolkitRejection(err error) bool {
 }
 
 // BeginAuthentication is polkitd asking the user to authenticate. It blocks (in
-// its own goroutine) for the whole PAM conversation and returns nil on success or
-// a Failed error on failure/cancel, matching the reference outcome strings.
+// its own goroutine) for the whole PAM conversation, returns nil on success, a
+// Cancelled error when the user dismissed the window and a Failed error on a
+// wrong password or a broken conversation, matching the reference outcomes.
 func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, details map[string]string, cookie string, identities []polkitIdentity) *dbus.Error {
 	username, ok := polkitPickUser(identities)
 	if !ok {
@@ -327,18 +349,26 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 		a.publish()
 	}()
 
-	for attempt := range polkitMaxAttempts {
+	for attempt, vanished := 0, 0; attempt < polkitMaxAttempts; {
 		ok, cancelled, err := a.converse(username, cookie, p)
 		if cancelled {
-			return dbus.NewError(polkitErrorFailed, []interface{}{polkitCancelled})
+			return dbus.NewError(polkitErrorCancelled, []interface{}{polkitCancelled})
 		}
+		if errors.Is(err, errPolkitHelperGone) && vanished < polkitMaxAttempts {
+			// Nothing reached PAM, so the window just asks again: no failed attempt
+			// spent and no error text. Bounded, because a helper that dies on sight
+			// must not be started over for ever.
+			vanished++
+			continue
+		}
+		attempt++
 		if err != nil {
 			log.Printf("ryoku-shell: polkit conversation: %v", err)
 		}
 		if ok {
 			return nil
 		}
-		if attempt < polkitMaxAttempts-1 {
+		if attempt < polkitMaxAttempts {
 			a.setError(polkitRetryError)
 		}
 	}
@@ -379,7 +409,14 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 	lines := make(chan string)
 	scanErr := make(chan error, 1)
 	done := make(chan struct{})
-	defer close(done)
+	// handing is set on the one end that leaves the transport open, so the reader
+	// below survives this return and still notices when the helper goes away.
+	handing := false
+	defer func() {
+		if !handing {
+			close(done)
+		}
+	}()
 	go func() {
 		sc := bufio.NewScanner(h.r)
 		for sc.Scan() {
@@ -395,6 +432,7 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 
 	gained := false
 	awaiting := false // a prompt is on screen, waiting for the QML response
+	answered := false // the helper said SUCCESS or FAILURE, so PAM saw the password
 	a.setFingerprint("")
 	for {
 		// Only accept a QML response while a prompt is actually pending, so a
@@ -409,7 +447,11 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 				// The helper closed its stdout: exiting 0 after a SUCCESS is a
 				// fingerprint (or password) win even with a prompt left pending.
 				h.stop()
-				return gained, false, <-scanErr
+				if answered {
+					return gained, false, <-scanErr
+				}
+				<-scanErr
+				return gained, false, errPolkitHelperGone
 			}
 			switch {
 			case strings.HasPrefix(line, "PAM_PROMPT_ECHO_OFF "):
@@ -431,9 +473,9 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 				}
 				a.setError(msg)
 			case line == "SUCCESS":
-				gained = true
+				gained, answered = true, true
 			case line == "FAILURE":
-				gained = false
+				gained, answered = false, true
 			default:
 				// Unrecognized lines are surfaced as info, matching the
 				// reference's tolerance, and logged for diagnosis.
@@ -446,10 +488,47 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 			// broken pipe here is harmless, the closed stdout ends the loop.
 			_, _ = io.WriteString(stdin, pw+"\n")
 		case <-p.cancelCh:
-			h.stop()
+			a.mu.Lock()
+			scanning := a.state.Fingerprint == "scanning"
+			a.mu.Unlock()
+			if h.killable || scanning {
+				// A helper we started can be taken away before it reads the end of
+				// file, and a scan must give up the fingerprint reader now, so both
+				// close here as they always did.
+				h.stop()
+				return false, true, nil
+			}
+			// We cannot signal a socket-spawned helper, and closing hands it an end
+			// of file: pam_faillock counts that as a wrong password. Leave it open
+			// until the helper has gone, which 20-ryoku-timeout.conf arranges in
+			// five minutes, and answer polkitd at once.
+			handing = true
+			retirePolkitHelper(h, lines, scanErr)
 			return false, true, nil
 		}
 	}
+}
+
+// retirePolkitHelper keeps a cancelled helper connection open until the helper
+// has gone, then closes it, or until polkitHelperGrace and closes it then. It
+// never blocks the caller, because the cancel must answer polkitd at once.
+func retirePolkitHelper(h *polkitHelperIO, lines <-chan string, scanErr <-chan error) {
+	gone := make(chan struct{})
+	go func() {
+		for range lines {
+		}
+		<-scanErr
+		close(gone)
+		h.stop()
+	}()
+	time.AfterFunc(polkitHelperGrace, func() {
+		select {
+		case <-gone:
+		default:
+			log.Printf("ryoku-shell: polkit helper outlived its limit; is 20-ryoku-timeout.conf in place?")
+			h.stop()
+		}
+	})
 }
 
 // setPrompt publishes the prompt QML must render and answer over polkit.submit.
