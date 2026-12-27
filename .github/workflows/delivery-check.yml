@@ -44,6 +44,9 @@ jobs:
       - name: Verify Fedora's snapshot boot menu
         run: bash tests/snapshot-boot.sh
 
+      - name: Verify the font rule for Arabic letters
+        run: bash tests/arabic-font-rule.sh
+
       - name: Verify every edition stages the same payload
         run: bash tests/payload-parity.sh
 

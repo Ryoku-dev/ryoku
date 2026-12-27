@@ -329,6 +329,9 @@ EOF
   else
     install -Dm644 "$_repo/ryoku/apps/mimeapps.list" "$pkgdir/etc/xdg/mimeapps.list"
   fi
+  # Arabic letters get a plain face, in every program.
+  install -Dm644 "$_repo/ryoku/apps/fontconfig/69-ryoku-arabic.conf" \
+    "$pkgdir/etc/fonts/conf.d/69-ryoku-arabic.conf"
   # chromium reads ~/.config/chromium-flags.conf and Google Chrome reads
   # ~/.config/chrome-flags.conf; lay the one source to both so each pins the GNOME
   # keyring password store and native Wayland (screen share works, and Chrome does

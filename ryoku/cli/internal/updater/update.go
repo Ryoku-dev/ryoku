@@ -843,6 +843,7 @@ const RyokuOverwriteGlob = "/usr/bin/ryoku-*," +
 	"/usr/share/ryoku/brand/*," +
 	"/usr/share/ryoku/npmrc," +
 	"/usr/local/share/applications/mimeapps.list," +
+	"/etc/fonts/conf.d/69-ryoku-arabic.conf," +
 	"/usr/lib/systemd/user/ryoku-*," +
 	"/usr/lib/systemd/user/*.wants/ryoku-*," +
 	"/usr/share/polkit-1/actions/dev.ryoku.*," +

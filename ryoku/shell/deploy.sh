@@ -1436,7 +1436,7 @@ if command -v sudo >/dev/null 2>&1 && command -v pacman >/dev/null 2>&1; then
   # the boot configs); once ryoku-desktop packages them an unowned copy otherwise
   # aborts the whole -Syu with "exists in filesystem" and nothing upgrades.
   # Mirrors updater.RyokuOverwriteGlob / the doctor's ryokuSystemGlobs.
-  _rovw='/usr/bin/ryoku-*,/usr/lib/systemd/system/ryoku-*,/usr/lib/initcpio/install/ryoku-*,/usr/share/polkit-1/rules.d/*ryoku*.rules,/usr/share/plymouth/themes/ryoku/*,/usr/share/ryoku/boot/*,/usr/share/ryoku/lockscreen/ryoku-*,/usr/share/ryoku/lockscreen/install-qylock,/etc/systemd/logind.conf.d/10-ryoku-lid.conf,/etc/boot/hooks/post.d/*ryoku*,/etc/modules-load.d/*ryoku*,/usr/lib/udev/rules.d/*ryoku*.rules,/usr/lib/environment.d/*ryoku*,/usr/share/ryoku/xdg/dbus-1/services/*,/usr/share/ryoku/brand/*,/usr/share/ryoku/npmrc,/usr/local/share/applications/mimeapps.list,/usr/lib/systemd/user/ryoku-*,/usr/lib/systemd/user/*.wants/ryoku-*,/usr/share/polkit-1/actions/dev.ryoku.*,/usr/lib/initcpio/hooks/ryoku-*,/usr/lib/ryoku/dictation/*,/usr/share/doc/ryoku-*/*,/usr/share/licenses/ryoku-*/*,/usr/share/ryoku/services.tsv'
+  _rovw='/usr/bin/ryoku-*,/usr/lib/systemd/system/ryoku-*,/usr/lib/initcpio/install/ryoku-*,/usr/share/polkit-1/rules.d/*ryoku*.rules,/usr/share/plymouth/themes/ryoku/*,/usr/share/ryoku/boot/*,/usr/share/ryoku/lockscreen/ryoku-*,/usr/share/ryoku/lockscreen/install-qylock,/etc/systemd/logind.conf.d/10-ryoku-lid.conf,/etc/boot/hooks/post.d/*ryoku*,/etc/modules-load.d/*ryoku*,/usr/lib/udev/rules.d/*ryoku*.rules,/usr/lib/environment.d/*ryoku*,/usr/share/ryoku/xdg/dbus-1/services/*,/usr/share/ryoku/brand/*,/usr/share/ryoku/npmrc,/usr/local/share/applications/mimeapps.list,/etc/fonts/conf.d/69-ryoku-arabic.conf,/usr/lib/systemd/user/ryoku-*,/usr/lib/systemd/user/*.wants/ryoku-*,/usr/share/polkit-1/actions/dev.ryoku.*,/usr/lib/initcpio/hooks/ryoku-*,/usr/lib/ryoku/dictation/*,/usr/share/doc/ryoku-*/*,/usr/share/licenses/ryoku-*/*,/usr/share/ryoku/services.tsv'
   # LC_ALL=C: the stray parse below reads pacman's English "exists in filesystem"
   _pac_ryotunes() { sudo env LC_ALL=C pacman -Syu --needed --noconfirm --overwrite "$_rovw" ryotunes; }
   # Only retire a checkout launcher once the replacement is installed and verified.
@@ -1800,6 +1800,7 @@ mkdir -p "$cfg/pip"; cp -a "$here/../apps/pip/pip.conf" "$cfg/pip/pip.conf"
 # is skipped cleanly in a sudo-less env, and cmp keeps a redeploy a no-op.
 if command -v sudo >/dev/null 2>&1; then
   _desktop_install "$here/../apps/mimeapps.list" /usr/local/share/applications/mimeapps.list 644
+  _desktop_install "$here/../apps/fontconfig/69-ryoku-arabic.conf" /etc/fonts/conf.d/69-ryoku-arabic.conf 644
   # retire the old copy this script seeded before the move; a packaged box
   # owns that path through ryoku-desktop, whose upgrade removes it, so only
   # an unowned (dev-seeded) file is touched here.
