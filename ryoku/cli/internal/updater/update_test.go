@@ -900,6 +900,7 @@ func TestDbRejection(t *testing.T) {
 		"ryoku.db: invalid or corrupted package":                  true,
 		"signature from repository is unknown":                    true,
 		"could not read db file":                                  true,
+		"error: failed to init transaction (unable to lock database); error: could not lock database: File exists": false,
 	}
 	for msg, want := range cases {
 		if got := dbRejection(errors.New(msg)); got != want {

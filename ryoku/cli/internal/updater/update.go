@@ -699,6 +699,9 @@ func dbRejection(err error) bool {
 		msg = strings.Join(tx.reasons, "; ")
 	}
 	msg = strings.ToLower(msg)
+	if strings.Contains(msg, "lock database") {
+		return false // another program holds the lock; the list is fine
+	}
 	for _, needle := range []string{"invalid or corrupted", "signature", "database", "could not read db"} {
 		if strings.Contains(msg, needle) {
 			return true
