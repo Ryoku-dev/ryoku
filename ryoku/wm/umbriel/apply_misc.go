@@ -173,24 +173,6 @@ func miscSettings(store map[string]any) (map[string]map[string]string, []wm.Unho
 	boolKey("wm.umbriel.overview.spread.allWorkspaces", "overview.spread", "all_workspaces")
 	boolKey("wm.umbriel.overview.spread.allOutputs", "overview.spread", "all_outputs")
 
-	// Effect selectors name a preset or pool; empty means none selected,
-	// which is a value worth writing, so presence alone writes it.
-	for _, tc := range []struct{ key, out string }{
-		{"wm.umbriel.effects.border", "border"},
-		{"wm.umbriel.effects.window", "window"},
-		{"wm.umbriel.effects.screen", "screen"},
-		{"wm.umbriel.effects.screenCast", "screen_cast"},
-		{"wm.umbriel.effects.cursor", "cursor"},
-	} {
-		if v, ok := storeGet(store, tc.key); ok {
-			mapped[tc.key] = true
-			if s, isStr := v.(string); isStr {
-				put("effects", tc.out, tomlString(s))
-			} else {
-				unhonored = append(unhonored, wm.Unhonored{Key: tc.key, Reason: "Umbriel cannot express the saved value for this setting."})
-			}
-		}
-	}
 	if v, ok := storeGet(store, "wm.umbriel.effects.maxFps"); ok {
 		value("wm.umbriel.effects.maxFps", "effects", "max_fps", boundedInt(v, 0, 240))
 	}

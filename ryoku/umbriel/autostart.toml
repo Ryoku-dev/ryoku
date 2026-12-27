@@ -26,6 +26,8 @@ autostart = [
   "command -v ryoku-hub >/dev/null 2>&1 && ryoku-hub lighting apply",
   "command -v ryoku-mic >/dev/null 2>&1 && ryoku-mic",
   "command -v ryoku-keysounds >/dev/null 2>&1 && ! pgrep -x ryoku-keysounds >/dev/null 2>&1 && ryoku-keysounds",
+  # The Audio border's sound analyser, when that border was left chosen.
+  "command -v ryoku-wm-umbriel >/dev/null 2>&1 && ryoku-wm-umbriel plugins sync",
   # The warm screen a reboot drops, when night light was left on.
   "command -v ryoku-cmd-nightlight >/dev/null 2>&1 && ryoku-cmd-nightlight restore",
   # Booted into a btrfs snapshot: offer the one-click restore.

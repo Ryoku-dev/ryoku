@@ -100,6 +100,15 @@ var rows = [
       needs: { lookField: "borderSize" }, min: 0, max: 8, step: 1, unit: "px", start: 2,
       label: "Border", detail: "Its own border thickness; 0 is none",
       title: "%1 px border", keywords: ["border", "outline", "frame", "noborder"] },
+    { id: "glass", section: "rules", template: true, group: "look", kind: "pick", action: "glass",
+      needs: { ruleAction: "glass" },
+      label: "Glass behind it", detail: "Its own glass where the window is see-through, instead of the window style's",
+      keywords: ["glass", "backdrop", "frost", "liquid glass", "refraction"],
+      options: [
+          { value: "off", label: "None", title: "No glass" },
+          { value: "glass", label: "Glass", title: "Glass" },
+          { value: "liquid-glass", label: "Liquid Glass", title: "Liquid Glass" }
+      ] },
     { id: "blur", section: "rules", template: true, group: "look", kind: "tri", field: "blur",
       needs: { lookField: "blur" },
       label: "Blur behind it", detail: "Turn the blur behind this window off, or on where the window style has it off",

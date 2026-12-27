@@ -43,8 +43,12 @@ enabled = false
 # floating, at the size each app was built for. Umbriel applies
 # default_floating_size_px only when the app does not ask for its own size, so
 # an app that restores saved geometry is also launched with its designed -size.
+#
+# Umbriel skips blur where a window is less than 40% opaque, which leaves the
+# apps configured to be clear with no blur at all. A cutoff of 0 blurs them too.
 [[window_rule]]
 blur = true
+blur_ignore_alpha = 0
 
 [[window_rule]]
 match.title = "^Welcome to Ryoku$"

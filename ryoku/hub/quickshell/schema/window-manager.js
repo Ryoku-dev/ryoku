@@ -7,6 +7,7 @@ var sections = [
     { id: "current", title: "Which window manager" },
     { id: "cannot", title: "What this one cannot do" },
     { id: "plugins", title: "Plugins" },
+    { id: "effects", title: "Screen and window effects" },
     { id: "added", title: "Plugins you added" }
 ];
 

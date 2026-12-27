@@ -45,6 +45,9 @@ var capsManifest = []wm.Capability{
 	wm.CapKeyboardGrabSharesPointer,
 	// keybinds.<chord>.release runs a bind as its keys are let go.
 	wm.CapReleaseBinds,
+	// Effects take the plugin subsystem's place: the same roster, with presets
+	// in it, installed and updated through the plugins verb.
+	wm.CapPlugins,
 }
 
 // The release manifest reads this declaration without running a provider.
@@ -66,7 +69,7 @@ func runCaps() error {
 		PortalBackend:  "umbriel",
 		// The rule lists are the writers' own tables, so the Hub offers
 		// exactly what rulesSettings renders and nothing it would drop.
-		WindowRuleActions: windowRuleActionIDs,
+		WindowRuleActions: offeredRuleActions(effectConfigKeys()),
 		AppOverrideFields: appOverrideFields,
 		// wlsunset holds the warm gamma while the night light is on, over
 		// wlr-gamma-control, which Umbriel serves as a wlroots compositor.

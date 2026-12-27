@@ -70,10 +70,7 @@ func appearanceSettings(store map[string]any) (map[string]map[string]string, []w
 		}
 		value("desktop.appearance.blurVibrancy", "appearance.blur", "saturation", rendered)
 	}
-	unsupported("desktop.appearance.blurIgnoreOpacity", "Umbriel sets the blur alpha cutoff per window rule, so there is no global switch for it.")
-	unsupported("desktop.appearance.blurPopups", "Umbriel sets popup blur per window or layer rule, with no global switch.")
 	unsupported("desktop.appearance.blurSpecial", "Umbriel has no separate blur for the special workspace.")
-	unsupported("desktop.appearance.blurXray", "Umbriel has no Xray see-through blur; a backdrop effect preset is per window rule.")
 	unsupported("desktop.appearance.blurVibrancyDarkness", "Umbriel has no vibrancy darkness setting.")
 
 	// Border and corners. The static colours are the pinned-border values;

@@ -2,9 +2,13 @@ package main
 
 import (
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 )
+
+// configKeysForRules is the installed build's schema. Tests replace it.
+var configKeysForRules = effectConfigKeys
 
 // windowRuleAction is one neutral window-rule action and the Umbriel rule
 // properties it renders. A nil render result means the action cannot carry
@@ -61,6 +65,25 @@ var windowRuleActions = []windowRuleAction{
 	{id: "noshadow", render: flagProps("shadow = false")},
 	{id: "blur", render: flagProps("blur = true")},
 	{id: "noblur", render: flagProps("blur = false")},
+	{id: glassRule, render: func(v string) []string {
+		keys := configKeysForRules()
+		// Turning glass off still writes backdrop_effect, which an older
+		// build does not have.
+		if keys != nil && !keys["window_rule[].backdrop_effect"] {
+			return nil
+		}
+		if v == "off" {
+			return []string{`backdrop_effect = "off"`}
+		}
+		e := findEffect(installedEffects(bundledEffectsDir(), userEffectsDir()), "backdrop", v)
+		if e == nil || !knownEffect("backdrop", v) {
+			return nil
+		}
+		if keys != nil && !supportsPreset(keys, effectSlots["backdrop"], v) {
+			return nil
+		}
+		return []string{"backdrop_effect = " + tomlString(v)}
+	}},
 	{id: "nodim", render: flagProps("dim_behind = 0.0")},
 	{id: "nofocus", render: flagProps("default_focused = false")},
 	{id: "blockout", render: flagProps("block_capture = true")},
@@ -117,7 +140,18 @@ var windowRuleActions = []windowRuleAction{
 	}},
 }
 
+// glassRule picks the glass behind one app's windows.
+const glassRule = "glass"
+
 var windowRuleActionIDs []string
+
+// offeredRuleActions leaves out the glass rule on a build without glass.
+func offeredRuleActions(keys map[string]bool) []string {
+	if supportsPreset(keys, effectSlots["backdrop"], "") {
+		return windowRuleActionIDs
+	}
+	return slices.DeleteFunc(slices.Clone(windowRuleActionIDs), func(id string) bool { return id == glassRule })
+}
 
 func init() {
 	for _, a := range windowRuleActions {

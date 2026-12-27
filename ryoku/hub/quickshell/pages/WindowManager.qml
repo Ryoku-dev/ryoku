@@ -277,7 +277,7 @@ Item {
     property var roster: ({ compositor: {}, toolchain: { ok: true, missing: [] }, plugins: [] })
     property bool rosterLoaded: false
     property string rosterError: ""
-    // the action in flight: rebuild:<id>, rebuild:all, inspect, add, remove:<id>
+    // the action in flight: rebuild:<id>, rebuild:all, check, inspect, add, remove:<id>
     property string busy: ""
     property var lastAction: null
     property var log: []
@@ -289,6 +289,7 @@ Item {
     property string addUrl: ""
     property var inspected: null
     property var picked: ({})
+    property string offerFilter: ""
     // the roster's and the add form's activity blocks, and what a repository offers, revealed
     // when they appear out of view
     property Item activityItem: null
@@ -298,7 +299,19 @@ Item {
         : root.lastAction.kind === "inspect" || root.lastAction.kind === "add" ? "add" : "roster"
 
     readonly property var plugins: root.roster.plugins || []
-    readonly property var extras: root.plugins.filter(p => !p.bundled)
+    // a roster of effects holds files its settings rows choose between, so an entry has no switch of its own
+    readonly property bool effects: root.roster.kind === "effects"
+    readonly property var channel: root.roster.channel || null
+    readonly property var extras: root.effects ? [] : root.plugins.filter(p => !p.bundled)
+    // what a repository offers, narrowed by the words typed; a long list shows its start only
+    readonly property int offerLimit: 24
+    readonly property var offers: {
+        var all = root.inspected ? root.inspected.plugins : [];
+        var words = root.offerFilter.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+        // what the search found comes first, so picked effects never hide a match
+        var found = all.filter(o => words.every(w => (o.id + " " + (o.desc || "")).toLowerCase().indexOf(w) >= 0));
+        return found.concat(all.filter(o => root.picked[o.id] === true && found.indexOf(o) < 0));
+    }
     readonly property var stale: root.plugins.filter(p => p.status === "stale" && p.rebuildable)
     readonly property int runningCount: root.plugins.filter(p => p.loaded).length
     readonly property bool canBuild: root.roster.toolchain ? root.roster.toolchain.ok === true : false
@@ -328,7 +341,26 @@ Item {
         }, { timeout: 15000 });
     }
 
+    function effectStatus(p) {
+        switch (p.status) {
+        case "running": return I18n.tr("In use");
+        case "ready": return p.enabled ? I18n.tr("Selected") : I18n.tr("Installed");
+        case "stale": return p.enabled ? I18n.tr("In use, with an update") : I18n.tr("Installed, with an update");
+        case "failed": return I18n.tr("Did not load");
+        case "unreachable": return I18n.tr("The window manager is not answering");
+        case "missing": return I18n.tr("Not installed");
+        }
+        return "";
+    }
+
+    function nameOf(id) {
+        var p = root.plugins.find(e => e.id === id);
+        return p ? p.name : id;
+    }
+
     function pluginStatus(p) {
+        if (root.effects)
+            return root.effectStatus(p);
         switch (p.status) {
         case "running": return I18n.tr("Running");
         case "ready": return p.enabled ? I18n.tr("Starts with the window manager") : I18n.tr("Installed and turned off");
@@ -342,6 +374,11 @@ Item {
 
     // where a bundled plugin's settings live: the page, section and its first switch
     function settingsPlace(p) {
+        if (root.effects) {
+            var own = p.installed && p.settingKey ? ProviderSchema.rows.find(r => r.key === p.settingKey) : null;
+            var at = own ? ProviderMap.placeOf(own).place : null;
+            return at ? { page: at[0], row: ProviderMap.normalize(own, at).id } : null;
+        }
         if (!p.bundled)
             return { page: "window-manager", row: "extra-" + p.id };
         var tab = Schema.bundled[p.id];
@@ -359,7 +396,8 @@ Item {
         return {
             id: "plugin-" + p.id, section: "plugins", label: p.name,
             detail: [p.desc ? I18n.tr(p.desc) : "", status, p.detail ? I18n.tr(p.detail) : "",
-                     p.source === "built" && p.installed ? (p.builtAt ? I18n.tr("Built on this computer on %1").replace("%1", String(p.builtAt).slice(0, 10)) : I18n.tr("Built on this computer")) : ""]
+                     root.effects ? (p.builtAt ? I18n.tr("Downloaded on %1").replace("%1", String(p.builtAt).slice(0, 10)) : "")
+                     : p.source === "built" && p.installed ? (p.builtAt ? I18n.tr("Built on this computer on %1").replace("%1", String(p.builtAt).slice(0, 10)) : I18n.tr("Built on this computer")) : ""]
                 .filter(s => s.length > 0).join(". "),
             keywords: [p.id], control: "custom", plugin: p,
             needs: { cap: "plugins" }
@@ -472,6 +510,7 @@ Item {
             return;
         root.inspected = null;
         root.picked = ({});
+        root.offerFilter = "";
         root.act("inspect", ["ryoku-hub", "desktop", "plugins", "add", "--inspect", url]);
     }
 
@@ -501,8 +540,40 @@ Item {
         actProc.running = false;
     }
 
+    // newer source: the window manager's own, and that of effects added from a repository
+    function checkUpdates() {
+        root.act("check", ["ryoku-hub", "desktop", "plugins", "check"]);
+    }
+
+    // the provider wrote the command and its warning; a terminal shows the work and asks for the password
+    function openChannel() {
+        var ch = root.channel;
+        if (!ch || !ch.command)
+            return;
+        root.hub.confirm({ title: I18n.tr(ch.title), text: I18n.tr(ch.text), actionText: I18n.tr("Open a terminal") }, () => {
+            root.hub.runInTerminal(ch.command + "; result=$?; if [ \"$result\" -eq 0 ]; then printf '\\n%s\\n' "
+                + root.shq(I18n.tr("Finished, and your configuration still checks out. Sign out and back in to use the new build."))
+                + "; else printf '\\n%s\\n' " + root.shq(I18n.tr("This did not finish. Read the messages above before you sign out.")) + "; fi", "dev.ryoku.wm_update");
+        });
+    }
+
+    function channelAction() {
+        if (root.channel && root.channel.check)
+            root.checkUpdates();
+        else
+            root.openChannel();
+    }
+
     function busyText() {
         var k = root.busy;
+        if (k === "check")
+            return I18n.tr("Checking for updates");
+        if (root.effects && k === "rebuild:all")
+            return I18n.tr("Updating the effects that need it");
+        if (root.effects && k.indexOf("rebuild:") === 0)
+            return I18n.tr("Installing %1").replace("%1", root.nameOf(k.slice(8)));
+        if (root.effects && k === "add")
+            return I18n.tr("Adding the effects you picked");
         if (k === "rebuild:all")
             return I18n.tr("Rebuilding the plugins that need it");
         if (k.indexOf("rebuild:") === 0)
@@ -549,6 +620,13 @@ Item {
             return;
         }
         root.log = [];
+        if (kind === "check") {
+            root.notice = I18n.tr(r.message);
+            root.refreshRoster();
+            if (r.update)
+                root.openChannel();
+            return;
+        }
         if (kind === "inspect") {
             root.inspected = r;
             var pk = {};
@@ -556,7 +634,7 @@ Item {
                 if (!r.plugins[i].bundled && (r.plugins.length === 1 || !r.plugins[i].installed))
                     pk[r.plugins[i].id] = r.plugins.length === 1;
             root.picked = pk;
-            root.notice = r.plugins.length === 0 ? I18n.tr("That repository offers no plugin.") : "";
+            root.notice = r.plugins.length > 0 ? "" : root.effects ? I18n.tr("That repository offers no effect.") : I18n.tr("That repository offers no plugin.");
             root.noticeError = r.plugins.length === 0;
             // what it offers shows under the address, maybe below the fold; once laid out
             resultsReveal.restart();
@@ -566,31 +644,37 @@ Item {
             // the backend dropped its key on disk; the live store follows quietly
             if (r.storeKey)
                 Changes.desktopEdit({ store: "desktop", key: r.storeKey }, undefined, "", "window-manager");
-            root.notice = I18n.tr("Removed %1.").replace("%1", r.removed);
+            root.notice = I18n.tr("Removed %1.").replace("%1", root.nameOf(r.removed));
+            if (root.effects)
+                ProviderSchema.reload();
             root.refreshRoster();
             return;
         }
         var built = r.built || [], failed = Object.keys(r.failed || {});
         var parts = [];
         if (built.length)
-            parts.push(I18n.tr("Built %1.").replace("%1", built.join(", ")));
+            parts.push(root.effects ? (kind === "add" ? I18n.tr("Added %1. Choose it with its kind of effect.") : I18n.tr("Installed %1.")).replace("%1", built.map(id => root.nameOf(id)).join(", "))
+                : I18n.tr("Built %1.").replace("%1", built.join(", ")));
         if (r.skipped && r.skipped.length)
             parts.push(I18n.tr("%1 already up to date.").replace("%1", r.skipped.length));
         for (var f = 0; f < failed.length; f++)
-            parts.push(I18n.tr("%1 did not build: %2").replace("%1", failed[f]).replace("%2", r.failed[failed[f]]));
+            parts.push((root.effects ? I18n.tr("%1 could not be installed: %2") : I18n.tr("%1 did not build: %2")).replace("%1", failed[f]).replace("%2", r.failed[failed[f]]));
         root.notice = parts.join(" ");
         root.noticeError = failed.length > 0;
         if (kind.indexOf("rebuild") === 0)
             Attention.probe("plugins-rebuild");
         if (kind === "add") {
             // a plugin just added is one you want running; the build is the change, so no notice of its own
-            for (var b = 0; b < built.length; b++)
+            for (var b = 0; !root.effects && b < built.length; b++)
                 Changes.desktopEdit({ store: "desktop", key: root.extraBase + built[b] + ".enabled" }, true, built[b], "window-manager");
             if (built.length) {
                 root.inspected = null;
                 root.addUrl = "";
             }
         }
+        // the pickers offer what is installed
+        if (root.effects && built.length)
+            ProviderSchema.reload();
         root.refreshRoster();
     }
 
@@ -598,7 +682,7 @@ Item {
     readonly property var schema: ({
         title: Schema.title,
         lead: Schema.lead,
-        sections: Schema.sections,
+        sections: root.effects ? Schema.sections.map(x => x.id === "plugins" ? Object.assign({}, x, { title: "Effects" }) : x) : Schema.sections,
         related: Schema.related,
         rows: Schema.rows
             .concat(root.providers.map(p => root.providerRow(p)))
@@ -1071,6 +1155,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - headActions.width - parent.spacing
                     text: !root.rosterLoaded ? (root.rosterError !== "" ? "" : I18n.tr("Reading the plugins"))
+                        : root.effects ? I18n.tr("%1 %2, %3 in use.")
+                            .replace("%1", root.title(Settings.provider)).replace("%2", root.roster.compositor.version || "")
+                            .replace("%3", root.runningCount) + (root.channel ? " " + I18n.tr(root.channel.detail) : "")
                         : I18n.tr("Plugins are built for %1 %2. %3 running.")
                             .replace("%1", root.title(Settings.provider))
                             .replace("%2", root.roster.compositor.version || "")
@@ -1089,25 +1176,46 @@ Item {
                         kind: "gold"
                         small: true
                         glyph: "build"
-                        text: root.stale.length === 1 ? I18n.tr("Rebuild the one that needs it") : I18n.tr("Rebuild %1 that need it").replace("%1", root.stale.length)
+                        text: root.effects ? I18n.tr("Update %1").replace("%1", root.stale.length === 1 ? root.stale[0].name : root.stale.length)
+                            : root.stale.length === 1 ? I18n.tr("Rebuild the one that needs it") : I18n.tr("Rebuild %1 that need it").replace("%1", root.stale.length)
                         enabled: root.busy === "" && root.canBuild
                         busy: root.busy === "rebuild:all"
                         onClicked: root.rebuild("all")
+                    }
+                    Plaque {
+                        visible: root.channel !== null && !!root.channel.action
+                        kind: "line"
+                        small: true
+                        text: root.channel && root.channel.action ? I18n.tr(root.channel.action) : ""
+                        enabled: root.busy === ""
+                        busy: root.busy === "check"
+                        onClicked: root.channelAction()
                     }
                     IconPlaque {
                         kind: "quiet"
                         small: true
                         glyph: "refresh"
-                        accessibleName: I18n.tr("Check the plugins again")
+                        accessibleName: root.effects ? I18n.tr("Check for updates") : I18n.tr("Check the plugins again")
                         enabled: root.busy === ""
-                        onClicked: root.refreshRoster()
+                        busy: root.effects && root.busy === "check"
+                        // effects and their repositories change apart from the compositor's package
+                        onClicked: root.effects ? root.checkUpdates() : root.refreshRoster()
                     }
                 }
             }
             Label {
+                visible: root.rosterLoaded && root.roster.compositor.replaced === true
+                width: parent.width
+                text: I18n.tr("A newer build is installed. Sign out and back in to use it.")
+                typeRole: "detail"
+                ink: Lithic.amber
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Label {
                 visible: root.rosterLoaded && !root.canBuild
                 width: parent.width
-                text: I18n.tr("Plugins cannot be built on this computer. Missing build tools: %1.")
+                text: (root.effects ? I18n.tr("Effects cannot be downloaded on this computer. Missing tools: %1.") : I18n.tr("Plugins cannot be built on this computer. Missing build tools: %1."))
                     .replace("%1", ((root.roster.toolchain && root.roster.toolchain.missing) || []).join(", "))
                 typeRole: "detail"
                 ink: Lithic.amber
@@ -1158,7 +1266,8 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 kind: pc.p && (pc.p.status === "stale" || pc.p.status === "missing") ? "gold" : "line"
                 small: true
-                text: pc.p && pc.p.status === "missing" ? I18n.tr("Build here") : I18n.tr("Rebuild")
+                text: root.effects ? (pc.p && pc.p.status === "missing" ? I18n.tr("Install") : pc.p && pc.p.status === "stale" ? I18n.tr("Update") : I18n.tr("Reinstall"))
+                    : pc.p && pc.p.status === "missing" ? I18n.tr("Build here") : I18n.tr("Rebuild")
                 busy: !!pc.p && (root.busy === "rebuild:" + pc.p.id || (root.busy === "rebuild:all" && pc.p.status === "stale"))
                 enabled: root.busy === "" && root.canBuild
                 onClicked: root.rebuild(pc.p.id)
@@ -1187,7 +1296,7 @@ Item {
                 onClicked: Spawn.runApp(["xdg-open", pc.p.docs], { label: "browser" })
             }
             IconPlaque {
-                visible: !!pc.p && pc.p.removable === true && pc.p.source === "built"
+                visible: !!pc.p && pc.p.removable === true && pc.p.source === "built" && !(root.effects && pc.p.enabled)
                 anchors.verticalCenter: parent.verticalCenter
                 kind: "quiet"
                 small: true
@@ -1286,7 +1395,8 @@ Item {
 
             Label {
                 width: parent.width
-                text: I18n.tr("Add a plugin from its source repository. It is downloaded and built on this computer for the window manager you run, then loaded into it, so add only repositories you trust.")
+                text: root.effects ? I18n.tr("Add effects from a repository. They are small programs the graphics card runs over your screen, so add only repositories you trust.")
+                    : I18n.tr("Add a plugin from its source repository. It is downloaded and built on this computer for the window manager you run, then loaded into it, so add only repositories you trust.")
                 typeRole: "detail"
                 inkRole: "fg2"
                 wrapMode: Text.Wrap
@@ -1300,7 +1410,7 @@ Item {
                     id: urlField
                     width: parent.width - lookUp.width - parent.spacing
                     label: I18n.tr("Repository address")
-                    placeholderText: "https://github.com/owner/plugins"
+                    placeholderText: root.effects ? "https://github.com/owner/effects" : "https://github.com/owner/plugins"
                     mono: true
                     text: root.addUrl
                     enabled: root.canBuild
@@ -1317,6 +1427,18 @@ Item {
                     onClicked: root.inspect()
                 }
             }
+            Plaque {
+                visible: root.effects && !!root.roster.collection && root.inspected === null
+                kind: "quiet"
+                small: true
+                glyph: "search"
+                text: I18n.tr("Look through the community collection")
+                enabled: root.busy === "" && root.canBuild
+                onClicked: {
+                    root.addUrl = root.roster.collection;
+                    root.inspect();
+                }
+            }
             Column {
                 id: addResults
                 visible: root.inspected !== null && root.inspected.plugins.length > 0
@@ -1324,14 +1446,31 @@ Item {
                 spacing: LithicTokens.space.s3
                 Component.onCompleted: root.addResultsItem = addResults
 
+                TextField {
+                    visible: root.inspected !== null && root.inspected.plugins.length > root.offerLimit
+                    width: parent.width
+                    label: I18n.tr("Find one of %1").replace("%1", root.inspected ? root.inspected.plugins.length : 0)
+                    text: root.offerFilter
+                    onTextEdited: root.offerFilter = text
+                }
+                Label {
+                    visible: root.offers.length > root.offerLimit
+                    width: parent.width
+                    text: I18n.tr("Showing the first %1. Type part of a name, or a kind such as border, cursor or backdrop.").replace("%1", root.offerLimit)
+                    typeRole: "detail"
+                    inkRole: "fg3"
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                }
                 Slab {
+                    visible: root.offers.length > 0
                     width: parent.width
 
                     Column {
                         width: parent.width
 
                         Repeater {
-                            model: root.inspected ? root.inspected.plugins : []
+                            model: root.offers.slice(0, root.offerLimit)
                             delegate: SettingRow {
                                 required property var modelData
                                 required property int index
@@ -1366,7 +1505,7 @@ Item {
                 Plaque {
                     kind: "gold"
                     glyph: "add"
-                    text: I18n.tr("Build and add")
+                    text: root.effects ? I18n.tr("Add") : I18n.tr("Build and add")
                     busy: root.busy === "add"
                     enabled: root.busy === "" && Object.keys(root.picked).some(k => root.picked[k])
                     onClicked: root.addPicked()
