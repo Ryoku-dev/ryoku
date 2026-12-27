@@ -22,6 +22,19 @@ Item {
     readonly property int keyboardFocus: root.available
         ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
 
+    // When the only keyboard is replaced, Hyprland hands the new one to the window
+    // behind and leaves the grab up. No panel may show while keys go elsewhere.
+    Connections {
+        target: Qt.application
+        enabled: root.available && root.active
+        function onActiveChanged() {
+            Qt.callLater(() => {
+                if (root.active && !Qt.application.active)
+                    root.cleared();
+            });
+        }
+    }
+
     property QtObject _bridge: null
     property var _component: null
 
