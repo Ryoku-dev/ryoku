@@ -1,6 +1,27 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Undo in Settings leaves alone what another program changed since.** It reads
+  the setting again first. A value it did not write stays, and Settings says so.
+  The same goes for one line of a list, one part of the system card, several
+  Undos in a row and Card Studio.
+  Undo still writes over another program's value, without a word, on or with:
+  - pages that follow their own file: the screenshot tool, keypresses, the
+    launcher, do not disturb, performance, bar and dock items, the reload cover
+    and add-ons;
+  - pages that do not read again: accounts, colours, fonts and icons, graphics,
+    installed apps, launcher entries and shortcuts, the lock screen design,
+    mouse, night light, phone, power, quick settings, sign-in and the time zone;
+  - the Undo of a whole page's reset. The system card's reset is protected;
+  - shell settings stored as one block, such as the notification sounds;
+  - the hotspot's password;
+  - a setting that could not be read just then;
+  - a value written in the same moment as the Undo's own save;
+  - a change that takes more than two seconds to save, as behind an open password
+    prompt.
+  Undo lasts only while the window is open; after closing it there is nothing to
+  undo, and nothing says so. Copying the keyboard layout to the sign-in screen
+  cannot be undone at all.
 - **Unlock with your face shows on the Lock screen page even where it cannot run (#1271).**
   Search found the row but the page hid it. It now shows switched off and says it
   needs Howdy or FaceLock set up with an infrared camera.
