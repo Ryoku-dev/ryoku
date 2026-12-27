@@ -112,8 +112,10 @@ T.Dialog {
         _source = null
         _t = 1
         const back = opener || _returnTo
+        const before = _returnTo
         _returnTo = null
-        if (!back || !back.enabled || !back.visible || back === contentColumn.Window.contentItem)
+        if (!back || !back.enabled || !back.visible || back === contentColumn.Window.contentItem
+                || Lithic.keysTaken(back, before))
             return
         const reason = _openedFromKeys ? Qt.TabFocusReason : Qt.OtherFocusReason
         back.forceActiveFocus(reason)

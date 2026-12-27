@@ -80,6 +80,21 @@ QtObject {
         return (designs[designId] ? LithicStyles[designId] : undefined) || style;
     }
 
+    // A popup gives the keys back when it has faded out. A control that took them meanwhile keeps
+    // them; `before` had them when the popup opened. The popup has left the window by then, so
+    // the window is asked through the item that would get them.
+    function keysTaken(back, before) {
+        const active = back.Window.activeFocusItem;
+        if (!active || !active.visible || back.activeFocus)
+            return false;
+        // what only holds either of them, a page or the window itself, took nothing
+        for (const item of [back, before])
+            for (let holder = item; holder; holder = holder.parent)
+                if (holder === active)
+                    return false;
+        return true;
+    }
+
     // the style an item draws in: the nearest DesignScope's, else the desktop's
     function styleOf(item) {
         for (var p = item ? item.parent : null; p; p = p.parent) {

@@ -36,6 +36,7 @@ T.Popup {
     property real _toReveal: 1
     property int _span: 0
     property bool _openedFromKeys: false
+    property Item _before: null
 
     parent: C.Overlay.overlay
     width: parent ? Math.min(drawerWidth, parent.width) : drawerWidth
@@ -73,8 +74,10 @@ T.Popup {
 
     on_ProgressChanged: _paint()
     onAboutToShow: {
-        if (_reveal === 0)
+        if (_reveal === 0) {
             _openedFromKeys = opener?.visualFocus === true;
+            _before = inputShield.Window.activeFocusItem;
+        }
         _turn(true);
         Qt.callLater(_holdFocus);
     }
@@ -83,7 +86,9 @@ T.Popup {
         _holdFocus();
     }
     onClosed: {
-        if (opener?.visible && opener.enabled)
+        const before = _before;
+        _before = null;
+        if (opener?.visible && opener.enabled && !Lithic.keysTaken(opener, before))
             opener.forceActiveFocus(_openedFromKeys ? Qt.TabFocusReason : Qt.OtherFocusReason);
     }
 
