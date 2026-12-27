@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Quickshell.Wayland
 import Ryoku.Ui.Singletons
 
 // Neutral focus grab. Loads the provider bridge when the compositor offers a
@@ -15,6 +16,11 @@ Item {
     signal cleared
 
     readonly property bool available: Wm.caps.focusGrab === true
+
+    // What the window asks for while its grab is up. A layer that turns Exclusive
+    // makes the compositor drop the grab, and the grab holds the keyboard itself.
+    readonly property int keyboardFocus: root.available
+        ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
 
     property QtObject _bridge: null
     property var _component: null

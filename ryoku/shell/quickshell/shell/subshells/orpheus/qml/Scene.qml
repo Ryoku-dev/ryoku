@@ -9,6 +9,7 @@ import shell.services
 import shell.modules.stage.frame
 import stage as Stage
 import "Metrics.js" as M
+import "../../../components" as Shared
 import "components" as C
 import "kit" as K
 import "launcher/vessel" as V
@@ -844,7 +845,7 @@ Item {
         implicitHeight: frameLayer.extent
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.keyboardFocus: scene.cardKey !== ""
-            ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
         WlrLayershell.namespace: "ryoku-bar"
         AgentHold { name: "card-" + (win.screen ? win.screen.name : ""); held: scene.cardKey !== "" }
 
@@ -1043,6 +1044,14 @@ Item {
             }
         }
 
+
+        // The click-away area ends at this output; the grab hears a click on another.
+        Shared.FocusGrab {
+            id: focusGrab
+            active: scene.cardKey !== "" && win.backingWindowVisible
+            windows: [win]
+            onCleared: scene.closeCard()
+        }
 
         FocusScope {
             id: focusSurface

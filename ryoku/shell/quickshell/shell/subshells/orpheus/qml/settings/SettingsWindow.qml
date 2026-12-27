@@ -9,6 +9,7 @@ import Ryoku.Ui.Singletons
 import shell.services as Services
 import shell.barkit as Pill
 import "../kit" as K
+import "../../../../components" as Shared
 import "pages" as P
 import "." as S
 
@@ -184,7 +185,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "ryoku-orpheus-settings"
             Services.AgentHold { name: "settings"; held: true }
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: focusGrab.keyboardFocus
 
             onRequestedOpenChanged: requestedOpen ? showSheet() : hideSheet()
             onRequestedPageChanged: currentPage = requestedPage
@@ -203,6 +204,14 @@ Scope {
                 else
                     surface.geometryChanged();
             })
+
+            // The click-away area ends at this output; the grab hears a click on another.
+            Shared.FocusGrab {
+                id: focusGrab
+                active: surface.requestedOpen && surface.backingWindowVisible
+                windows: [surface]
+                onCleared: root.closeRequested()
+            }
 
             FocusScope {
                 anchors.fill: parent

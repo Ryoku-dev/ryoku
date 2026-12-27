@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import Quickshell.Io
 import shell.services
+import "../../../../components" as Shared
 import "../../../../services/lib/screens.js" as Screens
 import Ryoku.Ui.Singletons
 
@@ -214,13 +215,21 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "launcher"
             AgentHold { name: "launcher-" + (win.modelData ? win.modelData.name : ""); held: win.visible }
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: focusGrab.keyboardFocus
             anchors { top: true; bottom: true; left: true; right: true }
 
             // keeps the surface mapped for the length of the slide-out
             property real p: root.openRequested ? 1 : 0
             Behavior on p {
                 NumberAnimation { duration: root.pushMs; easing.type: root.pushCurve }
+            }
+
+            // The click-away area ends at this output; the grab hears a click on another.
+            Shared.FocusGrab {
+                id: focusGrab
+                active: root.openRequested && win.backingWindowVisible
+                windows: [win]
+                onCleared: root.hide()
             }
 
             MouseArea {

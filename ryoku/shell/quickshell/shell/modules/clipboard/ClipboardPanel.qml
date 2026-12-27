@@ -8,6 +8,7 @@ import Lithic
 import Ryoku.Ui.Singletons
 import shell.services
 import "../ask/look"
+import "../../components" as Shared
 
 // Ryoku's built-in clipboard, loaded by ClipboardSurface when no clipboard is chosen in Hub.
 // active follows clipboardOpen and requestClose resets it, so active is never assigned here
@@ -49,7 +50,7 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "clipboard"
         AgentHold { name: "clipboard-" + (root.screen ? root.screen.name : ""); held: panel.visible }
-        WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.active ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
         mask: Region {
             width: panel.width
             height: panel.height
@@ -64,6 +65,14 @@ Scope {
             enabled: root.active
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             onPressed: Qt.callLater(root.requestClose)
+        }
+
+        // The click-away area ends at this output; the grab hears a click on another.
+        Shared.FocusGrab {
+            id: focusGrab
+            active: root.active && panel.backingWindowVisible
+            windows: [panel]
+            onCleared: root.requestClose()
         }
 
         FocusScope {
