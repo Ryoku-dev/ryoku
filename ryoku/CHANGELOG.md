@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Devices speaks Italian.** The three pages in Settings, Displays, Keyboard and
+  Mouse & touchpad, read more clearly for Italian users, with the options that
+  only niri, Hyprland or Umbriel show. 481 strings are now reviewed by an
+  Italian speaker.
 - Fixed: the phone app's texts that say where to press on the computer named the
   buttons in English, mostly in German, Russian, French, Hindi and Italian. They
   now use the words the computer shows. The phone gets them with its next version.
