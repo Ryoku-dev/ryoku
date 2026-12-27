@@ -265,6 +265,7 @@ QtObject {
             return;
         if (ok) {
             store.ffCommitted = batch.model;
+            store.noteDisk();
         } else if (store.ffDone.length === 0) {
             store.setModel(store.clone(store.ffCommitted));
         }
@@ -273,6 +274,19 @@ QtObject {
         Changes.touch();
         if (store.ffDone.length > 0)
             saveDelay.restart();
+    }
+
+    // the greeting as its file last gave it. The file holds no hidden line and gives a line back in
+    // a form of its own, so while it says the same, the window's own list is the one to go by
+    property string ffDisk: ""
+    property bool ffNoting: false
+    function noteDisk() {
+        store.ffNoting = true;
+        store.run(ffGet.command, function (ok, out) {
+            store.ffNoting = false;
+            if (ok)
+                store.ffDisk = out;
+        });
     }
 
     function dither(on, done) {
@@ -413,8 +427,11 @@ QtObject {
     }
 
     function takeGreeting(text) {
+        if (store.ffLoaded && text === store.ffDisk && store.ffReadError === "")
+            return true;
         try {
             var m = JSON.parse(text);
+            store.ffDisk = text;
             if (!m.rows)
                 m.rows = [];
             store.ffCommitted = store.clone(m);
@@ -522,8 +539,9 @@ QtObject {
         }
     }
 
-    // the window closing waits for the greeting to reach disk
-    readonly property bool unsettled: store.ffDone.length > 0 || store.ffSaving !== null
+    // the window closing waits for the greeting to reach disk, and coming back to the page does not
+    // read it again before the window knows what the file looks like now
+    readonly property bool unsettled: store.ffDone.length > 0 || store.ffSaving !== null || store.ffNoting
 
     Component.onCompleted: {
         Changes.registerStore("terminal", store);

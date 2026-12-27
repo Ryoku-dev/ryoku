@@ -370,7 +370,7 @@ QtObject {
         store.profilesRead = true;
         Changes.touch();
         if (hs)
-            secretsRead.command = ["nmcli", "-t", "-s", "-g", "802-11-wireless.ssid,802-11-wireless-security.psk", "connection", "show", "uuid", hs.uuid];
+            secretsRead.command = ["nmcli", "-t", "-e", "no", "-s", "-g", "802-11-wireless.ssid,802-11-wireless-security.psk", "connection", "show", "uuid", hs.uuid];
         if (hs && !secretsRead.running)
             secretsRead.running = true;
     }

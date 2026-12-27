@@ -123,7 +123,7 @@ Singleton {
             var k = root.keyOf(bind);
             if (!root.requested[k]) {
                 root.requested[k] = true;
-                Qt.callLater(root.readCommand, bind);
+                Qt.callLater(() => root.readCommand(bind)); // a function of its own, or only the last value asked for would be read
             }
             return root.commandValues[k];
         }
@@ -357,6 +357,13 @@ Singleton {
         return store && typeof store.changeValue === "function" ? store.changeValue(bind.key, value, before) : value;
     }
 
+    // the system card holds only what someone chose: a part it did not have goes back to not being
+    // there. Its default written out would look like another program's change to the Undo of a
+    // reset before it
+    function absent(bind) {
+        return bind.store === "card" && root.stored(bind) === undefined;
+    }
+
     function set(bind, v, label, page, notice) {
         if (!bind)
             return;
@@ -365,11 +372,12 @@ Singleton {
         if (root.same(before, v))
             return;
         var entry = { bind: bind, before: root.beforeOf(bind), after: root.clone(v), label: String(label || ""), page: String(page || ""),
-                      notice: String(notice || ""), at: Date.now() };
+                      notice: String(notice || ""), at: Date.now(), absent: root.absent(bind) };
         var stack = root.undoStack;
         // a drag or held key is one change: keep the first value it started from
         if (stack.length > 0 && entry.notice === "" && stack[0].notice === "" && root.sameSetting(stack[0], entry) && entry.at - stack[0].at < 2500) {
             entry.before = stack[0].before;
+            entry.absent = stack[0].absent;
             stack = stack.slice(1);
         }
         var rec = root.recent.filter(function (r) { return !root.sameSetting(r, entry); });
@@ -379,7 +387,7 @@ Singleton {
             root.recent = rec;
             root.relist(e => root.sameSetting(e, entry));
             root.undone(entry);
-            root.writeChange(bind, v, label, page);
+            root.writeChange(bind, entry.absent ? undefined : v, label, page);
             return;
         }
         root.undoStack = [entry].concat(stack).slice(0, 50);
@@ -428,7 +436,8 @@ Singleton {
     }
 
     // undo puts back only what its change changed, keeping later changes to the same value
-    function reverted(entry) {
+    // left: keys of a stored map to leave as they are
+    function reverted(entry, left) {
         var before = entry.before, after = entry.after, now = root.clone(root.changeValue(entry.bind, root.value(entry.bind), true));
         var key = function (x) { return root.stable(x); };
         if (Array.isArray(after) && Array.isArray(now) && (before === undefined || Array.isArray(before))) {
@@ -453,7 +462,7 @@ Singleton {
         if (root.isMap(after) && root.isMap(now) && (before === undefined || root.isMap(before))) {
             var prior = before || {};
             Object.keys(prior).concat(Object.keys(after)).forEach(function (k) {
-                if (root.same(prior[k], after[k]))
+                if (root.same(prior[k], after[k]) || left && left.indexOf(k) >= 0)
                     return;
                 if (prior[k] === undefined)
                     delete now[k];
@@ -472,11 +481,48 @@ Singleton {
         return (part.after === null || typeof part.after !== "object") && !root.same(now, part.after) && !root.same(now, before);
     }
 
-    // a later change still in the list wrote the same stored value. Asked beside changedSince(), as
-    // a page store can read back in a form of its own, which alone would look like a change
+    // the keys of a stored map that this change set and that hold something else by now
+    function keysChangedSince(entry) {
+        var before = entry.before || {}, after = entry.after, now = root.changeValue(entry.bind, root.value(entry.bind), true);
+        if (!root.isMap(before) || !root.isMap(after) || !root.isMap(now))
+            return [];
+        return Object.keys(Object.assign({}, before, after)).filter(k => !root.same(before[k], after[k])
+            && !root.same(now[k], after[k]) && !root.same(now[k], before[k]));
+    }
+
+    // an entry this change put in a stored list is no longer there: edited again, or removed.
+    // Putting back what it replaced would leave the old one beside the new
+    function entryGone(entry) {
+        var before = entry.before || [], after = entry.after, now = root.changeValue(entry.bind, root.value(entry.bind), true);
+        if (!Array.isArray(before) || !Array.isArray(after) || !Array.isArray(now) || root.same(now, before))
+            return false;
+        var holds = (list, x) => list.some(y => root.same(x, y));
+        return after.some(x => !holds(before, x) && !holds(now, x));
+    }
+
+    // later changes still in the list that wrote the same stored value; the key "*" is all of its
+    // store. Asked beside changedSince(), as a page store can read back in a form of its own,
+    // which alone would look like a change
     function writtenSince(entry) {
+        var key = root.keyOf(entry.bind), all = entry.bind.store + ":*";
+        return root.undoStack.filter(e => e.at > entry.at).reduce((parts, e) => parts.concat(e.parts || [e]), []).filter(p => {
+            var k = root.keyOf(p.bind);
+            return k === key || k === all || key === all && p.bind.store === entry.bind.store;
+        });
+    }
+
+    // undos asked for, the first of them under way
+    property var undoing: []
+    // values an undo found written by another program, by keyOf(): Settings learns of
+    // those only when it reads again, and no later undo may write over them either
+    property var outside: ({})
+    // a shell setting is heard of at once, so there any other value will do. So is the system
+    // card, whose maps are read as they are
+    function writtenOutside(entry) {
+        if (entry.bind.store === "card" || entry.bind.store === "settings" && root.changedSince(entry))
+            return true;
         var key = root.keyOf(entry.bind);
-        return root.undoStack.some(e => e.at > entry.at && (e.parts || [e]).some(p => root.keyOf(p.bind) === key));
+        return key in root.outside && root.same(root.value(entry.bind), root.outside[key]);
     }
 
     function isMap(v) {
@@ -492,9 +538,68 @@ Singleton {
         var match = function (e) {
             return e === given || (e.at === given.at && root.sameSetting(e, given) && e.notice === given.notice && root.same(e.after, given.after));
         };
+        // pressed twice before it was done
+        if (!settled && root.undoing.some(u => match(u.entry)))
+            return;
         var entry = root.undoStack.find(match) || root.recent.find(match) || given;
         root.undoStack = root.undoStack.filter(function (e) { return e !== entry; });
         root.recent = root.recent.filter(function (e) { return e !== entry; });
+        root.undoing = root.undoing.concat([{ entry: entry, settled: settled }]);
+        if (root.undoing.length === 1)
+            root.undoNext();
+    }
+
+    // one at a time, each after its values were read again. While a write of our own is still
+    // out a read could give the value before it, so that write is sent at once and waited for.
+    // late: it takes too long, and this undo goes by what is known
+    function undoNext(late) {
+        var next = root.undoing[0];
+        if (!next)
+            return;
+        root.undoWaits = root.writesOut && !late;
+        if (root.undoWaits) {
+            undoPatience.restart();
+            Settings.flushWrites();
+            root.saveDesktop();
+            return;
+        }
+        var bindsOf = entries => entries.reduce((parts, e) => parts.concat(e.parts || [e]), []).map(p => p.bind);
+        var again = root.writesOut ? [] : bindsOf([next.entry]);
+        // one read can bring in more than was asked for, and a later undo has to know of that too
+        var binds = again.length > 0 ? bindsOf([next.entry].concat(root.undoStack)) : [];
+        var known = binds.map(b => root.clone(root.value(b)));
+        root.readAgain(again, function (good) {
+            binds.forEach(function (b, i) {
+                var now = root.value(b);
+                // a store that could not be read knows nothing: no change to leave alone
+                if (!root.same(now, known[i]) && (good || now !== undefined))
+                    root.outside[root.keyOf(b)] = root.clone(now);
+            });
+            try {
+                root.putBack(next.entry, next.settled);
+            } finally {
+                root.undoing = root.undoing.slice(1);
+            }
+            root.undoNext();
+        });
+    }
+
+    property bool undoWaits: false
+    // asked again once all is quiet: a save moves from waiting to sent in several steps
+    onWritesOutChanged: if (root.undoWaits) Qt.callLater(root.undoGoesOn)
+    function undoGoesOn() {
+        if (!root.undoWaits || root.writesOut)
+            return;
+        undoPatience.stop();
+        root.undoNext();
+    }
+    Timer {
+        id: undoPatience
+        interval: 2000
+        onTriggered: root.undoNext(true)
+    }
+
+    function putBack(entry, settled) {
         // a page reset is several settings written at once; undo puts each back
         if (entry.parts) {
             var spared = entry.apart ? entry.parts.filter(root.changedSince) : [];
@@ -513,18 +618,30 @@ Singleton {
                 root.spared(spared.map(p => p.label));
             return;
         }
-        if (root.writtenSince(entry) && root.changedSince(entry)) {
+        var since = root.writtenSince(entry);
+        var left = since.length > 0 || root.writtenOutside(entry) ? root.keysChangedSince(entry) : null;
+        // the keys of one setting belong together; those of a whole store are settings of their own
+        if (left && (root.changedSince(entry) || root.entryGone(entry) || left.length > 0 && entry.bind.key !== "*")) {
             root.undone(entry);
             root.spared([entry.label]);
             return;
         }
         root.relist(e => root.sameSetting(e, entry));
-        var back = root.reverted(entry);
+        var back = root.reverted(entry, left);
+        if (entry.absent && root.same(back, entry.before))
+            back = undefined;
         // an absent key is written back as absent: the desktop save drops it and a page
         // store unsets it; shell settings have no unset, so they keep the value
         if (back !== undefined || entry.bind.store !== "settings")
             root.write(entry.bind, back, entry.label, entry.page);
         root.undone(entry);
+        if (left && left.length > 0) {
+            var store = root.stores[entry.bind.store];
+            root.spared(Array.from(new Set(left.reduce((all, k) => {
+                var later = since.filter(p => String(p.bind.key).split(".")[0] === k).map(p => p.label);
+                return all.concat(later.length > 0 ? later : store && store.partLabel ? store.partLabel(k) : entry.label);
+            }, []))));
+        }
     }
 
     // settled(ok) comes once the write has ended, which can be long after this returns
@@ -579,7 +696,12 @@ Singleton {
                 ended(false);
                 break;
             }
+            root.storeWrites++;
+            var out = true;
             h.write(bind.key, v, function (ok, err) {
+                if (out)
+                    root.storeWrites--;
+                out = false;
                 if (!ok)
                     root.setError(bind, err || "The change did not apply.", v, label, page);
                 ended(ok);
@@ -1073,13 +1195,18 @@ Singleton {
 
     // quit path: send everything pending, then call back once it settled; a
     // page store may offer flush() and an unsettled flag (touch() when it settles)
-    readonly property bool unsettled: {
+    readonly property bool unsettled: root.writing || root.undoing.length > 0
+    readonly property bool writing: {
         root.revision;
         return Settings.writesUnsettled || root.saving || saveDelay.running
             || Object.keys(root.desktopPending).length > 0 || root.commandsInFlight > 0
             || Object.keys(root.stores).some(n => root.stores[n] && root.stores[n].unsettled === true);
     }
     onUnsettledChanged: root.checkFlushed()
+    // page stores that have not answered yet. Not part of writing: a password prompt can stay open
+    // for minutes, and closing the window or reading a page again must not wait for it
+    property int storeWrites: 0
+    readonly property bool writesOut: root.writing || root.storeWrites > 0
 
     function flush(callback) {
         root.flushCallback = callback;
