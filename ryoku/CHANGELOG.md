@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Orpheus and Kairos speak Italian.** The settings windows the two subshells
+  draw themselves had rough machine wording for Italian users. 73 strings are now
+  reviewed by an Italian speaker.
 - Fixed: the phone app's texts that say where to press on the computer named the
   buttons in English, mostly in German, Russian, French, Hindi and Italian. They
   now use the words the computer shows. The phone gets them with its next version.
