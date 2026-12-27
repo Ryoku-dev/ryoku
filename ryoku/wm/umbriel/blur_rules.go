@@ -41,9 +41,12 @@ func blurRules(store map[string]any) (string, []wm.Unhonored, map[string]bool) {
 		every = append(every, "blur_popups = "+tomlBool(on))
 	}
 	// The cached blur is a blur of the wallpaper alone, which is what seeing
-	// through to the wallpaper asks for.
+	// through to the wallpaper asks for. Cache the blur off writes
+	// appearance.blur.optimized = false, and a rule that turns the cache back
+	// on for every window would hide the windows behind.
 	xray, xrayStored := stored("desktop.appearance.blurXray")
-	if xrayStored && xray {
+	cache, cacheStored := stored("desktop.appearance.blurNewOptimizations")
+	if xrayStored && xray && !(cacheStored && !cache) {
 		every = append(every, "blur_optimized = true")
 	}
 	var b strings.Builder

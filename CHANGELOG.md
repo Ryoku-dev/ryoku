@@ -79,6 +79,12 @@ for finer detail.
   already knows, and Check for updates compares that copy with the repository
   it came from. A saved effect the installed build cannot run is left out of
   the generated config.
+- On Umbriel, a feed that cannot start no longer rolls back a desktop save,
+  and turning Cache the blur off keeps the windows behind after the next
+  save. The doctor restores only the effect commits Ryoku pinned. The Audio
+  feed stops when Umbriel ends, and a later session starts it on the new
+  socket. The development-package dialog says this page has no way back to
+  the stable packages.
 - Fedora installs skip moby-engine when Docker CE or its CLI is already installed (#1101, #1102).
 - The Game Bar's Audio card grows to show every playing app (up to most of the
   screen height) and can be resized by its bottom-right grip.

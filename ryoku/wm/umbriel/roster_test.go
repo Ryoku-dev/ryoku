@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -93,6 +96,11 @@ func TestPendingNamesSelectedEffectsWithoutFiles(t *testing.T) {
 	f = rosterOf(t, t.TempDir(), nil, nil)
 	if got := pendingEffects(effectRoster{Plugins: f.plugins()}); got.Pending {
 		t.Fatalf("nothing is selected, but pending = %+v", got)
+	}
+	f = rosterOf(t, t.TempDir(), map[string]any{"border": "beach-surf"}, nil)
+	p := entryOf(t, f, "border/beach-surf")
+	if p.Installed || p.Detail != "Selected, but its files are gone" {
+		t.Fatalf("a chosen repository effect with no files: %+v", p)
 	}
 }
 
@@ -443,6 +451,85 @@ func TestRefreshUpdatesAKnownPresetFromItsRepository(t *testing.T) {
 	if p := entryOf(t, rosterOf(t, dir, nil, nil), "animation/shattered-glass"); p.Status != "stale" {
 		t.Fatalf("a newer commit in its repository was not noticed: %+v", p)
 	}
+	if p := entryOf(t, rosterOf(t, dir, map[string]any{"open": "shattered-glass"}, nil), "animation/shattered-glass"); p.Repair {
+		t.Fatalf("a repository update was marked for the doctor: %+v", p)
+	}
+}
+
+func TestPinnedDownloadUsesTheFixedCommit(t *testing.T) {
+	dir := t.TempDir()
+	for _, id := range []string{"cursor/glow", audioFeedID} {
+		source, ok := pinnedEffect(id)
+		if !ok {
+			t.Fatalf("no pinned download for %s", id)
+		}
+		var urls []string
+		fetch := func(url string) ([]byte, error) {
+			urls = append(urls, url)
+			return []byte("pinned"), nil
+		}
+		if err := installPinned(id, dir, fetch); err != nil {
+			t.Fatal(err)
+		}
+		if len(urls) == 0 {
+			t.Fatalf("%s downloaded nothing", id)
+		}
+		for _, url := range urls {
+			if !strings.Contains(url, "/"+source.commit+"/") || strings.Contains(url, "/main/") || strings.Contains(url, "/master/") {
+				t.Fatalf("%s left the fixed commit: %s", id, url)
+			}
+		}
+	}
+}
+
+func TestDoctorRepairsOnlyThePinnedCopy(t *testing.T) {
+	dir := t.TempDir()
+	writeEffect(t, dir, "cursor/glow", "glow", "")
+	if p := entryOf(t, rosterOf(t, dir, map[string]any{"cursor": "glow"}, nil), "cursor/glow"); !p.Repair {
+		t.Fatalf("a known effect behind its pin was not marked for repair: %+v", p)
+	}
+	writeEffect(t, dir, "border/beach-surf", "beach-surf", "")
+	repo := "https://example.com/effects"
+	if err := writeEffectReceipt(filepath.Join(dir, "border/beach-surf"), repo, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); err != nil {
+		t.Fatal(err)
+	}
+	f := rosterOf(t, dir, map[string]any{"border": "beach-surf"}, nil)
+	f.heads = map[string]string{repo: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+	if p := entryOf(t, f, "border/beach-surf"); p.Current || p.Repair {
+		t.Fatalf("a newer repository commit was marked for the doctor: %+v", p)
+	}
+}
+
+func TestDifferentKnownPresetInAPinnedFolderIsNotRepairable(t *testing.T) {
+	dir := t.TempDir()
+	writeEffect(t, dir, "cursor/glow", "trail", "")
+	if err := writeEffectReceipt(filepath.Join(dir, "cursor/glow"), umbrielRepo, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); err != nil {
+		t.Fatal(err)
+	}
+	f := rosterOf(t, dir, map[string]any{"cursor": "trail"}, nil)
+	for _, p := range f.plugins() {
+		if p.ID == "cursor/glow" && p.Repair {
+			t.Fatalf("a different preset in a pinned folder was marked for repair: %+v", p)
+		}
+	}
+}
+
+func TestPinnedRepairRechecksTheInstalledCopy(t *testing.T) {
+	dir := t.TempDir()
+	writeEffect(t, dir, "cursor/glow", "glow", "")
+	f := rosterOf(t, dir, map[string]any{"cursor": "glow"}, nil)
+	writeEffect(t, dir, "cursor/glow", "trail", "")
+	if err := writeEffectReceipt(filepath.Join(dir, "cursor/glow"), umbrielRepo, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", t.TempDir())
+	report, err := refreshEffects(f, []string{"--stale", "--pinned", "cursor/glow"}, func(string) ([]byte, error) {
+		t.Fatal("a replacement preset must not be downloaded over")
+		return nil, nil
+	})
+	if err != nil || report.Failed["cursor/glow"] != "the installed copy is not a Ryoku-pinned effect" {
+		t.Fatalf("pinned repair did not reject the changed copy: %+v, %v", report, err)
+	}
 }
 
 // audioFeedTools puts a real Python and a pw-record stub first on PATH.
@@ -467,11 +554,48 @@ func audioFeedTools(t *testing.T) {
 	t.Setenv("PATH", tools)
 }
 
+func listenUnix(t *testing.T, path string) net.Listener {
+	t.Helper()
+	ln, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+	t.Cleanup(func() { _ = ln.Close() })
+	return ln
+}
+
+func waitAudioFeed(t *testing.T, running bool) {
+	t.Helper()
+	for range 40 {
+		if audioFeedRunning() == running && (running || len(audioAnalyserPids()) == 0) {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if running {
+		t.Fatal("the feed is not running")
+	}
+	t.Fatal("the feed kept running")
+}
+
 func TestAudioFeedRunsWithoutSystemd(t *testing.T) {
 	data := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	runtime := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
+	socket := filepath.Join(runtime, "umbriel.sock")
+	t.Setenv("UMBRIEL_SOCKET", socket)
+	listenUnix(t, socket)
 	audioFeedTools(t)
 	dir := filepath.Dir(audioFeedPath(userEffectsDir()))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -493,20 +617,146 @@ func TestAudioFeedRunsWithoutSystemd(t *testing.T) {
 	if err := audioFeedControl(false); err != nil {
 		t.Fatal(err)
 	}
-	for range 20 {
-		if !audioFeedRunning() {
-			return
-		}
-		time.Sleep(50 * time.Millisecond)
+	waitAudioFeed(t, false)
+}
+
+func TestAudioFeedReplacesALegacyAnalyser(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	runtime := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
+	socket := filepath.Join(runtime, "umbriel.sock")
+	t.Setenv("UMBRIEL_SOCKET", socket)
+	listenUnix(t, socket)
+	audioFeedTools(t)
+	script := audioFeedPath(userEffectsDir())
+	if err := os.MkdirAll(filepath.Dir(script), 0o755); err != nil {
+		t.Fatal(err)
 	}
-	t.Fatal("the feed kept running after it was stopped")
+	if err := os.WriteFile(script, []byte("import time\ntime.sleep(30)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	legacy := exec.Command("python3", script)
+	if err := legacy.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = legacy.Process.Kill(); _ = legacy.Wait() })
+	t.Cleanup(func() { _ = audioFeedControl(false) })
+	waitAudioFeed(t, true)
+	if err := audioFeedControl(true); err != nil {
+		t.Fatal(err)
+	}
+	pids := audioFeedPids()
+	if len(pids) != 1 || pids[0] == legacy.Process.Pid {
+		t.Fatalf("an analyser without a watcher was reused: %v", pids)
+	}
+}
+
+func TestAudioFeedStopsWhenTheSocketIsGone(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	runtime := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
+	socket := filepath.Join(runtime, "umbriel.sock")
+	t.Setenv("UMBRIEL_SOCKET", socket)
+	ln := listenUnix(t, socket)
+	audioFeedTools(t)
+	dir := filepath.Dir(audioFeedPath(userEffectsDir()))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(audioFeedPath(userEffectsDir()), []byte("import time\ntime.sleep(30)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = audioFeedControl(false) })
+	if err := audioFeedControl(true); err != nil {
+		t.Fatal(err)
+	}
+	_ = ln.Close()
+	_ = os.Remove(socket)
+	waitAudioFeed(t, false)
+}
+
+func TestAudioFeedMovesToTheNewSocket(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	runtime := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
+	first := filepath.Join(runtime, "umbriel-first.sock")
+	t.Setenv("UMBRIEL_SOCKET", first)
+	listenUnix(t, first)
+	audioFeedTools(t)
+	dir := filepath.Dir(audioFeedPath(userEffectsDir()))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(audioFeedPath(userEffectsDir()), []byte("import time\ntime.sleep(30)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = audioFeedControl(false) })
+	if err := audioFeedControl(true); err != nil {
+		t.Fatal(err)
+	}
+	second := filepath.Join(runtime, "umbriel-second.sock")
+	listenUnix(t, second)
+	t.Setenv("UMBRIEL_SOCKET", second)
+	if err := audioFeedControl(true); err != nil {
+		t.Fatal(err)
+	}
+	pids := audioFeedPids()
+	if len(pids) != 1 || audioFeedSocket(pids[0]) != second {
+		t.Fatalf("the feed stayed on the earlier socket: %v", pids)
+	}
+}
+
+func TestApplySucceedsWhenTheAudioFeedCannotStart(t *testing.T) {
+	config := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	runtime := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
+	socket := filepath.Join(runtime, "umbriel.sock")
+	t.Setenv("UMBRIEL_SOCKET", socket)
+	listenUnix(t, socket)
+	t.Setenv("PATH", t.TempDir())
+	dir := filepath.Dir(audioFeedPath(userEffectsDir()))
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(audioFeedPath(userEffectsDir()), []byte("import time\ntime.sleep(30)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store := audioFeedStorePath()
+	if err := os.MkdirAll(filepath.Dir(store), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := `{"wm":{"umbriel":{"effects":{"border":"audio"}}},"desktop":{"appearance":{"windowRounding":12}}}`
+	if err := os.WriteFile(store, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old := stdout
+	stdout = bufio.NewWriter(io.Discard)
+	t.Cleanup(func() { stdout = old })
+	if err := runApply([]string{store}); err != nil {
+		t.Fatalf("a feed that cannot start rolled back the save: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(config, "umbriel", "settings.toml")); err != nil {
+		t.Fatal("the setting was not written")
+	}
 }
 
 func TestAudioFeedIgnoresAnotherProgram(t *testing.T) {
 	data := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", data)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	runtime := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", runtime)
+	socket := filepath.Join(runtime, "umbriel.sock")
+	t.Setenv("UMBRIEL_SOCKET", socket)
+	listenUnix(t, socket)
 	audioFeedTools(t)
 	dir := filepath.Dir(audioFeedPath(userEffectsDir()))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -556,6 +806,9 @@ func TestDevelopmentChannel(t *testing.T) {
 		}
 		if ch.Command != "" && !strings.Contains(ch.Command, strings.Join(developmentPackages, " ")) {
 			t.Errorf("%s: the portal and compositor must change together: %s", when, ch.Command)
+		}
+		if ch.Command != "" && !strings.Contains(ch.Text, "no way back to the stable packages") {
+			t.Errorf("%s: the dialog does not say there is no way back: %q", when, ch.Text)
 		}
 	}
 	stub("ryoku-host", `if [ "$1" = pkgmgr ]; then printf 'pacman\n'; else exit 1; fi`)

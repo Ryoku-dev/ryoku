@@ -473,6 +473,7 @@ func TestBlurRules(t *testing.T) {
 		{"clear windows stay sharp", map[string]any{"blurIgnoreOpacity": false}, []string{"blur_ignore_alpha = 0.01\n"}, nil},
 		{"wallpaper only", map[string]any{"blurXray": true, "blurPopups": true}, []string{"blur_optimized = true", "blur_popups = true"}, []string{"is_floating"}},
 		{"other windows too", map[string]any{"blurXray": false}, []string{"match.is_floating = true\nblur_optimized = false"}, []string{"blur_optimized = true"}},
+		{"cache off keeps the windows behind", map[string]any{"blurXray": true, "blurNewOptimizations": false}, nil, []string{"blur_optimized = true"}},
 	} {
 		text, unhonored, mapped := blurRules(map[string]any{"desktop": map[string]any{"appearance": tc.appearance}})
 		if len(unhonored) != 0 || len(mapped) != len(tc.appearance) {

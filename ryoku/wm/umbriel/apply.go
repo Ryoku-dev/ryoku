@@ -112,8 +112,10 @@ func runApply(args []string) error {
 			return err
 		}
 		if filepath.Clean(path) == audioFeedStorePath() {
+			// A feed that cannot start must not roll back the setting that
+			// was just saved. The Audio row says when the feed is not running.
 			if err := syncAudioFeed(store); err != nil {
-				return err
+				fmt.Fprintln(os.Stderr, err)
 			}
 		}
 		numlock, _ := storeGet(store, "desktop.input.numlockByDefault")
