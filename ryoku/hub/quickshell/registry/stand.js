@@ -1,4 +1,5 @@
 .pragma library
+.import "../studio/editor/Lettering.js" as Lettering
 
 // the Stand card style's reading of a machine: its six Stand parameters in the order the
 // JoJo volumes print them, each graded A (超スゴイ) to E (超ニガテ) from the machine's own
@@ -54,8 +55,8 @@ function standName(tagline, stockTagline) {
     var clauses = s.split(/[,;:!?.。、！？]+/).map(c => c.trim()).filter(c => c.length > 0);
     var words = (clauses.length ? clauses[clauses.length - 1] : s).replace(/\band\b/gi, "&").split(/\s+/).filter(w => w.length > 0);
     if (words.length === 1)
-        // spread, not Array.from: in Qt that one cuts an emoji in two
-        return [...words[0]].slice(-20).join("").toUpperCase();
+        // twenty whole letters, never half a flag or a joined emoji
+        return Lettering.clusters(words[0]).slice(-20).join("").toUpperCase();
     var kept = [];
     for (var i = words.length - 1; i >= 0; i--) {
         if ([words[i]].concat(kept).join(" ").length > 20)
@@ -65,7 +66,7 @@ function standName(tagline, stockTagline) {
     while (kept.length > 1 && stop.indexOf(kept[0].toLowerCase()) >= 0)
         kept.shift();
     if (kept.length === 0)
-        kept = [[...words[words.length - 1]].slice(0, 20).join("")];
+        kept = [Lettering.clusters(words[words.length - 1]).slice(0, 20).join("")];
     return kept.join(" ").toUpperCase();
 }
 

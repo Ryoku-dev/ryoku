@@ -36,6 +36,20 @@ function clusters(text) {
     return out;
 }
 
+// The longest start of whole clusters within n code points, as the Hub counts them:
+// a flag is two, and the first cluster that does not fit ends the cut.
+function head(text, n) {
+    var glyph = clusters(text), out = "", left = n, i, cost;
+    for (i = 0; i < glyph.length; i++) {
+        cost = [...glyph[i]].length;
+        if (cost > left)
+            break;
+        out += glyph[i];
+        left -= cost;
+    }
+    return out;
+}
+
 // The path stretches with the box, leaving room above and below the curve
 // for ascenders and descenders. Sample by distance, not Bézier parameter.
 function track(samples, w, h, size) {

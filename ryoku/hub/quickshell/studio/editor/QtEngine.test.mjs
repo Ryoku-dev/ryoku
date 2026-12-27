@@ -40,6 +40,25 @@ test("a long word in a Stand's name is not cut inside an emoji", { skip }, t => 
     assert.deepEqual(inQt(t, "../../registry/stand.js", "standName", ["a" + fires, "hi " + fires + "a"]), [fires, fires]);
 });
 
+// both cuts: one word of its own, and the last word of two
+test("a Stand's name of joined emoji is cut between them", { skip }, t => {
+    const crew = "👍🏽".repeat(25);
+    assert.deepEqual(inQt(t, "../../registry/stand.js", "standName", [crew, "hi " + crew]), ["👍🏽".repeat(20), "👍🏽".repeat(20)]);
+});
+
+test("the badge's four code points are cut between whole letters", { skip }, t => {
+    // the field's own line, so the joiner it drops before cutting is the one it really drops
+    const line = readFileSync(new URL("../panels/CardWords.qml", import.meta.url), "utf8").match(/kanji: (.*?) \} \}, ""\)/)[1];
+    const temp = mkdtempSync(join(tmpdir(), "ryoku-badge-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    writeFileSync(join(temp, "badge.js"), `.import "${new URL("Lettering.js", import.meta.url).href}" as Lettering
+function kanji(text) { return ${line}; }`);
+    const rare = "\u{2a08b}", family = "\u{1f469}\u200d\u{1f469}\u200d\u{1f467}";
+    assert.deepEqual(inQt(t, `file://${temp}/badge.js`, "kanji",
+        ["力🇪🇸🇫🇷", "🔥".repeat(5), rare.repeat(5), "abc" + "e\u0301", family, "🇪", "力力力🇪🇸"]),
+        ["力🇪🇸", "🔥".repeat(4), rare.repeat(4), "abc", "👩👩👧", "🇪", "力力力"]);
+});
+
 test("the font menu offers installed fonts, and only names a design may keep", { skip }, t => {
     const good = ["Inter", "Noto Sans CJK JP", "Baloo 2", "IBM Plex Sans", "Font Awesome 6 Free", "源ノ角ゴシック", "나눔고딕", "Señor", "Шрифт", "D'Hanis (Bold)", "A&B_c+d.e-f"];
     const bad = ["", "a/b", "a\"b", "a,b", "a:b", "x".repeat(65), "a\nb", "😀"];
