@@ -359,31 +359,7 @@ func TestRegisterPolkitAgentStopsOnHeldSlot(t *testing.T) {
 // A restarted polkitd has forgotten its agents, and the password dialog stayed
 // away until the shell was restarted too (#1247).
 func TestPolkitAgentReturnsAfterPolkitRestarts(t *testing.T) {
-	bin, err := exec.LookPath("dbus-daemon")
-	if err != nil {
-		t.Skip("dbus-daemon not installed")
-	}
-	cmd := exec.Command(bin, "--session", "--nofork", "--print-address=1")
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	addr, err := bufio.NewReader(out).ReadString('\n')
-	if err != nil {
-		t.Fatal(err)
-	}
-	connect := func() *dbus.Conn {
-		c, err := dbus.Connect(strings.TrimSpace(addr))
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = c.Close() })
-		return c
-	}
+	connect := polkitBus(t)
 	startPolkitd := func() *dbus.Conn {
 		c := connect()
 		if _, err := c.RequestName(polkitAuthorityName, dbus.NameFlagDoNotQueue); err != nil {
@@ -877,6 +853,217 @@ func TestPolkitSecondWindowReachesOnlyTheNewHelper(t *testing.T) {
 		t.Errorf("the dismissed helper received %d more bytes", n)
 	} else if !errors.Is(err, os.ErrDeadlineExceeded) {
 		t.Errorf("the dismissed helper connection read %v, want it open and silent", err)
+	}
+}
+
+// polkitBus runs a private session bus and returns a dialler for it, so a test can
+// own and lose the polkitd name and watch keepPolkitAgent notice.
+func polkitBus(t *testing.T) func() *dbus.Conn {
+	t.Helper()
+	bin, err := exec.LookPath("dbus-daemon")
+	if err != nil {
+		t.Skip("dbus-daemon not installed")
+	}
+	cmd := exec.Command(bin, "--session", "--nofork", "--print-address=1")
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
+	addr, err := bufio.NewReader(out).ReadString('\n')
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() *dbus.Conn {
+		c, err := dbus.Connect(strings.TrimSpace(addr))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		return c
+	}
+}
+
+// nextLine waits for a fake helper to report something, and fails the test instead
+// of hanging when the window it belongs to never comes.
+func nextLine(t *testing.T, ch <-chan string, what string) string {
+	t.Helper()
+	select {
+	case s := <-ch:
+		return s
+	case <-time.After(5 * time.Second):
+		t.Fatalf("no %s within 5s", what)
+		return ""
+	}
+}
+
+// endsPolkit waits for the answer one BeginAuthentication gave polkitd.
+func endsPolkit(errs <-chan *dbus.Error, wait time.Duration) (*dbus.Error, bool) {
+	select {
+	case e := <-errs:
+		return e, true
+	case <-time.After(wait):
+		return nil, false
+	}
+}
+
+// Two programs asking at once must not lose one of them: the second gets its own
+// window after the first has ended, and each password reaches its own helper.
+func TestPolkitTwoRequestsShowOneWindowAfterTheOther(t *testing.T) {
+	cookies := make(chan string, 4)
+	passwords := make(chan string, 4)
+	polkitFakeSocket(t, func(c *net.UnixConn, _ int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r) // username
+		cookies <- readHelperLine(t, r)
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		passwords <- readHelperLine(t, r)
+		_, _ = io.WriteString(c, "SUCCESS\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	first := beginPolkit(t, a, "cookie-one")
+	if got := nextLine(t, cookies, "first helper"); got != "cookie-one" {
+		t.Fatalf("the first helper was opened with cookie %q, want cookie-one", got)
+	}
+	waitAwaiting(t, a)
+
+	second := beginPolkit(t, a, "cookie-two")
+	select {
+	case got := <-cookies:
+		t.Fatalf("a helper ran for %q while the first window was on screen", got)
+	case <-time.After(250 * time.Millisecond):
+	}
+
+	// The window on screen answers first, and its password reaches its own helper.
+	a.submit("alpha")
+	if got := nextLine(t, passwords, "the first password"); got != "alpha" {
+		t.Fatalf("the first helper received %q, want alpha", got)
+	}
+	if e, ok := endsPolkit(first, 5*time.Second); !ok || e != nil {
+		t.Fatalf("the first window answered %v (answered=%v), want success", e, ok)
+	}
+
+	// Only now does the waiting request get its window, and its own password.
+	if got := nextLine(t, cookies, "the second helper"); got != "cookie-two" {
+		t.Fatalf("the second helper was opened with cookie %q, want cookie-two", got)
+	}
+	waitAwaiting(t, a)
+	a.submit("beta")
+	if got := nextLine(t, passwords, "the second password"); got != "beta" {
+		t.Fatalf("the second helper received %q, want beta", got)
+	}
+	if e, ok := endsPolkit(second, 5*time.Second); !ok || e != nil {
+		t.Fatalf("the second window answered %v (answered=%v), want success", e, ok)
+	}
+}
+
+// A request withdrawn while it waits for the window ends at once, starts no helper,
+// and leaves the window on screen alone.
+func TestPolkitWithdrawnWhileWaitingOpensNoHelper(t *testing.T) {
+	cookies := make(chan string, 4)
+	passwords := make(chan string, 4)
+	polkitFakeSocket(t, func(c *net.UnixConn, _ int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		cookies <- readHelperLine(t, r)
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		passwords <- readHelperLine(t, r)
+		_, _ = io.WriteString(c, "SUCCESS\n")
+		_ = c.CloseWrite()
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	first := beginPolkit(t, a, "cookie-one")
+	if got := nextLine(t, cookies, "first helper"); got != "cookie-one" {
+		t.Fatalf("the first helper was opened with cookie %q", got)
+	}
+	waitAwaiting(t, a)
+	second := beginPolkit(t, a, "cookie-two")
+	time.Sleep(200 * time.Millisecond) // let it reach the queue
+
+	a.CancelAuthentication("cookie-two")
+	e, ok := endsPolkit(second, 2*time.Second)
+	if !ok {
+		t.Fatal("the withdrawn request did not answer while it waited")
+	}
+	if e == nil || e.Name != polkitErrorCancelled {
+		t.Errorf("the withdrawn request answered %v, want %q", e, polkitErrorCancelled)
+	}
+	select {
+	case got := <-cookies:
+		t.Errorf("a helper was started for the withdrawn request (%q)", got)
+	case <-time.After(250 * time.Millisecond):
+	}
+
+	// The first window is untouched: it is still the one on screen, and still
+	// takes the typed password.
+	if st := polkitStateOf(a); !st.Active || st.Prompt != "Password: " {
+		t.Errorf("the waiting request changed the window: %+v", st)
+	}
+	a.submit("hunter2")
+	if got := nextLine(t, passwords, "the typed password"); got != "hunter2" {
+		t.Fatalf("the first helper received %q, want hunter2", got)
+	}
+	if e, ok := endsPolkit(first, 5*time.Second); !ok || e != nil {
+		t.Fatalf("the first window answered %v (answered=%v), want success", e, ok)
+	}
+}
+
+// polkitd going away ends every request it started, the window on screen and the
+// ones still waiting for their turn at it.
+func TestPolkitRestartEndsTheWaitingRequest(t *testing.T) {
+	connect := polkitBus(t)
+	polkitd := connect()
+	if _, err := polkitd.RequestName(polkitAuthorityName, dbus.NameFlagDoNotQueue); err != nil {
+		t.Fatal(err)
+	}
+	polkitFakeSocket(t, func(c *net.UnixConn, _ int) {
+		r := bufio.NewReader(c)
+		readHelperLine(t, r)
+		readHelperLine(t, r)
+		if !writeHelperPrompt(t, c, "Password: ") {
+			return
+		}
+		buf := make([]byte, 1)
+		for {
+			if _, err := c.Read(buf); err != nil {
+				return
+			}
+		}
+	})
+	a := &polkitAgent{topic: (&daemon{}).registerTopic("polkit")}
+	first := beginPolkit(t, a, "cookie-one")
+	waitAwaiting(t, a)
+	second := beginPolkit(t, a, "cookie-two")
+	time.Sleep(200 * time.Millisecond) // let it reach the queue
+
+	d := &daemon{quit: make(chan struct{}), polkit: a}
+	t.Cleanup(func() { close(d.quit) })
+	registered := make(chan struct{}, 4)
+	go d.keepPolkitAgent(connect(), func() error { registered <- struct{}{}; return nil })
+	select {
+	case <-registered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the agent did not register")
+	}
+
+	_ = polkitd.Close()
+	for _, errs := range []<-chan *dbus.Error{first, second} {
+		e, ok := endsPolkit(errs, 5*time.Second)
+		if !ok {
+			t.Error("a request stayed open when polkitd went away")
+			continue
+		}
+		if e == nil || e.Name != polkitErrorCancelled {
+			t.Errorf("a request of the stopped polkitd answered %v, want %q", e, polkitErrorCancelled)
+		}
 	}
 }
 

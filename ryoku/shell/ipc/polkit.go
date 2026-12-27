@@ -177,12 +177,30 @@ type polkitPrompt struct {
 
 func (p *polkitPrompt) cancel() { p.once.Do(func() { close(p.cancelCh) }) }
 
+// withdrawn reports whether polkitd has taken this request back.
+func (p *polkitPrompt) withdrawn() bool {
+	select {
+	case <-p.cancelCh:
+		return true
+	default:
+		return false
+	}
+}
+
 type polkitAgent struct {
 	conn    *dbus.Conn
 	topic   *stateTopic
 	mu      sync.Mutex
 	state   polkitFrame
 	current *polkitPrompt
+	// turn is the one window, passed as a token: it rests in the channel while no
+	// window is on screen, and the request showing one holds it. A waiting request
+	// wakes in the order it came, so windows come one after the other.
+	turn chan struct{}
+	// requests holds every request in flight, waiting ones included, so polkitd
+	// can withdraw any of them by its cookie. Built with the first request,
+	// because the agent is assembled plainly in tests too.
+	requests map[string]*polkitPrompt
 }
 
 // startPolkit registers the polkit topic and control calls unconditionally, then
@@ -244,7 +262,8 @@ func (d *daemon) startPolkit() {
 
 // keepPolkitAgent registers now and again each time polkitd comes back. polkitd
 // keeps its agents in memory only, so a restarted one knows none (#1247). A
-// prompt left open belongs to the polkitd that went away and is closed.
+// prompt left open, on screen or still waiting, belongs to the polkitd that went
+// away and is closed.
 func (d *daemon) keepPolkitAgent(conn *dbus.Conn, attempt func() error) {
 	signals := make(chan *dbus.Signal, 8)
 	conn.Signal(signals)
@@ -271,7 +290,7 @@ func (d *daemon) keepPolkitAgent(conn *dbus.Conn, attempt func() error) {
 				continue
 			}
 			if sig.Body[1] != "" {
-				d.polkit.cancelCurrent()
+				d.polkit.cancelAll()
 			}
 			if sig.Body[2] != "" {
 				d.registerPolkitAgent(attempt, transientPolkitRejection)
@@ -324,6 +343,9 @@ func transientPolkitRejection(err error) bool {
 // its own goroutine) for the whole PAM conversation, returns nil on success, a
 // Cancelled error when the user dismissed the window and a Failed error on a
 // wrong password or a broken conversation, matching the reference outcomes.
+// Only one window shows at a time: a request that arrives while one is on screen
+// waits for it to end, and answers Cancelled at once if polkitd withdraws it
+// first, without ever starting a helper.
 func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, details map[string]string, cookie string, identities []polkitIdentity) *dbus.Error {
 	username, ok := polkitPickUser(identities)
 	if !ok {
@@ -331,6 +353,12 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 	}
 
 	p := &polkitPrompt{cookie: cookie, respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	turn := a.admit(p)
+	if !a.takeTurn(turn, p) {
+		a.forget(p)
+		return dbus.NewError(polkitErrorCancelled, []interface{}{polkitCancelled})
+	}
+
 	a.mu.Lock()
 	a.current = p
 	a.state = polkitFrame{Active: true, Message: message}
@@ -346,7 +374,11 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 			secureSurface("polkit", false)
 		}
 		a.mu.Unlock()
+		a.forget(p)
 		a.publish()
+		// Handed back after the window is cleared, so whoever was waiting for the
+		// turn publishes its prompt over an empty frame and not over ours.
+		turn <- struct{}{}
 	}()
 
 	for attempt, vanished := 0, 0; attempt < polkitMaxAttempts; {
@@ -375,15 +407,74 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 	return dbus.NewError(polkitErrorFailed, []interface{}{polkitFailed})
 }
 
-// CancelAuthentication is polkitd withdrawing the request for a cookie.
+// CancelAuthentication is polkitd withdrawing the request for a cookie, which may
+// still be waiting for the window rather than showing it.
 func (a *polkitAgent) CancelAuthentication(cookie string) *dbus.Error {
 	a.mu.Lock()
-	p := a.current
+	p := a.requests[cookie]
 	a.mu.Unlock()
-	if p != nil && p.cookie == cookie {
+	if p != nil {
 		p.cancel()
 	}
 	return nil
+}
+
+// admit notes a request so it can be withdrawn while it waits, and hands back the
+// token that is the single window.
+func (a *polkitAgent) admit(p *polkitPrompt) chan struct{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.requests == nil {
+		a.requests = make(map[string]*polkitPrompt)
+	}
+	if a.turn == nil {
+		a.turn = make(chan struct{}, 1)
+		a.turn <- struct{}{}
+	}
+	a.requests[p.cookie] = p
+	return a.turn
+}
+
+// forget drops a request that has answered.
+func (a *polkitAgent) forget(p *polkitPrompt) {
+	a.mu.Lock()
+	if a.requests[p.cookie] == p {
+		delete(a.requests, p.cookie)
+	}
+	a.mu.Unlock()
+}
+
+// takeTurn waits for the one window. It is false when the request was withdrawn
+// before its window could show; a withdrawal landing exactly as the window comes
+// free hands the turn back, so the request after it is never stuck.
+func (a *polkitAgent) takeTurn(turn chan struct{}, p *polkitPrompt) bool {
+	select {
+	case <-turn:
+		if p.withdrawn() {
+			turn <- struct{}{}
+			return false
+		}
+		return true
+	case <-p.cancelCh:
+		return false
+	}
+}
+
+// cancelAll ends every request, on screen or waiting: they all belonged to the
+// polkitd that went away.
+func (a *polkitAgent) cancelAll() {
+	a.mu.Lock()
+	all := make([]*polkitPrompt, 0, len(a.requests)+1)
+	if a.current != nil {
+		all = append(all, a.current)
+	}
+	for _, p := range a.requests {
+		all = append(all, p)
+	}
+	a.mu.Unlock()
+	for _, p := range all {
+		p.cancel()
+	}
 }
 
 // converse runs one helper attempt. Returns (gained, cancelled, err).

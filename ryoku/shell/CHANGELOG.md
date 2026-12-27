@@ -7,6 +7,10 @@
   minutes. A cancelled prompt now leaves its authentication helper to its own
   five-minute timeout instead of shutting it off in the middle of a sentence,
   and pkexec reports the request as dismissed rather than failed.
+- **Two programs can ask for your password at the same time.** The second request
+  used to replace the first one's window, so the first program waited for an
+  answer that could never come. The second window now opens when the first one
+  has ended.
 - **Login no longer waits for the sound system (#1310).** The desktop asked for
   the volume up to five times, two seconds each, before it started the shell, and
   a login restart did so twice. It reads the volume in the background now,
