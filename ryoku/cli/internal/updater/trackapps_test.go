@@ -48,7 +48,8 @@ esac
 `
 	for name, body := range map[string]string{
 		"pacman": pacman, "pacman-conf": "#!/bin/sh\nprintf '[options]\\n[dead]\\n[ryoku]\\n'\n", "sudo": "#!/bin/sh\nexec \"$@\"\n",
-		"yay": "#!/bin/sh\n", "flatpak": "#!/bin/sh\n", // never this PC's own
+		"ryoku-host": "#!/bin/sh\nexec pacman -Sy\n",
+		"yay":        "#!/bin/sh\n", "flatpak": "#!/bin/sh\n", // never this PC's own
 		"vercmp": "#!/bin/bash\n[[ $1 == \"$2\" ]] && echo 0 && exit\n[[ $(printf '%s\\n' \"$1\" \"$2\" | sort -V | tail -1) == \"$1\" ]] && echo 1 || echo -1\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, "bin", name), []byte(body), 0o755); err != nil {
