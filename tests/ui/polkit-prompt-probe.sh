@@ -2,7 +2,8 @@
 # After two wrong passwords the window took no third one, because the retry
 # carried the very same error text and the daemon's busy flag never dropped.
 # The probe drives the real Polkit service and PolkitPrompt with the frames the
-# daemon pushes and answers a third time.
+# daemon pushes and answers a third time, and checks that PAM's system lines
+# reach another shell's window ahead of the request instead of in a second field.
 # Offscreen, private HOME, runtime dir and buses.
 set -euo pipefail
 

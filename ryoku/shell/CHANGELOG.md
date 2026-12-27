@@ -8,6 +8,10 @@
 - **The password window says when your account is locked.** The system sends two
   lines about it, and the window showed only the second, "(10 minutes left to
   unlock)". It now shows both, in the system's own words.
+- **A subshell's own password window says when your account is locked too.** Most
+  subshells that draw their own window left those lines out, so a locked account
+  looked like an ordinary password question. The lines now stand before the
+  request itself.
 - **Closing the password window is no longer a wrong password.** Cancelling the
   Ryoku password prompt three times used to lock the account as if the password
   had been wrong three times, and the right password was then refused for ten

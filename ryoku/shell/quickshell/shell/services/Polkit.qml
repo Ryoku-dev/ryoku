@@ -28,6 +28,10 @@ Singleton {
     property string fingerprint: "" // "" none, "scanning", "fail" (pam_fprintd)
     property bool refused: false    // the last attempt was refused; no answer is asked for
 
+    // True when the window on screen is not Ryoku's: a contribution of the
+    // polkit kind is selected, or the style draws the surface itself.
+    readonly property bool foreign: Shells.selected("polkit") !== null || Shells.owns("polkit")
+
     // Fired whenever a fresh frame arrives, so the surface clears the field and
     // takes focus again on a retry without the island closing in between.
     signal refreshed()
@@ -40,8 +44,14 @@ Singleton {
             return;
         }
         root.active = f.active === true;
-        root.message = f.message || "";
-        root.info = f.info || "";
+        // Most windows of others show the request and not info, and some cut a
+        // long one, so PAM's lines go before the request there. Ryoku's own
+        // windows draw the two apart.
+        const note = f.info || "";
+        root.message = root.foreign
+            ? [note, f.message || ""].filter(s => s !== "").join("\n")
+            : f.message || "";
+        root.info = root.foreign ? "" : note;
         root.error = f.error || "";
         root.prompt = f.prompt || "";
         root.echo = f.echo === true;

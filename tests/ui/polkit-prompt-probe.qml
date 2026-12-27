@@ -12,6 +12,22 @@ ShellRoot {
     property int phase: 0
     property var events: null
 
+    // What PAM says while the account is locked, one frame of it.
+    readonly property string lock: "The account is locked due to 3 failed logins.\n(10 minutes left to unlock)"
+
+    // The polkit kind's row, the way the store index ships it: selecting an item
+    // other than Ryoku's own in shell.json is what puts another window on screen.
+    readonly property var otherIndex: ({
+        kinds: [{ id: "polkit", family: "store", builtin: "ryoku", owns: "polkit",
+                  select: { file: "shell", key: "polkit.item" } }],
+        items: [{ id: "other", prepared: true, provides: { polkit: [
+            { id: "other-polkit", name: "Other", entry: "qml/Scene.qml" }] } }]
+    })
+    function otherWindow(on) {
+        Shells.index = on ? root.otherIndex : Shells.builtInIndex;
+        Config.frame = on ? { polkit: { item: "other-polkit" } } : {};
+    }
+
     function find(item, out) {
         if (!item)
             return out;
@@ -130,6 +146,36 @@ ShellRoot {
                 root.check(c2.length === 1 && c2[0].text === "Close", "the silent refusal lost its button");
                 Polkit.apply({ active: false, message: "", info: "", error: "", prompt: "", echo: false, refused: false, asked: 5 });
                 root.check(!Polkit.refused, "the closed window left the refusal on");
+            } else if (root.phase === 10) {
+                // Ryoku's own card draws the request and PAM's note apart, so both
+                // stand exactly as the daemon sent them.
+                root.check(Polkit.foreign === false, "our own window is not the default");
+                Polkit.apply({ active: true, message: "Install", info: root.lock, error: "", prompt: "Password: ", echo: false, asked: 6 });
+                root.check(Polkit.message === "Install", "our own window folded the note into the request");
+                root.check(Polkit.info === root.lock, "our own window lost the note");
+                root.otherWindow(true);
+                root.check(Polkit.foreign === true, "a selected polkit item is not another window");
+            } else if (root.phase === 11) {
+                Polkit.apply({ active: true, message: "Install", info: root.lock, error: "", prompt: "Password: ", echo: false, asked: 7 });
+                root.check(Polkit.message === root.lock + "\nInstall", "another window did not get the system lines first");
+                root.check(Polkit.info === "", "another window shows the note twice");
+            } else if (root.phase === 12) {
+                // The next attempt says nothing: no line may be left over.
+                Polkit.apply({ active: true, message: "Mount", info: "", error: "Authentication failed. Try again.", prompt: "Password: ", echo: false, asked: 8 });
+                root.check(Polkit.message === "Mount", "another window kept a stale system line");
+                root.check(Polkit.info === "", "another window still carries the note");
+            } else if (root.phase === 13) {
+                // The note can arrive a frame after the request, and go away again.
+                Polkit.apply({ active: true, message: "Mount", info: "", error: "", prompt: "Password: ", echo: false, asked: 9 });
+                Polkit.apply({ active: true, message: "Mount", info: root.lock, error: "", prompt: "Password: ", echo: false, asked: 9 });
+                root.check(Polkit.message === root.lock + "\nMount", "a note in a later frame was not put first");
+                Polkit.apply({ active: true, message: "Mount", info: "", error: "", prompt: "Password: ", echo: false, asked: 9 });
+                root.check(Polkit.message === "Mount", "a note that went away stayed in the message");
+                // And back to our own window, where the note belongs in info.
+                root.otherWindow(false);
+                Polkit.apply({ active: true, message: "Eject", info: root.lock, error: "", prompt: "Password: ", echo: false, asked: 10 });
+                root.check(Polkit.foreign === false, "the card stayed another window");
+                root.check(Polkit.message === "Eject" && Polkit.info === root.lock, "our own window lost a line after the switch");
             } else {
                 root.check(!Polkit.busy, "a prompt under unchanged text is stuck");
                 Polkit.apply({ active: false, message: "", info: "", error: "", prompt: "", echo: false, asked: 5 });
