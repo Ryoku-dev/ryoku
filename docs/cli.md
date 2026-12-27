@@ -67,7 +67,8 @@ pair inside it. What the update runs next depends on the world:
   and saves your edits in the `ryoku update: tracked local edits` stash.
   Review it with `git stash list` and `git stash show -p` before restoring
   individual files. Other edits stay in the checkout, unstaged.
-  An untracked or ignored file in the way blocks the move. A file with
+  An untracked or ignored file in the way blocks the move before the stash
+  question. Move the listed files out of the checkout and try again. A file with
   separate staged and working copies also needs your attention first.
   The updater leaves a diverged feature branch in place.
   `--system` updates the base packages first, so the desktop is built against

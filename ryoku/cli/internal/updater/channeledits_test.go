@@ -159,6 +159,29 @@ func TestSyncChannelDivergenceProtectsUntracked(t *testing.T) {
 	}
 }
 
+func TestSyncChannelReportsUntrackedCollisionBeforeConsent(t *testing.T) {
+	work := checkoutForUpdate(t, map[string]string{"note": "base"}, map[string]string{"new": "upstream"})
+	writeFile(t, filepath.Join(work, "note"), "local edit")
+	writeFile(t, filepath.Join(work, "new"), "local untracked")
+	before := mustGit(t, work, "rev-parse", "HEAD")
+	acceptConsent(t)
+	consentStash = func(string, string, []string) bool {
+		t.Error("asked for consent even though the checkout cannot move")
+		return false
+	}
+	if err := syncChannel(work, "main", "origin/main"); err == nil || !strings.Contains(err.Error(), "Move the untracked files in the way of the update first: new") {
+		t.Errorf("syncChannel error = %v, want the colliding path", err)
+	}
+	if mustGit(t, work, "rev-parse", "HEAD") != before || mustGit(t, work, "stash", "list") != "" {
+		t.Fatal("blocked checkout moved or created a stash")
+	}
+	for name, want := range map[string]string{"note": "local edit", "new": "local untracked"} {
+		if b, err := os.ReadFile(filepath.Join(work, name)); err != nil || string(b) != want {
+			t.Errorf("%s = %q, %v; want %q", name, b, err, want)
+		}
+	}
+}
+
 func TestSyncChannelStagedOverlapsAndLocalDeletion(t *testing.T) {
 	work := checkoutForUpdate(t, map[string]string{"deleted": "base", "note": "base"},
 		map[string]string{"added": "upstream", "deleted": "updated"})
