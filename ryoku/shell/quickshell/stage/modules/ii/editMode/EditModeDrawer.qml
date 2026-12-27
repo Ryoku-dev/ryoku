@@ -1288,62 +1288,77 @@ Item {
         id: desktopAppsPage
 
         Item {
-            SettingCard {
-                id: destinationCard
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                title: Translation.tr("DESTINATION")
-                collapsible: false
+            id: appsPage
 
-                SettingRow {
-                    width: parent.width
-                    label: Translation.tr("Add apps to")
-                    desc: Translation.tr("Placed apps can be removed from any location below")
-                    block: true
-                    Chips {
-                        width: parent.width
-                        options: root.desktopDestinationOptions
-                        labels: root.desktopDestinationLabels
-                        current: root.resolvedDesktopAppsDestination
-                        onChose: key => root.chooseDesktopDestination(key)
-                    }
-                }
-                SettingRow {
-                    width: parent.width
-                    visible: Config.options.background.desktopIcons.stacks ?? false
-                    divider: true
-                    label: Translation.tr("New desktop apps join the Apps stack")
-                }
-            }
+            // A short page with a search on folds the card away, so the found
+            // apps start at the top instead of below it.
+            readonly property bool cardFolded: desktopAppList.headerItem !== null && root.searching
+                && appsPage.height - desktopAppList.headerItem.implicitHeight < 180
 
             StyledListView {
                 id: desktopAppList
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: destinationCard.bottom
-                anchors.topMargin: Tokens.s3
-                anchors.bottom: parent.bottom
+                anchors.fill: parent
                 popin: false
                 animateAppearance: false
                 clip: true
                 spacing: Tokens.s1
                 model: root.desktopAppsItems
 
+                // The card scrolls with the apps. A header takes no margins, so
+                // the gap under it lives in this wrapper.
+                header: Item {
+                    width: desktopAppList.width
+                    implicitHeight: destinationCard.height + Tokens.s3
+                    height: appsPage.cardFolded ? 0 : implicitHeight
+                    visible: !appsPage.cardFolded
+                    onHeightChanged: if (desktopAppList.contentY - desktopAppList.originY < 80)
+                        Qt.callLater(() => desktopAppList?.positionViewAtBeginning())
+
+                    SettingCard {
+                        id: destinationCard
+                        width: parent.width
+                        title: Translation.tr("DESTINATION")
+                        collapsible: false
+
+                        SettingRow {
+                            width: parent.width
+                            label: Translation.tr("Add apps to")
+                            desc: Translation.tr("Placed apps can be removed from any location below")
+                            block: true
+                            Chips {
+                                width: parent.width
+                                options: root.desktopDestinationOptions
+                                labels: root.desktopDestinationLabels
+                                current: root.resolvedDesktopAppsDestination
+                                onChose: key => root.chooseDesktopDestination(key)
+                            }
+                        }
+                        SettingRow {
+                            width: parent.width
+                            visible: Config.options.background.desktopIcons.stacks ?? false
+                            divider: true
+                            label: Translation.tr("New desktop apps join the Apps stack")
+                        }
+                    }
+                }
+
                 // Every toggle rewrites the store, which hands the list a new
                 // model and would throw the reader back to the top.
-                property real heldY: -1
+                property real heldY: NaN
                 function toggle(appId) {
                     desktopAppList.heldY = desktopAppList.contentY;
                     root.toggleAppOnDesktop(appId);
                 }
                 onModelChanged: {
-                    if (desktopAppList.heldY < 0)
-                        return;
-                    const y = desktopAppList.heldY;
-                    desktopAppList.heldY = -1;
-                    Qt.callLater(() => desktopAppList.contentY = Math.min(y,
-                        Math.max(0, desktopAppList.contentHeight - desktopAppList.height)));
+                    if (Number.isNaN(desktopAppList.heldY))
+                        Qt.callLater(desktopAppList.positionViewAtBeginning);
+                    else {
+                        const y = desktopAppList.heldY;
+                        desktopAppList.heldY = NaN;
+                        Qt.callLater(() => desktopAppList.contentY = Math.max(desktopAppList.originY,
+                            Math.min(y, desktopAppList.originY
+                                + Math.max(0, desktopAppList.contentHeight - desktopAppList.height))));
+                    }
                 }
 
                 delegate: Rectangle {
@@ -1439,9 +1454,13 @@ Item {
             }
 
             Empty {
-                anchors.centerIn: parent
                 visible: desktopAppList.count === 0
                 caption: Translation.tr("No applications match this search.")
+                anchors.horizontalCenter: parent.horizontalCenter
+                // Centred in the room under the header; when the room is too low
+                // for the picture it sits below the header, never over it.
+                readonly property real under: desktopAppList.headerItem?.height ?? 0
+                y: under + Math.max(0, (appsPage.height - under - height) / 2)
             }
         }
     }

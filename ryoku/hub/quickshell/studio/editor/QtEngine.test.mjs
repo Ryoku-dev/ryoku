@@ -124,3 +124,41 @@ ${leaving}
     assert.deepEqual(JSON.parse(ran.stderr.match(/ANSWER (\S+)/)?.[1] ?? "null"),
         [true, true, false, true, "", "meteo", "widgets:desktopApps", "widgets:", "widgets:", "widgets:"], ran.stderr);
 });
+
+// The fold line is asked in Qt the same way: cut from the file, run around a
+// stand-in shaped like the drawer, where the card is only the list's headerItem.
+test("a search on a short apps page folds the destination card away", { skip }, t => {
+    const drawer = readFileSync(new URL("../../../../shell/quickshell/stage/modules/ii/editMode/EditModeDrawer.qml", import.meta.url), "utf8");
+    const folded = drawer.match(/^ {12}readonly property bool cardFolded:[\s\S]*?< 180/m)[0];
+    const temp = mkdtempSync(join(tmpdir(), "ryoku-drawer-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    writeFileSync(join(temp, "ask.qml"), `import QtQuick
+Item {
+    Item {
+        id: appsPage
+        QtObject { id: root; property bool searching: false }
+        property int pageHeight: 75
+        height: pageHeight
+        width: 320
+        ListView {
+            id: desktopAppList
+            anchors.fill: parent
+            model: 40
+            delegate: Item { width: 200; height: 40 }
+            header: Item { width: desktopAppList.width; implicitHeight: 193 }
+        }
+${folded}
+        Timer { interval: 1; running: true; onTriggered: {
+            Qt.callLater(Qt.quit);
+            const said = [appsPage.cardFolded];
+            root.searching = true; said.push(appsPage.cardFolded);
+            appsPage.pageHeight = 400; said.push(appsPage.cardFolded);
+            console.log("ANSWER " + JSON.stringify(said));
+        } }
+    }
+}`);
+    const env = { PATH: "/usr/bin", HOME: temp, XDG_RUNTIME_DIR: temp, QT_QPA_PLATFORM: "offscreen", QT_FORCE_STDERR_LOGGING: "1", LANG: "C.UTF-8" };
+    const ran = spawnSync(qml, [join(temp, "ask.qml")], { env, encoding: "utf8", timeout: 20000 });
+    assert.deepEqual(JSON.parse(ran.stderr.match(/ANSWER (\S+)/)?.[1] ?? "null"),
+        [false, true, false], ran.stderr);
+});
