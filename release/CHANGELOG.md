@@ -1,6 +1,15 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The Store asks for your password when an install needs it.** Installs and
+  removals through your package managers failed without asking, and three tries
+  could lock the account for ten minutes. If your account uses sudo without a
+  password, the Store now asks for your password once per step, and it needs
+  Ryoku's password window to be running.
+- **The Store says "installed" only when the package is there.** On Void
+  installs failed; they work there now.
+- **The Store no longer hangs while its window is hidden on Hyprland.** Resizing
+  it on another workspace could bring up the "not responding" dialog.
 - **The package's closing note names `ryoku update`.** On Arch and Void it named
   only `ryoku materialize`, which lays the configs and does not carry settings
   over after an upgrade.
