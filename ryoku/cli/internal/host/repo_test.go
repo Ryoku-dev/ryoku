@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -1149,6 +1150,38 @@ func TestRepoSyncRenewsUniversalKey(t *testing.T) {
 				t.Fatalf("keys = %v, want %v, probed %v", got, tc.want, probed)
 			}
 		})
+	}
+}
+
+// ryoku update hides XBPS's output, so a question about a new key must never
+// wait there: the sync gives XBPS no input and says what happened.
+func TestRepoSyncStopsAtUnknownKey(t *testing.T) {
+	for _, tc := range []struct {
+		said string
+		code int
+	}{
+		{"Do you want to import this public key? [Y/n] ERROR: Failed to import pubkey from https://example.org/void", ExitUnknownKey},
+		{"ERROR: [reposync] failed to fetch file `https://example.org/void': Not Found", ExitFailure},
+	} {
+		runner := &fakeRunner{answer: func(command Command) Result {
+			if argv(command) != "xbps-install -S" {
+				return Result{}
+			}
+			if in, err := io.ReadAll(command.Stdin); err != nil || len(in) != 0 {
+				t.Errorf("XBPS can read %q, %v", in, err)
+			}
+			fmt.Fprintln(command.Stderr, tc.said)
+			return Result{Code: 1}
+		}}
+		app, _, stderr := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+		app.cfg.Stdin = strings.NewReader("y\n")
+		app.cfg.XBPSConfigDir, app.cfg.XBPSKeyDir = t.TempDir(), t.TempDir()
+		if code := app.Repo([]string{"sync"}); code != tc.code {
+			t.Errorf("exit %d after %q, want %d", code, tc.said, tc.code)
+		}
+		if named := strings.Contains(stderr.String(), ErrUnknownKey.Error()); named != (tc.code == ExitUnknownKey) {
+			t.Errorf("said %q", stderr)
+		}
 	}
 }
 

@@ -306,6 +306,11 @@ func Update(args []string) (err error) {
 	if checkout {
 		if withSystem {
 			if err := sys.Sudo(refreshDBArgs(false)[1:]...); err != nil {
+				if unknownKey(err) {
+					err = errUnknownKey()
+					progress.fail(err)
+					return err
+				}
 				progress.logf(i18n.T("Could not refresh the package databases: %v"), err)
 			}
 			runSystemLane(systemLanePending(nil))
@@ -352,6 +357,11 @@ func Update(args []string) (err error) {
 		// repo ahead of our vendored copy, a split package whose pinned dep a
 		// forced downgrade would break).
 		if err := refreshList(); err != nil {
+			if unknownKey(err) {
+				err = errUnknownKey()
+				progress.fail(err)
+				return err
+			}
 			if busy := clearStalePacmanLock(); busy != nil {
 				progress.fail(busy)
 				return busy
@@ -621,7 +631,7 @@ func runSystemLane(pending []updateItem) {
 	command := "pacman -Syu"
 	switch manager {
 	case host.XBPS:
-		command = "xbps-install -Syu"
+		command = "xbps-install -yu"
 	case host.DNF:
 		command = host.DNFCommand() + " upgrade -y --refresh"
 	}
@@ -882,7 +892,7 @@ func systemUpgradeArgs() []string {
 	held := strings.Join(ryokuapps.OffPackages(), ",")
 	switch updatePackageManager() {
 	case host.XBPS:
-		return []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Syu"}
+		return []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-yu"}
 	case host.DNF:
 		args := []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", host.DNFCommand(), "upgrade", "-y", "--refresh"}
 		if held != "" {

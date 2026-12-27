@@ -44005,6 +44005,7 @@
   "a minute ago": "a minute ago",
   "a mods job (%s) is already running": "a mods job (%s) is already running",
   "a newer %s (%s) is available; `ryoku update` installs it": "a newer %s (%s) is available; `ryoku update` installs it",
+  "a package repository changed its signing key, so nothing was updated. Run sudo xbps-install -S, which shows the new key's fingerprint. Type n if it is not the one the repository publishes, then update again": "a package repository changed its signing key, so nothing was updated. Run sudo xbps-install -S, which shows the new key's fingerprint. Type n if it is not the one the repository publishes, then update again",
   "a package transaction may be running; press ctrl+c again to abandon": "a package transaction may be running; press ctrl+c again to abandon",
   "a partition (%s) already has the FAT label": "a partition (%s) already has the FAT label",
   "a phantom Wayland output is enabled with no display on it: %s (no EDID, zero physical size). Windows can open onto this blank second desktop and get lost; it is usually a dual-GPU, KVM, or dock connector the compositor lit through the catch-all monitor rule": "a phantom Wayland output is enabled with no display on it: %s (no EDID, zero physical size). Windows can open onto this blank second desktop and get lost; it is usually a dual-GPU, KVM, or dock connector the compositor lit through the catch-all monitor rule",

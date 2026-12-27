@@ -2,6 +2,7 @@ package host
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -146,7 +147,11 @@ func (a *App) Repo(args []string) int {
 			return ExitUsage
 		}
 		if err := a.RepoSync(len(args) == 2); err != nil {
-			return a.failf("%v", err)
+			code := a.failf("%v", err)
+			if errors.Is(err, ErrUnknownKey) {
+				return ExitUnknownKey
+			}
+			return code
 		}
 		return ExitOK
 	case "enable":
@@ -564,6 +569,27 @@ func replaceFile(path, body string, mode os.FileMode) error {
 	return os.Rename(name, path)
 }
 
+// ErrUnknownKey stops a sync at a repository whose signing key is new here.
+var ErrUnknownKey = errors.New("a package repository is signed with a key this system does not know. Run sudo xbps-install -S, which shows the key's fingerprint, and type n unless it is the one the repository publishes")
+
+// xbpsSync refreshes the package lists without XBPS's own question about a new
+// key: callers hide its output, so nobody would see it. With no input XBPS
+// refuses the key, prints the fingerprint and fails.
+func (a *App) xbpsSync() error {
+	var said bytes.Buffer
+	result := a.cfg.Runner.Run(Command{
+		Name: "xbps-install", Args: []string{"-S"}, Stdin: strings.NewReader(""),
+		Stdout: a.cfg.Stdout, Stderr: io.MultiWriter(a.cfg.Stderr, &said),
+	})
+	if result.Code == 0 {
+		return nil
+	}
+	if bytes.Contains(said.Bytes(), []byte("import this public key?")) {
+		return ErrUnknownKey
+	}
+	return fmt.Errorf("xbps-install -S: exit %d", result.Code)
+}
+
 func (a *App) RepoSync(force bool) error {
 	manager, err := a.PackageManager()
 	if err != nil {
@@ -572,7 +598,7 @@ func (a *App) RepoSync(force bool) error {
 	name, args := "pacman", []string{"-Sy", "--noconfirm"}
 	if manager == XBPS {
 		a.renewUniversalKey()
-		name, args = "xbps-install", []string{"-S"}
+		return a.xbpsSync()
 	} else if manager == DNF {
 		name, args = a.dnfCommand(), []string{"makecache", "-y", "--refresh", "--repo=" + ryokuRepoName}
 	} else if force {

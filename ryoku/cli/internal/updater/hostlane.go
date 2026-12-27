@@ -1,13 +1,16 @@
 package updater
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/ryokuapps"
 	"ryoku-cli/internal/sys"
+	i18n "ryoku-i18n"
 )
 
 func repositoryHost() *host.App {
@@ -131,6 +134,17 @@ func repoSync(force bool) error {
 		args = append(args, "--force")
 	}
 	return sys.Sudo(args...)
+}
+
+// unknownKey reports a sync that XBPS refused over a new signing key, seen from
+// this process or as the exit code of ryoku-host.
+func unknownKey(err error) bool {
+	var exit *exec.ExitError
+	return errors.Is(err, host.ErrUnknownKey) || errors.As(err, &exit) && exit.ExitCode() == host.ExitUnknownKey
+}
+
+func errUnknownKey() error {
+	return errors.New(i18n.T("a package repository changed its signing key, so nothing was updated. Run sudo xbps-install -S, which shows the new key's fingerprint. Type n if it is not the one the repository publishes, then update again"))
 }
 
 func repoInstalledSet(allowDowngrade bool) ([]string, int, error) {

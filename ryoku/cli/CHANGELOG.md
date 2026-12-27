@@ -25,6 +25,9 @@
   Before, the end named nobody and sent people to pacman, which tells them to
   delete the lock. The lock stays while a program has the lock file open, and
   goes when it was left behind, also beside a package program that only waits.
+- **`ryoku update` on Void no longer waits forever when a package repository
+  changes its signing key.** XBPS asked about the key where nobody could see it.
+  The update now stops, says so and names the command that shows the fingerprint.
 - **A PC on the unstable track gets the newest Ryofiles and Ryoni.** `ryoku track
   unstable` pointed the package list at the track but never fetched it, and `ryoku
   update` then moved Ryotunes, Ryoport and Hikari only. The switch and each update

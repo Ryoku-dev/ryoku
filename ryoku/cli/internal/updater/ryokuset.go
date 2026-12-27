@@ -83,13 +83,16 @@ func refreshDBArgs(force bool) []string {
 // `--needed` leaves a package already at the repo's version alone, so a run
 // with nothing to do is a no-op instead of a reinstall.
 //
+// The XBPS commands here have no S: the run has just synced, and a second sync
+// could ask about a new key where nobody sees it (host.ErrUnknownKey).
+//
 // SNAP_PAC_SKIP=y because `ryoku update` already brackets the run with one
 // snapper pre/post pair; --overwrite adopts the paths the installer and
 // deploy.sh seed unowned (see RyokuOverwriteGlob).
 func ryokuInstallArgs(set []string) []string {
 	switch updatePackageManager() {
 	case host.XBPS:
-		args := []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Syu"}
+		args := []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-yu"}
 		return append(args, set...)
 	case host.DNF:
 		args := []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", host.DNFCommand(), "distro-sync", "-y"}

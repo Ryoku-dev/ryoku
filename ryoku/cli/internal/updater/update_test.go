@@ -461,13 +461,13 @@ func TestRyokuInstallArgsStayInTheRyokuLane(t *testing.T) {
 func TestVoidUpdateTransactionsCarryManagedMarker(t *testing.T) {
 	t.Setenv("RYOKU_HOST_PKGMGR", "xbps")
 	set := []string{"ryoku-desktop", "ryogami"}
-	if got := strings.Join(ryokuInstallArgs(set), " "); got != "sudo env RYOKU_MANAGED_UPDATE=1 xbps-install -Syu ryoku-desktop ryogami" {
+	if got := strings.Join(ryokuInstallArgs(set), " "); got != "sudo env RYOKU_MANAGED_UPDATE=1 xbps-install -yu ryoku-desktop ryogami" {
 		t.Fatalf("Ryoku transaction = %q", got)
 	}
-	if got := strings.Join(systemUpgradeArgs(), " "); got != "sudo env RYOKU_MANAGED_UPDATE=1 xbps-install -Syu" {
+	if got := strings.Join(systemUpgradeArgs(), " "); got != "sudo env RYOKU_MANAGED_UPDATE=1 xbps-install -yu" {
 		t.Fatalf("system transaction = %q", got)
 	}
-	if got := strings.Join(ryokuMoveArgs(set), " "); got != "env RYOKU_MANAGED_UPDATE=1 xbps-install -Sfy ryoku-desktop ryogami" {
+	if got := strings.Join(ryokuMoveArgs(set), " "); got != "env RYOKU_MANAGED_UPDATE=1 xbps-install -fy ryoku-desktop ryogami" {
 		t.Fatalf("channel move = %q", got)
 	}
 }

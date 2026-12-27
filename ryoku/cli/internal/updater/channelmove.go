@@ -57,7 +57,7 @@ var privileged = func(argv ...string) error {
 func ryokuMoveArgs(set []string) []string {
 	switch updatePackageManager() {
 	case host.XBPS:
-		args := []string{"env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Sfy"}
+		args := []string{"env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-fy"}
 		return append(args, set...)
 	case host.DNF:
 		args := []string{"env", "RYOKU_MANAGED_UPDATE=1", host.DNFCommand(), "distro-sync", "-y"}
@@ -106,6 +106,9 @@ func moveRyokuSetToChannel() ([]string, error) {
 		return nil, err
 	}
 	if err := syncRepoForMove(true); err != nil {
+		if unknownKey(err) {
+			return nil, errUnknownKey()
+		}
 		return nil, fmt.Errorf("%w: %v", errChannelUnreachable, err)
 	}
 	set, err := ryokuSetForMove()

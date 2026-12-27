@@ -3,10 +3,12 @@ package updater
 import (
 	"errors"
 	"fmt"
+	"os/exec"
 	"reflect"
 	"strings"
 	"testing"
 
+	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/sys"
 
 	wm "ryoku-wm"
@@ -338,5 +340,16 @@ func TestMoveRyokuSetKeepsLiveRetiredSession(t *testing.T) {
 	splitMetaRemove = func(string) error { t.Fatal("must not drop live compositor variant"); return nil }
 	if _, err := moveRyokuSetToChannel(); err == nil || !strings.Contains(err.Error(), "TTY") {
 		t.Fatalf("live session migration error = %v, want TTY instruction", err)
+	}
+}
+
+// XBPS refused a new signing key: the move stops with the way out, not as an
+// unreachable channel, whether the sync ran here or through ryoku-host.
+func TestMoveNamesUnknownKey(t *testing.T) {
+	for _, refused := range []error{host.ErrUnknownKey, exec.Command("sh", "-c", fmt.Sprintf("exit %d", host.ExitUnknownKey)).Run()} {
+		stubMoveRepoSync(t, func(bool) error { return refused })
+		if _, err := moveRyokuSetToChannel(); err == nil || errors.Is(err, errChannelUnreachable) || !strings.Contains(err.Error(), "sudo xbps-install -S") {
+			t.Errorf("after %v: %v", refused, err)
+		}
 	}
 }
