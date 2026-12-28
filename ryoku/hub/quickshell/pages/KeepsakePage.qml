@@ -27,8 +27,8 @@ Item {
     property string people: "The contributors behind Ryoku on NixOS, the ones who make this entire project a reality."
     property string letter: "Thank you from all of us for using Ryoku on NixOS, it means alot to us and I hope Ryoku is just as good as you expected it to be. Thank you for believing in us."
     readonly property var contributorMessages: [
-        { name: "aethctl", role: I18n.tr("Creator of the NixOS port"), quote: "Does tel aviv finally approve of my larp?", text: "", avatar: "../art/maintainers/aethctl.png", github: "https://github.com/aethctl" },
-        { name: "feelyourwarmth", role: "Maintainer", quote: "I didnt do shit to Ryoku, why am I here", text: "", avatar: "../art/maintainers/feelyourwarmth.png", github: "https://github.com/feelyourwarmth" },
+        { name: "aethctl", role: I18n.tr("Maintains the NixOS port"), quote: "Does tel aviv finally approve of my larp?", text: "", avatar: "../art/maintainers/aethctl.png", github: "https://github.com/aethctl" },
+        { name: "feelyourwarmth", role: I18n.tr("Maintains the NixOS port"), quote: "I didnt do shit to Ryoku, why am I here", text: "", avatar: "../art/maintainers/feelyourwarmth.png", github: "https://github.com/feelyourwarmth" },
         { name: "PrayToWin", role: "Contributor", quote: "One more PR then im gonna sleep - 4:17 am", text: "", avatar: "../art/maintainers/praytowin.png", github: "https://github.com/eximora-private" },
         { name: "Mo", role: "Tester", quote: "I just clicked things until something broke.", text: "", avatar: "../art/maintainers/mo.png", github: "" }
     ]

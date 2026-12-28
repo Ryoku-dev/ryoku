@@ -686,7 +686,6 @@ func editionNotice(variant string) (step, bool) {
 	}
 	edition := installerChoicesForVariant(variant)
 	lines := []string{
-		i18n.T("This Void edition is experimental."),
 		i18n.Tf("Available window managers: %s.", strings.Join(edition.AvailableIDs(installerplan.Compositor), ", ")),
 		i18n.T("Use ryoku update --system for base-system updates."),
 		i18n.T("XBPS has no update hooks; this keeps updates snapshotted."),

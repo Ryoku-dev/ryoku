@@ -307,7 +307,7 @@ func TestVoidPlanShowsEditionNotice(t *testing.T) {
 	}
 }
 
-func TestExperimentalEditionAndCompositorChoices(t *testing.T) {
+func TestEditionNoticeAndCompositorChoices(t *testing.T) {
 	loadEdition := func(name string) editionCompositorPlan {
 		t.Helper()
 		data, err := os.ReadFile(filepath.Join("..", name, "packages", "translations.tsv"))
@@ -321,12 +321,12 @@ func TestExperimentalEditionAndCompositorChoices(t *testing.T) {
 		return edition
 	}
 	voidNotice := strings.Join(editionNotice(&facts{distro: voidLinux}, loadEdition("void")), "\n")
-	if got := strings.Count(voidNotice, "experimental edition"); got != 1 {
-		t.Fatalf("Void experimental label count = %d, want 1", got)
+	if !strings.HasPrefix(voidNotice, "Ryoku on Void\n") || strings.Contains(voidNotice, "experimental") {
+		t.Fatalf("Void notice = %q, want it named and not called experimental", voidNotice)
 	}
 	fedoraNotice := strings.Join(editionNotice(&facts{distro: fedoraLinux}, loadEdition("fedora")), "\n")
-	if got := strings.Count(fedoraNotice, "experimental edition"); got != 1 {
-		t.Fatalf("Fedora experimental label count = %d, want 1", got)
+	if !strings.HasPrefix(fedoraNotice, "Ryoku on Fedora\n") || strings.Contains(fedoraNotice, "experimental") {
+		t.Fatalf("Fedora notice = %q, want it named and not called experimental", fedoraNotice)
 	}
 
 	items := buildItems(&facts{}, &plan{}, sourceEditionChoices("Arch"))

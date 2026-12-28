@@ -1,6 +1,8 @@
 # Changelog: ryoku-shell-installer
 
 ## Unreleased
+- **Void and Fedora are stable editions.** The plan no longer calls them
+  experimental.
 - **The installer no longer moves a working NetworkManager to iwd.** On a box
   that already runs NetworkManager, the Wi-Fi backend stays as it is. The
   NetworkManager switch now shows in the plan whenever it changes anything, and

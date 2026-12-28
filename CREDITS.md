@@ -712,13 +712,15 @@ Design influences, no code taken.
 
 ## Contributors and alpha helpers
 
-- **neur0map**, creator and lead developer of Ryoku, https://github.com/neur0map
-- **aethctl** makes Ryoku on NixOS, the NixOS port, https://github.com/aethctl
+- **neur0map**, creator, owner and lead developer of Ryoku, makes and maintains the
+  Arch, CachyOS, Void and Fedora versions, https://github.com/neur0map
+- **aethctl** and **feelyourwarmth** maintain Ryoku on NixOS, the NixOS port,
+  https://github.com/aethctl and https://github.com/feelyourwarmth
 - **dodo986**, top contributor to the Ryostore, https://github.com/dodo986
 
 **The people behind Ryoku on NixOS, on the Keepsake page**
-- aethctl, Creator of the NixOS port, https://github.com/aethctl
-- feelyourwarmth, Maintainer
+- aethctl, Maintains the NixOS port, https://github.com/aethctl
+- feelyourwarmth, Maintains the NixOS port, https://github.com/feelyourwarmth
 - PrayToWin, Contributor, https://github.com/eximora-private
 - Mo, Tester
 

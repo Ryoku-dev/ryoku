@@ -3,7 +3,7 @@
 Install the Ryoku desktop on an existing machine, without the ISO.
 
 Arch-based hosts install signed packages from `[ryoku]`. Void and Fedora are
-experimental editions in 1.0. Void installs the same desktop package set from
+stable editions too. Void installs the same desktop package set from
 the signed Ryoku XBPS repository, with niri or Umbriel, runit, elogind and Turnstile.
 Fedora installs the packaged desktop from the signed Ryoku RPM repository and
 restricted dependency COPRs. Debian remains the source-build path: its package
@@ -21,7 +21,7 @@ and `ryoku doctor` converges the snapper config the same way it does on Arch.
 XBPS has no transaction hooks, so use `ryoku update --system` for base updates
 to keep the snapshot safety net.
 
-## Fedora (experimental)
+## Fedora
 
 The public installer supports mutable x86_64 Fedora 44 and 45 Workstation,
 KDE Plasma, Server, and spin systems with systemd and either dnf5 or dnf. It

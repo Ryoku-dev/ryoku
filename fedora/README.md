@@ -1,4 +1,4 @@
-# Fedora edition (experimental)
+# Fedora edition
 
 The shell installer installs Ryoku onto existing mutable Fedora 44 or 45
 Workstation, KDE Plasma, Server, and spin systems on `x86_64`, with systemd and

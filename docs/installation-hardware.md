@@ -33,8 +33,8 @@ The backend that implements the automatic half lives in
 ## Requirements
 
 Ryoku is `x86_64` only; there is no 32-bit build. Arch and CachyOS sessions
-support Hyprland, niri and Umbriel. The experimental Void edition requires x86_64
-glibc Void with runit and runs niri or Umbriel. The experimental Fedora edition
+support Hyprland, niri and Umbriel. The Void edition requires x86_64
+glibc Void with runit and runs niri or Umbriel. The Fedora edition
 requires mutable Fedora 44 or 45 with systemd and supports all three on
 Workstation, KDE Plasma, Server, and spin installs. The Arch and CachyOS ISOs
 require UEFI; the Void ISO boots on legacy BIOS or UEFI, and a legacy BIOS

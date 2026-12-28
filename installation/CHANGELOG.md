@@ -1,6 +1,9 @@
 # Changelog: installation/
 
 ## Unreleased
+- **Void is a stable edition.** The installer no longer calls it experimental.
+- **The ISO guide gives the disk size for NixOS on computers with 8 GB of
+  memory**: 57 GiB.
 - **Quitting Shinkigen says how to start it again.** The shell it leaves you
   in now names `shinkigen-session` (run it on tty1), not only the text
   installer.

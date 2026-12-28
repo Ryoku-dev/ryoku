@@ -830,7 +830,7 @@ func voidEditionNotice(f *facts, plan editionCompositorPlan) []string {
 		return nil
 	}
 	notice := []string{
-		i18n.T("Ryoku on Void (experimental edition)"),
+		i18n.T("Ryoku on Void"),
 		i18n.Tf("Compositors: %s.", strings.Join(plan.choices.AvailableIDs(installerplan.Compositor), ", ")),
 	}
 	notice = append(notice, unavailableChoiceNotices(plan, installerplan.Compositor)...)
@@ -854,7 +854,7 @@ func editionNotice(f *facts, compositors editionCompositorPlan) []string {
 		return nil
 	}
 	notice := []string{
-		i18n.T("Ryoku on Fedora (experimental edition)"),
+		i18n.T("Ryoku on Fedora"),
 		i18n.Tf("Compositors: %s.", strings.Join(compositors.choices.AvailableIDs(installerplan.Compositor), ", ")),
 	}
 	notice = append(notice, unavailableChoiceNotices(compositors, installerplan.Compositor)...)

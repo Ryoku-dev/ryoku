@@ -34,8 +34,8 @@ Ryoku 2.1, Hyperion.
 
 ## Who makes it
 
-- [**neur0map**](https://github.com/neur0map) is the creator and lead developer of Ryoku.
-- [**aethctl**](https://github.com/aethctl) makes [Ryoku on NixOS](https://github.com/Ryoku-dev/Ryoku-on-NixOS), the NixOS port.
+- [**neur0map**](https://github.com/neur0map) is the creator, owner and lead developer of Ryoku, and makes and maintains the Arch, CachyOS, Void and Fedora versions.
+- [**aethctl**](https://github.com/aethctl) and [**feelyourwarmth**](https://github.com/feelyourwarmth) maintain [Ryoku on NixOS](https://github.com/Ryoku-dev/Ryoku-on-NixOS), the NixOS port.
 - [**dodo986**](https://github.com/dodo986) is the top contributor to the [Ryostore](https://github.com/Ryoku-dev/ryostore).
 
 Many more people have sent patches, designs and bug reports, and [CREDITS.md](CREDITS.md)
@@ -43,13 +43,15 @@ names them. Ryoku is made in spare time, and [you can help](CONTRIBUTING.md).
 
 ## Editions
 
-| Edition | Window managers | How to get it | State |
-|---|---|---|---|
-| **Arch Linux** | Hyprland, niri, Umbriel | ISO, or [on a system you have](docs/install-without-iso.md#existing-arch-linux) | stable |
-| **CachyOS** | Hyprland, niri, Umbriel | ISO, or [on a system you have](docs/install-without-iso.md#existing-cachyos) | stable |
-| **Void Linux** (glibc) | niri, Umbriel | ISO, or [on a system you have](docs/install-without-iso.md#void-linux) | experimental |
-| **Fedora** 44 and 45 | Hyprland, niri, Umbriel | [on a system you have](docs/install-without-iso.md#existing-fedora-44-or-45) | experimental |
-| **NixOS** | see the port | [Ryoku on NixOS](https://github.com/Ryoku-dev/Ryoku-on-NixOS) | community port |
+All five are stable. There is no Fedora ISO: Ryoku goes on a Fedora you already have.
+
+| Edition | Window managers | How to get it |
+|---|---|---|
+| **Arch Linux** | Hyprland, niri, Umbriel | ISO, or [on a system you have](docs/install-without-iso.md#existing-arch-linux) |
+| **CachyOS** | Hyprland, niri, Umbriel | ISO, or [on a system you have](docs/install-without-iso.md#existing-cachyos) |
+| **Void Linux** (glibc) | niri, Umbriel | ISO, or [on a system you have](docs/install-without-iso.md#void-linux) |
+| **Fedora** 44 and 45 | Hyprland, niri, Umbriel | [on a system you have](docs/install-without-iso.md#existing-fedora-44-or-45) |
+| **NixOS** | see the port | [Ryoku on NixOS](https://github.com/Ryoku-dev/Ryoku-on-NixOS) |
 
 All of them need a 64-bit Intel or AMD computer (`x86_64`) and a graphics card
 that is not too old. [Hardware](docs/installation-hardware.md) has the details.

@@ -1,6 +1,6 @@
 # Void Linux
 
-This directory contains the experimental x86_64 glibc Void edition. It uses
+This directory contains the x86_64 glibc Void edition. It uses
 runit, Turnstile, elogind and SDDM. The default session is niri, and
 Umbriel is offered too. Runtime code uses `ryoku-host` for XBPS and runit.
 
