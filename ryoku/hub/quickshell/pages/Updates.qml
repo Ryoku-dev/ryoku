@@ -165,7 +165,7 @@ Item {
     function release(name, version) {
         var out = [];
         if (name !== "")
-            out.push({ text: "Ryoku " + name + (version !== "" ? " " : "") });
+            out.push({ text: "Ryoku " + name + (version !== "" ? " " : ""), name: true });
         if (version !== "")
             out.push({ text: version, mono: true });
         return out;
@@ -209,7 +209,7 @@ Item {
             out = out.concat({ text: " " }, root.spans(Updates.behind === 1 ? I18n.tr("One change.") : I18n.tr("%1 changes.").arg(Updates.behind), []));
         if (Updates.branch !== "")
             out = out.concat({ text: " " }, root.spans(I18n.tr("Follows %1 updates."), [[{ text: Updates.branch, mono: true }]]));
-        return out.concat({ text: " " }, root.spans(I18n.tr("Checked %1.").arg(root.checkedAgo), []));
+        return out.concat({ text: " " }, root.spans(I18n.tr("Checked %1."), [[{ text: root.checkedAgo }]]));
     }
 
     // what holds the update back or needs a step: { tone, text, action, act }

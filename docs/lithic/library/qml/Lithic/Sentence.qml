@@ -46,12 +46,29 @@ Item {
         return maximum;
     }
 
+    // Mono codes and product names never decide the direction: the sentence runs
+    // right to left only when its other words hold more RTL than Latin letters.
+    readonly property bool _rightToLeft: {
+        var joined = "";
+        for (var i = 0; i < spans.length; ++i)
+            if (!spans[i].mono && !spans[i].name)
+                joined += spans[i].text || "";
+        var rtl = (joined.match(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/g) || []).length;
+        var latin = (joined.match(/[A-Za-z\u00c0-\u024f]/g) || []).length;
+        return rtl > latin;
+    }
+    readonly property real _room: width > 0 ? width : naturalWidth
+
     implicitWidth: naturalWidth
     implicitHeight: Math.max(naturalHeight, spanFlow.implicitHeight)
 
     Flow {
         id: spanFlow
-        width: root.width > 0 ? root.width : root.naturalWidth
+        LayoutMirroring.enabled: root.LayoutMirroring.enabled && root._rightToLeft
+        width: root.LayoutMirroring.enabled && !root._rightToLeft
+               ? Math.min(root._room, root.naturalWidth)
+               : root._room
+        x: root.width > 0 ? root.width - width : 0
         spacing: 0
 
         Repeater {
