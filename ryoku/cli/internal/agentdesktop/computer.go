@@ -140,12 +140,21 @@ func runConfig(args []string) error {
 			return setComputerUse(args[2] == "true")
 		}
 	}
+	if len(args) == 2 && args[0] == "get" && args[1] == "ember-off" {
+		fmt.Println(emberTurnedOff())
+		return nil
+	}
 	// the decision model voice asks about other ways of saying a command
 	if len(args) >= 2 && args[1] == "decide" {
 		switch {
 		case args[0] == "get" && len(args) == 2:
-			fmt.Println(cmp.Or(agentSetting("decide"), "ember"))
+			fmt.Println(decidingModel())
 			return nil
+		// nothing is asked, until Ember is on again
+		case args[0] == "set" && len(args) == 3 && args[2] == "off" && emberTurnedOff():
+			return setAgentSetting("decide", "off")
+		case args[0] == "set" && len(args) == 3 && args[2] == "ember" && emberTurnedOff():
+			return errors.New("Ryoku Ember is off in Ryoni. Turn it on in Ryoni under Settings › Models")
 		case args[0] == "set" && len(args) == 3 && (args[2] == "jev" || args[2] == "openai" || args[2] == "ember"):
 			if args[2] == "openai" {
 				if _, err := providerKey(context.Background(), "openai"); err != nil {
@@ -800,6 +809,9 @@ func locateOnScreen(ctx context.Context, argv []string) (string, error) {
 		return "", err
 	}
 	key, err := jevAccess(ctx)
+	if errors.Is(err, errEmberOff) {
+		return "", err
+	}
 	if err != nil {
 		return "", errors.New("finding things by picture needs Ryoku Ember or a TypeSafe key: the owner can set either up in Ryoku Settings")
 	}

@@ -3,6 +3,7 @@ package agentdesktop
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -282,4 +283,94 @@ func TestTheOwnKeyAnswersWhatEmberRefuses(t *testing.T) {
 			t.Errorf("Ember was asked %d times, want 2; TypeSafe %d, want 0", ember.asked, own.asked)
 		}
 	})
+}
+
+// Turned off in Ryoni, Ember gets nothing from the desktop: no words and no picture of the screen,
+// whoever calls. A person's own TypeSafe key goes on working, and turning Ember on brings it back.
+func TestNothingGoesToEmberOnceItIsTurnedOff(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("RYONI_ENGINE_HOME", "")
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(bin, "secret-tool"), []byte("#!/bin/sh\necho ts_owner\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hits := map[string]int{}
+	serve := func(name string) string {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			hits[name]++
+			_, _ = io.WriteString(w, `{"answers":{"q":{"choice":"a","probabilities":{"a":1}}}}`)
+		}))
+		t.Cleanup(server.Close)
+		return server.URL
+	}
+	oldJev, oldEmber, oldKey := jevURL, emberDecideURL, emberKey
+	t.Cleanup(func() { jevURL, emberDecideURL, emberKey = oldJev, oldEmber, oldKey })
+	jevURL, emberDecideURL = serve("typesafe"), serve("ember")
+	emberKey = func(context.Context) (string, error) { return "emb_device", nil }
+
+	dir := filepath.Join(state, "ryoku", "ryoni-engine", "harness", "ryoni")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	q := map[string]jevQuestion{"q": {Type: "choice"}}
+	for _, c := range []struct {
+		name, ember, providers string
+		off                    bool
+	}{
+		{"never decided", "", "", false},
+		{"connected, by a Ryoni that wrote nothing down", "", `{"ember":"account"}`, false},
+		{"turned off by such a Ryoni", "", "{}\n", true},
+		{"turned off", `{"off":true}`, `{"openai":"key"}`, true},
+		{"turned on again", `{"off":false}`, "{}", false},
+		{"damaged", `{"of`, `{"ember":"account"}`, true},
+		{"without the answer", `{}`, "", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			for name, body := range map[string]string{"ember.json": c.ember, "providers.json": c.providers} {
+				_ = os.Remove(filepath.Join(dir, name))
+				if body != "" {
+					if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			clear(hits)
+			_ = setAgentSetting("typesafe", "false")
+			_ = setAgentSetting("decide", "ember")
+			_, err := decide(context.Background(), "s", q)
+			// a key read before the no came
+			_, late := jevDecide(context.Background(), "emb_device", "s", q)
+			if off := errors.Is(err, errEmberOff) && errors.Is(late, errEmberOff); off != c.off || (hits["ember"] == 0) != c.off {
+				t.Errorf("off %v, want %v: said %v and %v, Ember asked %d times", off, c.off, err, late, hits["ember"])
+			}
+			if refused := runConfig([]string{"set", "decide", "ember"}) != nil; refused != c.off {
+				t.Errorf("choosing Ember for voice was refused: %v, want %v", refused, c.off)
+			}
+			clear(hits)
+			_ = setAgentSetting("typesafe", "true")
+			if _, err := decide(context.Background(), "s", q); err != nil || (hits["typesafe"] == 1) != c.off {
+				t.Errorf("with an own key: %v, TypeSafe asked %d times", err, hits["typesafe"])
+			}
+			// what the page shows is what happens, and Off is off with a key at hand too
+			want := map[bool][3]string{false: {"ember", "ember", "ember"}, true: {"jev", "off", "off"}}[c.off]
+			got := [3]string{decidingModel()}
+			clear(hits)
+			_ = setAgentSetting("decide", "off")
+			got[1] = decidingModel()
+			_, _ = decide(context.Background(), "s", q)
+			if (hits["typesafe"]+hits["ember"] == 0) != c.off {
+				t.Errorf("Off: asked %v", hits)
+			}
+			_ = setAgentSetting("decide", "ember")
+			_ = setAgentSetting("typesafe", "false")
+			got[2] = decidingModel()
+			if got != want {
+				t.Errorf("the page shows %v, want %v", got, want)
+			}
+		})
+	}
 }

@@ -835,7 +835,7 @@ mouse and keyboard like a person. It is off until the owner turns it on in
 | `ryoku-hub studio mcp [--project ID] [--private] [--scope card\|selection\|ask] [--selected id,id]` | Card Studio's tools over MCP on stdio; `studio_edit` is the one write, a batch of up to 64 operations saved as one undo step. `--project` keeps a session to that one design, `--scope ask` lists only the tools that read, and `--private` is the Studio chat's mode: a snapshot without words or files, and edits only checked, never saved |
 | `ryoku agent key set\|clear\|status <typesafe\|openai\|groq\|xai\|elevenlabs> [--ask]` | API keys in the keyring; `clear all` forgets every one |
 | `ryoku agent speech transcribe <openai\|groq\|xai\|elevenlabs> <wav>` / `say <openai\|elevenlabs\|xai> <text> <out>` | Hosted speech-to-text and voices with those keys, for `stt=` and `tts=` in `dictation.conf` |
-| `ryoku agent config get\|set decide [jev\|openai]` | The decision model voice asks about other ways of saying a command |
+| `ryoku agent config get\|set decide [jev\|openai]` | The decision model voice asks about other ways of saying a command. Ryoku Ember unless you choose; once it is turned off in Ryoni nothing goes to it, `get` then says `jev` with your own TypeSafe key and `off` without |
 | `ryoku agent config get\|set computer-use [true\|false]` | The owner's opt-in, in `~/.config/ryoku/agent.conf` |
 | `ryoku agent stop` / `resume` | Hold every input action until resumed; Super+Ctrl+Escape, or Esc twice while an agent acts, runs `stop` |
 | `ryoku agent task pause\|resume\|cancel\|yes\|no\|status` | Control Ryoni's computer task; `yes` and `no` answer the step it waits on; for a press that is yours, `yes` says you made it |

@@ -2,6 +2,7 @@ package agentdesktop
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -125,9 +126,63 @@ var emberKey = func(ctx context.Context) (string, error) {
 	return reply.Key, nil
 }
 
+var errEmberOff = errors.New("Ryoku Ember is off in Ryoni, so nothing was sent to it. Turn it on in Ryoni under Settings › Models, or add a TypeSafe key in Ryoku Settings › Voice and agents")
+
+// emberTurnedOff tells whether the person turned Ryoku Ember off. That is done in Ryoni, under
+// Settings › Models, and Ryoni writes it down in ember.json. Until they turn it on there, nothing
+// from the desktop goes to Ember either: no words, no names of buttons, no picture of the screen.
+func emberTurnedOff() bool {
+	engine := os.Getenv("RYONI_ENGINE_HOME")
+	if engine == "" {
+		state := os.Getenv("XDG_STATE_HOME")
+		if state == "" {
+			home, _ := os.UserHomeDir()
+			state = filepath.Join(home, ".local", "state")
+		}
+		engine = filepath.Join(state, "ryoku", "ryoni-engine")
+	}
+	dir := filepath.Join(engine, "harness", "ryoni")
+	body, err := os.ReadFile(filepath.Join(dir, "ember.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		// a Ryoni from before that file: a list emptied again was most likely Ember's, as Ryoni reads it too
+		list, err := os.ReadFile(filepath.Join(dir, "providers.json"))
+		return err == nil && strings.TrimSpace(string(list)) == "{}"
+	}
+	// one that cannot be read counts as a no
+	var said struct{ Off *bool }
+	return err != nil || json.Unmarshal(body, &said) != nil || said.Off == nil || *said.Off
+}
+
+// ownJevKey is the person's own TypeSafe key, all that is left while Ember is off.
+func ownJevKey(ctx context.Context) (string, error) {
+	if own, err := jevKey(ctx); err == nil && !strings.HasPrefix(own, "emb_") {
+		return own, nil
+	}
+	return "", errEmberOff
+}
+
+// decidingModel is what answers voice now, for Settings to show: never Ember once it is turned off.
+func decidingModel() string {
+	choice, off := cmp.Or(agentSetting("decide"), "ember"), emberTurnedOff()
+	switch {
+	case choice == "ember" && off:
+		if _, err := ownJevKey(context.Background()); err == nil {
+			return "jev"
+		}
+		return "off"
+	case choice == "off" && !off:
+		return "ember"
+	}
+	return choice
+}
+
 // jevAccess is the key Jev questions go out with: Ryoku Ember's by default,
 // the owner's own TypeSafe key first when decide=jev, each the other's fallback.
+// Someone who turned Ember off is left with their own key.
 func jevAccess(ctx context.Context) (string, error) {
+	if emberTurnedOff() {
+		return ownJevKey(ctx)
+	}
 	first, second := emberKey, jevKey
 	if agentSetting("decide") == "jev" {
 		first, second = jevKey, emberKey
@@ -187,6 +242,10 @@ func jevAsk(ctx context.Context, key string, request map[string]any, wait time.D
 	began := time.Now()
 	url, who := jevURL, "TypeSafe"
 	if strings.HasPrefix(key, "emb_") {
+		// the no may have come since the key was read, while the picture was taken
+		if emberTurnedOff() {
+			return nil, errEmberOff
+		}
 		url, who = emberDecideURL, "Ryoku Ember"
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
