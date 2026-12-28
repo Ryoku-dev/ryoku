@@ -56,7 +56,9 @@ jobs:
             channel=${pair%:*} branch=${pair#*:}
             revision=$(git ls-remote "https://github.com/$PORT" "refs/heads/$branch" | cut -f1)
             [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the newest $branch commit of $PORT"; exit 1; }
-            version=$(curl -fsS --retry 6 --retry-all-errors "$raw/$revision/VERSION")
+            # to a file: into a pipe, a retry adds to what a cut answer left there
+            curl -fsS --retry 6 --retry-all-errors -o "$RUNNER_TEMP/version" "$raw/$revision/VERSION"
+            version=$(<"$RUNNER_TEMP/version")
             # The image's NixOS steps need the 2.x installer.
             if ((${version%%.*} < 2)); then
               echo "::notice::$channel: $branch is still $version"

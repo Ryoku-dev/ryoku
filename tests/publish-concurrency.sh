@@ -74,4 +74,8 @@ for name in go-unit-tests nixos-pin; do
     || { echo "FAIL: this download in $name.yml gives up at the first error" >&2; exit 1; }
 done
 
+# Into a pipe, "2." cut off and then "2.1.0" is version 2.2.1.0, with exit 0.
+grep -q 'curl .* -o "$RUNNER_TEMP/version" "$raw/' "$root/.github/workflows/nixos-pin.yml" \
+  || { echo "FAIL: nixos-pin.yml joins a cut version and its retry" >&2; exit 1; }
+
 echo "PASS: every publish runs to the end, and no refresh cancels one waiting"
