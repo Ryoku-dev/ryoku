@@ -27,6 +27,7 @@ export const duplicate = (id: string) => call<{ id: string }>("studio:core:dupli
 // a copy of a design that lost a file, without the layers that need it
 export const rescue = (id: string, name: string) => call<{ id: string }>("studio:core:rescue", { id, name });
 export const remove = (id: string) => call<void>("studio:core:delete", { id });
+export const fonts = () => call<string[]>("studio:core:fonts");
 export const schema = () => call<unknown>("studio:core:schema");
 export const guide = (topic?: GuideTopic) => call<string>("studio:core:guide", topic ? { topic } : {});
 export const info = () => call<{ version: string; electron: string; chrome: string }>("studio:core:info");
