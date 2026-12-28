@@ -342,3 +342,34 @@ func TestSelectionsRestWithoutFrames(t *testing.T) {
 		t.Error("selections that landed still ask for frames")
 	}
 }
+
+// The last frame of the way out is the one that stays on screen, for nothing asks
+// for another: it must hold no placard, in every style.
+func TestPlacardIsGoneInItsLastFrame(t *testing.T) {
+	for _, style := range []design.Style{design.Lithic, design.Material, design.Adwaita, design.Fluent} {
+		th := designTheme(style)
+		p := &Placard{}
+		start := time.Unix(1000, 0)
+		var ops op.Ops
+		router := new(input.Router)
+		lay := func(at time.Duration) (drawn bool) {
+			ops.Reset()
+			p.Layout(layout.Context{Ops: &ops, Now: start.Add(at), Source: router.Source(), Metric: unit.Metric{PxPerDp: 1, PxPerSp: 1}, Constraints: layout.Exact(image.Pt(800, 600))}, th)
+			router.Frame(&ops)
+			for _, node := range router.AppendSemantics(nil) {
+				drawn = drawn || node.Desc.Label == "Undo"
+			}
+			return drawn
+		}
+		notice := p.Push(start, "ubuntu-24.04 joined the fleet", "Undo")
+		lay(0)
+		if !lay(time.Second) {
+			t.Fatalf("%v: the standing placard is not drawn", style)
+		}
+		p.Dismiss(notice)
+		lay(time.Second + time.Millisecond)
+		if lay(3 * time.Second) {
+			t.Errorf("%v: the placard was drawn whole in the last frame of its way out", style)
+		}
+	}
+}
