@@ -490,7 +490,7 @@ Item {
                 SliderRow {
                     divider: true
                     label: I18n.tr("Shooting stars")
-                    desc: I18n.tr("How often one or two streaks cross the sky")
+                    desc: I18n.tr("None at zero, up to five streaks at full")
                     amount: page.inst.starShooting
                     minimum: 0
                     maximum: 1

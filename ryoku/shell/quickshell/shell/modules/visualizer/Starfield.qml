@@ -281,12 +281,13 @@ Item {
             }
         }
         var sh = root.shower.slice();
-        var rate = root.shooting;
-        if (rate > 0.01 && sh.length < 2) {
-            root.nextShoot -= dt * (0.4 + rate);
+        var rate = Math.max(0, Math.min(1, root.shooting));
+        var target = Math.round(5 * (Math.exp(2.2 * rate) - 1) / (Math.exp(2.2) - 1));
+        if (target > 0 && sh.length < target) {
+            root.nextShoot -= dt;
             if (root.nextShoot <= 0) {
                 sh.push(root.spawnShooting());
-                root.nextShoot = (5 + root.rand(root.t + 71.1) * 9) / (0.4 + rate);
+                root.nextShoot = 0.08 + (1 - rate) * (1 - rate) * (1.5 + root.rand(root.t + 71.1) * 1.5);
             }
         }
         var alive = [];
