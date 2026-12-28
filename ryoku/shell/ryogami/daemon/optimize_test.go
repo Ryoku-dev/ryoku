@@ -1,14 +1,44 @@
 package main
 
 import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"image"
 	"image/color"
+	"image/jpeg"
+	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
+
+func writeJPEG(t *testing.T, path string, c color.Color) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	for y := range 8 {
+		for x := range 8 {
+			img.Set(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
 
 // isolateRyogami points HOME and every XDG directory at the test's temp root,
 // so no run can reach the machine's real wallpapers, trash or state.
@@ -348,5 +378,314 @@ func TestOptimizeTrashRefusalKeepsBoth(t *testing.T) {
 	}
 	if st := o.Status(kindOptimize); st["optimized"] != 0 || st["failed"] != 1 {
 		t.Fatalf("finished: want optimized=0 failed=1, got %v", st)
+	}
+}
+
+// A name another picture holds answers skip before any encoder runs: the
+// cancelled context would turn an encode into fail.
+func TestOptimizeTakenNameSkipsBeforeEncode(t *testing.T) {
+	root := isolateRyogami(t)
+	wall := filepath.Join(root, "wall")
+	src := filepath.Join(wall, "scene.png")
+	writePNG(t, src, color.RGBA{200, 20, 20, 255})
+	taken := filepath.Join(wall, "scene.webp")
+	if err := os.WriteFile(taken, []byte("PERSON"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o := NewOptimizer(wall, filepath.Join(root, "videos"), nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := o.optimizeOne(ctx, src, 88, resolutions["1080p"]); got != "skip" {
+		t.Fatalf("outcome: want skip, got %q", got)
+	}
+	if b, err := os.ReadFile(taken); err != nil || string(b) != "PERSON" {
+		t.Fatalf("the existing webp was overwritten: %q, %v", b, err)
+	}
+	if !fileExists(src) {
+		t.Fatal("the png must stay where it was")
+	}
+}
+
+// scene.jpg and scene.png in one run: the jpg becomes scene.webp and loses its
+// original to the trash, the png is left byte for byte. The round trip back
+// through magick shows the webp holds the green jpg, not the red png.
+func TestOptimizeTwoSourcesOneStem(t *testing.T) {
+	if !haveMagick() {
+		t.Skip("magick not installed")
+	}
+	root := isolateRyogami(t)
+	wall := filepath.Join(root, "wall")
+	jpg := filepath.Join(wall, "scene.jpg")
+	pngPath := filepath.Join(wall, "scene.png")
+	writeJPEG(t, jpg, color.RGBA{20, 200, 20, 255})
+	writePNG(t, pngPath, color.RGBA{200, 20, 20, 255})
+	pngBefore, err := os.ReadFile(pngPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rec := newRecorder()
+	o := NewOptimizer(wall, filepath.Join(root, "videos"), rec.emit)
+	if err := o.Start(kindOptimize, "balanced", "1080p", nil); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	select {
+	case <-rec.done:
+	case <-time.After(60 * time.Second):
+		t.Fatal("run did not finish in time")
+	}
+
+	back := filepath.Join(root, "back.png")
+	if err := runCmd(context.Background(), imageCmdTimeout, "magick", filepath.Join(wall, "scene.webp"), back); err != nil {
+		t.Fatalf("read the webp back: %v", err)
+	}
+	f, err := os.Open(back)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(f)
+	f.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, g, b, _ := img.At(4, 4).RGBA()
+	if !(g > r && g > b) {
+		t.Fatalf("scene.webp is not the jpg's green picture: got %d,%d,%d", r>>8, g>>8, b>>8)
+	}
+	if after, err := os.ReadFile(pngPath); err != nil || !bytes.Equal(after, pngBefore) {
+		t.Fatal("the png lost its own bytes")
+	}
+	if fileExists(jpg) {
+		t.Fatal("the jpg original was not trashed")
+	}
+	trashed, _ := filepath.Glob(filepath.Join(root, "xdg_data_home", "ryogami", "trash", "*-scene.jpg"))
+	if len(trashed) != 1 {
+		t.Fatalf("want the jpg in the trash once, got %v", trashed)
+	}
+	if st := o.Status(kindOptimize); st["optimized"] != 1 || st["skipped"] != 1 {
+		t.Fatalf("finished: want optimized=1 skipped=1, got %v", st)
+	}
+	if left, _ := filepath.Glob(filepath.Join(wall, ".scene.*.ryogami.webp")); len(left) != 0 {
+		t.Fatalf("temp files left behind: %v", left)
+	}
+}
+
+// The helper called alone: a final that exists is refused and keeps its bytes,
+// a fresh name lands the whole file.
+func TestPublishFileRefusesExisting(t *testing.T) {
+	root := isolateRyogami(t)
+	tmp := filepath.Join(root, ".new.ryogami.webp")
+	final := filepath.Join(root, "keep.webp")
+	if err := os.WriteFile(final, []byte("PERSON"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(tmp, []byte("OURS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := publishFile(tmp, final); got != "skip" {
+		t.Fatalf("taken name: want skip, got %q", got)
+	}
+	if b, err := os.ReadFile(final); err != nil || string(b) != "PERSON" {
+		t.Fatalf("the existing file changed: %q, %v", b, err)
+	}
+	if fileExists(tmp) {
+		t.Fatal("tmp must not survive the refusal")
+	}
+	fresh := filepath.Join(root, "fresh.webp")
+	if err := os.WriteFile(tmp, []byte("OURS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := publishFile(tmp, fresh); got != "ok" {
+		t.Fatalf("fresh name: want ok, got %q", got)
+	}
+	if b, err := os.ReadFile(fresh); err != nil || string(b) != "OURS" {
+		t.Fatalf("the bytes did not land: %q, %v", b, err)
+	}
+}
+
+// The scene.webp vs Scene.webp pair on a casefolded folder. The body runs in a
+// child holding fresh user and mount namespaces, where an unprivileged user can
+// mount a tmpfs the kernel casefolds; no root is needed.
+func TestOptimizeCasefoldTakenName(t *testing.T) {
+	if os.Getenv("RYOGAMI_CASEFOLD_CHILD") == "1" {
+		casefoldDrive(t)
+		return
+	}
+	if runtime.GOOS != "linux" {
+		t.Skip("casefolded folders are a linux feature")
+	}
+	self, err := os.Executable()
+	if err != nil {
+		t.Skipf("cannot find the test binary: %v", err)
+	}
+	cmd := exec.Command(self, "-test.run", "^TestOptimizeCasefoldTakenName$", "-test.v")
+	cmd.Env = append(os.Environ(), "RYOGAMI_CASEFOLD_CHILD=1")
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		Cloneflags: syscall.CLONE_NEWUSER | syscall.CLONE_NEWNS,
+		UidMappings: []syscall.SysProcIDMap{
+			{ContainerID: 0, HostID: os.Getuid(), Size: 1},
+		},
+		GidMappings: []syscall.SysProcIDMap{
+			{ContainerID: 0, HostID: os.Getgid(), Size: 1},
+		},
+	}
+	out, err := cmd.CombinedOutput()
+	if errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EACCES) {
+		t.Skipf("the runner refuses a private namespace: %v", err)
+	}
+	if line := firstLineWith(string(out), "--- SKIP"); line != "" {
+		t.Skip(strings.TrimSpace(line))
+	}
+	if err != nil {
+		t.Fatalf("casefold child failed: %v\n%s", err, out)
+	}
+	if firstLineWith(string(out), "--- PASS") == "" {
+		t.Fatalf("the casefold body never ran: %s", out)
+	}
+}
+
+func firstLineWith(out, marker string) string {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.Contains(line, marker) {
+			return line
+		}
+	}
+	return ""
+}
+
+// casefoldDrive (child process) mounts a casefolded tmpfs and runs the taken
+// name rule on it: Scene.webp belongs to the person, scene.png must skip.
+func casefoldDrive(t *testing.T) {
+	root := isolateRyogami(t)
+	mp := filepath.Join(root, "cf")
+	if err := os.MkdirAll(mp, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := syscall.Mount("tmpfs", mp, "tmpfs", 0, "casefold"); err != nil {
+		t.Skipf("the kernel refuses a casefold tmpfs mount: %v", err)
+	}
+	t.Cleanup(func() { _ = syscall.Unmount(mp, 0) })
+	wall := filepath.Join(mp, "pics")
+	if err := os.MkdirAll(wall, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("chattr", "+F", wall).CombinedOutput(); err != nil {
+		t.Skipf("chattr +F refused: %v %s", err, out)
+	}
+	if err := os.WriteFile(filepath.Join(wall, "SANE.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(wall, "sane.txt")); err != nil {
+		t.Skip("the folder does not ignore case")
+	}
+	src := filepath.Join(wall, "scene.png")
+	writePNG(t, src, color.RGBA{200, 20, 20, 255})
+	taken := filepath.Join(wall, "Scene.webp")
+	if err := os.WriteFile(taken, []byte("PERSON"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o := NewOptimizer(wall, filepath.Join(root, "videos"), nil)
+	if got := o.optimizeOne(context.Background(), src, 88, resolutions["1080p"]); got != "skip" {
+		t.Fatalf("casefold outcome: want skip, got %q", got)
+	}
+	if b, err := os.ReadFile(taken); err != nil || string(b) != "PERSON" {
+		t.Fatalf("Scene.webp lost its bytes: %q, %v", b, err)
+	}
+	if !fileExists(src) {
+		t.Fatal("scene.png must stay where it was")
+	}
+}
+
+// At the moment the state moves, the webp is a whole file and the original is
+// still on disk; the trash takes it only after.
+func TestOptimizeRepointSeesCompleteWebP(t *testing.T) {
+	if !haveMagick() {
+		t.Skip("magick not installed")
+	}
+	root := isolateRyogami(t)
+	wall := filepath.Join(root, "wall")
+	src := filepath.Join(wall, "a.png")
+	writePNG(t, src, color.RGBA{20, 200, 20, 255})
+	o := NewOptimizer(wall, filepath.Join(root, "videos"), nil)
+	var complete, orig bool
+	o.repoint = func(oldPath, newPath string) {
+		b, err := os.ReadFile(newPath)
+		if err == nil && len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP" {
+			complete = 8+int(binary.LittleEndian.Uint32(b[4:8])) == len(b)
+		}
+		orig = fileExists(oldPath)
+	}
+	if got := o.optimizeOne(context.Background(), src, 88, resolutions["1080p"]); got != "ok" {
+		t.Fatalf("outcome: want ok, got %q", got)
+	}
+	if !complete {
+		t.Fatal("at repoint the webp was not a complete RIFF file")
+	}
+	if !orig {
+		t.Fatal("at repoint the original was already gone")
+	}
+	if fileExists(src) {
+		t.Fatal("the original was not trashed in the end")
+	}
+}
+
+// Two pictures of the same name in the trash: each keeps its own bytes and both
+// hold a manifest row.
+func TestTrashKeepsTwoCopiesOfOneName(t *testing.T) {
+	root := isolateRyogami(t)
+	src := filepath.Join(root, "wall", "scene.png")
+	if err := os.MkdirAll(filepath.Dir(src), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, []byte("FIRST"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := trashOriginal(src); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(src, []byte("SECOND"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := trashOriginal(src); err != nil {
+		t.Fatal(err)
+	}
+	items := loadTrashManifest()
+	if len(items) != 2 {
+		t.Fatalf("manifest rows: want 2, got %d", len(items))
+	}
+	if items[0].Name != "scene.png" || items[1].Name != "scene.png" {
+		t.Fatalf("manifest names: %+v", items)
+	}
+	if b, err := os.ReadFile(items[0].StoredPath); err != nil || string(b) != "FIRST" {
+		t.Fatalf("the first trashed picture lost its bytes: %q, %v", b, err)
+	}
+	if b, err := os.ReadFile(items[1].StoredPath); err != nil || string(b) != "SECOND" {
+		t.Fatalf("the second trashed picture lost its bytes: %q, %v", b, err)
+	}
+}
+
+// The old temp name belonged to the person, not to us: scene.tmp.webp stays
+// untouched while the optimise runs beside it.
+func TestOptimizeKeepsForeignTmpName(t *testing.T) {
+	if !haveMagick() {
+		t.Skip("magick not installed")
+	}
+	root := isolateRyogami(t)
+	wall := filepath.Join(root, "wall")
+	src := filepath.Join(wall, "scene.png")
+	writePNG(t, src, color.RGBA{200, 20, 20, 255})
+	mine := filepath.Join(wall, "scene.tmp.webp")
+	if err := os.WriteFile(mine, []byte("PERSON"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o := NewOptimizer(wall, filepath.Join(root, "videos"), nil)
+	if got := o.optimizeOne(context.Background(), src, 88, resolutions["1080p"]); got != "ok" {
+		t.Fatalf("outcome: want ok, got %q", got)
+	}
+	if b, err := os.ReadFile(mine); err != nil || string(b) != "PERSON" {
+		t.Fatalf("the person's scene.tmp.webp was touched: %q, %v", b, err)
+	}
+	if !fileExists(filepath.Join(wall, "scene.webp")) {
+		t.Fatal("the webp is missing")
 	}
 }

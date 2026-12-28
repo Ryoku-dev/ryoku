@@ -244,6 +244,37 @@ func (o *Optimizer) finish(kind string) {
 	o.mu.Unlock()
 }
 
+// publishFile lands the finished tmp at final without ever replacing a file it
+// did not make: sync tmp to disk, claim the name with O_EXCL (the kernel also
+// refuses one that differs only in case on a casefolded folder), then rename
+// over our own empty file. Returns "ok", "skip" when the name was taken, or
+// "fail"; tmp never survives the call.
+func publishFile(tmp, final string) string {
+	if f, err := os.Open(tmp); err == nil {
+		err = f.Sync()
+		f.Close()
+		if err != nil {
+			os.Remove(tmp)
+			return "fail"
+		}
+	}
+	claim, err := os.OpenFile(final, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		os.Remove(tmp)
+		if os.IsExist(err) {
+			return "skip"
+		}
+		return "fail"
+	}
+	claim.Close()
+	if err := os.Rename(tmp, final); err != nil {
+		os.Remove(final)
+		os.Remove(tmp)
+		return "fail"
+	}
+	return "ok"
+}
+
 // optimizeOne re-encodes one image to webp beside the source and moves the
 // original to the trash, as skwd does. Static images go through magick; animated
 // gifs through ffmpeg's libwebp_anim, exactly as the Rust pipeline split.
@@ -251,8 +282,13 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
 	dir := filepath.Dir(src)
 	final := filepath.Join(dir, stem+".webp")
-	tmp := filepath.Join(dir, stem+".tmp.webp")
-	os.Remove(tmp)
+	// A name another picture already holds is left alone, encoder never started.
+	if _, err := os.Lstat(final); err == nil {
+		return "skip"
+	}
+	// Hidden, so the scanners skip it, and carrying the whole source name, so
+	// scene.jpg and scene.png never share one temp file.
+	tmp := filepath.Join(dir, "."+filepath.Base(src)+".ryogami.webp")
 
 	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(src), "."))
 	var err error
@@ -269,9 +305,8 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 	// The original leaves last. Until the trash takes it, the saved state
 	// already names the webp, and both files are on disk, so an interrupt or a
 	// refused trash never leaves the wallpaper pointing at a missing file.
-	if err := os.Rename(tmp, final); err != nil {
-		os.Remove(tmp)
-		return "fail"
+	if outcome := publishFile(tmp, final); outcome != "ok" {
+		return outcome
 	}
 	if o.repoint != nil {
 		o.repoint(src, final)

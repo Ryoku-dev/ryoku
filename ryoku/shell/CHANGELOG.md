@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Optimising no longer replaces another picture.** A picture in the wallpaper
+  folder could be replaced by another of the same name when images were
+  optimised, and was gone for good. A name that is taken is now left as it is.
 - **Stopping Ryogami while it shrinks a picture keeps your wallpaper.** The
   old file used to go to the trash before the new one took its place in the
   saved state, so an interrupted run could leave the desktop naming a file
