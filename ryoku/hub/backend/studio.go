@@ -1437,6 +1437,11 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		}
 		id, err := studioDuplicate(args[1])
 		return map[string]string{"id": id}, err
+	case "rescue":
+		if err := need(3, "rescue <id> <name>"); err != nil {
+			return nil, err
+		}
+		return studioRescue(args[1], args[2])
 	case "delete":
 		if err := need(2, "delete <id>"); err != nil {
 			return nil, err

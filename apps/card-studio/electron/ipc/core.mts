@@ -85,6 +85,7 @@ export function register(ctx: Context): void {
   });
   on("rename", p => studio("rename", [check.id(p.id), check.text(p.name, 120)]));
   on("duplicate", p => studio("duplicate", [check.id(p.id)]));
+  on("rescue", p => studio("rescue", [check.id(p.id), check.text(p.name, 120)]));
   on("delete", p => studio("delete", [check.id(p.id)]));
   on("schema", hubSchema);
   // what this ryoku-hub can do, and why editing is off when it lacks a verb the store needs (R23)

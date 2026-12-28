@@ -244,6 +244,50 @@ func TestStudioSaveCopyKeepsDraftAndAssets(t *testing.T) {
 	}
 }
 
+// one lost picture takes its own layer with it, not the design: words and other pictures stay
+func TestStudioRescueLeavesOutWhatIsMissing(t *testing.T) {
+	studioTestHome(t)
+	id, dir := studioTestCreate(t, "Hills")
+	p, _, err := studioLoad(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Assets = map[string]studioAsset{}
+	for i, name := range []string{"0123456789abcdef.png", "fedcba9876543210.png"} {
+		if err := os.WriteFile(filepath.Join(dir, "assets", name), []byte("mine"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		p.Assets[name] = studioAsset{Width: 4, Height: 4, Frames: 1, Durations: []int{0}}
+		layer := studioTestLayer(fmt.Sprintf("picture%d", i))
+		layer.Kind, layer.Src = "image", name
+		p.Layers = append(p.Layers, layer)
+	}
+	words := studioTestLayer("words")
+	words.Kind, words.Src, words.Text, words.Font = "text", "", "Mine", "display"
+	p.Layers = append(p.Layers, words)
+	if err := studioWrite(dir, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "assets", "0123456789abcdef.png")); err != nil {
+		t.Fatal(err)
+	}
+	// the windows read these words to offer the copy
+	if _, _, err := studioLoad(id); err == nil || !strings.Contains(err.Error(), `unknown picture "`) {
+		t.Fatalf("load: %v", err)
+	}
+	out, err := studioCommand([]string{"rescue", id, "Hills 2"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := studioLoad(out.(studioRecovery).ID)
+	if err != nil || got.Name != "Hills 2" || len(got.Layers) != 2 || got.Layers[0].ID != "picture1" || got.Layers[1].Text != "Mine" {
+		t.Fatalf("copy: %+v %v", got, err)
+	}
+	if list, _ := studioList(); len(list) != 2 {
+		t.Fatal("the old design is gone")
+	}
+}
+
 func TestStudioSaveRejectsInvalidProjects(t *testing.T) {
 	studioTestHome(t)
 	id, dir := studioTestCreate(t, "Strict")

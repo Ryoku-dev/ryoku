@@ -7,6 +7,7 @@ import * as core from "../shared/api/core.ts";
 import * as api from "../shared/api/flows.ts";
 import { tr } from "../shared/i18n.ts";
 import type { ProjectStore } from "../shared/store.ts";
+import { ask } from "../shell/ask.ts";
 import { navigate } from "../shell/router.ts";
 import { store } from "../store/index.ts";
 
@@ -21,8 +22,29 @@ export async function savedDesign(s: ProjectStore, id: string) {
   return s.md5;
 }
 
+// a design that lost a file never opens again as it is, but the rest of it is still there
+async function rescued(id: string): Promise<string | null> {
+  const answer = await ask({
+    title: tr("A file of this design is missing"),
+    body: tr("The design cannot open as it is. A copy opens with everything that is left, and the old one stays in Designs."),
+    actions: [tr("Open a copy in Design"), tr("Cancel")],
+  });
+  if (answer !== 0) return null;
+  const designs = await core.projects();
+  const lost = designs.find(design => design.id === id)?.name ?? tr("My card");
+  return (await core.rescue(id, Studio.freshName(lost, designs.map(design => design.name)))).id;
+}
+
 export async function openDesign(id: string, playing = false) {
-  if (store.id !== id) { await flush(); await store.open(id); }
+  if (store.id !== id) {
+    await flush();
+    try { await store.open(id); } catch (error) {
+      if (!/unknown (picture|QML file) "/.test((error as Error).message)) throw error;
+      const copy = await rescued(id);
+      if (!copy) return;
+      await store.open(id = copy);
+    }
+  }
   navigate("design");
   // Workspace resets its own session on mount or on a change of project. Start the requested
   // preview after that reset, rather than carrying a previous design's clock into this one.

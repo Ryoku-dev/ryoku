@@ -65,3 +65,24 @@ test("your own designs come first, and a second one gets a second name", () => {
     p.create(["--from-worn"], null, "flower");
     assert.deepEqual(asked, [["create", "--name", "My card 2"], ["create", "--name", "flower", "--from-worn"]]);
 });
+
+test("a design that lost a file offers a copy without it; any other refusal does not", () => {
+    const p = panel(["switchTo", "keepThumbnail", "offerCopy"]);
+    p.canvas = null;
+    const asked = [], ran = [];
+    let yes;
+    p.host = { confirm(words, then) { asked.push(words.title); yes = then; } };
+    p.refresh = then => { p.projects = [{ id: "lost", name: "hills" }]; then(); };
+    p.studio = (args, done) => { ran.push(Array.from(args)); done({ id: "copy" }); };
+    p.openProject = id => ran.push(id);
+    p.project.load = (id, done) => { p.project.error = 'This project could not be opened. ' + why; done(false); };
+    let why = "bad colour";
+    p.switchTo("lost");
+    assert.equal(asked.length, 0);
+    why = 'unknown picture "e6ef528d464baf99.png"';
+    p.switchTo("lost");
+    assert.equal(asked.length, 1);
+    assert.equal(p.project.projectId, "old");
+    yes();
+    assert.deepEqual(ran, [["rescue", "lost", "hills 2"], "copy"]);
+});

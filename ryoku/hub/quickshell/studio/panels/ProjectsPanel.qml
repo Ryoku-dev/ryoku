@@ -113,6 +113,8 @@ Dialog {
                 root.switching = false;
                 if (!loaded) {
                     root.error = root.project.error;
+                    if (/unknown (picture|QML file) "/.test(root.error))
+                        root.offerCopy(id);
                     return;
                 }
                 state.lastProject = id;
@@ -120,6 +122,19 @@ Dialog {
                 if (then)
                     then();
             });
+        }));
+    }
+    // a design that lost a file never opens again as it is, but the rest of it is still there
+    function offerCopy(id) {
+        root.host.confirm({
+            title: I18n.tr("A file of this design is missing"),
+            text: I18n.tr("The design cannot open as it is. A copy opens with everything that is left, and the old one stays in Designs."),
+            actionText: I18n.tr("Open a copy in Design"),
+            destructive: false
+        }, () => root.refresh(() => {
+            var lost = root.projects.find(p => p.id === id);
+            var name = Studio.freshName(lost ? lost.name : I18n.tr("My card"), root.projects.map(p => p.name));
+            root.studio(["rescue", id, name], made => root.openProject(made.id));
         }));
     }
     // args: [] for a blank design, ["--from-worn"], or ["--template", id]

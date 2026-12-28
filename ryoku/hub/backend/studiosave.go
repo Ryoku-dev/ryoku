@@ -107,6 +107,25 @@ type studioRecovery struct {
 	Dropped []string `json:"dropped"`
 }
 
+// studioRescue opens a way into a design that lost a file: a copy of what is on disk without the
+// layers that need it. The damaged one stays.
+func studioRescue(id, name string) (studioRecovery, error) {
+	dir, err := studioDir(id)
+	if err != nil {
+		return studioRecovery{}, err
+	}
+	lock, err := studioLock(dir)
+	if err != nil {
+		return studioRecovery{}, err
+	}
+	defer lock.Close()
+	raw, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit)
+	if err != nil {
+		return studioRecovery{}, err
+	}
+	return studioRecover(raw, dir, name)
+}
+
 func studioRecover(raw []byte, dir, name string) (studioRecovery, error) {
 	result := studioRecovery{Dropped: []string{}}
 	p, err := studioParse(raw)
