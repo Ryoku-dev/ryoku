@@ -75,6 +75,8 @@ QtObject {
     readonly property string dir: root.projectId === "" ? "" : root.projectsDir + "/" + root.projectId
 
     property int jobs: 0
+    // pictures on their way in: a big photo takes some seconds
+    property int arriving: 0
     property var undoStack: []
     property var redoStack: []
     // a drag sends many updates with one key; they make one undo step while they keep coming
@@ -812,8 +814,11 @@ QtObject {
             return;
         }
         var args = ["ryoku-hub", "studio", "import", id, file];
-        if (!/\.qml$/i.test(file))
+        const picture = !/\.qml$/i.test(file);
+        if (picture) {
             args.push("--file-only");
+            root.arriving++;
+        }
         Changes.run(args, function (ok, out, err) {
             var res = null;
             if (ok) {
@@ -825,6 +830,8 @@ QtObject {
             }
             if (res && res.qml && id === root.projectId)
                 root.ownWrite(res.base, res.md5);
+            if (picture)
+                root.arriving--;
             root.jobDone();
             if (!res || !res.asset && !res.qml) {
                 root.error = root.explain(I18n.tr("That file could not be added."), out, err);

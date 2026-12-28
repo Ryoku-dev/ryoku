@@ -1092,7 +1092,7 @@ func studioImportBytes(dir string, raw []byte) (studioImported, error) {
 	var data []byte
 	ext := "png"
 	if still != nil {
-		data, err = studioPNG(still, png.BestCompression)
+		data, err = studioPNG(still, png.DefaultCompression)
 		out.studioAsset = studioAsset{Width: w, Height: h, Frames: 1, Durations: []int{0}}
 	} else {
 		ext = "webp"

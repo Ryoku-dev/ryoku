@@ -411,3 +411,15 @@ test("a new design starts with nothing to undo, and the first change after it is
     const made = readFileSync(new URL("../StudioWindow.qml", import.meta.url), "utf8").match(/^    function make\([^]*?^    }/m)[0];
     assert.equal(made.match(/forgetHistory\(\)/g).length, 2);
 });
+
+test("the studio says that a picture is on its way until it has arrived or failed", () => {
+    for (const answer of [[true, JSON.stringify({ asset: "0123456789abcdef.png", width: 1, height: 1, frames: 1 })], [false, "", "Pick a picture or a GIF"]]) {
+        const p = project();
+        p.arriving = 0;
+        const answers = importing(p);
+        p.importFile("art.png");
+        assert.equal(p.arriving, 1);
+        answers[0](...answer);
+        assert.equal(p.arriving, 0);
+    }
+});
