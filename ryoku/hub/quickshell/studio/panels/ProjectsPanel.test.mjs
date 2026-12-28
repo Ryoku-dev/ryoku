@@ -86,3 +86,12 @@ test("a design that lost a file offers a copy without it; any other refusal does
     yes();
     assert.deepEqual(ran, [["rescue", "lost", "hills 2"], "copy"]);
 });
+
+test("a picture with a % in its name is handed on as it was chosen", () => {
+    const window = readFileSync(new URL("../StudioWindow.qml", import.meta.url), "utf8");
+    const accepted = window.match(/id: cover\n[^]*?onAccepted: (\{[^]*?\n        \})/)[1];
+    const made = [];
+    const context = { cover: { selectedFile: "file:///p/50%2520off%20100%25.png" }, root: { make: (...args) => made.push(args) }, I18n: { tr: s => s } };
+    vm.runInNewContext(accepted, context);
+    assert.deepEqual(made, [["", "50%20off 100%", true, "file:///p/50%2520off%20100%25.png"]]);
+});

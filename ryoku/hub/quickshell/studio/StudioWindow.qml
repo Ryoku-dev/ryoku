@@ -716,8 +716,8 @@ FocusScope {
         currentFolder: "file://" + Paths.picturesDir
         // named after its file, as the picture's layer is
         onAccepted: {
-            const file = decodeURIComponent(String(cover.selectedFile));
-            root.make("", file.split("/").pop().replace(/\.[^.]+$/, "").trim() || I18n.tr("My artwork"), true, file);
+            const file = String(cover.selectedFile); // importFile decodes the address itself
+            root.make("", decodeURIComponent(file).split("/").pop().replace(/\.[^.]+$/, "").trim() || I18n.tr("My artwork"), true, file);
         }
     }
     ImageChooser {
