@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **An app's name in the dock is no longer hidden behind a window.** The name
+  shown when you point at a dock icon sat below your windows, so a window near
+  the dock covered it. It now shows above them, while the dock itself still
+  stays below.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.

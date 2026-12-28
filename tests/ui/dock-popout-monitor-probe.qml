@@ -10,8 +10,8 @@ import "modules/dock" as DockParts
 // `monitorName` so only the popout on that output opens; the other stays closed.
 // The popouts are built at runtime instead of being declared inline: destroy()
 // is only supported on objects the engine created from a Component, and the
-// probe has to destroy a strip to prove its hold dies with it. It also checks a
-// side dock leaves room beside its icons for the hover name, not only its height.
+// probe has to destroy a strip to prove its hold dies with it. It also checks
+// the dock's hover name fits its text up to a cap.
 ShellRoot {
     id: root
 
@@ -56,10 +56,20 @@ ShellRoot {
         }
     }
 
+    Component {
+        id: labelComponent
+        DockParts.DockLabel {
+            edge: "left"
+            along: 0
+            depth: 46
+            visible: false
+        }
+    }
+
     QtObject {
         id: probeLogic
         property int failures: 0
-        property int checksTotal: 19
+        property int checksTotal: 18
         property int checksCompleted: 0
         function check(name, cond) {
             try {
@@ -127,19 +137,18 @@ ShellRoot {
             root.cardA = cardComponent.createObject(stage, { monitorName: "probe-a" });
             root.cardB = cardComponent.createObject(stage, { monitorName: "probe-b" });
 
-            // Hover name room: a bottom dock leaves the label's height, a side dock
-            // the width of its widest name, capped so a very long one elides.
-            const flat = bandComponent.createObject(stage, { edge: "bottom" });
-            const side = bandComponent.createObject(stage, { edge: "left" });
-            probeLogic.check("a bottom dock leaves the label's height", flat.labelRoom === 30);
-            probeLogic.check("a long name needs more than that and a longer one is capped",
-                side.labelWidthFor("GNU Image Manipulation Program") > 30
-                && side.labelWidthFor("GNU Image Manipulation Program ".repeat(6)) === side.labelMaxWidth);
-            probeLogic.check("a side dock leaves room for its widest name",
-                side.basePins.concat(side.running).every(cn =>
-                    side.labelRoom >= side.labelWidthFor(side.appLabel(cn)) + side.labelGap));
-            flat.destroy();
-            side.destroy();
+            // The hover name is a popup sized to its text, capped so a very long
+            // name elides.
+            const band = bandComponent.createObject(stage, { edge: "left" });
+            const label = name => labelComponent.createObject(stage, { band: band, name: name });
+            const full = label("GNU Image Manipulation Program");
+            const capped = label("GNU Image Manipulation Program ".repeat(6));
+            probeLogic.check("a long name shows in full",
+                full.implicitWidth > 100 && full.implicitWidth < full.maxWidth);
+            probeLogic.check("a longer name is capped", capped.implicitWidth === capped.maxWidth);
+            full.destroy();
+            capped.destroy();
+            band.destroy();
 
             // Arm the hover as the owner of "probe-a"
             DockPreview.monitorName = "probe-a";
