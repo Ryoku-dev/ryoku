@@ -19,7 +19,8 @@ fetch_pinned_source() (
   [[ $actual == "${expected,,}" ]] || {
     printf 'checksum mismatch for %s (expected %s, got %s)\n' \
       "${output##*/}" "$expected" "$actual" >&2
-    exit 1
+    # 65 (EX_DATAERR): the bytes are wrong, the network is not.
+    exit 65
   }
   chmod 0644 "$partial" || exit 1
   mv -f "$partial" "$output"
@@ -89,7 +90,7 @@ fetch_github_release_source() {
     return 1
   }
   fetch_pinned_source "$download/$repo/releases/download/$tag/$archive" "$work/$archive" "$expected" \
-    || return 1
+    || return
 
   # shellcheck disable=SC2034 # read by the fetch script that sources this helper
   RYOKU_FETCH_VERSION=$version
@@ -97,4 +98,32 @@ fetch_github_release_source() {
   RYOKU_FETCH_ARCHIVE=$archive
   # shellcheck disable=SC2034
   RYOKU_FETCH_ARCHIVE_PATH=$work/$archive
+}
+
+# A refused or reset connection inside a hook costs the whole publish, so run
+# the hook again before giving up; a wrong checksum exits 65 and is not asked
+# again. Every fetch hook clears its own tree or sources first, so a run that
+# stopped halfway leaves nothing to undo.
+run_fetch_hook() {
+  local package=$1 hook=$2 channel=$3 tree=$4 sources=$5
+  local attempt=1 delay=15 max=3 status
+  while true; do
+    status=0
+    RYOKU_CHANNEL="$channel" RYOKU_FETCH_TREE="$tree" \
+      RYOKU_FETCH_SOURCES="$sources" "$hook" || status=$?
+    if (( status == 0 )); then
+      return 0
+    fi
+    if (( status == 65 )); then
+      return 65
+    fi
+    if ((attempt >= max)); then
+      return 1
+    fi
+    printf '%s: fetch hook failed (attempt %d/%d), retrying in %ds: %s\n' \
+      "$package" "$attempt" "$max" "$delay" "$hook" >&2
+    sleep "$delay"
+    attempt=$((attempt + 1))
+    delay=$((delay * 2))
+  done
 }

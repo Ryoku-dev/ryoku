@@ -1,6 +1,9 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Fedora package fetches survive a dropped connection.** A fetch hook that fails
+  is run again, three tries in all with 15 and 30 second waits, so one lost git
+  clone no longer ends a publish that has already run for an hour.
 - **Installing the fonts and tools on Fedora no longer fails when a server
   refuses once.** Ryoku asks up to five times, and waits a little longer each time.
 - **The Store says in plain words why an install failed.** It names the cause
