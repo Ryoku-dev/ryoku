@@ -490,10 +490,9 @@ EOF
   install -m0644 "$_repo"/ryoku/i18n/catalog/*.json "$pkgdir/usr/share/ryoku/i18n/"
   install -m0644 "$_repo/ryoku/i18n/langs.json" "$pkgdir/usr/share/ryoku/i18n/langs.json"
 
-  # AI UI translation (Ryoku Settings > Global > Language > Generate with AI):
-  # the Hub button runs `ryoku-i18n llm <lang>` and Hyprland autostart runs
-  # `ryoku-i18n ensure`, which seeds ~/.config/ryoku/i18n-llm.json for the
-  # user's API key and machine-translates the UI to their language.
+  # `ryoku-i18n llm <lang>` writes a person's own translation with their key.
+  # Hyprland autostart runs `ryoku-i18n ensure`, which seeds
+  # ~/.config/ryoku/i18n-llm.json for that key.
   install -Dm755 "$_repo/ryoku/i18n/tools/sync.py" "$pkgdir/usr/bin/ryoku-i18n"
 
   # Nautilus stash actions: a nautilus-python extension that adds the deck's

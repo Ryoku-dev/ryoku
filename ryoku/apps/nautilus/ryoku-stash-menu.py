@@ -76,8 +76,9 @@ def _translations(lang):
         languages = json.loads((root / "langs.json").read_text())["languages"]
         names = {spelling: entry["code"] for entry in languages
                  for spelling in (entry["code"], entry["name"], entry["native"], *entry.get("also", []))}
-        tag = lang.replace("-", "_")
-        code = names.get(tag, names.get(tag.split("_")[0], "en"))
+        # a language Ryoku no longer ships counts as Auto: the system's
+        tags = [t.replace("-", "_") for t in (lang, locale.getlocale()[0] or "en")]
+        code = next((names[t] for tag in tags for t in (tag, tag.split("_")[0]) if t in names), "en")
         if code != "en":
             return json.loads((root / (code + ".json")).read_text())
     except (OSError, ValueError, KeyError, TypeError):

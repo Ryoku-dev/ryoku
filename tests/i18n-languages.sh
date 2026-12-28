@@ -32,29 +32,36 @@ is pl "en Welcome"
 is zh_CN "en Welcome"
 is C "en Welcome"
 
-py() { # <language>: the stash menu's resolved count and "Welcome"
-  env -i PATH="$PATH" HOME="$work" XDG_DATA_HOME="$work" RYOKU_I18N_DIR="$dir" \
-    python3 - "$root/ryoku/apps/nautilus/ryoku-stash-menu.py" "$1" <<'PY'
+py() { # <stored language> [system locale]: the stash menu's word for "Cancel"
+  mkdir -p "$work/config/ryoku"
+  printf '{"language":"%s"}' "$1" >"$work/config/ryoku/shell.json"
+  env -i XDG_CONFIG_HOME="$work/config" PATH="$PATH" HOME="$work" XDG_DATA_HOME="$work" RYOKU_I18N_DIR="$dir" \
+    python3 - "$root/ryoku/apps/nautilus/ryoku-stash-menu.py" "${2:-C}" <<'PY'
 import ast, json, os, sys
 from functools import lru_cache
 from pathlib import Path
-# the file imports gi (Nautilus), which no runner here has: load only _translations
-fn = next(n for n in ast.parse(open(sys.argv[1], encoding="utf-8").read()).body
-          if isinstance(n, ast.FunctionDef) and n.name == "_translations")
-ns = {"json": json, "os": os, "Path": Path, "lru_cache": lru_cache}
-exec(compile(ast.Module([fn], []), sys.argv[1], "exec"), ns)
-words = ns["_translations"](sys.argv[2])
-print(f"{len(words)} {words.get('Welcome', 'none')}")
+from types import SimpleNamespace
+# the file imports gi (Nautilus), which no runner here has: load only the two readers
+fns = [n for n in ast.parse(open(sys.argv[1], encoding="utf-8").read()).body
+       if isinstance(n, ast.FunctionDef) and n.name in ("_translations", "_tr")]
+ns = {"json": json, "os": os, "Path": Path, "lru_cache": lru_cache,
+      "locale": SimpleNamespace(getlocale=lambda: (None if sys.argv[2] == "C" else sys.argv[2], "UTF-8"))}
+exec(compile(ast.Module(fns, []), sys.argv[1], "exec"), ns)
+print(ns["_tr"]("Cancel"))
 PY
 }
-pyis() {
+pyis() { # <stored> <system> <word>
   local got
-  got=$(py "$1")
-  [[ $got == "$2" ]] || fail "stash menu $1 gives '$got', not '$2'"
+  got=$(py "$1" "$2")
+  [[ $got == "$3" ]] || fail "stash menu, stored $1 on $2, gives '$got', not '$3'"
 }
-count=$(jq 'length' "$dir/pt_BR.json")
-for lang in pt pt_PT Português pt_BR; do pyis "$lang" "$count Bem-vindo"; done
-pyis pl "0 none"
-pyis Polski "0 none"
+for lang in pt pt_PT Português pt_BR; do pyis "$lang" pl_PL Cancelar; done
+# a language that is gone counts as Auto
+for lang in pl Polski Polish auto; do
+  pyis "$lang" pl_PL Cancel
+  pyis "$lang" de_DE Abbrechen
+  pyis "$lang" pt_PT Cancelar
+done
+pyis en de_DE Cancel
 
 echo "i18n-languages: both readers resolve the shipped table"

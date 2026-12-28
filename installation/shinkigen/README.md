@@ -53,7 +53,7 @@ copy only. The image keeps its name (`ryoku`). `stage.sh`:
   need no package: Lithic loads them from the baked docs tree;
 - adds `noextract.conf` under `[options]` of the staged `pacman.conf`, so
   mkarchiso leaves out what the live session never uses: every Noto face but
-  Regular, Medium and Bold of the scripts the 35 installer languages need,
+  Regular, Medium and Bold of the scripts listed there,
   every Noto CJK face but the sans in those three weights, the Outlined and
   Rounded Material Symbols, and Qt's headers, static libraries, CMake files,
   translations and build tools;
