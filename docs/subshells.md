@@ -558,6 +558,11 @@ pages, power profiles, and hold-to-activate session actions. The other pages
 cover media, weather, notifications grouped by app, tray menus, power, system,
 and session. Right-click empty bar space to open Controls.
 
+Rail, Kairos and Orpheus share tray controls. Left-click asks the app to act
+or opens its menu for menu-only icons. Right-click requests the menu.
+Middle-click and scrolling in either direction go to the app, which decides
+what they do. Hover over an icon to read its description.
+
 Orpheus also provides the default launcher (`[[provides.launcher]]` id
 `orpheus`, in `qml/launcher/`). With Orpheus as the bar, Super+Space pours it out
 of the voice as a card welded to the centre drop; under another bar it hangs

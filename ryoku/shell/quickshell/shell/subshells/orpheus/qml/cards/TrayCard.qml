@@ -32,7 +32,7 @@ K.Sheet {
     readonly property var menuTree: currentItem ? currentItem.menu : null
     readonly property var currentNode: nodeAtPath(menuTree, pathIds)
     readonly property var menuRows: visibleChildren(currentNode)
-    readonly property bool menuHasToggles: menuRows.some(row => row && row.toggleState !== undefined)
+    readonly property bool menuHasToggles: menuRows.some(row => row && !!row.toggleType)
     readonly property bool menuHasIcons: menuRows.some(row => row && !!row.iconName)
     readonly property bool trayCollapse: S.Prefs.trayCollapse
     readonly property int trayLimit: {
@@ -77,20 +77,8 @@ K.Sheet {
         return text || (item.status === "NeedsAttention" ? I18n.tr("Needs attention") : "");
     }
 
-    function iconSource(item) {
-        if (!item)
-            return "";
-        if (item.iconPath)
-            return "file://" + item.iconPath;
-        return item.iconName ? Icons.path(item.iconName, true) : "";
-    }
-
     function nodeIconSource(node) {
         return node && node.iconName ? Icons.path(node.iconName, true) : "";
-    }
-
-    function cleanLabel(label) {
-        return String(label || "").replace(/_([^_])/g, "$1").replace(/__/g, "_");
     }
 
     function visibleChildren(node) {
@@ -157,8 +145,9 @@ K.Sheet {
     }
 
     function drill(node) {
-        if (!node || !Array.isArray(node.children) || node.children.length === 0)
+        if (!Tray.submenu(node))
             return;
+        Tray.aboutToShow(menuService, node.id);
         const next = pathIds.slice();
         next.push(node.id);
         pathIds = next;
@@ -181,17 +170,6 @@ K.Sheet {
         if (!node || node.enabled === false)
             return;
         Tray.menuEvent(menuService, node.id);
-        scene.closeCard();
-    }
-
-    function activateTrayItem(item) {
-        if (!item || !item.service)
-            return;
-        if (item.itemIsMenu) {
-            openMenu(item);
-            return;
-        }
-        Tray.activate(item.service, 0, 0);
         scene.closeCard();
     }
 
@@ -376,12 +354,11 @@ K.Sheet {
 
                     required property int index
                     required property var modelData
-                    readonly property string source: root.iconSource(modelData)
                     readonly property bool hasMenu: !!(modelData && modelData.menu)
 
                     width: pageColumn.width
                     height: K.Style.rowH
-                    scale: overflowPress.pressScale
+                    scale: overflowPress.pressed ? K.Look.pressShrink : 1
 
                     Rectangle {
                         visible: overflowRow.index > 0
@@ -392,20 +369,16 @@ K.Sheet {
                         color: K.Style.lineSoft
                     }
 
-                    Image {
+                    TrayImage {
                         id: overflowIcon
                         anchors.left: parent.left
                         anchors.leftMargin: K.Style.s2
                         anchors.verticalCenter: parent.verticalCenter
                         width: 18
                         height: 18
-                        source: overflowRow.source
+                        entry: overflowRow.modelData
                         sourceSize: Qt.size(36, 36)
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        smooth: true
-                        mipmap: true
-                        visible: source.toString().length > 0 && status !== Image.Error
+                        visible: available
                     }
 
                     K.Glyph {
@@ -485,12 +458,11 @@ K.Sheet {
                         tone: "variant"
                     }
 
-                    K.Press {
+                    TrayPointer {
                         id: overflowPress
-                        z: 0
-                        radius: K.Style.radius
-                        onClicked: mouse => root.activateTrayItem(overflowRow.modelData)
-                        onRightClicked: root.openMenu(overflowRow.modelData)
+                        entry: overflowRow.modelData
+                        onMenuRequested: root.openMenu(overflowRow.modelData)
+                        onActivated: root.scene.closeCard()
                     }
                 }
             }
@@ -505,11 +477,7 @@ K.Sheet {
                     required property int index
                     readonly property bool separator: modelData.type === "separator"
                     readonly property bool rowEnabled: modelData.enabled !== false
-                    readonly property bool hasChildren: !separator
-                        && Array.isArray(modelData.children) && modelData.children.length > 0
-                    readonly property bool toggled: modelData.toggleState !== undefined
-                        && Number(modelData.toggleState) !== 0
-                    readonly property string source: root.nodeIconSource(modelData)
+                    readonly property bool hasChildren: Tray.submenu(modelData)
 
                     width: pageColumn.width
                     height: separator ? K.Style.s2 : K.Style.rowH
@@ -543,20 +511,12 @@ K.Sheet {
                         width: root.menuHasToggles ? 18 : 0
                         height: 18
 
-                        Rectangle {
-                            visible: menuEntry.toggled
+                        K.Glyph {
                             anchors.centerIn: parent
-                            width: 16
-                            height: 16
-                            radius: 2
-                            color: K.Style.accent
-
-                            K.Glyph {
-                                anchors.centerIn: parent
-                                name: "check"
-                                size: 12
-                                tone: "onAccent"
-                            }
+                            visible: !!menuEntry.modelData.toggleType
+                            name: Tray.mark(menuEntry.modelData)
+                            size: 16
+                            tone: "variant"
                         }
                     }
 
@@ -569,7 +529,7 @@ K.Sheet {
                         anchors.verticalCenter: parent.verticalCenter
                         width: root.menuHasIcons ? 18 : 0
                         height: 18
-                        source: menuEntry.source
+                        source: root.nodeIconSource(menuEntry.modelData)
                         sourceSize: Qt.size(36, 36)
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
@@ -584,7 +544,7 @@ K.Sheet {
                         anchors.right: submenuGlyph.left
                         anchors.rightMargin: K.Style.s2
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.cleanLabel(menuEntry.modelData.label)
+                        text: Tray.label(menuEntry.modelData)
                         role: "body"
                     }
 

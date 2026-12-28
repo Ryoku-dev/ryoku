@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Fixed: tray icons now respond consistently to clicks and scrolling in Rail,
+  Kairos and Orpheus. Menus load nested actions when opened, and each icon
+  updates independently when an app has several tray entries.
 - Fixed: the phone app's texts that say where to press on the computer named the
   buttons in English, mostly in German, Russian, French, Hindi and Italian. They
   now use the words the computer shows. The phone gets them with its next version.
