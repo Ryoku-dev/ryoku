@@ -18,23 +18,25 @@ func projectFiles(p permissions) bool { return p.Ryoni && p.Files }
 // never send a patch for one.
 func secretName(path string) bool {
 	for part := range strings.SplitSeq(strings.ToLower(path), "/") {
-		if strings.HasPrefix(part, ".env") || strings.HasPrefix(part, "id_rsa") ||
-			strings.HasPrefix(part, "id_ed25519") || strings.HasPrefix(part, "id_ecdsa") ||
+		if strings.HasPrefix(part, ".env") || strings.HasPrefix(part, ".dev.vars") || strings.HasPrefix(part, "id_rsa") ||
+			strings.HasPrefix(part, "id_dsa") || strings.HasPrefix(part, "id_ed25519") || strings.HasPrefix(part, "id_ecdsa") ||
 			strings.HasPrefix(part, "secrets.") || strings.HasPrefix(part, "credentials.") {
 			return true
 		}
 		switch part {
 		case "credentials", "secrets", "credentials.json", "secrets.json", "keystore.properties",
 			"google-services.json", ".npmrc", ".netrc", ".pypirc", ".git-credentials",
-			".ssh", ".gnupg", ".aws":
+			"local.properties", "gradle.properties", ".pgpass", ".htpasswd", "kubeconfig",
+			".ssh", ".gnupg", ".aws", ".kube", ".docker":
 			return true
 		}
 	}
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".env", ".crt", ".der", ".asc", ".kdbx":
+	case ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".env", ".crt", ".der", ".asc", ".kdbx", ".tfvars", ".tfstate":
 		return true
 	}
-	return false
+	// gh keeps its sign-in in a file with a plain name, often inside a dotfiles project.
+	return strings.HasSuffix("/"+strings.ToLower(path), "/gh/hosts.yml")
 }
 
 func visibleProjectFile(path string) bool {
@@ -49,7 +51,7 @@ func visibleProjectFile(path string) bool {
 			return false
 		}
 		switch part {
-		case "node_modules", "vendor", "build", "target", "local.properties", "gradle.properties":
+		case "node_modules", "vendor", "build", "target":
 			return false
 		}
 	}

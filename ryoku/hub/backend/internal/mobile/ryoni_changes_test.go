@@ -361,12 +361,14 @@ func TestRyoniChangeSecretNames(t *testing.T) {
 		".ssh/id_ed25519", ".gnupg/secring.gpg", ".aws/credentials", "keystore.properties", "google-services.json",
 		"secrets.json", "app/secrets.dev.yaml", "id_rsa", "deploy/id_ecdsa", "config/credentials.db",
 		"credentials", "credentials.txt", "secrets/vale.txt", "keys/server.key", "certs/site.PEM", "bundle.p12", "old.pfx",
-		"app.jks", "release.keystore", "mail.crt", "token.der", "signer.asc", "vault.kdbx"} {
+		"app.jks", "release.keystore", "mail.crt", "token.der", "signer.asc", "vault.kdbx",
+		"android/local.properties", "gradle.properties", ".dev.vars", "infra/prod.tfvars", "terraform.tfstate", "id_dsa",
+		".config/gh/hosts.yml", ".kube/config", ".docker/config.json"} {
 		if !secretName(path) {
 			t.Errorf("%q is a secret name", path)
 		}
 	}
-	for _, path := range []string{".gitignore", ".github/workflows/ci.yaml", "build/app.js", "a/go", "notes.txt"} {
+	for _, path := range []string{".gitignore", ".github/workflows/ci.yaml", ".config/niri/config.kdl", "docker/config.json", "hosts.yml", "high/hosts.yml", "build/app.js", "a/go", "notes.txt"} {
 		if secretName(path) {
 			t.Errorf("%q is not a secret", path)
 		}
