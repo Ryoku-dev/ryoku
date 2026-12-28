@@ -1,6 +1,11 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Fixed: the phone app's texts that say where to press on the computer named the
+  buttons in English, mostly in German, Russian, French, Hindi and Italian. They
+  now use the words the computer shows. The phone gets them with its next version.
+- Fixed: a long entry in the launcher's app details, such as a browser's "new
+  private window" in Italian, no longer ends in dots. It takes a second line.
 - **Ryoku's own texts are translated again in all seven languages.** About 270
   newer sentences in each of Spanish, German, Russian, Brazilian Portuguese,
   French, Hindi and Italian were still in English: the screen and window effects,

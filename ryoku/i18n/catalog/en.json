@@ -37079,6 +37079,7 @@
   "The Stand card lays it over its panel's border": "The Stand card lays it over its panel's border",
   "The Store cannot look through Fedora's own packages yet. Apps from Flathub work. For the rest, use a terminal: sudo dnf install %s": "The Store cannot look through Fedora's own packages yet. Apps from Flathub work. For the rest, use a terminal: sudo dnf install %s",
   "The Store could not check what else this would remove, so nothing was removed. Try again.": "The Store could not check what else this would remove, so nothing was removed. Try again.",
+  "The Store could not check whether you already have this from Nix.": "The Store could not check whether you already have this from Nix.",
   "The TIDAL code expired before it was approved": "The TIDAL code expired before it was approved",
   "The Tailscale command is not available": "The Tailscale command is not available",
   "The TickTick request failed.": "The TickTick request failed.",
