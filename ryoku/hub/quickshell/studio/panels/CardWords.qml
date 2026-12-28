@@ -21,8 +21,10 @@ Column {
         text: field.stored
         Accessible.name: field.label
         onEditingFinished: {
-            if (field.text !== field.stored)
-                field.written(field.text);
+            // maximumLength counts UTF-16 units: drop any lone high surrogate it cut off
+            const text = field.text.replace(/[\ud800-\udbff](?![\udc00-\udfff])/g, "");
+            if (text !== field.stored)
+                field.written(text);
             field.text = Qt.binding(() => field.stored);
         }
     }
@@ -127,7 +129,15 @@ Column {
         placeholderText: "力"
         // four code points, never half a flag. The Hub drops U+200D on save, so without it a
         // family is its people instead of one letter too wide to fit
-        onWritten: text => root.project.setCard({ badge: { kanji: Lettering.head(text.replace(/\u200d/g, ""), 4) } }, "")
+        onWritten: text => {
+            const head = Lettering.head(text.replace(/\u200d/g, ""), 4);
+            if (text && !head) {
+                errorText = I18n.tr("That does not fit in four characters. The old badge stays.");
+                return;
+            }
+            root.project.setCard({ badge: { kanji: head } }, "");
+        }
+        onTextEdited: errorText = ""
     }
     ColourRow {
         width: parent.width

@@ -48,15 +48,27 @@ test("a Stand's name of joined emoji is cut between them", { skip }, t => {
 
 test("the badge's four code points are cut between whole letters", { skip }, t => {
     // the field's own line, so the joiner it drops before cutting is the one it really drops
-    const line = readFileSync(new URL("../panels/CardWords.qml", import.meta.url), "utf8").match(/kanji: (.*?) \} \}, ""\)/)[1];
+    const line = readFileSync(new URL("../panels/CardWords.qml", import.meta.url), "utf8").match(/const head = (.*?);/)[1];
     const temp = mkdtempSync(join(tmpdir(), "ryoku-badge-"));
     t.after(() => rmSync(temp, { recursive: true, force: true }));
     writeFileSync(join(temp, "badge.js"), `.import "${new URL("Lettering.js", import.meta.url).href}" as Lettering
 function kanji(text) { return ${line}; }`);
     const rare = "\u{2a08b}", family = "\u{1f469}\u200d\u{1f469}\u200d\u{1f467}";
+    const england = "\u{1f3f4}\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}";
     assert.deepEqual(inQt(t, `file://${temp}/badge.js`, "kanji",
-        ["力🇪🇸🇫🇷", "🔥".repeat(5), rare.repeat(5), "abc" + "e\u0301", family, "🇪", "力力力🇪🇸"]),
-        ["力🇪🇸", "🔥".repeat(4), rare.repeat(4), "abc", "👩👩👧", "🇪", "力力力"]);
+        ["力🇪🇸🇫🇷", "🔥".repeat(5), rare.repeat(5), "abc" + "e\u0301", family, "🇪", "力力力🇪🇸", england]),
+        ["力🇪🇸", "🔥".repeat(4), rare.repeat(4), "abc", "👩👩👧", "🇪", "力力力", ""]);
+});
+
+test("a half emoji typed into a word field is dropped", { skip }, t => {
+    // the field's own line, cut out of CardWords.qml like the badge one
+    const line = readFileSync(new URL("../panels/CardWords.qml", import.meta.url), "utf8").match(/field\.text\.replace\((\/.+\/g), ""\)/)[1];
+    const temp = mkdtempSync(join(tmpdir(), "ryoku-surrogate-"));
+    t.after(() => rmSync(temp, { recursive: true, force: true }));
+    writeFileSync(join(temp, "clean.js"), `function clean(text) { return text.replace(${line}, ""); }`);
+    assert.deepEqual(inQt(t, `file://${temp}/clean.js`, "clean",
+        ["ab\ud83d", "\ud83dab", "a🔥"]),
+        ["ab", "ab", "a🔥"]);
 });
 
 test("the font menu offers installed fonts, and only names a design may keep", { skip }, t => {
@@ -149,6 +161,9 @@ ${leaving}
 test("a search on a short apps page folds the destination card away", { skip }, t => {
     const drawer = readFileSync(new URL("../../../../shell/quickshell/stage/modules/ii/editMode/EditModeDrawer.qml", import.meta.url), "utf8");
     const folded = drawer.match(/^ {12}readonly property bool cardFolded:[\s\S]*?< 180/m)[0];
+    // a missing header line here means the match is null and the test fails
+    const header = drawer.match(/implicitHeight: destinationCard\.height \+ Tokens\.s3\s*\n\s*height: appsPage\.cardFolded \? 0 : implicitHeight\s*\n\s*visible: !appsPage\.cardFolded/)[0]
+        .replace("Tokens.", "tokens."); // an id cannot begin with a capital
     const temp = mkdtempSync(join(tmpdir(), "ryoku-drawer-"));
     t.after(() => rmSync(temp, { recursive: true, force: true }));
     writeFileSync(join(temp, "ask.qml"), `import QtQuick
@@ -156,6 +171,7 @@ Item {
     Item {
         id: appsPage
         QtObject { id: root; property bool searching: false }
+        QtObject { id: tokens; property int s3: 13 }
         property int pageHeight: 75
         height: pageHeight
         width: 320
@@ -164,14 +180,19 @@ Item {
             anchors.fill: parent
             model: 40
             delegate: Item { width: 200; height: 40 }
-            header: Item { width: desktopAppList.width; implicitHeight: 193 }
+            header: Item {
+                width: desktopAppList.width
+${header}
+                Item { id: destinationCard; height: 180 }
+            }
         }
 ${folded}
         Timer { interval: 1; running: true; onTriggered: {
             Qt.callLater(Qt.quit);
-            const said = [appsPage.cardFolded];
-            root.searching = true; said.push(appsPage.cardFolded);
-            appsPage.pageHeight = 400; said.push(appsPage.cardFolded);
+            const card = desktopAppList.headerItem;
+            const said = [appsPage.cardFolded, card.height, card.visible];
+            root.searching = true; said.push(appsPage.cardFolded, card.height, card.visible);
+            appsPage.pageHeight = 400; said.push(appsPage.cardFolded, card.height, card.visible);
             console.log("ANSWER " + JSON.stringify(said));
         } }
     }
@@ -179,5 +200,5 @@ ${folded}
     const env = { PATH: "/usr/bin", HOME: temp, XDG_RUNTIME_DIR: temp, QT_QPA_PLATFORM: "offscreen", QT_FORCE_STDERR_LOGGING: "1", LANG: "C.UTF-8" };
     const ran = spawnSync(qml, [join(temp, "ask.qml")], { env, encoding: "utf8", timeout: 20000 });
     assert.deepEqual(JSON.parse(ran.stderr.match(/ANSWER (\S+)/)?.[1] ?? "null"),
-        [false, true, false], ran.stderr);
+        [false, 193, true, true, 0, false, false, 193, true], ran.stderr);
 });
