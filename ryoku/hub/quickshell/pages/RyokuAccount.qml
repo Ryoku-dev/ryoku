@@ -121,14 +121,14 @@ Item {
                     return next ? I18n.tr("%1 of %2 free asks left, next one %3").arg(left).arg(limit).arg(next)
                         : I18n.tr("%1 of %2 free asks left").arg(left).arg(limit);
                 }
-                // "today at 19:00", "tomorrow at 01:00" or "on 30 December at 01:00" here; "" when none is missing
+                // "today at 7:00 PM", "tomorrow at 01:00" or "on 30 December at 01:00" here; "" when none is missing
                 function askTime(ms) {
                     const then = new Date(Number(ms) || 0), now = new Date();
                     if (!(then > now))
                         return "";
                     const tomorrow = new Date();
                     tomorrow.setDate(now.getDate() + 1);
-                    const time = Qt.formatTime(then, "HH:mm");
+                    const time = TimeFormat.format(then);
                     if (then.toDateString() === now.toDateString())
                         return I18n.tr("today at %1").arg(time);
                     if (then.toDateString() === tomorrow.toDateString())
