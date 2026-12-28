@@ -121,10 +121,16 @@ Item {
     property real nextIn: 3
     property real nextShoot: 4
     property int lastSign: -1
+    property real rng: 0.4317
 
     function rand(seed) {
         var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
         return x - Math.floor(x);
+    }
+
+    function nextRand() {
+        root.rng = (root.rng * 16807.0) % 2147483647.0;
+        return root.rng / 2147483647.0;
     }
 
     function buildStars() {
@@ -150,8 +156,8 @@ Item {
         root.stars = out;
         root.constellation = { nodes: [], lines: [], alpha: 0, life: 0, ttl: 0, fading: false };
         root.shower = [];
-        root.nextIn = 1.5 + root.rand(root.t + 3.1) * 2.5;
-        root.nextShoot = 2 + root.rand(root.t + 9.7) * 4;
+        root.nextIn = 1.5 + root.nextRand() * 2.5;
+        root.nextShoot = 2 + root.nextRand() * 4;
         if (sky) sky.requestPaint();
     }
 
@@ -160,17 +166,17 @@ Item {
         var h = Math.max(1, root.height);
         if (root.constellations === "signs") {
             var cat = root.signs;
-            var idx = Math.floor(root.rand(root.t + 2.3) * cat.length);
+            var idx = Math.floor(root.nextRand() * cat.length);
             if (idx === root.lastSign) idx = (idx + 1) % cat.length;
             root.lastSign = idx;
             var sign = cat[idx];
-            var scale = Math.min(w * 0.52, h * 0.72);
-            var ox = root.rand(root.t + 4.1) * Math.max(0, w - scale);
-            var oy = root.rand(root.t + 6.3) * Math.max(0, h - scale);
+            var scale = Math.min(w * 0.72, h * 0.72);
+            var ox = root.nextRand() * Math.max(0, w - scale);
+            var oy = root.nextRand() * Math.max(0, h - scale);
             var nodes = [];
             for (var n = 0; n < sign.nodes.length; n++)
-                nodes.push({ x: (ox + sign.nodes[n][0] * scale) / w,
-                             y: (oy + sign.nodes[n][1] * scale) / h,
+                nodes.push({ x: Math.min(0.98, Math.max(0.02, (ox + sign.nodes[n][0] * scale) / w)),
+                             y: Math.min(0.98, Math.max(0.02, (oy + sign.nodes[n][1] * scale) / h)),
                              r: 1.2 + (sign.nodes[n][2] || 0) * 0.6 });
             root.constellation = {
                 name: sign.name,
@@ -178,7 +184,7 @@ Item {
                 lines: sign.lines,
                 alpha: 0,
                 life: 0,
-                ttl: 10 + root.rand(root.t + 19.4) * 7,
+                ttl: 10 + root.nextRand() * 7,
                 fading: false
             };
             return;
@@ -186,9 +192,9 @@ Item {
 
         var s = root.stars;
         if (!s || s.length < 6) return;
-        var start = Math.floor(root.rand(root.t + 1.7) * s.length);
+        var start = Math.floor(root.nextRand() * s.length);
         var pts = [start];
-        var target = 3 + Math.floor(root.rand(root.t + 7.3) * 3);
+        var target = 3 + Math.floor(root.nextRand() * 3);
         var minDist = Math.min(w, h) * 0.07;
         var maxDist = Math.min(w, h) * 0.24;
         for (var k = 0; k < target - 1; k++) {
@@ -202,7 +208,7 @@ Item {
                 var dy = (cand.y - last.y) * h;
                 var d = Math.sqrt(dx * dx + dy * dy);
                 if (d < minDist || d > maxDist) continue;
-                var score = d + root.rand(i * 3.1 + k * 11.7 + root.t) * 55;
+                var score = d + root.nextRand() * 55;
                 if (score < bestScore) {
                     bestScore = score;
                     best = i;
@@ -226,7 +232,7 @@ Item {
             lines: links,
             alpha: 0,
             life: 0,
-            ttl: 9 + root.rand(root.t + 19.4) * 8,
+            ttl: 9 + root.nextRand() * 8,
             fading: false
         };
     }
@@ -234,16 +240,16 @@ Item {
     function spawnShooting() {
         var w = Math.max(1, root.width);
         var h = Math.max(1, root.height);
-        var angle = root.rand(root.t + 37.1) * Math.PI * 2;
-        var speed = Math.min(w, h) * (0.45 + root.rand(root.t + 41.3) * 0.35);
+        var angle = root.nextRand() * Math.PI * 2;
+        var speed = Math.min(w, h) * (0.45 + root.nextRand() * 0.35);
         return {
-            x: root.rand(root.t + 31.7) * w,
-            y: root.rand(root.t + 53.9) * h,
+            x: root.nextRand() * w,
+            y: root.nextRand() * h,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
             life: 0,
-            ttl: 1.1 + root.rand(root.t + 59.3) * 0.5,
-            len: 0.12 + root.rand(root.t + 67.7) * 0.1
+            ttl: 1.1 + root.nextRand() * 0.5,
+            len: 0.12 + root.nextRand() * 0.1
         };
     }
 
@@ -264,7 +270,7 @@ Item {
             root.nextIn -= dt;
             if (root.nextIn <= 0) {
                 root.pickConstellation();
-                root.nextIn = 7 + root.rand(root.t + 5.9) * 9;
+                root.nextIn = 7 + root.nextRand() * 9;
             }
         } else {
             c.life += dt;
@@ -273,7 +279,7 @@ Item {
             if (!c.fading && c.life > c.ttl) c.fading = true;
             if (c.fading && c.alpha < 0.01) {
                 root.constellation = { nodes: [], lines: [], alpha: 0, life: 0, ttl: 0, fading: false };
-                root.nextIn = 5 + root.rand(root.t + 8.3) * 9;
+                root.nextIn = 5 + root.nextRand() * 9;
             }
         }
         var sh = root.shower.slice();
@@ -283,7 +289,7 @@ Item {
             root.nextShoot -= dt;
             if (root.nextShoot <= 0) {
                 sh.push(root.spawnShooting());
-                root.nextShoot = 0.08 + (1 - rate) * (1 - rate) * (1.5 + root.rand(root.t + 71.1) * 1.5);
+                root.nextShoot = 0.08 + (1 - rate) * (1 - rate) * (1.5 + root.nextRand() * 1.5);
             }
         }
         var alive = [];
