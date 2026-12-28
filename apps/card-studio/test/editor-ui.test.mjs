@@ -561,6 +561,35 @@ test("quitting while a conflict is open saves the draft as a copy and leaves the
   assert.ok(copy.layers.find(l => l.name === "Bird 1").x > bird.x, "the draft's move is in the copy");
 });
 
+test("the badge field cuts whole letters, and an input method phrase lands as one", { timeout: 300_000 }, async t => {
+  const box = await sandbox();
+  box.mockEngine();
+  t.after(() => box.close());
+  const hub = hubOf(box);
+  const id = (await hub("create", "--name", "Badge", "--template", "paper")).id;
+  const { bus, view } = await launch(t, box);
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Blank canvas"), "the Create section");
+  bus.open(`design/${id}`);
+  await until(async () => (await view.evaluate(NAME)) === "Badge", "the design");
+  await view.click(button("Team badge"));
+  const FIELD = `'input[aria-label="Badge kanji, up to four"]'`;
+  const value = () => view.evaluate(`document.querySelector(${FIELD})?.value`);
+  await until(async () => (await view.evaluate(`!!document.querySelector(${FIELD})`)), "the badge field");
+  for (const [typed, kept] of [["力🇪🇸🇫🇷", "力🇪🇸"], ["力力力🇪🇸a", "力力力"], ["🔥🔥🔥🔥🔥", "🔥🔥🔥🔥"]]) {
+    await view.type("Badge kanji, up to four", typed);
+    await until(async () => (await value()) === kept, `${typed} lands as ${kept}`);
+  }
+  await view.evaluate(`(() => { const f = document.querySelector(${FIELD}); f.focus(); f.select(); })()`);
+  await view.key("Backspace");
+  await until(async () => (await value()) === "", "the field emptied");
+  await view.send("Input.imeSetComposition", { text: "chikara", selectionStart: 7, selectionEnd: 7 });
+  await until(async () => (await value()) === "chikara", "the raw phrase shown whole");
+  await view.send("Input.insertText", { text: "力" });
+  await until(async () => (await value()) === "力", "the phrase landed as one letter");
+  await until(async () => (await hub("load", id)).card.badge.kanji === "力", "the kanji on disk");
+});
+
 // A video card (G27, R40): `studio video set` touches project.json's time and leaves its bytes, and
 // the open design still turns into a video card, its poster drawn as the art, and back on remove
 test("a video set from outside makes the open design a video card, and removing it brings the layers back", { timeout: 300_000 }, async t => {

@@ -125,12 +125,20 @@ export function Choice<T extends string>({ label, value, options, disabled, onCh
   </label>;
 }
 
-export function Field({ label, value, max, disabled, onChange, hideLabel }: {
-  label: string; value: string; max?: number; disabled?: boolean; onChange(next: string): void; hideLabel?: boolean;
+/** `fit` cuts what was typed. While an input method composes, nothing is cut: "chikara" becomes one 力. */
+export function Field({ label, value, max, disabled, fit, onChange, hideLabel }: {
+  label: string; value: string; max?: number; disabled?: boolean; fit?: (text: string) => string; onChange(next: string): void; hideLabel?: boolean;
 }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (text: string) => { setDraft(null); onChange(fit ? fit(text) : text); };
   return <label className="ed-field">
     {!hideLabel && <span>{label}</span>}
-    <input data-slot="input-group" value={value} maxLength={max} aria-label={label} disabled={disabled} onChange={event => onChange(event.target.value)} />
+    <input data-slot="input-group" value={draft ?? value} maxLength={max} aria-label={label} disabled={disabled}
+      onChange={event => {
+        if (fit && (event.nativeEvent as InputEvent).isComposing) return setDraft(event.target.value);
+        commit(event.target.value);
+      }}
+      onCompositionEnd={event => { if (fit) commit(event.currentTarget.value); }} />
   </label>;
 }
 

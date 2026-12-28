@@ -4,6 +4,7 @@
 // CardColours, CardEffects, CardWords, CardDepth and CardOwnQml when nothing is.
 import { Menu } from "@base-ui/react/menu";
 import * as Arrange from "@hub/studio/editor/Arrange.js";
+import * as Lettering from "@hub/studio/editor/Lettering.js";
 import * as Morph from "@hub/studio/editor/Morph.js";
 import * as Motion from "@hub/studio/editor/Motion.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
@@ -538,7 +539,8 @@ export function CardControls({ video }: { video: boolean }) {
         <Slider label={tr("Vertical position")} value={s.pinY ?? 0.5} min={0} max={1} onChange={pinY => setCard({ sticker: { pinY, pinMoved: true } }, "pinY")} />
       </>}
       <Field label={tr("Badge title")} value={card.badge.title} max={12} onChange={title => setCard({ badge: { title } }, "badgeTitle")} />
-      <Field label={tr("Badge kanji, up to four")} value={card.badge.kanji} max={4} onChange={kanji => setCard({ badge: { kanji } }, "kanji")} />
+      {/* the CardWords.qml rule: joiners dropped first, then whole letters to four code points */}
+      <Field label={tr("Badge kanji, up to four")} value={card.badge.kanji} fit={text => Lettering.head(text.replace(/\u200d/g, ""), 4)} onChange={kanji => setCard({ badge: { kanji } }, "kanji")} />
       <Colour label={tr("Badge colour")} value={card.badge.accent || palette.accent} swatches={swatches} onChange={accent => setCard({ badge: { accent } }, "badgeColour")} />
     </Fold>
     {Object.keys(project.qml ?? {}).length > 0 && <Fold title={tr("Your own QML")}>
