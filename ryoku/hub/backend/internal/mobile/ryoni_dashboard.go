@@ -15,7 +15,12 @@ type mobileHarness struct {
 		Provider, ID, Name string
 		Efforts            []string
 		Effort             string
+		Default            bool
 	}
+}
+
+func (h mobileHarness) usable() bool {
+	return h.Enabled && h.Installed && (h.SignedIn == nil || *h.SignedIn)
 }
 
 type engineOption struct {
@@ -46,7 +51,7 @@ func (data *ryoniSnapshot) engineOptions(owner string) []engineOption {
 	labels := map[string]string{"omp": "OMP", "codex": "Codex", "ryoni": "Ryoni", "pi": "Pi", "claude": "Claude Code", "opencode": "OpenCode", "little-coder": "little-coder"}
 	for _, h := range data.Harnesses {
 		label := labels[h.ID]
-		if label == "" || !h.Enabled || !h.Installed || h.SignedIn != nil && !*h.SignedIn {
+		if label == "" || !h.usable() {
 			continue
 		}
 		add := func(provider, id, name string, efforts []string, effort string) {
@@ -66,6 +71,34 @@ func (data *ryoniSnapshot) engineOptions(owner string) []engineOption {
 				add(m.Provider, m.ID, m.Name, effortLevels(m.Efforts), m.Effort)
 			}
 		}
+	}
+	return result
+}
+
+// threadDefault is what a new thread gets when the phone names nothing.
+type threadDefault struct {
+	Model  string `json:"model"`
+	Effort string `json:"effort"`
+	Access string `json:"access"`
+}
+
+// The engine opens such a thread with full access, on its default harness, with that
+// harness's marked model or else its first, at the model's own effort. OMP picks from
+// its own settings, so its model stays unknown.
+func (data *ryoniSnapshot) threadDefault() threadDefault {
+	result := threadDefault{Access: "full"}
+	for _, h := range data.Harnesses {
+		if h.ID != data.DefaultHarness || h.ID == "omp" || !h.usable() || len(h.Models) == 0 {
+			continue
+		}
+		model := h.Models[0]
+		for _, m := range h.Models {
+			if m.Default {
+				model = m
+				break
+			}
+		}
+		result.Model, result.Effort = musicLabel(model.Name, musicLabel(model.ID, "")), musicLabel(model.Effort, "")
 	}
 	return result
 }
@@ -98,7 +131,7 @@ func (s Service) ryoniEngines(w http.ResponseWriter, r *http.Request, st state, 
 		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
-	s.ryoniResult(w, r, ryoniRight, map[string]any{"options": data.engineOptions(st.Keys[id])})
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"options": data.engineOptions(st.Keys[id]), "default": data.threadDefault()})
 }
 
 type usageTotals struct {
@@ -155,9 +188,9 @@ func (data *ryoniSnapshot) dashboardWork() ([]dashboardTask, []dashboardTask) {
 	recent := []dashboardTask{}
 	lookup := map[string]dashboardTask{}
 	for _, task := range data.Workspace.Tasks {
-		row := dashboardTask{musicLabel(task.Title, "Task"), names[task.BotID], timeByTask[task.ID], musicLabel(task.Status, "")}
+		row := dashboardTask{titleLabel(task.Title, "Task"), names[task.BotID], timeByTask[task.ID], musicLabel(task.Status, "")}
 		if task.Flow != nil {
-			row.State = musicLabel(task.Flow.Stage, "")
+			row.State = musicLabel(task.stage(), "")
 			if n := len(task.Flow.Log); n > 0 {
 				row.At = max(row.At, task.Flow.Log[n-1].At)
 			}

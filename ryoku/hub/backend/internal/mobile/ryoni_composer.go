@@ -21,9 +21,10 @@ type chatModel struct {
 	OverContext   bool     `json:"overContext,omitempty"`
 }
 type chatTool struct {
-	Kind  string `json:"kind"`
-	Name  string `json:"name"`
-	State string `json:"state"`
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Denied bool   `json:"denied,omitempty"`
 }
 type chatImage struct {
 	Name string `json:"name"`
@@ -69,6 +70,10 @@ func toolsForPhone(tools []chatTool) []chatTool {
 		}
 		tool.Name = musicLabel(tool.Name, "Tool")
 		tool.State = musicLabel(tool.State, "")
+		// A step the person refused did not run. An older engine calls it complete and only flags it.
+		if tool.Denied {
+			tool.State, tool.Denied = "denied", false
+		}
 		rows = append(rows, tool)
 	}
 	return rows
@@ -85,7 +90,7 @@ func (d nativeDetail) progress() map[string]any {
 	}
 	tools := toolsForPhone(d.StreamActivity)
 	for _, agent := range d.Agents[:min(10, len(d.Agents))] {
-		tools = append(tools, chatTool{"subagent", musicLabel(agent.Name, "Agent"), musicLabel(agent.Status, "")})
+		tools = append(tools, chatTool{Kind: "subagent", Name: musicLabel(agent.Name, "Agent"), State: musicLabel(agent.Status, "")})
 	}
 	var cmds []chatCommand
 	for _, cmd := range d.Commands[:min(80, len(d.Commands))] {

@@ -8,16 +8,19 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 func ryoniAccess(p permissions) bool { return p.Ryoni }
 
 type nativeThread struct {
 	ID, Title, Cwd, Harness string
-	Local                   bool
+	Local, Failed           bool
 	Updated                 float64
 	Model                   *struct{ ID, Name string }
 }
@@ -26,9 +29,28 @@ type nativeTask struct {
 	ID, BotID, Title, Detail, Status, ThreadID string
 	Flow                                       *struct {
 		Stage, Question, Report string
-		Log                     []struct{ At int64 }
+		Log                     []struct {
+			At   int64
+			Kind string
+		}
 	}
 }
+
+// failed: the engine keeps a run that could not go on in stage "ask", with the error where
+// a question goes. Only its last note tells the two apart, as in Ryoni's own window.
+func (t nativeTask) failed() bool {
+	return t.Flow != nil && t.Flow.Stage == "ask" && len(t.Flow.Log) > 0 && t.Flow.Log[len(t.Flow.Log)-1].Kind == "failed"
+}
+
+// stage is what a phone is told. A failed run is no question to type into: "held" offers
+// Resume and a note, and every phone already knows it.
+func (t nativeTask) stage() string {
+	if t.failed() {
+		return "held"
+	}
+	return t.Flow.Stage
+}
+
 type nativeDetail struct {
 	chatProgress
 	Busy                   bool
@@ -38,6 +60,7 @@ type nativeDetail struct {
 		Activity       []chatTool
 		Images         []struct{ Name string }
 		At             int64
+		Stopped        bool
 	}
 	Dialogs        []nativeDialog
 	QueuedMessages []queuedTurn
@@ -56,6 +79,7 @@ type threadRow struct {
 	Model      string `json:"model"`
 	Permission string `json:"permission"`
 	State      string `json:"state"`
+	Failed     bool   `json:"failed,omitempty"`
 }
 
 // nativeTrash is a thread the engine keeps out of the list until it comes back.
@@ -79,6 +103,7 @@ type taskRow struct {
 	Bot    string `json:"bot"`
 	State  string `json:"state"`
 	Detail string `json:"detail"`
+	Failed bool   `json:"failed,omitempty"`
 }
 
 func boundedText(s string, n int) string {
@@ -90,6 +115,40 @@ func boundedText(s string, n int) string {
 		return string(chars[:n]) + "…"
 	}
 	return s
+}
+
+// "~/", "~name/" and "$HOME/" are the home folder by another name.
+var homeRef = regexp.MustCompile(`(?:~(?:[A-Za-z_][\w.-]*)?|\$\{?HOME\}?)/`)
+
+// titleLabel is for a title a person wrote. A slash word such as /events is part of the
+// sentence; only what points into this computer is left out: the home folder, or a path
+// that starts in a folder which is really there.
+func titleLabel(text, fallback string) string {
+	text = strings.TrimSpace(text)
+	if text == "" || len(text) > 512 || strings.Contains(text, "LOCAL:") || strings.Contains(text, "://") ||
+		strings.IndexFunc(text, unicode.IsControl) >= 0 || homeRef.MatchString(text) {
+		return fallback
+	}
+	if home := os.Getenv("HOME"); len(home) > 1 && strings.Contains(text, home) {
+		return fallback
+	}
+	for i := range len(text) {
+		if text[i] != '/' {
+			continue
+		}
+		// A slash inside a word, as in src/home or ./run, does not start a path.
+		if before, _ := utf8.DecodeLastRuneInString(text[:i]); i > 0 && (unicode.IsLetter(before) || unicode.IsNumber(before) || strings.ContainsRune("._-/", before)) {
+			continue
+		}
+		folder, rest, more := strings.Cut(strings.TrimLeft(text[i:], "/"), "/")
+		if !more || folder == "" || rest == "" {
+			continue
+		}
+		if info, err := os.Stat("/" + folder); err == nil && info.IsDir() {
+			return fallback
+		}
+	}
+	return text
 }
 func (s *ryoniSnapshot) visible(cwd string) bool {
 	return filepath.IsAbs(cwd) && filepath.Clean(cwd) == cwd && !slices.Contains(s.Workspace.HiddenOmpProjects, cwd)
@@ -145,7 +204,14 @@ func (s *ryoniSnapshot) row(owner string, t nativeThread) threadRow {
 			model = t.Model.ID
 		}
 	}
-	return threadRow{kitID(owner, "thread", t.ID), project, musicLabel(t.Title, "Conversation"), int64(t.Updated), musicLabel(model, ""), s.Workspace.OmpChatAccess[t.ID], state}
+	title := titleLabel(t.Title, "Conversation")
+	// The engine's placeholder is no name: the phone has the words that were asked.
+	if t.Title == "New conversation" {
+		title = ""
+	}
+	// An error from before says nothing about a turn that runs or waits now.
+	failed := t.Failed && !activity.Working && !activity.Attention
+	return threadRow{kitID(owner, "thread", t.ID), project, title, int64(t.Updated), musicLabel(model, ""), s.Workspace.OmpChatAccess[t.ID], state, failed}
 }
 func (s *ryoniSnapshot) projects(owner string) ([]projectRow, []threadRow) {
 	seen := map[string]bool{}
@@ -240,11 +306,11 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 	for _, task := range data.Workspace.Tasks {
 		label, detail := task.Status, task.Detail
 		if task.Flow != nil {
-			label = task.Flow.Stage
+			label = task.stage()
 			if task.Flow.Report != "" {
 				detail = task.Flow.Report
 			}
-			if task.Flow.Question != "" && label == "ask" {
+			if task.Flow.Question != "" && task.Flow.Stage == "ask" {
 				detail = task.Flow.Question
 			}
 		}
@@ -259,7 +325,7 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 		if task.Flow != nil && len(task.Flow.Log) > 0 {
 			updated = task.Flow.Log[len(task.Flow.Log)-1].At
 		}
-		tasks = append(tasks, taskRow{taskTicket(owner, task), task.Flow != nil, updated, musicLabel(task.Title, "Task"), musicLabel(name, "Ryoni"), label, boundedText(detail, 3200)})
+		tasks = append(tasks, taskRow{taskTicket(owner, task), task.Flow != nil, updated, titleLabel(task.Title, "Task"), musicLabel(name, "Ryoni"), label, boundedText(detail, 3200), task.failed()})
 		if len(tasks) >= 100 {
 			break
 		}

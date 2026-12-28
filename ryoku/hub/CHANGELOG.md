@@ -9,6 +9,10 @@
   thread, and see which ones still work.
 - **A message sent to Ryoni over a bad connection arrives once.** The phone gives
   each action an id, and a repeat gets the first answer instead of a second run.
+- **A paired phone is told what really happened in Ryoni.** A step you refused no
+  longer counts as done, a stopped answer and a turn that broke are marked, a run
+  that could not start is not put as a question, and a title with a word such as
+  /events keeps its name.
 - **A phone can see what a Ryoni thread changed, and commit, push, undo or redo
   it.** Files that look like keys or passwords keep their contents on the
   computer. A locked screen or a phone you removed stops the action.

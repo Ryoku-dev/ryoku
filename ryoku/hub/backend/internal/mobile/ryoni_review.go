@@ -45,6 +45,7 @@ type mobileReview struct {
 	Options   []string         `json:"options"`
 	Questions []mobileQuestion `json:"questions"`
 	ref, chat string
+	failed    bool
 }
 
 type mobileQuestion struct {
@@ -134,16 +135,21 @@ func (snapshot *ryoniSnapshot) reviews(owner string) []mobileReview {
 		item := newReview(owner, "task-answer", task.ID, "Ryoni", task)
 		item.Kind, item.Title, item.Detail = "input", task.Title, task.Flow.Question
 		if previewAtLimit(task.Flow.Question, 1200) {
-			items = append(items, item.desktop())
-			continue
-		}
-		for _, bot := range snapshot.Workspace.Bots {
-			if bot.ID == task.BotID {
-				item.Origin = bot.Name
-				break
+			item = item.desktop()
+		} else {
+			for _, bot := range snapshot.Workspace.Bots {
+				if bot.ID == task.BotID {
+					item.Origin = bot.Name
+					break
+				}
 			}
+			item = item.checked()
 		}
-		items = append(items, item.checked())
+		// A failed run is a card that says why, with nothing to type into.
+		if task.failed() {
+			item.Kind, item.failed = "desktop", true
+		}
+		items = append(items, item)
 	}
 	return items
 }
@@ -366,7 +372,7 @@ func ryoniPoll(ctx context.Context, owner string) (reviews, working []string) {
 	}
 	ids := []string{}
 	for _, request := range snapshot.reviews(owner) {
-		if request.Kind != "desktop" {
+		if request.Kind != "desktop" || request.failed {
 			ids = append(ids, request.ID)
 		}
 	}

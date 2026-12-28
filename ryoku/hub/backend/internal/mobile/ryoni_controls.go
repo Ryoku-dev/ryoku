@@ -55,7 +55,7 @@ func (s *ryoniSnapshot) taskOp(owner, key string, body controlRequest) map[strin
 		if task.Flow == nil || task.ID == "" || key != taskTicket(owner, task) {
 			continue
 		}
-		stage := task.Flow.Stage
+		stage := task.stage()
 		op := map[string]any{"taskId": task.ID}
 		switch {
 		case body.Action == "answer" && body.hasText() && (stage == "ask" || stage == "held" || stage == "done"):

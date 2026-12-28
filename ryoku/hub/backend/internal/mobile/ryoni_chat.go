@@ -16,6 +16,8 @@ type threadMessage struct {
 	Text  string     `json:"text"`
 	At    int64      `json:"at"`
 	Tools []chatTool `json:"tools,omitempty"`
+	// Stopped marks where the person cut the answer off.
+	Stopped bool `json:"stopped,omitempty"`
 }
 
 func (d nativeDetail) transcript(owner, key, before string) ([]threadMessage, bool) {
@@ -44,7 +46,7 @@ func (d nativeDetail) transcript(owner, key, before string) ([]threadMessage, bo
 			return lines, true
 		}
 		text := boundedText(m.Text, 24000)
-		lines = append(lines, threadMessage{id, m.Role == "user", text, m.At, tools})
+		lines = append(lines, threadMessage{id, m.Role == "user", text, m.At, tools, m.Stopped})
 		budget -= len(text)
 	}
 	slices.Reverse(lines)
@@ -236,7 +238,7 @@ func (s Service) ryoniTrash(w http.ResponseWriter, r *http.Request, st state, id
 		if row.Cwd != "" && row.Cwd != home {
 			project = filepath.Base(row.Cwd)
 		}
-		rows = append(rows, trashRow{kitID(owner, "thread", row.ID), musicLabel(row.Title, "Conversation"), project, row.DeletedAt})
+		rows = append(rows, trashRow{kitID(owner, "thread", row.ID), titleLabel(row.Title, "Conversation"), project, row.DeletedAt})
 	}
 	s.ryoniResult(w, r, ryoniRight, map[string]any{"threads": rows})
 }
