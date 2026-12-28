@@ -18,7 +18,7 @@ func githubOrigin(origin string) string {
 func (s Service) ryoniRepos(w http.ResponseWriter, r *http.Request, st state, id string) {
 	data, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	owner := st.Keys[id]
@@ -38,5 +38,5 @@ func (s Service) ryoniRepos(w http.ResponseWriter, r *http.Request, st state, id
 			out = append(out, project)
 		}
 	}
-	s.ryoniResult(w, r, ryoniAccess, map[string]any{"projects": out})
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"projects": out})
 }

@@ -11,16 +11,34 @@ type mobileHarness struct {
 	ID                 string
 	Enabled, Installed bool
 	SignedIn           *bool
-	Models             []struct{ Provider, ID, Name string }
+	Models             []struct {
+		Provider, ID, Name string
+		Efforts            []string
+		Effort             string
+	}
 }
 
 type engineOption struct {
-	ID        string `json:"id"`
-	Engine    string `json:"engine"`
-	Model     string `json:"model"`
-	Default   bool   `json:"default"`
+	ID      string   `json:"id"`
+	Engine  string   `json:"engine"`
+	Model   string   `json:"model"`
+	Default bool     `json:"default"`
+	Efforts []string `json:"efforts"`
+	Effort  string   `json:"effort"`
+
 	connected bool
 	selection map[string]any
+}
+
+// effortLevels keeps the list a phone may choose from short enough to render.
+func effortLevels(list []string) []string {
+	out := []string{}
+	for _, level := range list[:min(12, len(list))] {
+		if level != "" && len(level) <= 40 {
+			out = append(out, level)
+		}
+	}
+	return out
 }
 
 func (data *ryoniSnapshot) engineOptions(owner string) []engineOption {
@@ -31,46 +49,56 @@ func (data *ryoniSnapshot) engineOptions(owner string) []engineOption {
 		if label == "" || !h.Enabled || !h.Installed || h.SignedIn != nil && !*h.SignedIn {
 			continue
 		}
-		add := func(provider, id, name string) {
+		add := func(provider, id, name string, efforts []string, effort string) {
 			selection := map[string]any{"harness": h.ID}
 			if id != "" {
 				selection["model"] = map[string]string{"provider": provider, "id": id, "harness": h.ID}
 			}
 			key := kitID(owner, "new-thread", h.ID+"\x00"+provider+"\x00"+id)
 			connected := h.ID != "omp" && id != "" && (h.ID == "ryoni" || h.SignedIn != nil && *h.SignedIn)
-			result = append(result, engineOption{key, label, musicLabel(name, id), h.ID == data.DefaultHarness, connected, selection})
+			result = append(result, engineOption{key, label, musicLabel(name, id), h.ID == data.DefaultHarness, efforts, effort, connected, selection})
 		}
 		if len(h.Models) == 0 && h.ID != "ryoni" {
-			add("", "", "Default model")
+			add("", "", "Default model", []string{}, "")
 		}
 		for _, m := range h.Models[:min(200, len(h.Models))] {
 			if m.ID != "" && m.Provider != "" {
-				add(m.Provider, m.ID, m.Name)
+				add(m.Provider, m.ID, m.Name, effortLevels(m.Efforts), m.Effort)
 			}
 		}
 	}
 	return result
 }
 
-func (data *ryoniSnapshot) chooseEngine(owner, key string, op map[string]any) bool {
+// pickEngine is the model a new thread would use: the chosen key, or the first
+// connected model when the phone did not name one.
+func (data *ryoniSnapshot) pickEngine(owner, key string) *engineOption {
 	for _, option := range data.engineOptions(owner) {
 		if option.ID == key || key == "" && option.connected {
-			for k, v := range option.selection {
-				op[k] = v
-			}
-			return true
+			return &option
 		}
 	}
-	return false
+	return nil
+}
+
+func (data *ryoniSnapshot) chooseEngine(owner, key string, op map[string]any) bool {
+	option := data.pickEngine(owner, key)
+	if option == nil {
+		return false
+	}
+	for k, v := range option.selection {
+		op[k] = v
+	}
+	return true
 }
 
 func (s Service) ryoniEngines(w http.ResponseWriter, r *http.Request, st state, id string) {
 	data, err := ryoniRPC(r.Context(), map[string]any{"op": "harnesses"})
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
-	s.ryoniResult(w, r, ryoniAccess, map[string]any{"options": data.engineOptions(st.Keys[id])})
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"options": data.engineOptions(st.Keys[id])})
 }
 
 type usageTotals struct {
@@ -192,5 +220,5 @@ func (s Service) ryoniUsage(w http.ResponseWriter, r *http.Request, _ state, _ s
 		}
 		result["prowl"] = map[string]any{"indexed": indexed, "queries": queries, "saved": saved, "answers": answers, "incomplete": stats.ProwlOverview.Incomplete}
 	}
-	s.ryoniResult(w, r, ryoniAccess, result)
+	s.ryoniResult(w, r, ryoniRight, result)
 }

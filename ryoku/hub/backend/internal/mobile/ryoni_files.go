@@ -76,7 +76,7 @@ func (s Service) ryoniFiles(w http.ResponseWriter, r *http.Request, st state, id
 	key := r.PathValue("file")
 	snapshot, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	cwd := snapshot.projectPath(owner, project)
@@ -87,7 +87,7 @@ func (s Service) ryoniFiles(w http.ResponseWriter, r *http.Request, st state, id
 	}
 	page, err := ryoniRPC(r.Context(), map[string]any{"op": "workspace-files", "cwd": cwd})
 	if err != nil || page.WorkspaceFiles == nil {
-		fail(w, 503, "Couldn’t read this project.")
+		ryoniOffline(w, "Couldn’t read this project.")
 		return
 	}
 	type entry struct {

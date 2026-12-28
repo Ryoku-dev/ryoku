@@ -24,6 +24,7 @@ const reviewFixture = `{
 		{"id":"native-d","action":"read","target":"private","origin":{"id":"hidden-a","kind":"project","title":"Hidden"}},
 		{"id":"native-e","action":"future","target":"private","origin":{"id":"work-a","kind":"bot","title":"Worker"}}],
 	"ompChats":[{"id":"chat-a","cwd":"/workspace","title":"Release"},{"id":"hidden-a","cwd":"/hidden","title":"Hidden"}],
+	"ompChatActivity":{"chat-a":{"working":true},"hidden-a":{"working":true}},
 	"ompChat":{"dialogs":[
 		{"id":"dialog-a","kind":"select","approval":true,"title":"Run command?","text":"go test","options":["Approve Once","Deny"],"descriptions":["This time only",null]},
 		{"id":"dialog-b","kind":"ask","title":"Pick builds","questions":[{"id":"native-q","question":"Platforms?","multi":true,"options":[{"label":"Android","description":"APK"},{"label":"iOS"}]}]},

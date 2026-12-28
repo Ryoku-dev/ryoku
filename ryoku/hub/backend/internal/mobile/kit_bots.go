@@ -99,6 +99,9 @@ type ryoniSnapshot struct {
 	OmpNewChat            *nativeThread
 	OmpChat               *nativeDetail
 	OmpChatActivity       map[string]nativeActivity
+	OmpTrash              []nativeTrash
+	OmpDeleteResults      []trashResult
+	OmpRestoreFailures    []trashResult
 }
 
 // Resolve the local profile the same way as Ryoni's engine/src/paths.ts.
@@ -125,26 +128,71 @@ func ryoniSocket() string {
 
 var errOMPUnconfigured = errors.New("Connect a provider in Settings › OMP accounts.")
 
+// errNoEngine is a failure before the request was written, so the engine cannot have run it.
+var errNoEngine = errors.New("no local engine")
+
+// fault says how far a request reached the Ryoni engine, which decides what a phone may
+// do next: send it again, read the reason, or look at the thread.
+type fault int
+
+const (
+	mayHaveRun fault = iota
+	neverSent
+	engineRefused
+)
+
+type engineError struct {
+	what fault
+	text string
+}
+
+func (engineError) Error() string { return "Ryoni unavailable" }
+
+// faultOf reads how far a failed call got. A dial that never connected is the only
+// transport failure that proves the engine did not see the request.
+func faultOf(err error) fault {
+	var engine engineError
+	if errors.As(err, &engine) {
+		return engine.what
+	}
+	var op *net.OpError
+	if errors.Is(err, errNoEngine) || errors.As(err, &op) && op.Op == "dial" {
+		return neverSent
+	}
+	return mayHaveRun
+}
+
+// ryoniTimeout is how long one engine call may take. Giving up early is not harmless: the
+// phone is told the action may have run, when it is still running.
+func ryoniTimeout(op map[string]any) time.Duration {
+	action, _ := op["op"].(string)
+	switch {
+	case action == "omp-send": // Ryoni itself waits 26 s for a send to be written
+		return 30 * time.Second
+	case action == "omp-chat-action" && op["action"] == "compact": // a model writes the summary
+		return 55 * time.Second
+	case action == "omp-model-picker" || action == "omp-chat-model" || action == "omp-chat-new" || action == "harnesses" || action == "usage-overview":
+		return 55 * time.Second
+	case strings.HasPrefix(action, "forge-"):
+		return 35 * time.Second
+	}
+	return 12 * time.Second
+}
+
 func ryoniRPC(ctx context.Context, op map[string]any) (*ryoniSnapshot, error) {
 	socket := ryoniSocket()
 	if !filepath.IsAbs(socket) {
-		return nil, errors.New("no local engine")
+		return nil, errNoEngine
 	}
-	timeout := 12 * time.Second
-	if action, _ := op["op"].(string); action == "omp-model-picker" || action == "omp-chat-model" || action == "omp-chat-new" || action == "harnesses" || action == "usage-overview" {
-		timeout = 55 * time.Second
-	} else if strings.HasPrefix(action, "forge-") {
-		timeout = 35 * time.Second
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, ryoniTimeout(op))
 	defer cancel()
 	data, err := json.Marshal(op)
 	if err != nil {
-		return nil, err
+		return nil, errNoEngine
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://localhost/rpc", bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return nil, errNoEngine
 	}
 	req.Header.Set("Content-Type", "application/json")
 	transport := http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -152,7 +200,7 @@ func ryoniRPC(ctx context.Context, op map[string]any) (*ryoniSnapshot, error) {
 		conn, err := dial.DialContext(ctx, "unix", socket)
 		if err != nil && (op["op"] == "get" || op["op"] == "omp-chats") {
 			if err := ensureKit(ctx, "ryoku-ryoni-engine"); err != nil {
-				return nil, err
+				return nil, errors.Join(errNoEngine, err)
 			}
 			return dial.DialContext(ctx, "unix", socket)
 		}
@@ -163,15 +211,18 @@ func ryoniRPC(ctx context.Context, op map[string]any) (*ryoniSnapshot, error) {
 		return nil, err
 	}
 	defer response.Body.Close()
-	if response.StatusCode == http.StatusBadRequest && op["op"] == "omp-chat-new" {
+	if response.StatusCode == http.StatusBadRequest {
 		var failure struct{ Error string }
-		if json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&failure) == nil && failure.Error == errOMPUnconfigured.Error() {
-			return nil, errOMPUnconfigured
+		if json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&failure) == nil && failure.Error != "" {
+			if op["op"] == "omp-chat-new" && failure.Error == errOMPUnconfigured.Error() {
+				return nil, errOMPUnconfigured
+			}
+			return nil, engineError{engineRefused, failure.Error}
 		}
 	}
 	var result ryoniSnapshot
 	if response.StatusCode != 200 || json.NewDecoder(io.LimitReader(response.Body, 32<<20)).Decode(&result) != nil || result.Workspace == nil {
-		return nil, errors.New("Ryoni unavailable")
+		return nil, engineError{mayHaveRun, ""}
 	}
 	return &result, nil
 }
@@ -285,7 +336,7 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 	}
 	snapshot, err := ryoniRPC(r.Context(), map[string]any{"op": "get"})
 	if err != nil {
-		fail(w, 503, "Open Bots in Super + K on your computer and try again.")
+		ryoniOffline(w, "Open Bots in Super + K on your computer and try again.")
 		return
 	}
 	target := r.PathValue("bot")
@@ -303,15 +354,14 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 			continue
 		}
 		if r.Method == http.MethodGet {
-			s.ryoniResult(w, r, bots, map[string]any{"bot": row, "messages": thread.lines()})
+			s.ryoniResult(w, r, botsRight, map[string]any{"bot": row, "messages": thread.lines()})
 			return
 		}
 		if body.Thread != row.Thread || row.Blocked != "" {
 			fail(w, 409, "The conversation changed. Refresh before sending.")
 			return
 		}
-		if !s.ryoniStillAllowed(r, bots) {
-			fail(w, 403, "Bots paused")
+		if !s.lateAccess(w, r, botsRight) {
 			return
 		}
 		op := map[string]any{"op": "send", "botId": bot.ID, "text": body.Text}
@@ -320,7 +370,7 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 		}
 		sent, err := ryoniRPC(r.Context(), op)
 		if err != nil {
-			fail(w, 503, "Check the conversation on your computer before sending again.")
+			ryoniFault(w, err, "Open Bots in Super + K on your computer and try again.", "Check the conversation on your computer before sending again.")
 			return
 		}
 		if sent.BotTurnBusy != "" {
@@ -334,5 +384,5 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 		fail(w, 404, "This bot is no longer available.")
 		return
 	}
-	s.ryoniResult(w, r, bots, map[string]any{"bots": rows})
+	s.ryoniResult(w, r, botsRight, map[string]any{"bots": rows})
 }

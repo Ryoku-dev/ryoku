@@ -16,6 +16,7 @@ import (
 
 type activity struct {
 	ReviewIDs    []string      `json:"reviewIds,omitempty"`
+	Working      *[]string     `json:"working,omitempty"`
 	Unlocked     bool          `json:"unlocked"`
 	Clipboard    bool          `json:"clipboard"`
 	Files        bool          `json:"files"`
@@ -53,8 +54,11 @@ func (s Service) events(w http.ResponseWriter, r *http.Request, st state, id str
 	previous := r.Header.Get("X-Ryoku-Revision")
 	wantsClip := r.Header.Get("X-Ryoku-Clipboard") == "1"
 	var changes <-chan string
-	var reviews []string
-	checkReviews := r.Header.Get("X-Ryoku-Reviews") == "1"
+	var reviews, working []string
+	// The phone says which lists it wants. Both come from one engine call, once per poll.
+	askReviews := r.Header.Get("X-Ryoku-Reviews") == "1"
+	wantWorking := r.Header.Get("X-Ryoku-Ryoni") == "1"
+	askWorking := wantWorking
 	var marker string
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -65,17 +69,26 @@ func (s Service) events(w http.ResponseWriter, r *http.Request, st state, id str
 		if !open {
 			phone = lockedAccess(phone)
 		}
-		if ryoniReview(phone) {
-			if checkReviews {
-				checkReviews = false
-				reviews = pendingReviewIDs(ctx, st.Keys[id])
-				if len(reviews) > 0 && !s.ryoniStillAllowed(r, ryoniReview) {
-					reviews = nil
-				}
+		if (askReviews && ryoniReview(phone)) || (askWorking && ryoniAccess(phone)) {
+			askReviews, askWorking = false, false
+			reviews, working = ryoniPoll(ctx, st.Keys[id])
+			if len(reviews) > 0 && !s.ryoniStillAllowed(r, ryoniReview) {
+				reviews = nil
 			}
-			event.ReviewIDs = reviews
-		} else {
+			if len(working) > 0 && !s.ryoniStillAllowed(r, ryoniAccess) {
+				working = nil
+			}
+		}
+		if !ryoniReview(phone) {
 			reviews = nil
+		}
+		if !wantWorking || !ryoniAccess(phone) {
+			working = nil
+		}
+		event.ReviewIDs = reviews
+		if working != nil {
+			list := working
+			event.Working = &list
 		}
 		if event.Files {
 			event.Capture = st.offer(id)

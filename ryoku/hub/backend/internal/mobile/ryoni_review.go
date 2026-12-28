@@ -297,7 +297,7 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 	owner, key := st.Keys[id], r.PathValue("decision")
 	data, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	var items []mobileReview
@@ -306,7 +306,7 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 	} else if thread := data.thread(owner, body.Thread); thread != nil {
 		snapshot, err := ryoniRPC(r.Context(), map[string]any{"op": "omp-chat", "chatId": thread.ID})
 		if err != nil || snapshot.OmpChat == nil {
-			fail(w, 503, ryoniUnavailable)
+			ryoniOffline(w, ryoniUnavailable)
 			return
 		}
 		items = snapshot.OmpChat.reviews(owner, *thread)
@@ -324,26 +324,27 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 			fail(w, 400, "Choose an answer for this request.")
 			return
 		}
-		if !s.ryoniStillAllowed(r, ryoniReview) {
-			fail(w, 403, "Ryoni reviews paused")
+		if !s.lateAccess(w, r, reviewsRight) {
 			return
 		}
 		if _, err := ryoniRPC(r.Context(), op); err != nil {
-			fail(w, 409, "Ryoni couldn’t confirm your answer. Refresh before trying again.")
+			ryoniFault(w, err, ryoniUnavailable, "Ryoni couldn’t confirm your answer. Refresh before trying again.")
 			return
 		}
-		s.ryoniResult(w, r, ryoniReview, struct{}{})
+		s.ryoniResult(w, r, reviewsRight, struct{}{})
 		return
 	}
 	fail(w, 409, "This request changed or was already answered. Refresh to see what’s waiting.")
 }
 
-func pendingReviewIDs(ctx context.Context, owner string) []string {
+// ryoniPoll asks the engine once what needs an answer and what is still working. Both
+// lists are for one events poll, and a sleeping engine is never woken for them.
+func ryoniPoll(ctx context.Context, owner string) (reviews, working []string) {
 	ctx, cancel := context.WithTimeout(ctx, 1250*time.Millisecond)
 	defer cancel()
 	snapshot, err := ryoniRPC(ctx, map[string]any{"op": "omp-chat-activity"})
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	var needProjects bool
 	for _, a := range snapshot.ConversationApprovals {
@@ -353,7 +354,7 @@ func pendingReviewIDs(ctx context.Context, owner string) []string {
 		}
 	}
 	for _, a := range snapshot.OmpChatActivity {
-		if a.Attention {
+		if a.Attention || a.Working {
 			needProjects = true
 			break
 		}
@@ -375,5 +376,25 @@ func pendingReviewIDs(ctx context.Context, owner string) []string {
 		}
 	}
 	slices.Sort(ids)
-	return ids[:min(len(ids), 96)]
+	// The engine answered, so an empty list is a real answer: nothing works right now.
+	working = []string{}
+	for _, thread := range snapshot.OmpChats {
+		if snapshot.OmpChatActivity[thread.ID].Working && snapshot.visible(thread.Cwd) {
+			working = append(working, kitID(owner, "thread", thread.ID))
+		}
+	}
+	// It goes back to no answer when a busy thread has no chat row to name it, because that
+	// list is not known.
+	listed := make(map[string]bool, len(snapshot.OmpChats))
+	for _, thread := range snapshot.OmpChats {
+		listed[thread.ID] = true
+	}
+	for id, busy := range snapshot.OmpChatActivity {
+		if busy.Working && !listed[id] {
+			working = nil
+			break
+		}
+	}
+	slices.Sort(working)
+	return ids[:min(len(ids), 96)], working[:min(len(working), 60)]
 }

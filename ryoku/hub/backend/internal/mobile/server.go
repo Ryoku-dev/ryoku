@@ -127,7 +127,13 @@ func fail(w http.ResponseWriter, status int, message string) {
 // failCode carries the machine-readable reason of the contract, so a phone can
 // tell "unlock the desktop" from "this feature is off" without reading English.
 func failCode(w http.ResponseWriter, status int, message, code string) {
-	send(w, status, map[string]string{"error": message, "code": code})
+	body := map[string]string{"error": message}
+	// A refusal that means nothing beyond "not for this phone" carries no code, so the phone
+	// does not throw away what it saved.
+	if code != "" {
+		body["code"] = code
+	}
+	send(w, status, body)
 }
 
 func decode(w http.ResponseWriter, r *http.Request, limit int64, dst any) bool {
@@ -220,11 +226,11 @@ func (s Service) handler() http.Handler {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/pair", s.redeem)
-	secure := func(route string, allowed func(permissions) bool, fn endpoint) {
+	secureRoute := func(route string, right access, fn endpoint) {
 		mux.HandleFunc(route, func(w http.ResponseWriter, r *http.Request) {
 			st, err := s.read()
 			if err != nil {
-				fail(w, 503, "Sharing unavailable")
+				fail(w, 503, offUnavailable)
 				return
 			}
 			id := st.authorized(r)
@@ -232,12 +238,18 @@ func (s Service) handler() http.Handler {
 			switch {
 			case id == "":
 				fail(w, 401, "Pair this phone again")
-			case !allowed(st.permissions):
-				fail(w, 403, "Sharing is off for this feature")
+			case !right.may(st.permissions):
+				// A Ryoni phone hears which right went away: denied makes it drop the chats it
+				// saved, approvals and the bots list do not.
+				refused := right.gone(st.permissions)
+				failCode(w, 403, refused.off, refused.code)
 			default:
 				fn(w, r, st, id)
 			}
 		})
+	}
+	secure := func(route string, allowed func(permissions) bool, fn endpoint) {
+		secureRoute(route, plain(allowed), fn)
 	}
 	unlocked := func(fn endpoint) endpoint {
 		return func(w http.ResponseWriter, r *http.Request, st state, id string) {
@@ -284,7 +296,7 @@ func (s Service) handler() http.Handler {
 			fn(w, r, st, id)
 		}
 	}
-	s.kitRoutes(secure, unlocked, ryoni)
+	s.kitRoutes(secureRoute, unlocked, ryoni)
 	remoteMirror := &mirrorBridge{Service: s}
 	secure("GET /v1/mirror/status", mirrorEnabled, unlocked(remoteMirror.mirrorStatus))
 	secure("POST /v1/mirror/start", mirrorEnabled, unlocked(remoteMirror.mirrorStart))

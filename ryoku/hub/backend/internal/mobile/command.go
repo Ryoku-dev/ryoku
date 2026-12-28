@@ -288,5 +288,6 @@ func (s Service) revoke(id string) error {
 	}
 	_ = os.Remove(s.sessionPath(id))
 	_ = os.Remove(s.phonePath(id))
+	s.dropRequests(id)
 	return os.RemoveAll(s.outbox(id))
 }

@@ -3,11 +3,13 @@ package mobile
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -54,6 +56,19 @@ type threadRow struct {
 	Model      string `json:"model"`
 	Permission string `json:"permission"`
 	State      string `json:"state"`
+}
+
+// nativeTrash is a thread the engine keeps out of the list until it comes back.
+type nativeTrash struct {
+	ID, Title, Cwd string
+	DeletedAt      int64
+}
+type trashResult struct{ ID, Status, Reason string }
+type trashRow struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Project string `json:"project"`
+	Deleted int64  `json:"deleted"`
 }
 type taskRow struct {
 	ID      string `json:"id"`
@@ -174,10 +189,45 @@ func ryoniIndex(ctx context.Context) (*ryoniSnapshot, error) {
 
 const ryoniUnavailable = "Couldn’t reach Ryoni. Open it on your computer and try again."
 
+const ryoniUncertain = "Ryoni couldn’t confirm that action. Check the thread before retrying."
+
+// ryoniFault answers a call that got no result. offline is what to say when the engine
+// never received the request, uncertain when it may have run. A refusal passes on the
+// engine's own sentence when that is short and names no path.
+func ryoniFault(w http.ResponseWriter, err error, offline, uncertain string) {
+	switch faultOf(err) {
+	case neverSent:
+		failCode(w, 503, offline, "offline")
+	case engineRefused:
+		var engine engineError
+		if errors.As(err, &engine) && safeSentence(engine.text) {
+			fail(w, 409, engine.text)
+			return
+		}
+		fail(w, 409, "Ryoni didn’t accept that. Check the thread on your computer.")
+	default:
+		failCode(w, 409, uncertain, "uncertain")
+	}
+}
+
+// ryoniOffline answers a read, or a step before the request that changes something. None of
+// them reached the engine's work, so the phone may ask again: a timeout here is not an
+// action whose result is unknown.
+func ryoniOffline(w http.ResponseWriter, text string) {
+	failCode(w, 503, text, "offline")
+}
+
+// An engine sentence may hold a path or a provider answer meant for the desktop, so only
+// a short plain one reaches a phone.
+func safeSentence(text string) bool {
+	text = strings.TrimSpace(text)
+	return text != "" && len([]rune(text)) <= 200 && !strings.Contains(text, "/")
+}
+
 func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id string) {
 	data, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	activity, err := ryoniRPC(r.Context(), map[string]any{"op": "omp-chat-activity"})
@@ -214,7 +264,7 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 			break
 		}
 	}
-	s.ryoniResult(w, r, ryoniAccess, map[string]any{"threads": threads, "projects": projects, "tasks": tasks, "reviews": data.reviews(owner)})
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"version": 2, "threads": threads, "projects": projects, "tasks": tasks, "reviews": data.reviews(owner)})
 }
 
 // The harness list reports "omp" for both the factory default and an explicit
@@ -230,26 +280,54 @@ func noHarnessPreference() bool {
 }
 
 func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id string) {
-	var choice struct{ Model string }
-	if !decode(w, r, 128, &choice) {
+	var choice struct{ Model, Effort, Permission, Request string }
+	if !decode(w, r, 1024, &choice) {
 		return
 	}
 	data, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	op := map[string]any{"op": "omp-chat-new"}
 	owner := st.Keys[id]
-	if choice.Model != "" {
-		if !validID(choice.Model) {
-			fail(w, 400, "Choose a model.")
+	if choice.Permission != "" {
+		if !slices.Contains([]string{"default", "ask", "full"}, choice.Permission) {
+			fail(w, 400, "Choose a conversation access mode.")
+			return
+		}
+		// Only a phone that may answer approvals can change what needs one.
+		if choice.Permission != "default" && !ryoniReview(st.permissions) {
+			failCode(w, 403, approvalsOff, "approvals")
+			return
+		}
+		op["permission"] = choice.Permission
+	}
+	if choice.Model != "" || choice.Effort != "" {
+		if choice.Model == "" {
+			fail(w, 400, "Choose a model for that thinking level.")
 			return
 		}
 		options, err := ryoniRPC(r.Context(), map[string]any{"op": "harnesses"})
-		if err != nil || !options.chooseEngine(owner, choice.Model, op) {
+		if err != nil {
+			ryoniOffline(w, ryoniUnavailable)
+			return
+		}
+		picked := options.pickEngine(owner, choice.Model)
+		if picked == nil {
 			fail(w, 409, "That model is unavailable. Choose a connected model.")
 			return
+		}
+		for k, v := range picked.selection {
+			op[k] = v
+		}
+		// An effort the model does not offer is a stale picker, not a new choice.
+		if choice.Effort != "" {
+			if !slices.Contains(picked.Efforts, choice.Effort) {
+				fail(w, 400, "Choose a thinking level this model offers.")
+				return
+			}
+			op["thinkingLevel"] = choice.Effort
 		}
 	}
 	if key := r.PathValue("project"); key != "local" {
@@ -260,16 +338,14 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 		}
 		op["cwd"] = path
 	}
-	if !s.ryoniStillAllowed(r, ryoniAccess) {
-		fail(w, 403, "Ryoni paused")
+	if !s.lateAccess(w, r, ryoniRight) {
 		return
 	}
 	created, err := ryoniRPC(r.Context(), op)
 	if err == errOMPUnconfigured && choice.Model == "" && noHarnessPreference() {
 		options, loadErr := ryoniRPC(r.Context(), map[string]any{"op": "harnesses"})
 		if loadErr == nil && options.DefaultHarness == "omp" && options.chooseEngine(owner, "", op) {
-			if !s.ryoniStillAllowed(r, ryoniAccess) {
-				fail(w, 403, "Ryoni paused")
+			if !s.lateAccess(w, r, ryoniRight) {
 				return
 			}
 			created, err = ryoniRPC(r.Context(), op)
@@ -279,9 +355,13 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 		fail(w, 409, "Choose a connected model or add a provider in Ryoni → OMP accounts.")
 		return
 	}
-	if err != nil || created.OmpNewChat == nil || created.OmpNewChat.ID == "" {
-		fail(w, 503, "Couldn’t start the thread. Check the project and try another connected model.")
+	if err != nil {
+		ryoniFault(w, err, "Couldn’t start the thread. Check the project and try another connected model.", ryoniUncertain)
 		return
 	}
-	s.ryoniResult(w, r, ryoniAccess, map[string]any{"thread": created.row(owner, *created.OmpNewChat)})
+	if created.OmpNewChat == nil || created.OmpNewChat.ID == "" {
+		failCode(w, 409, ryoniUncertain, "uncertain")
+		return
+	}
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"thread": created.row(owner, *created.OmpNewChat)})
 }
