@@ -256,6 +256,7 @@ Item {
         active: root.visible && Config.enabled
         reduceMotion: Performance.visualizerHardFrozen
         bloom: root.cfg.bloom
+        brightness: root.cfg.starBrightness
         glow: root.cfg.starGlow
         constellations: root.cfg.starConstellations
         drift: root.cfg.starDrift

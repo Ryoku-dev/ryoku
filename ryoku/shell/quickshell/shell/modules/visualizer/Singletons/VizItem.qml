@@ -126,6 +126,7 @@ QtObject {
     // Flat `star`-prefixed keys, like every other look knob. Defaults keep the
     // sky full-screen on any wallpaper, with a prominent music glow and random
     // constellations; the zodiac + Ryoku catalogue is an opt-in setting.
+    readonly property real starBrightness: Math.max(0, Math.min(2, item.val("starBrightness", 1.0)))
     readonly property real starGlow: Math.max(0, Math.min(2.5, item.val("starGlow", 1.35)))
     readonly property string starConstellations: "" + item.val("starConstellations", "random")
     readonly property real starHeight: Math.max(0.1, Math.min(1, item.val("starHeight", 1.0)))

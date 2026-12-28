@@ -108,6 +108,7 @@ Item {
         active: preview.stars
         fps: 30
         bloom: preview.glow
+        brightness: 1.0
         glow: 1.35
         constellations: "random"
         drift: 0.6

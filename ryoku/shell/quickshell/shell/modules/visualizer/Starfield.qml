@@ -20,7 +20,9 @@ Item {
     property bool active: true
     property bool reduceMotion: false
     property real bloom: 0.65
-    // How prominently the stars lift and glow with the music (0..2.5).
+    // Steady luminance of the sky at rest (0..2).
+    property real brightness: 1.0
+    // How prominently the stars flash and lift with the music (0..2.5).
     property real glow: 1.35
     // "random" for gently wandering shapes, "signs" for the zodiac + Ryoku set.
     property string constellations: "random"
@@ -301,6 +303,7 @@ Item {
             var veil = root.veil;
             var music = root.music;
             var glow = root.glow;
+            var brightness = root.brightness;
             var sr = Math.round(root.starColor.r * 255);
             var sg = Math.round(root.starColor.g * 255);
             var sb = Math.round(root.starColor.b * 255);
@@ -314,7 +317,7 @@ Item {
             // through untouched behind the stars.
             if (root.haze) {
                 var haze = ctx.createRadialGradient(w * 0.5, h * 0.78, 0, w * 0.5, h * 0.78, Math.max(w, h) * 0.65);
-                haze.addColorStop(0, "rgba(" + ar + "," + ag + "," + ab + "," + ((0.025 + music * 0.03) * glow * veil).toFixed(4) + ")");
+                haze.addColorStop(0, "rgba(" + ar + "," + ag + "," + ab + "," + ((0.025 * brightness + music * 0.03 * glow) * veil).toFixed(4) + ")");
                 haze.addColorStop(1, "rgba(" + ar + "," + ag + "," + ab + ",0)");
                 ctx.fillStyle = haze;
                 ctx.fillRect(0, 0, w, h);
@@ -325,7 +328,7 @@ Item {
             var nodes = c.nodes || [];
             var lines = c.lines || [];
             if (nodes.length > 1 && c.alpha > 0.01) {
-                var ca = c.alpha * (0.14 + music * 0.08 * glow) * veil;
+                var ca = c.alpha * (0.14 * brightness + music * 0.08 * glow) * veil;
                 ctx.strokeStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(0.5, ca).toFixed(4) + ")";
                 ctx.lineWidth = 1;
                 ctx.lineCap = "round";
@@ -341,31 +344,31 @@ Item {
                 for (var n = 0; n < nodes.length; n++) {
                     var nd = nodes[n];
                     ctx.fillStyle = "rgba(" + ar + "," + ag + "," + ab + ","
-                        + (c.alpha * 0.14 * veil).toFixed(4) + ")";
+                        + (c.alpha * 0.14 * brightness * veil).toFixed(4) + ")";
                     ctx.beginPath();
                     ctx.arc(nd.x * w, nd.y * h, (nd.r || 1.2) * 4.2, 0, Math.PI * 2);
                     ctx.fill();
                 }
             }
 
-            // Stars: quiet twinkle at rest, lifting brightly with their band and
-            // the music. `glow` sets the dynamic range too: higher values dim the
-            // idle floor and amplify the music reaction so quiet/loud contrast grows.
+            // Brightness sets the steady sky; glow is how hard each star lifts
+            // with its band and the music, so the two controls stay independent.
             var bloom = root.bloom;
             var g = Math.max(0, glow);
+            var b = Math.max(0, brightness);
             for (var i = 0; i < root.stars.length; i++) {
                 var s = root.stars[i];
                 var tw = 0.62 + 0.38 * Math.sin(t * s.tw + s.ph);
                 var band = (lv && s.band < lv.length) ? (lv[s.band] || 0) : 0;
-                var idle = s.base * tw * (0.45 + 0.30 * Math.max(0, 1 - g * 0.4));
+                var idle = s.base * tw * b;
                 var react = (music * 0.55 + band * 0.75) * g;
-                var a = Math.max(0.01, Math.min(1, (idle + react) * veil));
+                var a = Math.max(0.005, Math.min(1, (idle + react) * veil));
                 var x = s.x * w;
                 var y = s.y * h;
                 var r = s.r * (0.88 + Math.min(1.6, react) * 0.55 + music * g * 0.10);
 
                 if (bloom > 0.01) {
-                    var halo = bloom * (0.45 + 0.55 * glow);
+                    var halo = bloom * (0.45 + 0.55 * g);
                     ctx.fillStyle = "rgba(" + sr + "," + sg + "," + sb + "," + (a * 0.13 * halo).toFixed(4) + ")";
                     ctx.beginPath();
                     ctx.arc(x, y, r * (1.5 + 1.6 * halo), 0, Math.PI * 2);

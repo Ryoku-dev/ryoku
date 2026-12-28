@@ -50,7 +50,7 @@ Singleton {
     // Same for the stars look: primary folds and applies these flat keys too,
     // so the Stage editor's Sky controls work on the primary as well as extras.
     readonly property var starKeys: [
-        "starGlow", "starConstellations", "starHeight", "starY", "starDrift", "starShooting", "starDensity", "starHaze"
+        "starBrightness", "starGlow", "starConstellations", "starHeight", "starY", "starDrift", "starShooting", "starDensity", "starHaze"
     ]
     function primaryData() {
         var d = {
@@ -161,6 +161,7 @@ Singleton {
     readonly property bool   isAura:        act.isAura
     readonly property bool   isStars:       act.isStars
     readonly property bool   isField:       act.isField
+    readonly property real   starBrightness:    act.starBrightness
     readonly property real   starGlow:          act.starGlow
     readonly property string starConstellations: act.starConstellations
     readonly property real   starHeight:        act.starHeight
@@ -687,6 +688,7 @@ Singleton {
             property real auraSensitivity: 0.72
             // The night sky's knobs, flat and star-prefixed like every other key.
             // Mirrors VizItem's defaults so untouched keys stay out of the file.
+            property real starBrightness: 1.0
             property real starGlow: 1.35
             property string starConstellations: "random"
             property real starHeight: 1.0

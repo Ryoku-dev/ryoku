@@ -434,8 +434,17 @@ Item {
                 kana: "星"
                 collapsible: false
                 SliderRow {
-                    label: I18n.tr("Music glow")
-                    desc: I18n.tr("How brightly the stars bloom with the music")
+                    label: I18n.tr("Brightness")
+                    desc: I18n.tr("How bright the stars shine at rest")
+                    amount: page.inst.starBrightness
+                    minimum: 0
+                    maximum: 2
+                    writeValue: value => page.cfg.poke("starBrightness", value)
+                }
+                SliderRow {
+                    divider: true
+                    label: I18n.tr("Glow")
+                    desc: I18n.tr("How prominently the stars flash with the music")
                     amount: page.inst.starGlow
                     minimum: 0
                     maximum: 2.5
