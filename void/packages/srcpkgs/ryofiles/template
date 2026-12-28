@@ -1,6 +1,6 @@
 # Template file for 'ryofiles'
 pkgname=ryofiles
-version=0.36.1.r399
+version=0.36.1.r414
 revision=1
 archs="x86_64"
 hostmakedepends="go"
@@ -10,7 +10,7 @@ maintainer="Ryoku <releases@ryoku.dev>"
 license="GPL-3.0-only"
 homepage="https://github.com/Ryoku-dev/ryofiles"
 distfiles="${homepage}/releases/download/v${version}/ryofiles-${version}.tar.gz"
-checksum=2766280d3d4d76b7628e502fedbb357dc7134cdb1e86c9a4e1e8e5e8bfbd601e
+checksum=449bb3615de00285f48132e9af846b75bb18d4101aad59dc58f59ff6a5e94590
 nocross=yes
 # the app looks for its helpers beside its own files
 ignore_elf_dirs="/usr/share/ryofiles"
