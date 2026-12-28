@@ -135,6 +135,10 @@ func TestRyoniFailedRunIsNotAQuestion(t *testing.T) {
 		if row.Title == "Cache /events" && row.State != "held" {
 			t.Errorf("the dashboard calls it %q", row.State)
 		}
+		// "held" is also a paused task: only the flag lets the phone word a failed one.
+		if wire, _ := json.Marshal(row); strings.Contains(string(wire), `"failed":true`) != (row.Title == "Cache /events") {
+			t.Errorf("the dashboard does not tell a failed run apart: %s", wire)
+		}
 		if !strings.Contains(row.Title, "/") {
 			t.Errorf("the dashboard lost the title: %q", row.Title)
 		}

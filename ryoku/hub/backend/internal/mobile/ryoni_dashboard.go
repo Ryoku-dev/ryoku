@@ -174,6 +174,8 @@ type dashboardTask struct {
 	Bot   string `json:"bot"`
 	At    int64  `json:"at"`
 	State string `json:"state"`
+	// A failed run is told as "held", like a paused task.
+	Failed bool `json:"failed,omitempty"`
 }
 
 func (data *ryoniSnapshot) dashboardWork() ([]dashboardTask, []dashboardTask) {
@@ -188,7 +190,7 @@ func (data *ryoniSnapshot) dashboardWork() ([]dashboardTask, []dashboardTask) {
 	recent := []dashboardTask{}
 	lookup := map[string]dashboardTask{}
 	for _, task := range data.Workspace.Tasks {
-		row := dashboardTask{titleLabel(task.Title, "Task"), names[task.BotID], timeByTask[task.ID], musicLabel(task.Status, "")}
+		row := dashboardTask{titleLabel(task.Title, "Task"), names[task.BotID], timeByTask[task.ID], musicLabel(task.Status, ""), task.failed()}
 		if task.Flow != nil {
 			row.State = musicLabel(task.stage(), "")
 			if n := len(task.Flow.Log); n > 0 {
@@ -206,7 +208,7 @@ func (data *ryoniSnapshot) dashboardWork() ([]dashboardTask, []dashboardTask) {
 		if !ok || routine.Paused || routine.Completed {
 			continue
 		}
-		row.At = routine.NextAt
+		row.At, row.Failed = routine.NextAt, false
 		row.State = musicLabel(routine.Cadence, "Scheduled")
 		upcoming = append(upcoming, row)
 	}

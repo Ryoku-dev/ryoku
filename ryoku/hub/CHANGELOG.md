@@ -1,6 +1,8 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **A phone's Home page is told when a task failed**, so it need not show it as
+  paused.
 - **Undoing a Ryoni turn from a phone says which files it changes.** With a
   current Ryoni, files changed again since the turn stay as they are, and the
   phone is told how many.
