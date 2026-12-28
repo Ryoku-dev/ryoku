@@ -1,6 +1,19 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Card Studio: a deleted design goes to the Trash, also from another disk, and can
+  be restored from there.
+- Card Studio: Designs shows your own designs first, each with its own picture, and
+  a new one gets a name of its own. A design whose project file is damaged is
+  listed too, and says where the rest of it is.
+- Fixed: Card Studio opens what is left of a design that lost a picture, as a copy.
+- Fixed: Undo on a new Card Studio design no longer takes the design itself apart.
+- Fixed: Card Studio takes BMP and AVIF pictures, links to a picture, and names with
+  a % in them. Adding a picture is several times faster and says that it is on its
+  way.
+- Fixed: playing a friend's card keeps its window open on systems with Weston 16.
+- Card Studio's Electron window lists the installed fonts and names the one a
+  design uses.
 - **A phone's Home page is told when a task failed**, so it need not show it as
   paused.
 - **Undoing a Ryoni turn from a phone says which files it changes.** With a
