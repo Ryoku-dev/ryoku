@@ -46,39 +46,72 @@ Item {
         }
         return Math.max(0, Math.min(1, e));
     }
+    // Brightness scales the whole sky (stars, constellation and haze together).
     // The sky never goes completely dark between songs: at rest it holds a faint
     // field of stars, and the music lifts them toward full brightness.
-    readonly property real veil: 0.35 + 0.65 * Math.max(0, Math.min(1, root.fade))
+    readonly property real veil: (0.35 + 0.65 * Math.max(0, Math.min(1, root.fade)))
+        * Math.max(0, root.brightness)
 
     // Real zodiac asterisms plus the Ryoku 力 mark, in a unit box. Coordinates
     // follow the recognizable stick-figure of each sign rather than star charts.
     readonly property var signs: [
-        { name: "Aries", nodes: [[0.10,0.30],[0.46,0.34],[0.82,0.52]],
-          lines: [[0,1],[1,2]] },
-        { name: "Taurus", nodes: [[0.12,0.18],[0.34,0.44],[0.56,0.50],[0.80,0.18],[0.90,0.66],[0.44,0.86]],
-          lines: [[0,1],[1,2],[2,3],[2,4],[1,5]] },
-        { name: "Gemini", nodes: [[0.18,0.14],[0.30,0.38],[0.24,0.76],[0.50,0.86],[0.76,0.76],[0.70,0.38],[0.82,0.14],[0.50,0.34]],
-          lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[7,1],[7,5],[3,7]] },
-        { name: "Cancer", nodes: [[0.50,0.14],[0.50,0.46],[0.20,0.66],[0.80,0.60]],
-          lines: [[0,1],[1,2],[1,3]] },
-        { name: "Leo", nodes: [[0.14,0.56],[0.24,0.28],[0.40,0.18],[0.46,0.40],[0.30,0.56],[0.60,0.56],[0.86,0.44],[0.70,0.82]],
-          lines: [[0,1],[1,2],[2,3],[3,4],[4,0],[4,5],[5,6],[6,7],[7,5]] },
-        { name: "Virgo", nodes: [[0.18,0.18],[0.44,0.30],[0.70,0.24],[0.86,0.44],[0.54,0.56],[0.34,0.82],[0.76,0.86]],
-          lines: [[0,1],[1,2],[2,3],[1,4],[4,5],[4,6]] },
-        { name: "Libra", nodes: [[0.24,0.24],[0.70,0.20],[0.82,0.64],[0.34,0.76],[0.54,0.46]],
-          lines: [[0,1],[1,2],[2,3],[3,0],[0,4],[4,2]] },
-        { name: "Scorpius", nodes: [[0.12,0.18],[0.28,0.24],[0.44,0.30],[0.50,0.46],[0.54,0.66],[0.70,0.82],[0.86,0.76],[0.90,0.58]],
-          lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7]] },
-        { name: "Sagittarius", nodes: [[0.24,0.24],[0.54,0.18],[0.74,0.40],[0.64,0.72],[0.34,0.76],[0.18,0.50],[0.86,0.24]],
-          lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[1,4],[2,6]] },
-        { name: "Capricornus", nodes: [[0.10,0.28],[0.34,0.24],[0.60,0.30],[0.86,0.24],[0.70,0.72],[0.40,0.82]],
-          lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]] },
-        { name: "Aquarius", nodes: [[0.18,0.20],[0.38,0.30],[0.60,0.18],[0.76,0.34],[0.50,0.50],[0.34,0.72],[0.60,0.82],[0.82,0.66]],
-          lines: [[0,1],[1,2],[2,3],[1,4],[4,5],[4,6],[6,7]] },
-        { name: "Pisces", nodes: [[0.14,0.20],[0.30,0.40],[0.24,0.66],[0.50,0.50],[0.76,0.34],[0.70,0.60],[0.86,0.80]],
-          lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]] },
-        { name: "Ryoku", nodes: [[0.16,0.20],[0.44,0.18],[0.72,0.20],[0.58,0.44],[0.42,0.68],[0.22,0.90],[0.46,0.38],[0.68,0.54],[0.86,0.70],[0.82,0.88]],
-          lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[6,7],[7,8],[8,9]] }
+        { name: "Aries", nodes: [
+            [0.50,0.68,1.4],[0.42,0.52],[0.30,0.42],[0.18,0.30],[0.10,0.14,1.2],
+            [0.58,0.52],[0.70,0.42],[0.82,0.30],[0.90,0.14,1.2]
+          ], lines: [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8]] },
+        { name: "Taurus", nodes: [
+            [0.08,0.12,1.2],[0.28,0.34],[0.50,0.28,1.5],[0.72,0.34],[0.92,0.12,1.2],
+            [0.50,0.52],[0.38,0.62],[0.62,0.62],[0.50,0.78,1.3],
+            [0.82,0.76],[0.90,0.84],[0.76,0.86]
+          ], lines: [[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[5,7],[6,8],[7,8],[9,10],[10,11],[11,9]] },
+        { name: "Gemini", nodes: [
+            [0.30,0.12,1.4],[0.70,0.12,1.4],[0.28,0.30],[0.72,0.30],
+            [0.18,0.52],[0.82,0.52],[0.34,0.52],[0.66,0.52],
+            [0.22,0.86],[0.42,0.88],[0.58,0.88],[0.78,0.86]
+          ], lines: [[0,2],[2,4],[2,6],[6,8],[6,9],[1,3],[3,5],[3,7],[7,10],[7,11],[2,3]] },
+        { name: "Cancer", nodes: [
+            [0.50,0.42,1.5],[0.50,0.72],[0.34,0.32],[0.16,0.20,1.2],[0.10,0.34],
+            [0.66,0.32],[0.84,0.20,1.2],[0.90,0.34],[0.30,0.68],[0.70,0.68]
+          ], lines: [[0,1],[0,2],[2,3],[2,4],[0,5],[5,6],[5,7],[1,8],[1,9]] },
+        { name: "Leo", nodes: [
+            [0.44,0.16,1.5],[0.32,0.22],[0.24,0.34],[0.28,0.46],[0.40,0.52,1.4],
+            [0.56,0.54],[0.74,0.48,1.3],[0.86,0.56],[0.90,0.74],[0.64,0.80],[0.46,0.80]
+          ], lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8],[6,9],[5,10],[0,5]] },
+        { name: "Virgo", nodes: [
+            [0.34,0.14,1.3],[0.46,0.32],[0.62,0.22],[0.74,0.34],[0.66,0.48],
+            [0.46,0.52,1.5],[0.30,0.62],[0.46,0.74],[0.28,0.90],[0.64,0.88]
+          ], lines: [[0,1],[1,2],[2,3],[3,4],[1,5],[5,6],[5,7],[7,8],[7,9]] },
+        { name: "Libra", nodes: [
+            [0.50,0.12,1.4],[0.50,0.34,1.3],[0.16,0.30],[0.84,0.30],
+            [0.16,0.58],[0.06,0.72],[0.28,0.72],[0.84,0.58],[0.72,0.72],[0.94,0.72]
+          ], lines: [[0,1],[1,2],[1,3],[2,4],[4,5],[4,6],[5,6],[3,7],[7,8],[7,9],[8,9]] },
+        { name: "Scorpius", nodes: [
+            [0.16,0.14,1.2],[0.32,0.24],[0.22,0.34],[0.48,0.34,1.4],
+            [0.68,0.24],[0.84,0.14,1.2],[0.78,0.34],[0.50,0.48,1.5],
+            [0.46,0.62],[0.52,0.76],[0.68,0.84],[0.84,0.78],[0.88,0.66]
+          ], lines: [[0,1],[2,1],[1,3],[3,4],[4,5],[4,6],[3,7],[7,8],[8,9],[9,10],[10,11],[11,12]] },
+        { name: "Sagittarius", nodes: [
+            [0.22,0.22],[0.12,0.52],[0.22,0.82],[0.62,0.52,1.4],
+            [0.90,0.26,1.5],[0.44,0.40],[0.44,0.64],[0.60,0.80],[0.30,0.78]
+          ], lines: [[0,1],[1,2],[0,4],[2,4],[5,6],[5,3],[6,3],[6,7],[6,8]] },
+        { name: "Capricornus", nodes: [
+            [0.12,0.20,1.2],[0.34,0.24],[0.52,0.42,1.4],[0.84,0.22],[0.90,0.60],
+            [0.66,0.78],[0.44,0.82],[0.30,0.58]
+          ], lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,1],[2,7]] },
+        { name: "Aquarius", nodes: [
+            [0.26,0.14,1.3],[0.32,0.34],[0.14,0.46],[0.52,0.32],
+            [0.64,0.46],[0.58,0.62],[0.74,0.74],[0.86,0.86],
+            [0.30,0.62],[0.20,0.86],[0.44,0.86]
+          ], lines: [[0,1],[1,2],[1,3],[1,8],[3,4],[4,5],[5,6],[6,7],[8,9],[8,10]] },
+        { name: "Pisces", nodes: [
+            [0.14,0.18,1.3],[0.34,0.30],[0.44,0.48],[0.28,0.62],[0.14,0.72],
+            [0.86,0.28,1.3],[0.66,0.42],[0.58,0.60],[0.72,0.76],[0.86,0.86],
+            [0.50,0.50,1.4]
+          ], lines: [[0,1],[1,2],[2,3],[3,4],[5,6],[6,7],[7,8],[8,9],[2,10],[10,7]] },
+        { name: "Ryoku", nodes: [
+            [0.16,0.20,1.2],[0.44,0.18,1.5],[0.72,0.20,1.2],[0.58,0.44],
+            [0.42,0.68,1.4],[0.22,0.90],[0.46,0.38],[0.68,0.54],[0.86,0.70],[0.82,0.88]
+          ], lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[6,7],[7,8],[8,9]] }
     ]
 
     property var stars: []
@@ -137,8 +170,9 @@ Item {
             for (var n = 0; n < sign.nodes.length; n++)
                 nodes.push({ x: (ox + sign.nodes[n][0] * scale) / w,
                              y: (oy + sign.nodes[n][1] * scale) / h,
-                             r: 1.2 });
+                             r: 1.2 + (sign.nodes[n][2] || 0) * 0.6 });
             root.constellation = {
+                name: sign.name,
                 nodes: nodes,
                 lines: sign.lines,
                 alpha: 0,
@@ -303,7 +337,6 @@ Item {
             var veil = root.veil;
             var music = root.music;
             var glow = root.glow;
-            var brightness = root.brightness;
             var sr = Math.round(root.starColor.r * 255);
             var sg = Math.round(root.starColor.g * 255);
             var sb = Math.round(root.starColor.b * 255);
@@ -317,50 +350,73 @@ Item {
             // through untouched behind the stars.
             if (root.haze) {
                 var haze = ctx.createRadialGradient(w * 0.5, h * 0.78, 0, w * 0.5, h * 0.78, Math.max(w, h) * 0.65);
-                haze.addColorStop(0, "rgba(" + ar + "," + ag + "," + ab + "," + ((0.025 * brightness + music * 0.03 * glow) * veil).toFixed(4) + ")");
+                haze.addColorStop(0, "rgba(" + ar + "," + ag + "," + ab + "," + ((0.025 + music * 0.03 * glow) * veil).toFixed(4) + ")");
                 haze.addColorStop(1, "rgba(" + ar + "," + ag + "," + ab + ",0)");
                 ctx.fillStyle = haze;
                 ctx.fillRect(0, 0, w, h);
             }
 
-            // One faint constellation at a time, joined with hairline segments.
+            // One faint constellation at a time: a soft halo line, a crisp core
+            // line, and a bright node with a small cross flare for major stars.
             var c = root.constellation;
             var nodes = c.nodes || [];
             var lines = c.lines || [];
             if (nodes.length > 1 && c.alpha > 0.01) {
-                var ca = c.alpha * (0.14 * brightness + music * 0.08 * glow) * veil;
-                ctx.strokeStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(0.5, ca).toFixed(4) + ")";
-                ctx.lineWidth = 1;
+                var ca = c.alpha * (0.16 + music * 0.08 * glow) * veil;
                 ctx.lineCap = "round";
                 ctx.beginPath();
                 for (var p = 0; p < lines.length; p++) {
-                    var a = nodes[lines[p][0]], b = nodes[lines[p][1]];
-                    if (!a || !b) continue;
-                    ctx.moveTo(a.x * w, a.y * h);
-                    ctx.lineTo(b.x * w, b.y * h);
+                    var la = nodes[lines[p][0]], lb = nodes[lines[p][1]];
+                    if (!la || !lb) continue;
+                    ctx.moveTo(la.x * w, la.y * h);
+                    ctx.lineTo(lb.x * w, lb.y * h);
                 }
+                ctx.strokeStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(0.22, ca * 0.38).toFixed(4) + ")";
+                ctx.lineWidth = 3.2;
+                ctx.stroke();
+                ctx.strokeStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(0.65, ca * 1.3).toFixed(4) + ")";
+                ctx.lineWidth = 0.9;
                 ctx.stroke();
 
                 for (var n = 0; n < nodes.length; n++) {
                     var nd = nodes[n];
-                    ctx.fillStyle = "rgba(" + ar + "," + ag + "," + ab + ","
-                        + (c.alpha * 0.14 * brightness * veil).toFixed(4) + ")";
+                    var nx = nd.x * w, ny = nd.y * h;
+                    var nr = nd.r || 1.2;
+                    var na = c.alpha * (0.30 + music * 0.08 * glow) * veil;
+                    var halo = ctx.createRadialGradient(nx, ny, 0, nx, ny, nr * 5.5);
+                    halo.addColorStop(0, "rgba(" + ar + "," + ag + "," + ab + "," + Math.min(0.55, na * 0.6).toFixed(4) + ")");
+                    halo.addColorStop(1, "rgba(" + ar + "," + ag + "," + ab + ",0)");
+                    ctx.fillStyle = halo;
                     ctx.beginPath();
-                    ctx.arc(nd.x * w, nd.y * h, (nd.r || 1.2) * 4.2, 0, Math.PI * 2);
+                    ctx.arc(nx, ny, nr * 5.5, 0, Math.PI * 2);
                     ctx.fill();
+
+                    ctx.fillStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(1, na * 1.5).toFixed(4) + ")";
+                    ctx.beginPath();
+                    ctx.arc(nx, ny, nr * 0.95, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    if (nr > 1.5) {
+                        var flare = nr * 3.2;
+                        ctx.strokeStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(0.5, na * 0.55).toFixed(4) + ")";
+                        ctx.lineWidth = 0.8;
+                        ctx.beginPath();
+                        ctx.moveTo(nx - flare, ny); ctx.lineTo(nx + flare, ny);
+                        ctx.moveTo(nx, ny - flare); ctx.lineTo(nx, ny + flare);
+                        ctx.stroke();
+                    }
                 }
             }
 
-            // Brightness sets the steady sky; glow is how hard each star lifts
-            // with its band and the music, so the two controls stay independent.
+            // Brightness scales the whole sky through veil; glow is how hard each
+            // star lifts with its band and the music on top of its steady twinkle.
             var bloom = root.bloom;
             var g = Math.max(0, glow);
-            var b = Math.max(0, brightness);
             for (var i = 0; i < root.stars.length; i++) {
                 var s = root.stars[i];
                 var tw = 0.62 + 0.38 * Math.sin(t * s.tw + s.ph);
                 var band = (lv && s.band < lv.length) ? (lv[s.band] || 0) : 0;
-                var idle = s.base * tw * b;
+                var idle = s.base * tw;
                 var react = (music * 0.55 + band * 0.75) * g;
                 var a = Math.max(0.005, Math.min(1, (idle + react) * veil));
                 var x = s.x * w;
