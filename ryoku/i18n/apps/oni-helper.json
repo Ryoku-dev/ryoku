@@ -1,5 +1,5 @@
 [
-  "%1 of %2 free asks left this month",
+  "%1 of %2 free asks left",
   "%1 → %2",
   "All languages",
   "Answer ready",
@@ -112,8 +112,15 @@
   "Writing · %1",
   "Writing…",
   "You asked: %1",
+  "You have no free asks left. Get Ryoku Ember, or choose another model.",
+  "You have no free asks left. The next one comes back %1. Get Ryoku Ember, or choose another model.",
+  "Your last free ask",
+  "Your last free ask is used. This one goes as far as it reaches.",
   "and %1 more",
+  "on %1 at %2",
   "on this computer",
   "reads pictures",
+  "today at %1",
+  "tomorrow at %1",
   "uses tools"
 ]

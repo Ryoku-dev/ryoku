@@ -108,13 +108,33 @@ Item {
                 readonly property var resets: visible && usage.resetsAt ? new Date(Number(usage.resetsAt)) : null
                 readonly property string resetDay: resets ? Qt.locale().monthName(resets.getUTCMonth(), Locale.ShortFormat) + " " + resets.getUTCDate() : ""
                 text: !visible ? ""
-                    // without the plan, a number of free asks each month
+                    // without the plan, a number of free asks, and when the next one comes back
                     : usage.reason === "free_asks_paused" ? I18n.tr("Free asks are used up for everyone right now")
-                    : usage.asks ? I18n.tr("%1 of %2 free asks left this month").arg(Number(usage.asks.left)).arg(Number(usage.asks.limit))
+                    : usage.asks ? freeAsks(Number(usage.asks.left), Number(usage.asks.limit), askTime(usage.asks.nextAt))
                     : (usage.reason === "limit_reached" ? I18n.tr("Used up, resets %1") : I18n.tr("%2% used, resets %1"))
                         .replace("%1", resetDay).replace("%2", Math.round(Number(usage.usedPercent || 0)))
                 typeRole: "label"
                 numeric: true
+                function freeAsks(left, limit, next) {
+                    if (left < 1)
+                        return next ? I18n.tr("No free asks left, next one %1").arg(next) : I18n.tr("No free asks left");
+                    return next ? I18n.tr("%1 of %2 free asks left, next one %3").arg(left).arg(limit).arg(next)
+                        : I18n.tr("%1 of %2 free asks left").arg(left).arg(limit);
+                }
+                // "today at 19:00", "tomorrow at 01:00" or "on 30 December at 01:00" here; "" when none is missing
+                function askTime(ms) {
+                    const then = new Date(Number(ms) || 0), now = new Date();
+                    if (!(then > now))
+                        return "";
+                    const tomorrow = new Date();
+                    tomorrow.setDate(now.getDate() + 1);
+                    const time = Qt.formatTime(then, "HH:mm");
+                    if (then.toDateString() === now.toDateString())
+                        return I18n.tr("today at %1").arg(time);
+                    if (then.toDateString() === tomorrow.toDateString())
+                        return I18n.tr("tomorrow at %1").arg(time);
+                    return I18n.tr("on %1 at %2").arg(then.toLocaleDateString(Qt.locale(I18n.lang), "d MMMM")).arg(time);
+                }
                 inkRole: visible && (usage.asks ? usage.asks.left < 1 || usage.reason === "free_asks_paused" : usage.usedPercent >= 85) ? "amber" : "fg2"
             }
             Plaque {
