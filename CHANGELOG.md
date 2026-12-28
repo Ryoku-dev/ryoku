@@ -12,6 +12,8 @@ for finer detail.
 - Void installs the Qt 6 build of the code highlighter. It had the Qt 5 one, which left code blocks and the AI chats of some Store subshells blank.
 
 ### Changed
+- The README is shorter and up to date, and it says who makes Ryoku. How to check
+  a download by hand moved to `docs/installation-hardware.md`.
 - The README badges are restyled into two compact dark rows (#1136).
 - The Game Bar is drawn in the desktop's design language: its strip, cards,
   controls and charts take the style and colours chosen in Settings > Appearance

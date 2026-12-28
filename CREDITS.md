@@ -712,10 +712,12 @@ Design influences, no code taken.
 
 ## Contributors and alpha helpers
 
-Ryoku is led and mostly written by **neur0map**.
+- **neur0map**, creator and lead developer of Ryoku, https://github.com/neur0map
+- **aethctl** makes Ryoku on NixOS, the NixOS port, https://github.com/aethctl
+- **dodo986**, top contributor to the Ryostore, https://github.com/dodo986
 
-**Maintainers on the Keepsake page**
-- aethctl, Lead Developer, https://github.com/aethctl
+**The people behind Ryoku on NixOS, on the Keepsake page**
+- aethctl, Creator of the NixOS port, https://github.com/aethctl
 - feelyourwarmth, Maintainer
 - PrayToWin, Contributor, https://github.com/eximora-private
 - Mo, Tester

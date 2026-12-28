@@ -2,13 +2,13 @@
 
 The shell installer installs Ryoku onto existing mutable Fedora 44 or 45
 Workstation, KDE Plasma, Server, and spin systems on `x86_64`, with systemd and
-either Hyprland or niri. Atomic and other rpm-ostree systems are refused. Run:
+Hyprland, niri or Umbriel. Atomic and other rpm-ostree systems are refused. Run:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ryoku-dev/ryoku/main/ryoku-shell-installer/install.sh | bash
 ```
 
-Ryoku 1.0 publishes stable packages for both supported Fedora releases. The
+Ryoku publishes stable packages for both supported Fedora releases. The
 default command follows that stable channel. Use `bash -s -- --ref
 unstable-dev` only when you intend to install the testing channel.
 

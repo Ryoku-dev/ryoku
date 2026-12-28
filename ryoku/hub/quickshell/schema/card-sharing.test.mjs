@@ -44,7 +44,7 @@ test("no Hub source calls a removed card command or names the old plan", () => {
         for (const call of removed)
             if (text.includes(call) && !f.endsWith("card-sharing.test.mjs"))
                 hits.push(`${path.relative(root, f)}: ${call}`);
-        for (const m of text.matchAll(/"[^"\n]*\bCreator\b[^"\n]*"/g))
+        for (const m of text.matchAll(/"[^"\n]*\bCreator\b(?! and lead developer of Ryoku"| of the NixOS port")[^"\n]*"/g))
             hits.push(`${path.relative(root, f)}: ${m[0]}`);
     }
     assert.deepEqual(hits, []);

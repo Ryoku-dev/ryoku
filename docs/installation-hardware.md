@@ -12,6 +12,7 @@ The backend that implements the automatic half lives in
 ## Contents
 
 - [Requirements](#requirements)
+- [Check a download by hand](#check-a-download-by-hand)
 - [Graphics](#graphics)
 - [Intel VMD / RST hides the NVMe](#intel-vmd--rst-hides-the-nvme)
 - [Secure Boot vs unsigned Limine](#secure-boot-vs-unsigned-limine)
@@ -32,9 +33,9 @@ The backend that implements the automatic half lives in
 ## Requirements
 
 Ryoku is `x86_64` only; there is no 32-bit build. Arch and CachyOS sessions
-support Hyprland and niri. The experimental Void edition requires x86_64 glibc
-Void with runit and runs niri only. The experimental Fedora edition requires
-mutable Fedora 44 or 45 with systemd and supports Hyprland or niri on
+support Hyprland, niri and Umbriel. The experimental Void edition requires x86_64
+glibc Void with runit and runs niri or Umbriel. The experimental Fedora edition
+requires mutable Fedora 44 or 45 with systemd and supports all three on
 Workstation, KDE Plasma, Server, and spin installs. The Arch and CachyOS ISOs
 require UEFI; the Void ISO boots on legacy BIOS or UEFI, and a legacy BIOS
 install uses the whole disk (installing alongside another system needs UEFI).
@@ -58,6 +59,18 @@ daily use, and 16 GB is comfortable once the language toolchains are in. The
 package closure is about 13 to 15 GB, and the root filesystem needs 20 GB
 before swap. That leaves room for Btrfs snapshots and, on Arch and CachyOS, AUR
 builds. Use an SSD; package builds and the shell itself both feel a slow disk.
+
+## Check a download by hand
+
+[ryoku.dev/verify](https://ryoku.dev/verify) walks through it. In short, releases are
+signed by `Ryoku Releases <releases@ryoku.dev>`, fingerprint
+`EB6D 3C0F 55A7 B3CA BA6B  2838 847B 274F 025D D6E3`, and the key is in
+[`keys/`](../keys/ryoku-release-key.pub.asc):
+
+```bash
+gpg --import keys/ryoku-release-key.pub.asc
+gpg --verify ryoku-*.iso.sig ryoku-*.iso
+```
 
 ## Graphics
 

@@ -67,6 +67,12 @@ var rows = [
       control: "handoff", command: link("https://github.com/Ryoku-dev/ryoku-telemetry"), actionText: "View source",
       keywords: ["open source", "transparency", "github"] },
 
+    { id: "maker-neur0map", section: "credits", label: "neur0map", detail: "Creator and lead developer of Ryoku",
+      control: "handoff", command: link("https://github.com/neur0map"), actionText: "Visit", keywords: ["credits", "thanks", "maker", "author"] },
+    { id: "maker-aethctl", section: "credits", label: "aethctl", detail: "Makes the NixOS port",
+      control: "handoff", command: link("https://github.com/aethctl"), actionText: "Visit", keywords: ["credits", "thanks", "nixos", "port"] },
+    { id: "maker-dodo986", section: "credits", label: "dodo986", detail: "Top contributor to the Ryostore",
+      control: "handoff", command: link("https://github.com/dodo986"), actionText: "Visit", keywords: ["credits", "thanks", "ryostore", "store"] },
     { id: "credit-caracalla", section: "credits", label: "Caracalla Farnese", detail: "The statue on Home and the system card: photograph by Marie-Lan Nguyen, CC BY 2.5, cut from its background",
       control: "handoff", command: link("https://commons.wikimedia.org/wiki/File:Caracalla_MAN_Napoli_Inv6033_n01.jpg"), actionText: "Visit", keywords: ["credits", "thanks", "statue", "photo", "licence"] },
     { id: "credit-ryostore", section: "credits", label: "Ryostore", detail: "Store application (GPL-3.0), from RyoMarket by Aether",

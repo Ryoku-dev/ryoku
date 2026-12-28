@@ -14,6 +14,10 @@
 - Fixed: playing a friend's card keeps its window open on systems with Weston 16.
 - Card Studio's Electron window lists the installed fonts and names the one a
   design uses.
+- **About > Credits says who makes Ryoku, at the top.** neur0map is the creator
+  and lead developer, aethctl makes the NixOS port, and dodo986 is the top
+  contributor to the Ryostore. The Keepsake page calls aethctl the creator of
+  the NixOS port.
 - **A phone's Home page is told when a task failed**, so it need not show it as
   paused.
 - **Undoing a Ryoni turn from a phone says which files it changes.** With a

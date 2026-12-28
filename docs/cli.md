@@ -566,7 +566,11 @@ The last resort when the desktop is too broken to update normally: it resets the
 checkout to `main` and redeploys, **overwriting configs**. It hands off to
 `bin/ryoku-recovery`, preferring the copy in a local checkout and otherwise
 fetching the canonical script from the repo over the network, so it still works
-when the local build is broken.
+when the local build is broken. When even the `ryoku` command is gone, run it from a TTY:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ryoku-dev/ryoku/main/bin/ryoku-recovery | bash
+```
 
 ## Self-healing
 
