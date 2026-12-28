@@ -72,8 +72,9 @@ Item {
             named = root.hits.findIndex(e => !e.isPage && e.kind !== "ask" && e.groupKey === page && (" " + plain(e.kw) + " ").indexOf(" " + q + " ") >= 0);
         }
         // a sentence no result holds is a wish, not a name: Enter asks
-        var words = q.split(" ");
-        if (named < 0 && words.length > 2 && !root.results.some(e => words.every(w => plain([e.display, e.kw, e.desc, e.crumb].join(" ")).indexOf(w) >= 0)))
+        var folded = s => plain(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        var words = folded(q).split(/[\s,;:()&+?!]+/).filter(w => w !== "");
+        if (named < 0 && words.length > 4 && !root.results.some(e => words.every(w => folded([e.display, e.kw, e.desc, e.crumb].join(" ")).indexOf(w) >= 0)))
             named = root.hits.length - 1;
         root.cursor = Math.max(0, named);
     }

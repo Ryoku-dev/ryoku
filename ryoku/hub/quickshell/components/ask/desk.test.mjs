@@ -506,6 +506,13 @@ test("the search offers to ask with the typed words, and a sentence goes there b
     assert.equal(chosen("inner gaps windows", [gaps]), "Between windows");
     assert.equal(chosen("why is everything so tiny", [apps, gaps]), "Ask Settings");
     assert.equal(chosen("settings", [apps]), "Installed apps");
+    // a setting's name is not a wish: found by a synonym, typed without its accents, with a comma
+    const size = { display: "Pointer size", kw: "cursor", desc: "" }, sleep = { display: "Écran éteint après, sur batterie", kw: "", desc: "" };
+    assert.equal(chosen("mouse cursor size", [size]), "Pointer size");
+    assert.equal(chosen("show battery percentage", [size]), "Pointer size");
+    assert.equal(chosen("ecran eteint apres sur batterie", [sleep]), sleep.display);
+    assert.equal(chosen("écran, éteint après sur batterie", [sleep]), sleep.display);
+    assert.equal(chosen("pourquoi tout est-il si petit ?", [sleep]), "Ask Settings");
     assert.equal(chosen("xyzzy", []), "Ask Settings");
 
     const button = { context: () => ({ where: "Home", question: "" }), script: "", hub: {} };
