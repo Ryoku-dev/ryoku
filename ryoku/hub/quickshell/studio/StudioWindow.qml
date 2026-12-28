@@ -140,6 +140,10 @@ FocusScope {
 
     Editor.Project {
         id: studioProject
+        onSaved: ok => {
+            if (ok && !projects.switching)
+                projects.keepThumbnail();
+        }
     }
     Editor.Library {
         id: studioLibrary

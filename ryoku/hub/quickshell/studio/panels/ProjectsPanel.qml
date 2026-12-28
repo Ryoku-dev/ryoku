@@ -34,8 +34,7 @@ Dialog {
     actions: [{ text: I18n.tr("Close"), kind: "quiet" }]
     onAboutToShow: {
         root.renaming = "";
-        root.keepThumbnail();
-        root.refresh();
+        root.keepThumbnail(() => root.refresh());
         root.showTemplates();
     }
 
@@ -101,9 +100,9 @@ Dialog {
                 then();
             return;
         }
-        root.keepThumbnail();
         root.switching = true;
-        root.project.flush(function (ok) {
+        // drawn before the next design is on the canvas, or this tile would show that one
+        root.keepThumbnail(() => root.project.flush(function (ok) {
             if (!ok) {
                 root.switching = false;
                 root.error = root.project.error;
@@ -120,7 +119,7 @@ Dialog {
                 if (then)
                     then();
             });
-        });
+        }));
     }
     // args: [] for a blank design, ["--from-worn"], or ["--template", id]
     function create(args, then, name) {
@@ -168,10 +167,33 @@ Dialog {
                 root.create([], gone);
         });
     }
-    // the open design's tile shows it as it is now
-    function keepThumbnail() {
-        if (root.project.projectId !== "" && root.canvas)
-            root.canvas.thumbnail(root.studioDir + "/projects/" + root.project.projectId + "/thumb.png");
+    // the open design's tile shows it as it is now; then() runs once the picture is on disk. Off
+    // view the canvas has none of its pictures, so the tile keeps the one from the last save. A
+    // window nobody sees draws no frame, so nothing waits on it for longer than a second
+    property var waiting: []
+    function keepThumbnail(then) {
+        var once = () => {
+            var next = then;
+            then = null;
+            if (next)
+                next();
+        };
+        if (root.project.projectId === "" || !root.canvas || !root.canvas.visible) {
+            once();
+            return;
+        }
+        root.waiting = root.waiting.concat([once]);
+        overdue.restart();
+        root.canvas.thumbnail(root.studioDir + "/projects/" + root.project.projectId + "/thumb.png", once);
+    }
+    Timer {
+        id: overdue
+        interval: 1000
+        onTriggered: {
+            var late = root.waiting;
+            root.waiting = [];
+            late.forEach(once => once());
+        }
     }
 
     FileView {

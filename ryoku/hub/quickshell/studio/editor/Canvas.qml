@@ -87,7 +87,8 @@ Item {
 
     function thumbnail(path, callback) {
         var started = card.grabToImage(result => {
-            var ok = result.saveToFile(path);
+            // off view the layers let go of their pictures, and the drawing is empty
+            var ok = card.visible && result.saveToFile(path);
             if (callback)
                 callback(ok);
         }, Qt.size(315, 440));
