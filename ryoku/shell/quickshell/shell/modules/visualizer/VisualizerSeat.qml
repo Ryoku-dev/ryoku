@@ -13,10 +13,13 @@ AttachedSeat {
     property bool demo: false
     // Whether the host lets this look leave; one that owns the screen edges stays.
     property bool allowed: false
+    // False when the host filters this instance into a different layer.
+    property bool shown: true
 
-    detachable: root.allowed && !view.wholeScreen
-    paintRect: view.paintRect
-    live: view.painting
+    visible: root.shown
+    detachable: root.shown && root.allowed && !view.wholeScreen
+    paintRect: root.shown ? view.paintRect : Qt.rect(0, 0, 0, 0)
+    live: root.shown && view.painting
     look: Component {
         Look { follows: view }
     }
@@ -31,6 +34,7 @@ AttachedSeat {
     Look {
         id: view
         anchors.fill: parent
+        visible: root.shown
         drawn: !root.away
     }
 }

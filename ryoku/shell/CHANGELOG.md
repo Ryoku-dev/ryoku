@@ -5,6 +5,7 @@
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.
   Shima's ANSi and NiHiL do this, with a switch in their settings.
+- **The Stars visualizer now runs on the GPU, rests on silence, and stays behind desktop widgets.** It draws the whole night sky, constellations, and shooting stars in a single fragment shader (`stars.frag.qsb`) instead of a CPU Canvas, stops animating when no music plays, when the screen is locked or dark, or when the PC is idle, and sits above Stage backgrounds while staying behind the calendar, subject layers, and other desktop widgets.
 - **Sharpening a video no longer replaces another film.** The sharpened clip
   took the name next to its own, which could be another film of yours, or the
   clip itself, and that one was gone for good. It now takes the next free name

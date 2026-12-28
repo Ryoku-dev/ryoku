@@ -435,7 +435,7 @@ Item {
                 collapsible: false
                 SliderRow {
                     label: I18n.tr("Brightness")
-                    desc: I18n.tr("How bright the stars shine at rest")
+                    desc: I18n.tr("How bright the stars and constellations shine together")
                     amount: page.inst.starBrightness
                     minimum: 0
                     maximum: 2

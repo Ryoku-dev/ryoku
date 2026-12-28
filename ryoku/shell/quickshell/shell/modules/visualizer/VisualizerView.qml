@@ -45,11 +45,12 @@ Item {
     readonly property rect boxRect: root.fieldLook ? Qt.rect(0, 0, root.width, root.height)
         : field.boxRect
     // Everything the look can paint, bloom included.
-    readonly property rect paintRect: root.aura ? Qt.rect(0, 0, root.width, root.height)
+    readonly property rect paintRect: root.fieldLook ? Qt.rect(0, 0, root.width, root.height)
         : field.paintRect
     // A look that owns the screen edges has no smaller region to stand in.
-    readonly property bool wholeScreen: root.aura || field.frame
-    readonly property bool painting: root.aura ? auraMotion.fade > 0.002 : root.beat.fade > 0.002
+    readonly property bool wholeScreen: root.fieldLook || field.frame
+    readonly property bool painting: root.aura ? auraMotion.fade > 0.002
+        : (root.stars ? starField.animating : root.beat.fade > 0.002)
     readonly property color guide: root.ramp.length > 0 ? root.ramp[root.ramp.length - 1] : "white"
 
     AuraMotion {
@@ -239,21 +240,26 @@ Item {
         opacity: root.cfg.auraOpacity * auraMotion.fade
     }
 
-    // The night sky: one Canvas pass of still stars breathing with the music and
-    // a single faint constellation at a time, lit by the same wallpaper ramp.
+    // The night sky: one GPU ShaderEffect pass of still stars breathing with the
+    // music and a single faint constellation at a time, lit by the same
+    // wallpaper ramp. Rests on silence and stops when dark or idle.
     Starfield {
+        id: starField
         x: 0
         y: root.cfg.starY * root.height
         width: root.width
         height: root.cfg.starHeight * root.height
-        visible: root.stars
-        levels: motion.levels
-        energy: motion.energy
-        fade: motion.fade
-        phase: motion.phase
+        visible: root.stars && root.drawn
+        levels: root.beat.levels
+        energy: root.beat.energy
+        fade: root.beat.fade
+        phase: root.beat.phase
         demo: root.demo
+        musicActive: !root.follows && motion.sourceSounding
+        dark: Performance.dark
+        frozen: Performance.visualizerFrozen
         fps: motion.fps
-        active: root.visible && Config.enabled
+        active: root.visible && Config.enabled && root.stars && !root.follows
         reduceMotion: Performance.visualizerHardFrozen
         bloom: root.cfg.bloom
         brightness: root.cfg.starBrightness

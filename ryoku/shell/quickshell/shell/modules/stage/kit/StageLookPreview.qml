@@ -105,11 +105,15 @@ Item {
     Viz.Starfield {
         anchors.fill: parent
         visible: preview.stars
-        active: preview.stars && preview.running
+        active: preview.stars
+        demo: preview.running
+        musicActive: preview.running
+        dark: false
+        frozen: false
         reduceMotion: Lithic.reduceMotion
         fps: 30
         bloom: preview.glow
-        brightness: 1.0
+        brightness: preview.running ? 1.0 : 1.5
         glow: 1.35
         constellations: "random"
         drift: 0.6
