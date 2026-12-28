@@ -341,11 +341,12 @@ Scope {
         return null;
     }
     // A part may leave for its own small window only while nothing moves the
-    // desktop as a whole, no overlay is up, and no window is blurred from a kept
-    // copy of the desktop, which would miss the part moving (docs/stage.md).
+    // desktop as a whole, no overlay is up, the compositor's overview is closed
+    // (it may leave these windows out), and no window is blurred from a kept copy
+    // of the desktop, which would miss the part moving (docs/stage.md).
     readonly property bool partsDetachable: root.active && root.surfaceReady
         && !root.stageComposing && !root.stageEditing && win.kbWanted === 0
-        && !depthPick.visible && !Services.WindowBlur.cached
+        && !depthPick.visible && !Wm.overviewOpen && !Services.WindowBlur.cached
     // How far a widget's shadow falls outside it, at the furthest.
     readonly property int widgetShadowReach: 44
     // Whether a widget or icon the desktop paints over this look reaches it,

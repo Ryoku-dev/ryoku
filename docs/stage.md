@@ -417,7 +417,9 @@ leave. The desktop always keeps its own copy, so nothing restarts on the way.
   blurs the widget by the same amount; a few edge pixels differ slightly.
   Looks need none of that: the glass stays flat while a look is up.
 - **When it stays on the desktop.** During the Stage Editor, the depth picker
-  or text entry on the desktop; over a subshell's own widget canvas; and while
+  or text entry on the desktop; while the compositor's own overview is open,
+  which may leave these windows out of its small desktop (Umbriel's does); over
+  a subshell's own widget canvas; and while
   something the window cannot draw lies over it. For a look that is a widget, an
   icon or another look, or owning the screen edges (Field, Frame); for a widget
   it is a widget painted over it, a look in front of it, a drag or a resize.

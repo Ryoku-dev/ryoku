@@ -386,6 +386,8 @@ SeatProbe {
         yield* probe.keptHome(r, () => win.kbWanted = 1, () => win.kbWanted = 0, "text entry on the desktop");
         yield* probe.keptHome(r, () => depthPick.visible = true, () => depthPick.visible = false,
                               "the depth picker");
+        yield* probe.keptHome(r, () => Wm._overviewOpen = true, () => Wm._overviewOpen = false,
+                              "the compositor's overview");
         yield* probe.keptHome(r, () => Services.WindowBlur.cached = true,
                               () => Services.WindowBlur.cached = false, "a window blurred from a kept picture");
         yield* probe.keptHome(r, () => itemCanvas.active = true, () => itemCanvas.active = false,
