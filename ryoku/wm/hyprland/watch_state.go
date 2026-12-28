@@ -18,11 +18,12 @@ const (
 )
 
 type watchState struct {
-	monitors []hyprMonitor
-	windows  []wm.Window
-	last     map[wm.FrameKind]wm.Frame
-	emit     func(wm.Frame)
-	wants    func(wm.FrameKind) bool
+	keyboardName string
+	monitors     []hyprMonitor
+	windows      []wm.Window
+	last         map[wm.FrameKind]wm.Frame
+	emit         func(wm.Frame)
+	wants        func(wm.FrameKind) bool
 }
 
 func newWatchState(emit func(wm.Frame), wants func(wm.FrameKind) bool) *watchState {
@@ -65,7 +66,8 @@ func (s *watchState) refresh(dirty refreshMask) {
 		}
 	}
 	if dirty&refreshKeyboard != 0 && s.wants(wm.FrameKeyboard) {
-		if active, all := readKeyboard(); active != "" {
+		if active, all, name := readKeyboard(s.keyboardName); active != "" {
+			s.keyboardName = name
 			s.publish(wm.Frame{Kind: wm.FrameKeyboard, KeyboardLayout: active, KeyboardLayouts: all})
 		}
 	}
