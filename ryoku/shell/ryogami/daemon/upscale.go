@@ -291,17 +291,21 @@ func (u *Upscaler) enhanceImage(ctx context.Context, f string, scale int) map[st
 	if ext == "jpeg" {
 		ext = "jpg"
 	}
-	// Hidden, so the scanners skip it, and carrying the whole source name, so a
-	// person's own file beside the picture is never the temp file.
-	tmp := filepath.Join(filepath.Dir(f), "."+filepath.Base(f)+".ryogami."+ext)
+	// Hidden under a random name of ours, so no file or link the person made can
+	// ever be the tool's target, and a long source name costs no job.
+	tmp, err := ryogamiTemp(filepath.Dir(f), ext)
+	if err != nil {
+		return upscaleVerdict("error", upscaleKindImage, 0, 0, "", "io")
+	}
 	for _, gpu := range u.waifu2xOrder(ctx) {
-		os.Remove(tmp)
+		// Emptied, not removed: waifu2x must write into a file that exists, and a
+		// dead GPU's leftover picture must never pass as the next GPU's.
+		os.Truncate(tmp, 0)
 		if err := runCmd(ctx, upscaleImageTimeout, "waifu2x-ncnn-vulkan", buildWaifu2xArgs(f, tmp, scale, gpu)...); err != nil {
 			continue
 		}
 		if fileNonEmpty(tmp) && u.saneImage(ctx, tmp) {
 			if err := os.Rename(tmp, f); err != nil {
-				os.Remove(tmp)
 				continue
 			}
 			u.rememberGPU(gpu)
@@ -811,13 +815,10 @@ func publishClip(film, src string) string {
 		if _, err := os.Lstat(target); err == nil {
 			continue
 		}
-		own, err := os.CreateTemp(dir, ".ryogami-*.mp4")
+		tmp, err := ryogamiTemp(dir, "mp4")
 		if err != nil {
 			return ""
 		}
-		tmp := own.Name()
-		own.Chmod(0o644)
-		own.Close()
 		if err := copyFile(film, tmp); err != nil {
 			os.Remove(tmp)
 			return ""

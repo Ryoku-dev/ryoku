@@ -13,6 +13,11 @@
   asked ffmpeg for an option ffmpeg 9 no longer takes, so sharpening ended in
   an error before a frame was read. It now asks in the wording every ffmpeg
   since 5.1 answers to, and every frame still comes out exactly once.
+- **Ryogami's hidden working files take names of their own.** The hidden file
+  beside your picture or clip had a name anyone could guess, so a file or link
+  of yours under that name could be emptied, removed or written through, and a
+  very long file name stopped the job. Each one is now made under a name only
+  Ryogami holds, and a long name still fits.
 - **A converted video stays your wallpaper.** Converting deleted the old file
   while the desktop still looked for it: the next login began grey, then another
   picture took its place, and the video was gone from your favourites.

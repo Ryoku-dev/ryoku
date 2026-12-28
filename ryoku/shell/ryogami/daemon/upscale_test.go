@@ -854,3 +854,128 @@ func TestParseFrameRate(t *testing.T) {
 		}
 	}
 }
+
+// The hidden temp file used to be named "." + source name + ".ryogami.png": a
+// person's file or link under that name was emptied, removed or written
+// through, and a long source name made the temp unnameable so the job failed.
+// The cure is a random short name of our own (ryogamiTemp).
+func TestEnhanceImageKeepsPersonFilesOnTheOldTempName(t *testing.T) {
+	for _, mode := range []string{"link", "file"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			keep := filepath.Join(dir, "keep")
+			writeFilm(t, keep, "KEEP")
+			f := filepath.Join(dir, "art.png")
+			writeFilm(t, f, "PERSON")
+			old := filepath.Join(dir, ".art.png.ryogami.png")
+			if mode == "link" {
+				if err := os.Symlink(keep, old); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				writeFilm(t, old, "OTHER")
+			}
+			fakeTools(t)
+			u := mockUpscaler(t, map[string]bool{"waifu2x-ncnn-vulkan": true}, clipProbes)
+			v := u.enhanceImage(context.Background(), f, 2)
+			if v["result"] != "done" {
+				t.Fatalf("verdict: %v", v)
+			}
+			if got := filmBytes(t, keep); got != "KEEP" {
+				t.Fatalf("the person's keep file now holds %q", got)
+			}
+			if mode == "link" {
+				if fi, err := os.Lstat(old); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+					t.Fatalf("the person's link was removed: %v, %v", fi, err)
+				}
+			} else if got := filmBytes(t, old); got != "OTHER" {
+				t.Fatalf("the person's file on the old name now holds %q", got)
+			}
+			if got := filmBytes(t, f); got != "SHARP" {
+				t.Fatalf("the picture now holds %q", got)
+			}
+			if got := folderLists(t, dir); got != ".art.png.ryogami.png art.png keep" {
+				t.Fatalf("left behind: %s", got)
+			}
+		})
+	}
+}
+
+func TestEnhanceImageWorksOnANameNearTheLimit(t *testing.T) {
+	dir := t.TempDir()
+	name := strings.Repeat("a", 246) + ".png" // 250 bytes; the old hidden name was 264
+	f := filepath.Join(dir, name)
+	writeFilm(t, f, "PERSON")
+	fakeTools(t)
+	u := mockUpscaler(t, map[string]bool{"waifu2x-ncnn-vulkan": true}, clipProbes)
+	v := u.enhanceImage(context.Background(), f, 2)
+	if v["result"] != "done" {
+		t.Fatalf("verdict: %v", v)
+	}
+	if got := filmBytes(t, f); got != "SHARP" {
+		t.Fatalf("the picture now holds %q", got)
+	}
+	if got := folderLists(t, dir); got != name {
+		t.Fatalf("left behind: %s", got)
+	}
+}
+
+func TestEnhanceImageFailureHidesNothingAndKeepsThePerson(t *testing.T) {
+	dir := t.TempDir()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "waifu2x-ncnn-vulkan"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	f := filepath.Join(dir, "art.png")
+	writeFilm(t, f, "PERSON")
+	old := filepath.Join(dir, ".art.png.ryogami.png")
+	writeFilm(t, old, "OTHER")
+	u := mockUpscaler(t, map[string]bool{"waifu2x-ncnn-vulkan": true}, clipProbes)
+	v := u.enhanceImage(context.Background(), f, 2)
+	if v["result"] != "error" || v["why"] != "gpu" {
+		t.Fatalf("verdict: %v", v)
+	}
+	if got := filmBytes(t, old); got != "OTHER" {
+		t.Fatalf("the person's file on the old name is gone: %q", got)
+	}
+	if got := filmBytes(t, f); got != "PERSON" {
+		t.Fatalf("the picture changed on a failed run: %q", got)
+	}
+	if got := folderLists(t, dir); got != ".art.png.ryogami.png art.png" {
+		t.Fatalf("left behind: %s", got)
+	}
+}
+
+// A GPU that dies after writing a whole picture must not have it accepted as
+// the next GPU's result: the temp is emptied between attempts, not renamed in
+// from a dead run.
+func TestEnhanceImageNeverTakesOneGPUsPictureForTheNext(t *testing.T) {
+	dir := t.TempDir()
+	bin := t.TempDir()
+	mark := filepath.Join(bin, "first-call-seen")
+	script := "#!/bin/sh\n" +
+		"out=\nprev=\nfor a in \"$@\"; do\n" +
+		"\tif [ \"$prev\" = -o ]; then out=\"$a\"; fi\n" +
+		"\tprev=\"$a\"\n" +
+		"done\n" +
+		"if [ ! -e " + mark + " ]; then : > " + mark + "; printf SHARP > \"$out\"; exit 1; fi\n" +
+		"exit 0\n"
+	if err := os.WriteFile(filepath.Join(bin, "waifu2x-ncnn-vulkan"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	f := filepath.Join(dir, "art.png")
+	writeFilm(t, f, "PERSON")
+	u := mockUpscaler(t, map[string]bool{"waifu2x-ncnn-vulkan": true}, clipProbes)
+	v := u.enhanceImage(context.Background(), f, 2)
+	if v["result"] != "error" {
+		t.Fatalf("the dead GPU's picture was taken for the next one's: %v", v)
+	}
+	if got := filmBytes(t, f); got != "PERSON" {
+		t.Fatalf("the picture now holds %q", got)
+	}
+	if got := folderLists(t, dir); got != "art.png" {
+		t.Fatalf("left behind: %s", got)
+	}
+}

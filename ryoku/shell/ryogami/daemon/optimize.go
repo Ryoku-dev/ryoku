@@ -286,12 +286,14 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 	if _, err := os.Lstat(final); err == nil {
 		return "skip"
 	}
-	// Hidden, so the scanners skip it, and carrying the whole source name, so
-	// scene.jpg and scene.png never share one temp file.
-	tmp := filepath.Join(dir, "."+filepath.Base(src)+".ryogami.webp")
+	// Hidden, so the scanners skip it, and named by luck rather than by the
+	// source, so nothing the person made can ever stand in its place.
+	tmp, err := ryogamiTemp(dir, "webp")
+	if err != nil {
+		return "fail"
+	}
 
 	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(src), "."))
-	var err error
 	if ext == "gif" {
 		err = runCmd(ctx, gifCmdTimeout, "ffmpeg", buildGifArgs(src, tmp, quality, res)...)
 	} else {
@@ -324,6 +326,11 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, res resolution) string {
 	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
 	dir := filepath.Dir(src)
+	if len(stem) > 242 {
+		// the hash-suffixed landing name has to fit the limit too; cut between
+		// letters, because FAT and exFAT refuse a name split inside one
+		stem = strings.ToValidUTF8(stem[:242], "")
+	}
 	destName := fmt.Sprintf("%s_%s.mp4", stem, hashPrefix(src))
 	final := filepath.Join(dir, destName)
 	// A clip already holding the landing name is left alone, probe and all.
@@ -338,8 +345,12 @@ func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, r
 		return "skip"
 	}
 
-	tmp := filepath.Join(dir, "."+destName+".part.mp4")
-	os.Remove(tmp)
+	// The part file is ours alone: a random hidden name, and ffmpeg's -y writes
+	// into the file that already exists.
+	tmp, err := ryogamiTemp(dir, "mp4")
+	if err != nil {
+		return "fail"
+	}
 
 	if err := runCmd(ctx, videoCmdTimeout, "ffmpeg", buildConvertArgs(src, tmp, p, res)...); err != nil {
 		os.Remove(tmp)
