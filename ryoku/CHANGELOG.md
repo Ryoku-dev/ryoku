@@ -3,6 +3,10 @@
 ## Unreleased
 - Fixed: connecting Bluetooth headphones with media controls no longer shows
   the keyboard layout pop-up on Hyprland.
+- Free asks of Ryoku Ember, for people without the plan: once the Ryoku server
+  counts them, the Ryoku Account page and Oni Helper say how many are left and
+  when the next one comes back. Until then nothing changes, and this computer's
+  mark, by which they are counted, stays here. It is never sent with the plan.
 - Fixed: the phone app's texts that say where to press on the computer named the
   buttons in English, mostly in German, Russian, French, Hindi and Italian. They
   now use the words the computer shows. The phone gets them with its next version.
