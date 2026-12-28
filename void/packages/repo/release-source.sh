@@ -23,7 +23,7 @@ release_source_checksum() {
 		[[ $count == 1 ]] || return 1
 	done
 
-	sums=$(curl -fsSL --retry 3 \
+	sums=$(curl -fsSL --retry 3 --retry-all-errors \
 		"$download/$repo/releases/download/$tag/$sidecar") || return 1
 	[[ $(grep -c . <<<"$sums") == 1 ]] || return 1
 	read -r sum file extra <<<"$sums"
