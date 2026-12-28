@@ -186,6 +186,9 @@ func runDaemon() error {
 	// generator: doing it inside the restore goroutine races those generators
 	// and can delete a live job's temp out from under it.
 	sweepTmpFiles(cfg.cacheDir())
+	// A worker the last daemon killed left its hidden file behind; the records
+	// say which files were surely ours.
+	sweepWorkingFiles()
 	// A finished pipeline replaced sources on disk, so the catalog rescans;
 	// every pipeline event also reaches subscribed clients untouched.
 	d.optimizer = NewOptimizer(cfg.wallpaperDir(), cfg.videoDir(), func(ev string, data map[string]interface{}) {

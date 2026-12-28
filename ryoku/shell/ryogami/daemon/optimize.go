@@ -288,10 +288,11 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 	}
 	// Hidden, so the scanners skip it, and named by luck rather than by the
 	// source, so nothing the person made can ever stand in its place.
-	tmp, err := ryogamiTemp(dir, "webp")
+	tmp, release, err := ryogamiTemp(dir, "webp")
 	if err != nil {
 		return "fail"
 	}
+	defer release()
 
 	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(src), "."))
 	if ext == "gif" {
@@ -347,10 +348,11 @@ func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, r
 
 	// The part file is ours alone: a random hidden name, and ffmpeg's -y writes
 	// into the file that already exists.
-	tmp, err := ryogamiTemp(dir, "mp4")
+	tmp, release, err := ryogamiTemp(dir, "mp4")
 	if err != nil {
 		return "fail"
 	}
+	defer release()
 
 	if err := runCmd(ctx, videoCmdTimeout, "ffmpeg", buildConvertArgs(src, tmp, p, res)...); err != nil {
 		os.Remove(tmp)

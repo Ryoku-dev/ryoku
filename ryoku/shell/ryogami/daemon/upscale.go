@@ -211,9 +211,11 @@ func (u *Upscaler) supervise(ctx context.Context, spec upscaleSpec) {
 		select {
 		case <-ctx.Done():
 			u.fail(spec.Kind, "cancelled", wp.kill)
+			sweepWhenGone(wp.done)
 			return
 		case <-watchdog.C:
 			u.fail(spec.Kind, "timeout", wp.kill)
+			sweepWhenGone(wp.done)
 			return
 		case <-relayed:
 			<-wp.done
@@ -236,6 +238,15 @@ func (u *Upscaler) fail(kind, why string, kill func()) {
 	}
 	u.mu.Unlock()
 	kill()
+}
+
+// sweepWhenGone clears the hidden files a killed worker left, once the worker
+// is reaped and its claim locks are free.
+func sweepWhenGone(done <-chan struct{}) {
+	go func() {
+		<-done
+		sweepWorkingFiles()
+	}()
 }
 
 // settle records the terminal verdict for a worker that exited on its own:
@@ -293,10 +304,11 @@ func (u *Upscaler) enhanceImage(ctx context.Context, f string, scale int) map[st
 	}
 	// Hidden under a random name of ours, so no file or link the person made can
 	// ever be the tool's target, and a long source name costs no job.
-	tmp, err := ryogamiTemp(filepath.Dir(f), ext)
+	tmp, release, err := ryogamiTemp(filepath.Dir(f), ext)
 	if err != nil {
 		return upscaleVerdict("error", upscaleKindImage, 0, 0, "", "io")
 	}
+	defer release()
 	for _, gpu := range u.waifu2xOrder(ctx) {
 		// Emptied, not removed: waifu2x must write into a file that exists, and a
 		// dead GPU's leftover picture must never pass as the next GPU's.
@@ -815,15 +827,18 @@ func publishClip(film, src string) string {
 		if _, err := os.Lstat(target); err == nil {
 			continue
 		}
-		tmp, err := ryogamiTemp(dir, "mp4")
+		tmp, release, err := ryogamiTemp(dir, "mp4")
 		if err != nil {
 			return ""
 		}
 		if err := copyFile(film, tmp); err != nil {
 			os.Remove(tmp)
+			release()
 			return ""
 		}
-		switch publishFile(tmp, target) {
+		outcome := publishFile(tmp, target)
+		release()
+		switch outcome {
 		case "ok":
 			return target
 		case "skip":
