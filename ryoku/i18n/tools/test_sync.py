@@ -331,6 +331,48 @@ class AppExportTest(unittest.TestCase):
                         self.assertEqual(sync.main(), 0)
             self.assertEqual(sync.load_json(os.path.join(out, "es.json")), {"Open": "Abrir"})
 
+    def test_export_keeps_the_word_the_app_already_has(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apps, trans, out = (os.path.join(tmp, d) for d in ("apps", "catalog", "out"))
+            for d in (apps, trans, out):
+                os.makedirs(d)
+            sync.write_json(os.path.join(trans, "es.json"),
+                            {"Ready": "Listo", "Open": "Abrir", "Saved %s.": "Guardado %s."})
+            sync.write_json(os.path.join(out, "es.json"),
+                            {"Ready": "Lista", " Saved %s.": " Guardado %s.", "Gone": "Ido"})
+            with open(os.path.join(apps, "phone.json"), "w", encoding="utf-8") as fh:
+                fh.write('["Open", "Ready", "Saved %s."]')
+            said = io.StringIO()
+            with mock.patch.multiple(sync, APPS=apps, TRANS=trans, OVERRIDES=os.path.join(trans, "overrides")):
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(sync.cmd_export(["phone", out, "es"]), 0)
+            self.assertEqual(sync.load_json(os.path.join(out, "es.json")),
+                             {"Ready": "Lista", " Saved %s.": " Guardado %s.", "Open": "Abrir"})
+            self.assertIn("'Ready': the app says 'Lista', the desktop 'Listo'", said.getvalue())
+            self.assertIn("kept 1 words", said.getvalue())
+            with open(os.path.join(out, "es.json"), "w", encoding="utf-8") as fh:
+                fh.write('{"Ready": "Lista"')
+            with mock.patch.multiple(sync, APPS=apps, TRANS=trans, OVERRIDES=os.path.join(trans, "overrides")):
+                with self.assertRaises(ValueError):
+                    sync.cmd_export(["phone", out, "es"])
+
+    def test_export_stops_on_an_app_it_does_not_know(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apps, trans, out = (os.path.join(tmp, d) for d in ("apps", "catalog", "out"))
+            for d in (apps, trans, out):
+                os.makedirs(d)
+            sync.write_json(os.path.join(trans, "es.json"), {"Ready": "Listo"})
+            sync.write_json(os.path.join(out, "es.json"), {"Ready": ""})
+            with open(os.path.join(apps, "phone.json"), "w", encoding="utf-8") as fh:
+                fh.write('["Ready"]')
+            with mock.patch.multiple(sync, APPS=apps, TRANS=trans, OVERRIDES=os.path.join(trans, "overrides")):
+                with self.assertRaises(SystemExit):
+                    sync.cmd_export(["fone", out, "es"])
+                self.assertEqual(sync.load_json(os.path.join(out, "es.json")), {"Ready": ""})
+                # an empty word is no word of the app's
+                sync.cmd_export(["phone", out, "es"])
+            self.assertEqual(sync.load_json(os.path.join(out, "es.json")), {"Ready": "Listo"})
+
 
 class CardStudioExtractionTest(unittest.TestCase):
     def test_tr_calls_in_the_apps_typescript_are_catalogued(self):

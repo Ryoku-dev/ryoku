@@ -563,18 +563,37 @@ def cmd_apps(argv):
 
 def cmd_export(argv):
     """export <app> <dir> [<lang>...]: that app's translations as <lang>.json
-    files, for an app that carries them itself (the phone app's assets)."""
+    files, for an app that carries them itself (the phone app's assets). A word
+    the app has already stays, what the desktop says instead is listed last."""
     name, out_dir, *langs = argv
     keys = load_json(os.path.join(APPS, f"{name}.json"))
+    if not keys:
+        # a mistyped name would empty every file of the app
+        raise SystemExit(f"export: no strings for an app named {name}")
     os.makedirs(out_dir, exist_ok=True)
+    differs = []
     for f in sorted(os.listdir(TRANS)):
         if not f.endswith(".json") or f == "en.json" or (langs and f[:-5] not in langs):
             continue
         catalog = load_json(os.path.join(TRANS, f))
         catalog.update(load_json(os.path.join(OVERRIDES, f)))
-        own = {k: catalog[k] for k in keys if catalog.get(k, k) != k}
-        write_json(os.path.join(out_dir, f), own)
+        path, theirs = os.path.join(out_dir, f), {}
+        if os.path.exists(path):
+            # not load_json, a broken file would read as empty and lose every word
+            with open(path, encoding="utf-8") as fh:
+                theirs = json.load(fh)
+        # the app can hold " Saved %s." where the catalog has "Saved %s."
+        own = {k: t for k, t in theirs.items() if t and k.strip() in keys}
+        differs += [(f[:-5], k, t, catalog[k.strip()]) for k, t in own.items()
+                    if catalog.get(k.strip(), t).strip() != t.strip()]
+        kept = {k.strip() for k in own}
+        own.update((k, catalog[k]) for k in keys if k not in kept and catalog.get(k, k) != k)
+        write_json(path, own)
         print(f"export {f[:-5]}: {len(own)} of {len(keys)}")
+    for lang, key, app, ours in differs:
+        print(f"  {lang} {key!r}: the app says {app!r}, the desktop {ours!r}")
+    if differs:
+        print(f"export: kept {len(differs)} words of the app")
     return 0
 
 
