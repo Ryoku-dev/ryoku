@@ -14,6 +14,7 @@ PanelWindow {
     required property var modelData
     property string action: ""
     property string message: ""
+    property var items: []
     property string positiveLabel: ""
     property string negativeLabel: I18n.tr("Cancel")
     // The eyebrow, the card title and the icon default to the session action's
@@ -71,7 +72,27 @@ PanelWindow {
             if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) {
                 root.focusedChoice = root.focusedChoice === "confirm" ? "cancel" : "confirm";
                 event.accepted = true;
+                return;
             }
+            if (!itemList.visible || !itemList.interactive)
+                return;
+            const step = Tokens.s4;
+            let delta = 0;
+            switch (event.key) {
+            case Qt.Key_Home: itemList.positionViewAtBeginning(); break;
+            case Qt.Key_End: itemList.positionViewAtEnd(); break;
+            case Qt.Key_Up: delta = -step; break;
+            case Qt.Key_Down: delta = step; break;
+            case Qt.Key_PageUp: delta = -Math.max(1, itemList.height - step); break;
+            case Qt.Key_PageDown: delta = Math.max(1, itemList.height - step); break;
+            default: return;
+            }
+            if (delta !== 0) {
+                const start = itemList.originY;
+                const end = start + itemList.contentHeight - itemList.height;
+                itemList.contentY = Math.max(start, Math.min(end, itemList.contentY + delta));
+            }
+            event.accepted = true;
         }
 
         L.CutRect {
@@ -159,6 +180,27 @@ PanelWindow {
                             wrapMode: Text.Wrap
                             maximumLineCount: 8
                         }
+                    }
+                }
+
+                ListView {
+                    id: itemList
+                    visible: root.items.length > 0
+                    width: parent.width
+                    height: Math.min(contentHeight, Tokens.s7 * 3)
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: root.items
+                    spacing: Tokens.s1
+                    delegate: L.Label {
+                        required property string modelData
+                        width: itemList.width
+                        text: modelData
+                        textFormat: Text.PlainText
+                        typeRole: "caption"
+                        ink: L.Lithic.paint("dialogText")
+                        wrapMode: Text.Wrap
                     }
                 }
 

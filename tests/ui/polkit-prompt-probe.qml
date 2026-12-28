@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import shell.services
+import "modules/confirm"
 import "modules/polkit" as P
 
 // Drives Polkit and PolkitPrompt with the frames the daemon pushes. Two wrong
@@ -57,6 +58,24 @@ ShellRoot {
         id: card
         active: Polkit.active
         P.PolkitPrompt {}
+    }
+
+    RyokuConfirmationDialog {
+        id: backupPrompt
+        modelData: Quickshell.screens[0]
+        action: root.phase >= 14 ? "update-prompt" : ""
+        items: Array.from({ length: 30 }, (_, i) => "folder/file-" + i)
+    }
+
+    function findList(item) {
+        if (String(item).startsWith("QQuickListView"))
+            return item;
+        for (const child of item.children || []) {
+            const list = findList(child);
+            if (list)
+                return list;
+        }
+        return null;
     }
 
     Timer {
@@ -176,10 +195,26 @@ ShellRoot {
                 Polkit.apply({ active: true, message: "Eject", info: root.lock, error: "", prompt: "Password: ", echo: false, asked: 10 });
                 root.check(Polkit.foreign === false, "the card stayed another window");
                 root.check(Polkit.message === "Eject" && Polkit.info === root.lock, "our own window lost a line after the switch");
-            } else {
+            } else if (root.phase === 14) {
                 root.check(!Polkit.busy, "a prompt under unchanged text is stuck");
                 Polkit.apply({ active: false, message: "", info: "", error: "", prompt: "", echo: false, asked: 5 });
                 root.check(!Polkit.active && !Polkit.busy, "the closed window left the wait on");
+            } else {
+                const list = root.findList(backupPrompt.contentItem);
+                root.check(list && list.contentHeight > list.height, "the update file list must overflow");
+                if (!list)
+                    return;
+                const events = Qt.createQmlObject("import QtTest; TestEvent {}", list);
+                const start = list.contentY;
+                events.keyClick(Qt.Key_PageDown, Qt.NoModifier, 0);
+                root.check(list.contentY > start, "Page Down did not scroll the update file list");
+                events.keyClick(Qt.Key_End, Qt.NoModifier, 0);
+                root.check(list.atYEnd, "End did not reach the last file");
+                events.keyClick(Qt.Key_Home, Qt.NoModifier, 0);
+                root.check(list.atYBeginning, "Home did not return to the first file");
+                root.check(backupPrompt.focusedChoice === "cancel", "scrolling changed the default answer");
+                events.keyClick(Qt.Key_Tab, Qt.NoModifier, 0);
+                root.check(backupPrompt.focusedChoice === "confirm", "Tab did not switch to the other answer");
                 console.log("POLKIT-PROMPT-PROBE-PASS");
                 Qt.quit();
             }

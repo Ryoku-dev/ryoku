@@ -47,14 +47,15 @@ func writeFile(t *testing.T, path, body string) {
 	}
 }
 
-// acceptConsent answers both consent questions yes for this test, so the dirty
+// acceptConsent answers every consent question yes for this test, so the dirty
 // tests exercise the move instead of the terminal fallback.
 func acceptConsent(t *testing.T) {
 	t.Helper()
-	prevStash, prevOverlap := consentStash, consentOverlap
+	prevUntracked, prevStash, prevOverlap := consentUntracked, consentStash, consentOverlap
+	consentUntracked = func(string, string, []string) bool { return true }
 	consentStash = func(string, string, []string) bool { return true }
 	consentOverlap = func(string, string, []string) bool { return true }
-	t.Cleanup(func() { consentStash, consentOverlap = prevStash, prevOverlap })
+	t.Cleanup(func() { consentUntracked, consentStash, consentOverlap = prevUntracked, prevStash, prevOverlap })
 }
 
 // acceptConsentRecording also reports whether the overlap question was asked,
@@ -63,15 +64,32 @@ func acceptConsentRecording(t *testing.T) (*bool, *[]string) {
 	t.Helper()
 	asked := false
 	named := &[]string{}
-	prevStash, prevOverlap := consentStash, consentOverlap
+	prevUntracked, prevStash, prevOverlap := consentUntracked, consentStash, consentOverlap
+	consentUntracked = func(string, string, []string) bool { return true }
 	consentStash = func(string, string, []string) bool { return true }
 	consentOverlap = func(_ string, _ string, files []string) bool {
 		asked = true
 		*named = append([]string(nil), files...)
 		return true
 	}
-	t.Cleanup(func() { consentStash, consentOverlap = prevStash, prevOverlap })
+	t.Cleanup(func() { consentUntracked, consentStash, consentOverlap = prevUntracked, prevStash, prevOverlap })
 	return &asked, named
+}
+
+// acceptUntrackedConsentRecording reports every colliding path shown in the
+// consent prompt, and answers yes.
+func acceptUntrackedConsentRecording(t *testing.T) *[]string {
+	t.Helper()
+	seen := &[]string{}
+	prevUntracked, prevStash, prevOverlap := consentUntracked, consentStash, consentOverlap
+	consentUntracked = func(_ string, _ string, files []string) bool {
+		*seen = append([]string(nil), files...)
+		return true
+	}
+	consentStash = func(string, string, []string) bool { return true }
+	consentOverlap = func(string, string, []string) bool { return true }
+	t.Cleanup(func() { consentUntracked, consentStash, consentOverlap = prevUntracked, prevStash, prevOverlap })
+	return seen
 }
 
 // commitPush writes a file in work, commits it, and pushes the channel branch.
@@ -847,35 +865,38 @@ func TestSyncChannelDirtyConflictKeepsStash(t *testing.T) {
 	}
 }
 
-func TestSyncChannelRestoresStashWhenFastForwardFails(t *testing.T) {
+func TestSyncChannelBacksUpCollidingUntrackedWithTrackedEdit(t *testing.T) {
 	root := t.TempDir()
 	origin := filepath.Join(root, "origin.git")
 	work := filepath.Join(root, "work")
 	mustGit(t, "", "init", "--bare", "-b", "main", origin)
 	mustGit(t, "", "clone", origin, work)
 	commitPush(t, work, "README", "one\n", "first commit", "main")
-	before := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD"))
 
 	other := filepath.Join(root, "other")
 	mustGit(t, "", "clone", origin, other)
 	commitPush(t, other, "app/new.qml", "upstream\n", "add app", "main")
 	mustGit(t, work, "fetch", "origin", "main")
+	want := strings.TrimSpace(mustGit(t, work, "rev-parse", "refs/remotes/origin/main"))
 
 	writeFile(t, filepath.Join(work, "README"), "dirty edit\n")
 	writeFile(t, filepath.Join(work, "app", "new.qml"), "mine\n")
 	acceptConsent(t)
 
-	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err == nil {
-		t.Fatal("syncChannel: err=nil, want an error when an untracked file collides")
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
 	}
-	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != before {
-		t.Errorf("HEAD = %s, want unchanged %s: a failed fast-forward must not move", head, before)
+	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != want {
+		t.Errorf("HEAD = %s, want %s: the backed up blocker must unblock the fast-forward", head, want)
 	}
 	if body, err := os.ReadFile(filepath.Join(work, "README")); err != nil || string(body) != "dirty edit\n" {
-		t.Errorf("README = %q, %v; want the local edit put back", body, err)
+		t.Errorf("README = %q, %v; want the local edit kept", body, err)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "app", "new.qml")); err != nil || string(body) != "upstream\n" {
+		t.Errorf("app/new.qml = %q, %v; want the upstream copy", body, err)
 	}
 	if stash := strings.TrimSpace(mustGit(t, work, "stash", "list")); stash != "" {
-		t.Errorf("stash = %q, want empty after the failed move puts the edit back", stash)
+		t.Errorf("stash = %q, want empty because the edits did not overlap", stash)
 	}
 }
 
@@ -972,15 +993,16 @@ func TestSyncChannelFastForwardsPastUntrackedFiles(t *testing.T) {
 	}
 }
 
-// An untracked file the incoming commits also add is a real conflict: it must
-// fail loudly rather than skip the update in silence.
-func TestSyncChannelErrorsOnUntrackedCollision(t *testing.T) {
+// An untracked file the incoming commits also add is a real conflict: without
+// consent the checkout stays put and the file is left alone.
+func TestSyncChannelUntrackedCollisionNeedsConsent(t *testing.T) {
 	root := t.TempDir()
 	origin := filepath.Join(root, "origin.git")
 	work := filepath.Join(root, "work")
 	mustGit(t, "", "init", "--bare", "-b", "main", origin)
 	mustGit(t, "", "clone", origin, work)
 	commitPush(t, work, "README", "one\n", "first commit", "main")
+	before := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD"))
 
 	other := filepath.Join(root, "other")
 	mustGit(t, "", "clone", origin, other)
@@ -988,9 +1010,18 @@ func TestSyncChannelErrorsOnUntrackedCollision(t *testing.T) {
 	mustGit(t, work, "fetch", "origin", "main")
 
 	writeFile(t, filepath.Join(work, "app", "new.qml"), "mine\n")
+	prev := consentUntracked
+	consentUntracked = func(string, string, []string) bool { return false }
+	t.Cleanup(func() { consentUntracked = prev })
 
-	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err == nil {
-		t.Fatal("syncChannel: err=nil, want an error when an untracked file collides")
+	if err := syncChannel(work, "main", "refs/remotes/origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
+	}
+	if head := strings.TrimSpace(mustGit(t, work, "rev-parse", "HEAD")); head != before {
+		t.Errorf("HEAD = %s, want unchanged %s after declining", head, before)
+	}
+	if body, err := os.ReadFile(filepath.Join(work, "app", "new.qml")); err != nil || string(body) != "mine\n" {
+		t.Errorf("app/new.qml = %q, %v; want the local copy untouched", body, err)
 	}
 }
 

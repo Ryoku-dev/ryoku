@@ -33,6 +33,7 @@ Item {
     property string promptTitle: ""
     property string promptDetail: ""
     property string promptError: ""
+    property var promptItems: []
     property var promptOptions: []
     property bool runSnapshotsKnown: false
     property bool runSnapshotsSupported: false
@@ -44,6 +45,7 @@ Item {
     readonly property string stateDir: Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")
     readonly property string statePath: run.runtimeDir + "/ryoku-update.json"
     readonly property string answerPath: run.runtimeDir + "/ryoku-update-answer"
+    readonly property string answerCapabilityPath: run.runtimeDir + "/ryoku-update-answer.capabilities"
     readonly property string defaultLogPath: run.stateDir + "/ryoku/update-log.txt"
     readonly property string shownLogPath: run.logPath !== "" ? run.logPath : run.defaultLogPath
 
@@ -232,6 +234,9 @@ Item {
         run.promptTitle = p.title || "";
         run.promptDetail = p.detail || "";
         run.promptError = p.error || "";
+        var its = Array.isArray(p.items) ? p.items : [];
+        if (JSON.stringify(its) !== JSON.stringify(run.promptItems))
+            run.promptItems = its;
         var opts = p.options || [];
         if (JSON.stringify(opts) !== JSON.stringify(run.promptOptions))
             run.promptOptions = opts;
@@ -251,9 +256,10 @@ Item {
         run.checkOwner();
     }
 
-    // a choice goes to the back-channel the run polls, positional so a quote in it cannot break out
+    // a choice goes to the back-channel the run polls, positional so a quote in it cannot break out;
+    // the capability marker tells a new CLI this Hub rendered the prompt items
     function answer(choice) {
-        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" > \"$2\"", "sh", String(choice), run.answerPath]);
+        Quickshell.execDetached(["sh", "-c", "umask 077; printf '%s' 'prompt-items=1' > \"$3.tmp\" && mv \"$3.tmp\" \"$3\" && printf '%s' \"$1\" > \"$2\"", "sh", String(choice), run.answerPath, run.answerCapabilityPath]);
         run.phase = "running";
     }
 

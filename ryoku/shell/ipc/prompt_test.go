@@ -105,6 +105,36 @@ func TestPromptConfirmShowsCardAndAnswers(t *testing.T) {
 	}
 }
 
+func TestPromptConfirmCarriesItems(t *testing.T) {
+	h := newPromptHarness(t, "ok")
+	res := startConfirm(h.s, `{"title":"Back up untracked files?","detail":"2 files","items":["app/new.qml","ignored.bin"],"positive":"Back up and move","negative":"Stay here"}`)
+
+	card := payloadOf(t, h.waitPush(t), "updatePrompt")
+	items, _ := card["items"].([]any)
+	if len(items) != 2 || items[0] != "app/new.qml" || items[1] != "ignored.bin" {
+		t.Errorf("card items = %v, want the two paths", card["items"])
+	}
+	state, err := h.s.state(nil)
+	if err != nil {
+		t.Fatalf("state: %v", err)
+	}
+	pending, _ := state.(map[string]any)
+	encoded, _ := json.Marshal(pending["items"])
+	var pendingItems []string
+	_ = json.Unmarshal(encoded, &pendingItems)
+	if len(pendingItems) != 2 || pendingItems[0] != "app/new.qml" || pendingItems[1] != "ignored.bin" {
+		t.Errorf("state items = %v, want the card's items", pending["items"])
+	}
+	if _, err := h.s.answer(json.RawMessage(`{"id":"` + card["id"].(string) + `","choice":"negative"}`)); err != nil {
+		t.Fatalf("answer: %v", err)
+	}
+	got := <-res
+	if got.err != nil || got.v.(map[string]any)["choice"] != "negative" {
+		t.Fatalf("confirm = %+v", got)
+	}
+	h.waitPush(t) // hide
+}
+
 func TestPromptCancelAnswersNegative(t *testing.T) {
 	h := newPromptHarness(t, "ok")
 	res := startConfirm(h.s, `{"title":"Upstream changed the same files","positive":"Continue","negative":"Don't move"}`)

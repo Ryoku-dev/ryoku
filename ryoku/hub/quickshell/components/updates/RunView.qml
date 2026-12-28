@@ -208,6 +208,24 @@ Column {
             wrapMode: Text.Wrap
             elide: Text.ElideNone
         }
+        Column {
+            width: parent.width
+            visible: view.run.promptItems.length > 0
+            spacing: LithicTokens.space.s1
+            Repeater {
+                model: view.run.promptItems
+                delegate: Label {
+                    required property var modelData
+                    width: parent.width
+                    text: String(modelData)
+                    textFormat: Text.PlainText
+                    typeRole: "detail"
+                    inkRole: "fg2"
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                }
+            }
+        }
         Flow {
             width: parent.width
             spacing: LithicTokens.space.s2

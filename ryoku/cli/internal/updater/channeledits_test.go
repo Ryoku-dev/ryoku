@@ -150,8 +150,11 @@ func TestSyncChannelDivergenceProtectsUntracked(t *testing.T) {
 				writeFile(t, filepath.Join(work, ".git/info/exclude"), "new/\nblocked\n")
 			}
 			before := mustGit(t, work, "rev-parse", "HEAD")
-			if err := syncChannel(work, "main", "origin/main"); err == nil {
-				t.Error("expected collision")
+			prev := consentUntracked
+			consentUntracked = func(string, string, []string) bool { return false }
+			t.Cleanup(func() { consentUntracked = prev })
+			if err := syncChannel(work, "main", "origin/main"); err != nil {
+				t.Fatalf("syncChannel: %v", err)
 			}
 			if b, _ := os.ReadFile(filepath.Join(work, path)); string(b) != "keep" || before != mustGit(t, work, "rev-parse", "HEAD") {
 				t.Errorf("untracked file lost or checkout changed: %q", b)
@@ -160,9 +163,9 @@ func TestSyncChannelDivergenceProtectsUntracked(t *testing.T) {
 	}
 }
 
-func TestSyncChannelReportsUntrackedCollisionBeforeConsent(t *testing.T) {
-	// The message is the only notice before the update stops, so no path may
-	// be traded for a count.
+func TestSyncChannelUntrackedConsentListsEveryBlocker(t *testing.T) {
+	// The prompt is the only notice before files move, so no path may be
+	// traded for a count.
 	for _, count := range []int{1, 5} {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			inTheWay := make([]string, count)
@@ -176,26 +179,49 @@ func TestSyncChannelReportsUntrackedCollisionBeforeConsent(t *testing.T) {
 			for _, path := range inTheWay {
 				writeFile(t, filepath.Join(work, path), "local untracked")
 			}
+			writeFile(t, filepath.Join(work, "keep.txt"), "unrelated")
 			before := mustGit(t, work, "rev-parse", "HEAD")
-			acceptConsent(t)
-			consentStash = func(string, string, []string) bool {
-				t.Error("asked for consent even though the checkout cannot move")
+			var listed []string
+			prevUntracked, prevStash := consentUntracked, consentStash
+			consentUntracked = func(_ string, _ string, files []string) bool {
+				listed = append([]string(nil), files...)
 				return false
 			}
-			err := syncChannel(work, "main", "origin/main")
-			if err == nil || !strings.Contains(err.Error(), "Move the untracked files in the way of the update first: "+strings.Join(inTheWay, ", ")) {
-				t.Errorf("syncChannel error = %v, want every colliding path", err)
+			consentStash = func(string, string, []string) bool {
+				t.Error("asked to stash after declining the untracked backup")
+				return false
+			}
+			t.Cleanup(func() { consentUntracked, consentStash = prevUntracked, prevStash })
+			var err error
+			log := captureUpdaterOutput(t, func() { err = syncChannel(work, "main", "origin/main") })
+			if err != nil {
+				t.Fatalf("syncChannel: %v", err)
+			}
+			for _, path := range inTheWay {
+				if !strings.Contains(log, path) {
+					t.Errorf("keeping the checkout did not log %q: %s", path, log)
+				}
+			}
+			if !slices.Equal(listed, inTheWay) {
+				t.Errorf("consent listed %q, want %q", listed, inTheWay)
 			}
 			if mustGit(t, work, "rev-parse", "HEAD") != before || mustGit(t, work, "stash", "list") != "" {
-				t.Fatal("blocked checkout moved or created a stash")
+				t.Fatal("declined checkout moved or created a stash")
 			}
 			if b, _ := os.ReadFile(filepath.Join(work, "note")); string(b) != "local edit" {
 				t.Errorf("note = %q, want the local edit", b)
 			}
-			for _, path := range inTheWay {
-				if b, err := os.ReadFile(filepath.Join(work, path)); err != nil || string(b) != "local untracked" {
-					t.Errorf("%s = %q, %v; want the untracked copy", path, b, err)
+			for _, path := range append(append([]string(nil), inTheWay...), "keep.txt") {
+				want := "local untracked"
+				if path == "keep.txt" {
+					want = "unrelated"
 				}
+				if b, err := os.ReadFile(filepath.Join(work, path)); err != nil || string(b) != want {
+					t.Errorf("%s = %q, %v; want %q", path, b, err, want)
+				}
+			}
+			if b, _ := os.ReadFile(filepath.Join(work, "note")); string(b) != "local edit" {
+				t.Errorf("note = %q, want the local edit", b)
 			}
 		})
 	}
@@ -249,9 +275,11 @@ func TestSyncChannelRecreatedFileAfterStagedDeletion(t *testing.T) {
 	mustGit(t, work, "rm", "note")
 	writeFile(t, filepath.Join(work, "note"), "new local file")
 	before := mustGit(t, work, "rev-parse", "HEAD")
-	acceptConsent(t)
-	if err := syncChannel(work, "main", "origin/main"); err == nil {
-		t.Fatal("expected the staged deletion and new untracked copy to block the move")
+	prev := consentUntracked
+	consentUntracked = func(string, string, []string) bool { return false }
+	t.Cleanup(func() { consentUntracked = prev })
+	if err := syncChannel(work, "main", "origin/main"); err != nil {
+		t.Fatalf("syncChannel: %v", err)
 	}
 	if mustGit(t, work, "rev-parse", "HEAD") != before || mustGit(t, work, "status", "--porcelain") != "D  note\n?? note\n" {
 		t.Fatal("staged deletion was flattened")
