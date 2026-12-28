@@ -1,6 +1,12 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- **Ryoku's own texts are translated again in all seven languages.** About 270
+  newer sentences in each of Spanish, German, Russian, Brazilian Portuguese,
+  French, Hindi and Italian were still in English: the screen and window effects,
+  the messages of an update on Void, why the Store could not install or remove
+  something, and texts in Ryofiles and Hikari. Texts that come with Store items,
+  such as subshells and plugins, stay in English.
 - Removed: Ryoku now comes in eight languages: English, Spanish, German,
   Russian, Brazilian Portuguese, French, Hindi and Italian. The other 27 are
   gone. If you used one of them, Ryoku follows your system's language when it is
