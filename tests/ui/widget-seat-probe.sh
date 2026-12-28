@@ -199,7 +199,32 @@ def gap(a, b):
 def beyond(image, floor):
     return sum(image.histogram()[floor + 1:])
 
-taken = wrong = most = 0
+# Graphics chips round the edge of an unsmoothed slanted line differently, so a
+# few pixels may flip between the two colours that meet there. Such a pixel
+# stands alone and has the colour of a neighbour; anything else is a fault.
+LONE = 8
+
+def flipped(home, away, moved, floor):
+    mask = moved.point(lambda v: 255 if v > floor else 0)
+    w, h = mask.size
+    spots, box = [], mask.getbbox()
+    for y in range(box[1], box[3]):
+        for x in range(box[0], box[2]):
+            if mask.getpixel((x, y)):
+                spots.append((x, y))
+                if len(spots) > LONE:
+                    return False
+    for x, y in spots:
+        around = [(i, j) for i in range(max(x - 1, 0), min(x + 2, w))
+                  for j in range(max(y - 1, 0), min(y + 2, h)) if (i, j) != (x, y)]
+        if any(mask.getpixel(p) for p in around):
+            return False
+        now = away.getpixel((x, y))
+        if not any(max(abs(a - b) for a, b in zip(now, home.getpixel(p))) <= floor for p in around):
+            return False
+    return True
+
+taken = wrong = most = lone = 0
 for line in re.findall(r"SEAT-PICTURE (.*)", text):
     name, floor, *numbers = line.split()
     floor = int(floor)
@@ -218,7 +243,9 @@ for line in re.findall(r"SEAT-PICTURE (.*)", text):
     faults = []
     if beyond(painted, 24) < 1500:
         faults.append("the widget is not in the picture")
-    if beyond(moved, floor):
+    if beyond(moved, floor) and flipped(home, away, moved, floor):
+        lone += beyond(moved, floor)
+    elif beyond(moved, floor):
         faults.append(f"its own window paints a different picture: "
                       f"{beyond(moved, floor)} px past {floor} (worst {worst})")
     outside = painted.copy()
@@ -235,7 +262,8 @@ for line in re.findall(r"SEAT-PICTURE (.*)", text):
         wrong += 1
         say(f"{name}: " + "; ".join(faults))
 
-print(f"run {pick}: {taken} pictures at scale {scale:g}, {wrong} wrong, channels at most {most} apart")
+print(f"run {pick}: {taken} pictures at scale {scale:g}, {wrong} wrong, channels at most {most} apart"
+      + (f", {lone} lone edge pixels" if lone else ""))
 planned = re.search(r"SEAT-PICTURES (\d+)", text)
 if not taken or not planned or taken != int(planned.group(1)):
     say(f"{taken} of {planned.group(1) if planned else '?'} pictures were taken")
