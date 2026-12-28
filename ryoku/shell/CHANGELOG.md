@@ -41,6 +41,9 @@
 - **Peek on hover works on the Orpheus bar while auto-hide is on.** The setting
   did nothing then: the same strip kept the pointer from the middle island, so
   its page never opened.
+- **Lock-key pop-ups work when the compositor does not report lock state.**
+  The shell reads the keyboard LEDs without binding the keys, and only shows
+  a pop-up when a known LED changes.
 - **No duplicate notification pop-ups when the active bar style draws its own.**
   If a bar style or subshell owns `notifications` (such as Minflair) and
   `designs.notification` also points to a store card, Ryoku's built-in

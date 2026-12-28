@@ -542,8 +542,9 @@ below are what each surface becomes.
   GNOME's 260x44 pill 56 above the bottom. Fluent is the Windows 11 196x48
   flyout 28 above the bottom with a ringed thumb. The keyboard layout and the
   lock readout (Caps, Num, Win, Fn, Scroll) replace the ruler and figure with
-  their glyph and one line of text. A lock key with no LED or compositor flag
-  on this keyboard shows nothing rather than a guess. There is no caption: past
+  their glyph and one line of text. When the compositor does not report lock
+  state, the shell reads the keyboard LEDs without binding the keys. A lock
+  with no reported state stays silent. There is no caption: past
   100% reads in jasper beyond a 100 mark and muted greys the level. It animates
   only while shown, holds still with reduced motion, and its window exists
   only while it is up. `bin/art/osd-previews` records each look for Settings
