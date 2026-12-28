@@ -65,6 +65,7 @@ overrides/<lang>.json always wins, so a human fix is never overwritten.
 """
 
 import concurrent.futures
+import glob
 import json
 import os
 import random
@@ -484,7 +485,7 @@ APP_SENSE = re.compile(r'"([^"\\\n]+\\u0004[a-z]+)"')
 
 def app_keys(checkout):
     """The strings one app repo shows. Store items under content/ are not its own."""
-    keys = set()
+    keys, kotlin = set(), []
     for root, dirs, files in os.walk(checkout):
         dirs[:] = sorted(d for d in dirs if d not in
                          ("vendor", "third_party", "testdata", "node_modules", "content", "tests", "build", ".git"))
@@ -497,7 +498,9 @@ def app_keys(checkout):
                 text = fh.read()
             if kt:
                 # Kotlin writes a literal dollar as \$, which JSON does not know
-                bodies = [b.replace("\\$", "$") for b in KT_CALL.findall(text)]
+                text = text.replace("\\$", "$")
+                kotlin.append(text)
+                bodies = KT_CALL.findall(text)
             elif go:
                 bodies = GO_CALL.findall(GO_JOIN.sub("", text))
             else:
@@ -505,6 +508,10 @@ def app_keys(checkout):
             keys.update(s for s in (_unescape(b).strip() for b in bodies) if s and (not go or _copy(s)))
             if go:
                 keys.update(_unescape(b) for b in APP_SENSE.findall(text))
+    # the phone app hands some strings to tr() through helpers; its own catalogs name those too
+    kotlin = "\n".join(kotlin)
+    for f in glob.glob(os.path.join(checkout, "app/src/main/assets/i18n/*.json")):
+        keys.update(k.strip() for k in load_json(f) if f'"{k}"' in kotlin)
     return keys
 
 

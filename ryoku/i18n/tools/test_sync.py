@@ -292,6 +292,15 @@ class AppStringsTest(unittest.TestCase):
             self.assertEqual(sync.app_keys(app), {"Open folder", "Start the machine", "Play\x04game",
                                                   "Paired phones", "%1$d files"})
 
+    def test_the_phones_catalog_adds_only_the_strings_its_code_still_holds(self):
+        with tempfile.TemporaryDirectory() as app:
+            words = os.path.join(app, "app/src/main/assets/i18n")
+            os.makedirs(words)
+            with open(os.path.join(app, "Screen.kt"), "w", encoding="utf-8") as fh:
+                fh.write('said("%1\\$s is away.", " Saved %s.")')
+            sync.write_json(os.path.join(words, "es.json"), {"%1$s is away.": "a", " Saved %s.": "b", "Likes": "c"})
+            self.assertEqual(sync.app_keys(app), {"%1$s is away.", "Saved %s."})
+
 
 class AppExportTest(unittest.TestCase):
     def test_export_writes_only_that_apps_translations(self):
