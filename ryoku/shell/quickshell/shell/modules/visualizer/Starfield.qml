@@ -317,6 +317,8 @@ Item {
     onWidthChanged: root.buildStars()
     onHeightChanged: root.buildStars()
     onDensityChanged: root.buildStars()
+    onActiveChanged: if (sky) sky.requestPaint()
+    onReduceMotionChanged: if (sky) sky.requestPaint()
     onConstellationsChanged: {
         root.constellation = { nodes: [], lines: [], alpha: 0, life: 0, ttl: 0, fading: false };
         if (sky) sky.requestPaint();
