@@ -1,9 +1,12 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A converted video stays your wallpaper.** Converting deleted the old file
+  while the desktop still looked for it: the next login began grey, then another
+  picture took its place, and the video was gone from your favourites.
 - **Optimising no longer replaces another picture.** A picture in the wallpaper
   folder could be replaced by another of the same name when images were
-  optimised, and was gone for good. A name that is taken is now left as it is.
+  optimised, and was gone for good. If the name is taken, both now stay.
 - **Stopping Ryogami while it shrinks a picture keeps your wallpaper.** The
   old file used to go to the trash before the new one took its place in the
   saved state, so an interrupted run could leave the desktop naming a file

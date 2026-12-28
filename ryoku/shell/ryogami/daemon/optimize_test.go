@@ -689,3 +689,141 @@ func TestOptimizeKeepsForeignTmpName(t *testing.T) {
 		t.Fatal("the webp is missing")
 	}
 }
+
+// A converted clip replaces the source in the saved state before the source is
+// removed, so a video wallpaper never dangles. The entry and its key, the
+// favourite mark, the workspace assignment, the playlist and the paint record
+// all name the hash-suffixed file that actually lands.
+func TestConvertRepointsVideoWallpaper(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe not installed")
+	}
+	if !videoOptimizeAvailable(ffmpegCodecs().encoders) {
+		t.Skip("ffmpeg has no libx265 encoder")
+	}
+	root := isolateRyogami(t)
+	videos := filepath.Join(root, "videos")
+	if err := os.MkdirAll(videos, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(videos, "clip.mkv")
+	writeTinyClip(t, src)
+
+	cache := filepath.Join(root, "cache")
+	if err := os.MkdirAll(cache, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d := &daemon{paintShows: map[string]string{"": src}}
+	d.cfg.Paths.Cache = cache
+	d.store = openStore(cache)
+	d.store.replaceAll(map[string]Entry{
+		"clip.mkv": {Key: "clip.mkv", Name: "clip.mkv", Type: "video", Path: src, VideoFile: src, Favourite: 1},
+	})
+	saveJSON(filepath.Join(cache, "outputs.json"), map[string]map[string]interface{}{
+		"*": {"type": "video", "path": src},
+	})
+	d.playlists = newPlaylistManager(cache, d)
+	d.playlists.st.Lists = []Playlist{{ID: 1, Name: "Sets", Kind: "curated", Members: []string{"clip.mkv"}}}
+	d.playlists.saveLocked()
+	d.workspaces = newWorkspaceManager(d)
+	d.workspaces.state.Assignments = map[string]workspaceWall{"1": {Type: "video", Path: src}}
+	d.workspaces.saveLocked()
+
+	destName := "clip_" + hashPrefix(src) + ".mp4"
+	dest := filepath.Join(videos, destName)
+	o := NewOptimizer(filepath.Join(root, "wall"), videos, nil)
+	var srcAt, destAt bool
+	repoint := d.repointOptimizedWallpaper
+	o.repoint = func(oldPath, newPath string) {
+		srcAt, destAt = fileExists(oldPath), fileExists(newPath)
+		repoint(oldPath, newPath)
+	}
+	if got := o.convertOne(context.Background(), src, videoPresets["balanced"], resolutions["1080p"]); got != "ok" {
+		t.Fatalf("convert outcome: want ok, got %q", got)
+	}
+	if !srcAt || !destAt {
+		t.Fatalf("at repoint source=%v new clip=%v: both must exist while the state moves", srcAt, destAt)
+	}
+	if fileExists(src) {
+		t.Fatal("the source clip was not removed")
+	}
+
+	e, ok := d.store.get(destName)
+	if !ok {
+		t.Fatalf("library entry for %s is missing", destName)
+	}
+	if e.Name != destName || e.Path != dest || e.VideoFile != dest || e.Type != "video" {
+		t.Fatalf("repointed entry = %+v", e)
+	}
+	if e.Favourite != 1 {
+		t.Fatal("the favourite mark did not follow the entry")
+	}
+	outputs := map[string]map[string]interface{}{}
+	loadJSON(filepath.Join(cache, "outputs.json"), &outputs)
+	if got := outputs["*"]["path"]; got != dest {
+		t.Fatalf("output path = %v, want %s", got, dest)
+	}
+	if got := outputs["*"]["type"]; got != "video" {
+		t.Fatalf("output type = %v, want video", got)
+	}
+	wallState, err := os.ReadFile(filepath.Join(root, "xdg_state_home", "ryoku-wallpaper"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(string(wallState)); got != dest {
+		t.Fatalf("saved wallpaper state = %q, want %q", got, dest)
+	}
+	if got := d.workspaces.state.Assignments["1"].Path; got != dest {
+		t.Fatalf("workspace assignment path = %q, want %q", got, dest)
+	}
+	saved := playlistState{}
+	loadJSON(filepath.Join(cache, "wallpaper", "playlists.json"), &saved)
+	if got := saved.Lists[0].Members[0]; got != destName {
+		t.Fatalf("playlist member = %q, want %s", got, destName)
+	}
+	if got := d.showing(""); got != dest {
+		t.Fatalf("paint record = %q, want %q", got, dest)
+	}
+}
+
+// A clip already holds the landing name: the person's file and the source keep
+// their bytes, nothing repoints, and the probe and encoder never start (the
+// cancelled context would answer fail if they did).
+func TestConvertKeepsTakenName(t *testing.T) {
+	root := isolateRyogami(t)
+	videos := filepath.Join(root, "videos")
+	if err := os.MkdirAll(videos, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(videos, "clip.mkv")
+	if err := os.WriteFile(src, []byte("SOURCE-CLIP"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dest := filepath.Join(videos, "clip_"+hashPrefix(src)+".mp4")
+	if err := os.WriteFile(dest, []byte("PERSON"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o := NewOptimizer(filepath.Join(root, "wall"), videos, nil)
+	repointed := false
+	o.repoint = func(string, string) { repointed = true }
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if got := o.convertOne(ctx, src, videoPresets["balanced"], resolutions["1080p"]); got != "skip" {
+		t.Fatalf("outcome: want skip, got %q", got)
+	}
+	if repointed {
+		t.Fatal("the state moved although nothing was converted")
+	}
+	if b, err := os.ReadFile(dest); err != nil || string(b) != "PERSON" {
+		t.Fatalf("the kept clip changed: %q, %v", b, err)
+	}
+	if b, err := os.ReadFile(src); err != nil || string(b) != "SOURCE-CLIP" {
+		t.Fatalf("the source clip lost its bytes: %q, %v", b, err)
+	}
+	if left, _ := filepath.Glob(filepath.Join(videos, ".clip_*")); len(left) != 0 {
+		t.Fatalf("part file left behind: %v", left)
+	}
+}

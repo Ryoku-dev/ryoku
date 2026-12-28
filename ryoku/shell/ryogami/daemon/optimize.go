@@ -319,8 +319,17 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 
 // convertOne probes the source; a clip that is already HEVC and within the
 // target resolution is skipped. Otherwise it transcodes to HEVC/mp4 beside the
-// source under a hash-suffixed name and removes the original.
+// source under a hash-suffixed name, moves the saved state onto it, and only
+// then removes the original.
 func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, res resolution) string {
+	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
+	dir := filepath.Dir(src)
+	destName := fmt.Sprintf("%s_%s.mp4", stem, hashPrefix(src))
+	final := filepath.Join(dir, destName)
+	// A clip already holding the landing name is left alone, probe and all.
+	if _, err := os.Lstat(final); err == nil {
+		return "skip"
+	}
 	codec, w, h, err := probeVideo(ctx, src)
 	if err != nil {
 		return "fail"
@@ -329,10 +338,6 @@ func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, r
 		return "skip"
 	}
 
-	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
-	dir := filepath.Dir(src)
-	destName := fmt.Sprintf("%s_%s.mp4", stem, hashPrefix(src))
-	final := filepath.Join(dir, destName)
 	tmp := filepath.Join(dir, "."+destName+".part.mp4")
 	os.Remove(tmp)
 
@@ -340,9 +345,13 @@ func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, r
 		os.Remove(tmp)
 		return "fail"
 	}
-	if err := os.Rename(tmp, final); err != nil {
-		os.Remove(tmp)
-		return "fail"
+	// The source is deleted, not trashed, so the state moves onto the new clip
+	// while both files exist, and the claim never lands on a foreign file.
+	if outcome := publishFile(tmp, final); outcome != "ok" {
+		return outcome
+	}
+	if o.repoint != nil {
+		o.repoint(src, final)
 	}
 	os.Remove(src)
 	return "ok"
