@@ -21,7 +21,9 @@ Column {
 
     readonly property var directionLabels: ({
         horizontal: I18n.tr("Left and right"), vertical: I18n.tr("Up and down"),
-        left: I18n.tr("Left"), right: I18n.tr("Right"), up: I18n.tr("Up"), down: I18n.tr("Down"),
+        // not Up and Down, those say a server runs or not in some languages
+        left: root.capital(I18n.tr("left")), right: root.capital(I18n.tr("right")),
+        up: root.capital(I18n.tr("up")), down: root.capital(I18n.tr("down")),
         swipe: I18n.tr("Any swipe"), pinch: I18n.tr("Pinch"),
         pinchin: I18n.tr("Pinch in"), pinchout: I18n.tr("Pinch out")
     })
@@ -40,6 +42,10 @@ Column {
         speakers: I18n.tr("Mute speakers"), microphone: I18n.tr("Mute microphone"),
         "speakers+microphone": I18n.tr("Mute speakers and microphone")
     })
+
+    function capital(word) {
+        return word.charAt(0).toUpperCase() + word.slice(1);
+    }
 
     function problemText(code) {
         switch (code) {

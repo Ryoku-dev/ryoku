@@ -38,7 +38,7 @@ Item {
                 if (b.id === "swipe-overview") {
                     const note = root.swipeWarning();
                     if (note)
-                        row.detail = row.detail ? row.detail + " " + note : note;
+                        row.detail = row.detail ? row.detail + ". " + note : note;
                 }
                 return row;
             }))
