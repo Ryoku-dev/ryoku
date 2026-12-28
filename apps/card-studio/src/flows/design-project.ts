@@ -60,6 +60,7 @@ export async function makeDesign(options: { template?: api.Template; fromWorn?: 
       align: "left", color: "#ffffff", shadow: { color: "#000000", x: 0, y: .04, blur: .5, strength: .8 } })?.project ?? p);
   }
   await flush();
+  if (store.id === id) store.forgetHistory();
   await openDesign(id, playing);
 }
 

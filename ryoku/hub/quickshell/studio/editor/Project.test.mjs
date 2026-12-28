@@ -38,7 +38,7 @@ function project() {
     };
     const Changes = { run(args, cb) { root.loadArgs = Array.from(args); root.loaded = cb; } };
     return methods(source, root, ["takeOutside", "plainObject", "save", "load", "loadVideo", "flush", "touched", "backendReason", "explain",
-        "ownWrite", "jobDone", "reloadTheirs", "withFields", "withQml", "withPicture", "commit"], Changes);
+        "ownWrite", "jobDone", "reloadTheirs", "withFields", "withQml", "withPicture", "commit", "forgetHistory"], Changes);
 }
 
 const theirs = JSON.stringify({ name: "Theirs", layers: [], card: {} });
@@ -399,4 +399,15 @@ test("every watcher read goes through takeOutside, and the window's own save add
     p.finish(true, JSON.stringify({ md5: "sum:" + written }));
     p.takeOutside(written);
     assert.deepEqual([p.undoStack.length, p.dirty, p.conflict, p.diskSum], [0, false, false, "sum:" + written]);
+});
+
+test("a new design starts with nothing to undo, and the first change after it is a step of its own", () => {
+    const p = project();
+    p.commit({ ...p.data, name: "Set up" }, "name");
+    p.forgetHistory();
+    assert.equal(p.undoStack.length, 0);
+    p.commit({ ...p.data, name: "Mine again" }, "name");
+    assert.equal(p.undoStack.at(-1).name, "Set up");
+    const made = readFileSync(new URL("../StudioWindow.qml", import.meta.url), "utf8").match(/^    function make\([^]*?^    }/m)[0];
+    assert.equal(made.match(/forgetHistory\(\)/g).length, 2);
 });

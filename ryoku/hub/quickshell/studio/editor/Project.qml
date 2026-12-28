@@ -424,6 +424,13 @@ QtObject {
         root.restore(next);
     }
 
+    // a new design starts with nothing to undo: what the studio did to make it is not the person's
+    function forgetHistory() {
+        root.undoStack = [];
+        root.redoStack = [];
+        root.lastKey = "";
+    }
+
     function select(ids) {
         root.selected = (ids || []).filter(id => !!root.layer(id));
     }

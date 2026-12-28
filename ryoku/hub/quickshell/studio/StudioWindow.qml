@@ -758,9 +758,10 @@ FocusScope {
         projects.create(key ? ["--template", key] : [], () => {
             if (!key)
                 studioProject.setCard({ sticker: { enabled: true, finish: "orbit", back: true, x: .5, y: .5 } });
+            studioProject.forgetHistory();
             root.beginEditing(play);
             if (path)
-                studioProject.importFile(path, null, { plane: "background" }, true);
+                studioProject.importFile(path, added => { if (added) studioProject.forgetHistory(); }, { plane: "background" }, true);
         }, name);
     }
 
