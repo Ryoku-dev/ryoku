@@ -180,11 +180,16 @@ func TestAccountEmberCounts(t *testing.T) {
 		}
 		return out.(map[string]string)["computer"]
 	}
-	free := map[string]any{"active": true, "plan": "free", "counts": true}
+	free := map[string]any{"active": false, "plan": nil, "reason": "not_entitled", "counts": true}
 	for _, quiet := range []map[string]any{
-		{"active": true, "plan": "free"},
-		{"active": true, "plan": "free", "counts": false},
-		{"active": true, "plan": "ember", "counts": true},
+		{"active": false, "plan": nil, "reason": "not_entitled"},
+		{"active": false, "plan": nil, "reason": "not_entitled", "counts": false},
+		{"active": true, "plan": "ember", "reason": nil, "counts": true},
+		{"active": true, "plan": "ember", "reason": "limit_reached", "counts": true},
+		// a payer, though the plan is null
+		{"active": false, "plan": nil, "reason": "consent_required", "counts": true},
+		{"active": false, "plan": nil, "reason": "account_on_hold", "counts": true},
+		{"active": false, "plan": nil, "reason": "unsupported_country", "counts": true},
 	} {
 		if _, marks := status(quiet); !slices.Equal(marks, []string{""}) || handed() != "" {
 			t.Errorf("%v: sent %q, hands out %q", quiet, marks, handed())
@@ -208,7 +213,7 @@ func TestAccountEmberCounts(t *testing.T) {
 	if accountEmberCounts("https://other.example") {
 		t.Error("another server counts too")
 	}
-	status(map[string]any{"active": true, "plan": "free"})
+	status(map[string]any{"active": false, "plan": nil, "reason": "not_entitled"})
 	if handed() != "" {
 		t.Errorf("counts gone, still hands out %q", handed())
 	}

@@ -114,9 +114,10 @@ func accountEmberUncount() {
 }
 
 // accountEmberCounted takes a whole status answer. When the server counts free asks and the
-// person has no plan, it asks once more with the mark and gives that answer.
+// person has no plan, it asks once more with the mark and gives that answer. Only the reason
+// tells who has none: a payer on hold or with terms to accept has a null plan too.
 func accountEmberCounted(ctx context.Context, server string, saved accountEmberKey, status map[string]any) map[string]any {
-	if status["counts"] != true || status["plan"] == "ember" {
+	if status["counts"] != true || status["reason"] != "not_entitled" {
 		accountEmberUncount()
 		return status
 	}
