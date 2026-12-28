@@ -1,6 +1,12 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Removed: Ryoku now comes in eight languages: English, Spanish, German,
+  Russian, Brazilian Portuguese, French, Hindi and Italian. The other 27 are
+  gone. If you used one of them, Ryoku follows your system's language when it is
+  one of the eight, and shows English otherwise. Portuguese from Portugal now
+  shows Brazilian Portuguese on the desktop. Dates, times and numbers keep your
+  region, and you can still pick any regional format.
 - **Windows speaks Italian.** The five pages in Settings, from Window behaviour to
   Hyprdrive, were mostly in English for Italian users, with the options that only
   niri, Hyprland or Umbriel show. The Umbriel options on the Animations page are

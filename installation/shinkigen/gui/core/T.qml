@@ -17,9 +17,7 @@ Singleton {
 
     // the catalogues in ryoku/i18n/catalog/, so a language id never sends the reader
     // through a chain of missing files (a rebound FileView re-fires no signal)
-    readonly property var files: ["ar", "bn", "cs", "de", "el", "en", "es", "fa", "fi", "fr", "he",
-        "hi", "hu", "id", "it", "ja", "ko", "ml", "mr", "nb", "nl", "pl", "pt", "pt_BR", "ro", "ru",
-        "sv", "ta", "te", "th", "tr", "uk", "vi", "zh_CN", "zh_TW"]
+    readonly property var files: ["en", "de", "es", "fr", "hi", "it", "pt_BR", "ru"]
 
     readonly property string file: root.fileFor(root.lang)
     readonly property bool rtl: ["ar", "fa", "he"].indexOf(root.file) >= 0
@@ -39,12 +37,14 @@ Singleton {
         Qt.callLater(root._read);
     }
 
-    // "pt-BR", "pt_BR.UTF-8" and "pt_BR" all find pt_BR.json; "de_AT" finds de.json
+    // "pt-BR", "pt_BR.UTF-8", a bare "pt" and "pt_BR" all find pt_BR.json; "de_AT" finds de.json
     function fileFor(id) {
         const clean = String(id || "en").split(".")[0].replace("-", "_");
         if (root.files.indexOf(clean) >= 0)
             return clean;
         const base = clean.split("_")[0];
+        if (base === "pt")
+            return "pt_BR";
         return root.files.indexOf(base) >= 0 ? base : "en";
     }
 

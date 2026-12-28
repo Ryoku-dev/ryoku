@@ -26,7 +26,8 @@ A developer only ever writes English, wrapped at the point it is displayed:
            key name (--broken checks only that, --fix puts them back to English),
            and report those much longer than their English source, the cause of
            overflowing UI (--strict to fail on them).
-  pseudo   print a stand-in catalog of long accented words for layout tests
+  pseudo [rtl]  print a stand-in catalog for layout tests: long accented
+           words, or Hebrew letters for the right-to-left check
   todo     write the desktop's missing strings as batch files with where each is
            shown, for a translator agent; --review writes the translated ones
   apps     record the strings of the other Ryoku apps' checkouts
@@ -37,9 +38,9 @@ A developer only ever writes English, wrapped at the point it is displayed:
            is translated, so a fix ships without waiting for the next sync.
   cost     price the next full pass: source tokens, output tokens and dollars
            per language for the configured model. --model/--force to compare.
-  llm      generate a full language into the layered config dir
-           (~/.config/ryoku/i18n/<lang>.json), for a higher-quality pass or a
-           language Ryoku doesn't ship. Uses the same prompt + glossary.
+  llm      regenerate a shipped language in the layered config dir
+           (~/.config/ryoku/i18n/<lang>.json), for a higher-quality pass.
+           Uses the same prompt + glossary.
   ensure   create ~/.config/ryoku/i18n-llm.json from a template if absent, so
            the user has a key file to fill in.
 
@@ -771,16 +772,27 @@ PROTECTED = re.compile("|".join([PLACEHOLDER.pattern] + [p.pattern for _, p in K
                                 + [r"\b(?:Super|Ctrl|Alt|Shift)\b"]))
 
 
-def pseudo(s):
+HEBREW = "אבגדהוזחטיכלמנסעפצקרשת"
+# Hebrew has 22 letters, so the last four Latin ones repeat the first
+TO_HEBREW = str.maketrans("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+                          (HEBREW + HEBREW[:4]) * 2)
+
+
+def pseudo(s, rtl=False):
     """A stand-in translation for layout tests: accented, about 35% longer and
-    bracketed, so a cut, an overlap or a string nobody translates shows at once."""
+    bracketed, so a cut, an overlap or a string nobody translates shows at once.
+    With rtl, Hebrew letters at the English length instead, and no brackets or
+    filler: the stand-in for a right-to-left language no catalog ships."""
     if DATE_FORMAT.fullmatch(s):
         return s
+    table = TO_HEBREW if rtl else ACCENTED
     parts, last = [], 0
     for m in PROTECTED.finditer(s):
-        parts += [s[last:m.start()].translate(ACCENTED), m.group(0)]
+        parts += [s[last:m.start()].translate(table), m.group(0)]
         last = m.end()
-    parts.append(s[last:].translate(ACCENTED))
+    parts.append(s[last:].translate(table))
+    if rtl:
+        return "".join(parts)
     pad = max(1, round(len(s) * 0.35))
     filler = ("lorem " * (pad // 6 + 1))[:pad].strip()
     return f"\u27e6{''.join(parts)} {filler}\u27e7"
@@ -1389,6 +1401,11 @@ def cmd_llm(langs):
     """Full LLM generation into the layered config overlay (~/.config/ryoku/i18n)."""
     seed_llm_cfg()
     cfg = load_llm_cfg()
+    for lang in (langs or [cfg.get("target", "es")]):
+        if lang not in TARGETS:
+            print(f'llm: Ryoku does not show "{lang}". '
+                  f"Choose one of: {', '.join(sorted(TARGETS))}.", file=sys.stderr)
+            return 2
     if not cfg.get("key"):
         print(f"llm: no API key set. Edit {LLM_CFG} and paste your key into the "
               "\"key\" field (or set RYOKU_I18N_KEY), then try again.", file=sys.stderr)
@@ -1658,7 +1675,8 @@ def main():
             return 2
         return 0
     if args[0] == "pseudo":
-        json.dump({k: pseudo(k) for k in extract_keys(store_root)}, sys.stdout, ensure_ascii=False)
+        json.dump({k: pseudo(k, "rtl" in args[1:]) for k in extract_keys(store_root)},
+                  sys.stdout, ensure_ascii=False)
         return 0
     if args[0] == "apps":
         return cmd_apps(args[1:])

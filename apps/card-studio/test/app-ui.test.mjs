@@ -212,10 +212,12 @@ async function speak(box, language) {
 
 test("Card Studio speaks the desktop's language and follows a change with no restart", { timeout: 120_000 }, async t => {
   const { box } = await boxed(t);
-  // Ryoku's table of languages, in a catalogue folder of the box's own (RYOKU_I18N_DIR)
+  // Ryoku's shipped table plus an Arabic row, in a catalogue folder of the box's own (RYOKU_I18N_DIR)
   const catalogue = join(box.root, "i18n");
   await mkdir(catalogue);
-  await writeFile(join(catalogue, "langs.json"), await readFile(join(app, "../../ryoku/i18n/langs.json")));
+  const langsTable = JSON.parse(await readFile(join(app, "../../ryoku/i18n/langs.json"), "utf8"));
+  langsTable.languages.push({ code: "ar", name: "Arabic", native: "العربية", dir: "rtl" });
+  await writeFile(join(catalogue, "langs.json"), JSON.stringify(langsTable));
   await writeFile(join(catalogue, "es.json"), JSON.stringify({ Design: "Diseño", Assistant: "Asistente", Places: "Lugares" }));
   await writeFile(join(catalogue, "ar.json"), JSON.stringify({ Design: "تصميم" }));
   await speak(box, "Español");

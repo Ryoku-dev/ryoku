@@ -45,13 +45,8 @@ Item {
 
     // every catalogue's language in English, for the search and the readout
     readonly property var english: ({
-        ar: "Arabic", bn: "Bengali", cs: "Czech", de: "German", el: "Greek", en: "English",
-        es: "Spanish", fa: "Persian", fi: "Finnish", fr: "French", he: "Hebrew", hi: "Hindi",
-        hu: "Hungarian", id: "Indonesian", it: "Italian", ja: "Japanese", ko: "Korean",
-        ml: "Malayalam", mr: "Marathi", nb: "Norwegian", nl: "Dutch", pl: "Polish",
-        pt: "Portuguese", pt_BR: "Portuguese (Brazil)", ro: "Romanian", ru: "Russian",
-        sv: "Swedish", ta: "Tamil", te: "Telugu", th: "Thai", tr: "Turkish", uk: "Ukrainian",
-        vi: "Vietnamese", zh_CN: "Chinese (Simplified)", zh_TW: "Chinese (Traditional)"
+        de: "German", en: "English", es: "Spanish", fr: "French",
+        hi: "Hindi", it: "Italian", pt_BR: "Portuguese (Brazil)", ru: "Russian"
     })
 
     // greetings read so far, by catalogue file

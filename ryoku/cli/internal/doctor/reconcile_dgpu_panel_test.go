@@ -201,15 +201,15 @@ func TestDgpuPanelDetailTranslatesAsOneSentence(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("RYOKU_I18N_DIR", root)
 	key := "the discrete GPU does not drive the panel yet has never runtime-suspended and is drawing %.1f W, with the card open in %s"
-	body := `{"` + key + `":"ayrık GPU paneli sürmüyor, %.1f W tüketiyor; işlemler: %s"}`
-	if err := os.WriteFile(filepath.Join(root, "tr.json"), []byte(body), 0o644); err != nil {
+	body := `{"` + key + `":"die separate GPU steuert das Panel nicht, hat noch nie geschlafen und zieht %.1f W, geöffnet in: %s"}`
+	if err := os.WriteFile(filepath.Join(root, "de.json"), []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	i18n.Use("tr")
+	i18n.Use("de")
 	t.Cleanup(func() { i18n.Use("en") })
 
 	got := dgpuNeverSuspendedDetail(dgpuState{watts: 13.3, holders: []string{"Xwayland", "qs"}})
-	if got != "ayrık GPU paneli sürmüyor, 13.3 W tüketiyor; işlemler: Xwayland, qs" {
+	if got != "die separate GPU steuert das Panel nicht, hat noch nie geschlafen und zieht 13.3 W, geöffnet in: Xwayland, qs" {
 		t.Fatalf("detail = %q", got)
 	}
 }

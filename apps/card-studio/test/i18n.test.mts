@@ -11,7 +11,17 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fold, registerWords, tr, type Words } from "../electron/i18n.mts";
 import { fileFilter } from "../electron/files.mts";
 
-const table = readFileSync(new URL("../../../ryoku/i18n/langs.json", import.meta.url), "utf8");
+const shipped = JSON.parse(readFileSync(new URL("../../../ryoku/i18n/langs.json", import.meta.url), "utf8"));
+// the shipped table plus made-up rows for the languages these checks are written against
+const table = JSON.stringify({
+  ...shipped,
+  languages: [...shipped.languages,
+    { code: "ar", name: "Arabic", native: "العربية", dir: "rtl" },
+    { code: "he", name: "Hebrew", native: "עברית", dir: "rtl" },
+    { code: "fa", name: "Persian", native: "فارسی", dir: "rtl" },
+    { code: "ja", name: "Japanese", native: "日本語", dir: "ltr" },
+    { code: "zh_CN", name: "Chinese (Simplified)", native: "简体中文", dir: "ltr" }],
+});
 const langs = JSON.parse(table).languages;
 
 // a machine of temporary folders: the catalogue, the data and config homes, a locale
@@ -59,11 +69,16 @@ test("a stored language is a code, an English or native name, or a regional spel
   const cases: [string, string][] = [
     ["es", "es"], ["pt_BR", "pt_BR"], ["Spanish", "es"], ["Español", "es"], ["العربية", "ar"],
     ["Portuguese (Brazil)", "pt_BR"], ["Português (BR)", "pt_BR"], ["pt-BR", "pt_BR"], ["zh-CN", "zh_CN"],
-    ["es-ES", "es"], ["es_MX", "es"], ["pt-PT", "pt"], ["de_AT", "de"],
+    ["es-ES", "es"], ["es_MX", "es"], ["pt-PT", "pt_BR"], ["de_AT", "de"],
     // auto, nothing, a language Ryoku does not ship and a spelling I18n.qml does not match: ""
     ["auto", ""], ["Auto", ""], ["", ""], ["Klingon", ""], ["xx_YY", ""], ["spanish", ""], ["constructor", ""],
   ];
   for (const [stored, code] of cases) assert.equal(fold(stored, langs), code, stored);
+  // the shipped table alone: the other Portuguese spellings mean the Brazilian row,
+  // and a dropped language folds to nothing
+  for (const [stored, code] of [["pt", "pt_BR"], ["pt-PT", "pt_BR"], ["Português", "pt_BR"], ["pl", ""], ["Polski", ""]] as [string, string][]) {
+    assert.equal(fold(stored, shipped.languages), code, stored);
+  }
   assert.equal(fold("es", []), "", "no table, no language");
 });
 

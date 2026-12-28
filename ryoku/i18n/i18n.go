@@ -99,33 +99,34 @@ var embedded fs.FS
 // catalog code, consulting the same places the shell does: the explicit
 // request, RYOKU_LANG, the desktop's shell.json, then the POSIX locale.
 func Resolve(code string) string {
-	if c := match(code); c != "" {
+	if c := Match(code); c != "" {
 		return c
 	}
-	if c := match(os.Getenv("RYOKU_LANG")); c != "" {
+	if c := Match(os.Getenv("RYOKU_LANG")); c != "" {
 		return c
 	}
-	if c := match(shellConfigLanguage()); c != "" {
+	if c := Match(shellConfigLanguage()); c != "" {
 		return c
 	}
 	for _, v := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
-		if c := match(localeCode(os.Getenv(v))); c != "" {
+		if c := Match(localeCode(os.Getenv(v))); c != "" {
 			return c
 		}
 	}
 	return "en"
 }
 
-// match accepts a code ("pt_BR"), a language name ("Polish"), a native name
-// ("Polski") or a bare tag ("pt-br"), and returns the catalog code or "".
-func match(s string) string {
+// Match accepts a code ("pt_BR"), a language name ("Polish"), a native name
+// ("Polski") or a bare tag ("pt-br"), plus any of a row's "also" spellings,
+// and returns the catalog code or "".
+func Match(s string) string {
 	s = strings.TrimSpace(s)
 	if s == "" || strings.EqualFold(s, "auto") {
 		return ""
 	}
 	norm := strings.ReplaceAll(s, "-", "_")
 	for _, l := range Languages() {
-		if strings.EqualFold(l.Code, norm) || strings.EqualFold(l.Name, s) || l.Native == s {
+		if strings.EqualFold(l.Code, norm) || strings.EqualFold(l.Name, s) || l.Native == s || hasFold(l.Also, norm) {
 			return l.Code
 		}
 	}
@@ -133,12 +134,22 @@ func match(s string) string {
 	// language, so de_AT reads de.json rather than dropping to English.
 	if base, _, ok := strings.Cut(norm, "_"); ok {
 		for _, l := range Languages() {
-			if strings.EqualFold(l.Code, base) {
+			if strings.EqualFold(l.Code, base) || hasFold(l.Also, base) {
 				return l.Code
 			}
 		}
 	}
 	return ""
+}
+
+// hasFold reports whether one of the spellings matches s case-insensitively.
+func hasFold(spellings []string, s string) bool {
+	for _, v := range spellings {
+		if strings.EqualFold(v, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // localeCode trims a POSIX locale ("pt_BR.UTF-8@euro") to its language tag.

@@ -47,6 +47,9 @@ jobs:
       - name: Verify the font rule for Arabic letters
         run: bash tests/arabic-font-rule.sh
 
+      - name: Verify the language lookups of the two catalog readers
+        run: bash tests/i18n-languages.sh
+
       - name: Verify every edition stages the same payload
         run: bash tests/payload-parity.sh
 

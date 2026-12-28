@@ -15,12 +15,13 @@ var langsFS embed.FS
 
 // Language is one row of the table.
 type Language struct {
-	Code   string `json:"code"`   // catalog file name, e.g. "pt_BR"
-	Name   string `json:"name"`   // English name, e.g. "Portuguese (Brazil)"
-	Native string `json:"native"` // the language's own name, for a picker
-	Google string `json:"google"` // target code for the keyless Google engine
-	Dir    string `json:"dir"`    // "ltr" or "rtl"
-	Locale string `json:"locale"` // the glibc locale offered with it
+	Code   string   `json:"code"`   // catalog file name, e.g. "pt_BR"
+	Name   string   `json:"name"`   // English name, e.g. "Portuguese (Brazil)"
+	Native string   `json:"native"` // the language's own name, for a picker
+	Google string   `json:"google"` // target code for the keyless Google engine
+	Dir    string   `json:"dir"`    // "ltr" or "rtl"
+	Locale string   `json:"locale"` // the glibc locale offered with it
+	Also   []string `json:"also"`   // other spellings that mean this row
 }
 
 var (

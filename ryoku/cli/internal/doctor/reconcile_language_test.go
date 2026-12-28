@@ -9,24 +9,34 @@ import (
 
 // An existing box stores the old human-readable language name the six-entry
 // picker wrote. The reconciler must rewrite it as the catalog code the picker
-// writes today, leave every other key alone, and leave an already-migrated or
-// Auto value untouched.
+// writes today, leave every other key alone, and leave an already-migrated,
+// Auto or unplaceable value untouched.
 func TestReconcileShellLanguage(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		stored string
+		lang   string // the machine's locale, "" for none
 		want   string // "" = the file must not change
 		fixed  bool
+		warn   bool
 	}{
-		{"old native name", `"Español"`, "es", true},
-		{"old regional name", `"Português (BR)"`, "pt_BR", true},
-		{"english name", `"English"`, "en", true},
-		{"already a code", `"pl"`, "", false},
-		{"auto", `"Auto"`, "", false},
+		{"old native name", `"Español"`, "", "es", true, false},
+		{"old regional name", `"Português (BR)"`, "", "pt_BR", true, false},
+		{"english name", `"English"`, "", "en", true, false},
+		{"already a code", `"de"`, "", "", false, false},
+		{"auto", `"Auto"`, "", "", false, false},
+		{"also native spelling", `"Português"`, "", "pt_BR", true, false},
+		{"also bare code", `"pt"`, "", "pt_BR", true, false},
+		{"dropped code on a Spanish box", `"pl"`, "es_ES.UTF-8", "", false, true},
+		{"dropped name on a Spanish box", `"Polski"`, "es_ES.UTF-8", "", false, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("XDG_CONFIG_HOME", home)
+			t.Setenv("LANG", c.lang)
+			t.Setenv("LC_ALL", c.lang)
+			t.Setenv("LC_MESSAGES", c.lang)
+			t.Setenv("RYOKU_LANG", "")
 			dir := filepath.Join(home, "ryoku")
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
@@ -46,6 +56,9 @@ func TestReconcileShellLanguage(t *testing.T) {
 			}
 
 			res := reconcileShellLanguage(false)
+			if c.warn != (res.status == recWarn) {
+				t.Errorf("status = %v, want a warning = %v", res.status, c.warn)
+			}
 			var store map[string]any
 			b, err := os.ReadFile(path)
 			if err != nil {

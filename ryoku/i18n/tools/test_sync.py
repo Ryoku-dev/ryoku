@@ -128,6 +128,17 @@ class BrokenTranslationTest(unittest.TestCase):
             self.assertEqual(sync.broken(src, out), "", out)
             self.assertGreater(len(out), len(src))
 
+    def test_pseudo_rtl_stands_in_for_hebrew(self):
+        out = sync.pseudo("Ready in %1 minutes", True)
+        self.assertIn("%1", out)
+        self.assertNotRegex(out, "[A-Za-z]")
+        self.assertRegex(out, "[\u05d0-\u05ea]")
+        self.assertLessEqual(len(out), len("Ready in %1 minutes") + 2)
+        self.assertEqual(sync.pseudo("yyyy-MM-dd", True), "yyyy-MM-dd")
+        plain = sync.pseudo("Ready in %1 minutes")
+        self.assertTrue(plain.startswith("\u27e6") and plain.endswith("\u27e7"))
+        self.assertIn("lorem", plain)
+
 
 class CatalogueExtractionTest(unittest.TestCase):
     def test_command_catalogue_extracts_only_displayed_copy(self):
@@ -376,6 +387,29 @@ class LLMUnavailableTest(unittest.TestCase):
             self.assertIn("translation provider unavailable: HTTP 402", stderr.getvalue())
 
 
+class LanguageTableTest(unittest.TestCase):
+    CODES = ["en", "de", "es", "fr", "hi", "it", "pt_BR", "ru"]
+    FORMATS = ["ar_SA", "bn_IN", "cs_CZ", "de_DE", "el_GR", "es_ES", "fa_IR", "fi_FI",
+               "fr_FR", "he_IL", "hi_IN", "hu_HU", "id_ID", "it_IT", "ja_JP", "ko_KR",
+               "ml_IN", "mr_IN", "nb_NO", "nl_NL", "pl_PL", "pt_PT", "pt_BR", "ro_RO",
+               "ru_RU", "sv_SE", "ta_IN", "te_IN", "th_TH", "tr_TR", "uk_UA", "vi_VN",
+               "zh_CN", "zh_TW"]
+
+    def test_table_and_catalogues_agree(self):
+        # every row has a catalog and every catalog has a row
+        self.assertEqual([lang["code"] for lang in sync.LANGS], self.CODES)
+        files = {n[:-5] for n in os.listdir(sync.TRANS) if n.endswith(".json")}
+        self.assertEqual(files, set(self.CODES))
+
+    def test_formats_keep_every_regional_choice(self):
+        # the removed languages' formats stay: a format needs no catalog
+        with open(sync.LANGS_FILE, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["formats"], self.FORMATS)
+        self.assertEqual(len(self.FORMATS), 34)
+        for kept in ("pl_PL", "ja_JP", "pt_PT"):
+            self.assertIn(kept, self.FORMATS)
+
+
 class GlossaryTest(unittest.TestCase):
     # the short Settings titles a context-blind pass got wrong: a verb for a
     # page about monitors, side effects for software updates, and so on
@@ -459,10 +493,8 @@ class ShippedOverridesTest(unittest.TestCase):
             self.assertEqual(missing, [], f"{lang}: run `sync.py overrides`")
 
     def test_settings_titles_are_nouns(self):
-        wrong = {("de", "Displays"): "Zeigt an", ("pl", "Displays"): "Wyświetla",
-                 ("ar", "Displays"): "يعرض", ("bn", "Displays"): "প্রদর্শন করে",
-                 ("nl", "Updates"): "Bijwerkingen", ("de", "Look"): "Schauen Sie",
-                 ("de", "Focus"): "Konzentrieren Sie sich", ("vi", "Desktop"): "Shell"}
+        wrong = {("de", "Displays"): "Zeigt an", ("de", "Look"): "Schauen Sie",
+                 ("de", "Focus"): "Konzentrieren Sie sich"}
         for (lang, key), bad in wrong.items():
             catalog = sync.load_json(os.path.join(sync.TRANS, f"{lang}.json"))
             self.assertNotEqual(catalog.get(key), bad, f"{lang}: {key}")
@@ -478,6 +510,23 @@ class TextOutsideQmlTest(unittest.TestCase):
             self.assertIn(key, keys)
         for half in ("Niri can't set", "Not installed: the"):
             self.assertNotIn(half, keys)
+
+
+class LlmTargetTest(unittest.TestCase):
+    def test_llm_refuses_a_language_ryoku_does_not_show(self):
+        with tempfile.TemporaryDirectory() as gen:
+            written = os.path.join(gen, "pl.json")
+            with open(written, "w", encoding="utf-8") as fh:
+                fh.write("{}")
+            with mock.patch.object(sync, "GEN_DIR", gen), \
+                    mock.patch.object(sync, "LLM_CFG", os.path.join(gen, "i18n-llm.json")), \
+                    mock.patch.object(sync, "llm_translate", side_effect=AssertionError), \
+                    mock.patch("sys.stderr", io.StringIO()) as err:
+                self.assertEqual(sync.cmd_llm(["pl"]), 2)
+            with open(written, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "{}")
+            self.assertIn('llm: Ryoku does not show "pl"', err.getvalue())
+            self.assertIn("Choose one of: de, es, fr, hi, it, pt_BR, ru.", err.getvalue())
 
 
 if __name__ == "__main__":

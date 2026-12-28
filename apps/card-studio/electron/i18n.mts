@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { xdg } from "./paths.mts";
 
 export interface Words { lang: string; dir: "ltr" | "rtl"; words: Record<string, string> }
-interface Language { code: string; name?: string; native?: string; dir?: string }
+interface Language { code: string; name?: string; native?: string; dir?: string; also?: string[] }
 
 let current: Words = { lang: "en", dir: "ltr", words: {} };
 
@@ -22,7 +22,7 @@ export function tr(key: string, ...args: unknown[]): string {
 // I18n.qml reads "Auto" as a language with no catalogue (English); here it is auto, as in Go.
 export function fold(value: string, langs: Language[]): string {
   if (!value || value.toLowerCase() === "auto") return "";
-  const names = new Map(langs.flatMap(lang => [lang.code, lang.name, lang.native].map(name => [name, lang.code] as const)));
+  const names = new Map(langs.flatMap(lang => [lang.code, lang.name, lang.native, ...(lang.also ?? [])].map(name => [name, lang.code] as const)));
   return names.get(value) ?? names.get(value.replaceAll("-", "_")) ?? names.get(value.split(/[-_]/)[0]) ?? "";
 }
 

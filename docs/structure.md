@@ -166,7 +166,7 @@ truth for the live desktop.
 - `i18n/` the translation catalog and the three runtimes that read it. English
   source strings are the keys, so a developer only ever writes English and a
   missing translation shows English rather than nothing: `langs.json` is the one
-  language table (35 languages, add one here and nowhere else),
+  language table (eight languages, add one here and nowhere else),
   `catalog/<code>.json` the generated strings, `catalog/overrides/<code>.json`
   the human fixes the generator may never overwrite, `i18n.go`/`langs.go` the Go
   runtime the CLI and both installers link (module `ryoku-i18n`), and `tools/`
