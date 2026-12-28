@@ -17683,7 +17683,7 @@
   "Playing now": "En cours de lecture",
   "Playing on %s": "Lecture sur %s",
   "Playing on this phone": "Lecture sur ce téléphone",
-  "Playing opens the card in its own window, inside a locked box. Its title bar says Untrusted card. Everything under it comes from the card, not from Ryoku, so never type a password there.": "La lecture ouvre la carte dans sa propre fenêtre, dans une boîte verrouillée. Sa barre de titre indique Carte non fiable. Tout ce qui est dessous vient de la carte, pas de Ryoku : n’y saisissez jamais de mot de passe.",
+  "Playing opens the card in its own window, inside a locked box. The window's name ends in Untrusted card. Everything in that window comes from the card, not from Ryoku, so never type a password there.": "La lecture ouvre la carte dans sa propre fenêtre, dans une boîte verrouillée. Le nom de la fenêtre se termine par Untrusted card. Tout ce qui se trouve dans cette fenêtre vient de la carte, pas de Ryoku : n’y saisissez jamais de mot de passe.",
   "Playlist": "Liste de lecture",
   "Playlist %1": "Liste de lecture %1",
   "Playlist actions": "Actions de la playlist",

@@ -17675,7 +17675,7 @@
   "Playing now": "In riproduzione",
   "Playing on %s": "In riproduzione su %s",
   "Playing on this phone": "In riproduzione su questo telefono",
-  "Playing opens the card in its own window, inside a locked box. Its title bar says Untrusted card. Everything under it comes from the card, not from Ryoku, so never type a password there.": "La riproduzione apre la carta in una finestra propria, dentro una scatola chiusa. La barra del titolo dice Carta non attendibile. Tutto ciò che sta sotto viene dalla carta, non da Ryoku, quindi non digitare mai password lì.",
+  "Playing opens the card in its own window, inside a locked box. The window's name ends in Untrusted card. Everything in that window comes from the card, not from Ryoku, so never type a password there.": "La riproduzione apre la carta in una finestra propria, dentro una scatola chiusa. Il nome della finestra termina con Untrusted card. Tutto ciò che si trova in quella finestra viene dalla carta, non da Ryoku, quindi non digitarvi mai una password.",
   "Playlist": "Playlist",
   "Playlist %1": "Playlist %1",
   "Playlist actions": "Azioni per la playlist",

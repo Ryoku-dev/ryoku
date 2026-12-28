@@ -14,6 +14,8 @@
 - Fixed: a picture that cannot be read no longer leaves an empty design behind, and
   the start page of Card Studio keeps the reason.
 - Fixed: playing a friend's card keeps its window open on systems with Weston 16.
+- Fixed: the page of a friend's playable card says how to know its window on desktops
+  that draw no title bar.
 - Card Studio's Electron window lists the installed fonts and names the one a
   design uses.
 - **About > Credits says who makes Ryoku, at the top.** neur0map is the creator,

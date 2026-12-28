@@ -17622,7 +17622,7 @@
   "Playing now": "Jugando ahora",
   "Playing on %s": "Reproduciendo en %s",
   "Playing on this phone": "Reproduciendo en este teléfono",
-  "Playing opens the card in its own window, inside a locked box. Its title bar says Untrusted card. Everything under it comes from the card, not from Ryoku, so never type a password there.": "Al reproducir, la tarjeta se abre en su propia ventana, dentro de una caja cerrada. Su barra de título dice Untrusted card. Todo lo que hay debajo viene de la tarjeta, no de Ryoku, así que nunca escribas ahí una contraseña.",
+  "Playing opens the card in its own window, inside a locked box. The window's name ends in Untrusted card. Everything in that window comes from the card, not from Ryoku, so never type a password there.": "Al reproducir, la tarjeta se abre en su propia ventana, dentro de una caja cerrada. El nombre de la ventana termina en Untrusted card. Todo lo que hay en esa ventana viene de la tarjeta, no de Ryoku, así que nunca escribas una contraseña ahí.",
   "Playlist": "Lista de reproducción",
   "Playlist %1": "Lista de reproducción %1",
   "Playlist actions": "Acciones de la playlist",
