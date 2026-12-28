@@ -33,7 +33,8 @@ Singleton {
         { key: "orb",      kind: "polar", what: I18n.tr("A filled orb with a crisp lit rim and a pulsing pupil ring") },
         { key: "spiral",   kind: "polar", what: I18n.tr("Bands laid along an Archimedean spiral over one and a half turns") },
         { key: "petals",   kind: "polar", what: I18n.tr("Layered starburst petals blooming around a pulsing core") },
-        { key: "aura",     kind: "field", what: I18n.tr("An organic current of light flowing along the screen's edges") }
+        { key: "aura",     kind: "field", what: I18n.tr("An organic current of light flowing along the screen's edges") },
+        { key: "stars",    kind: "field", what: I18n.tr("A night sky of stars that glow with the music, traced constellations and shooting stars") }
     ]
 
     readonly property var keys: styles.map(function (s) { return s.key; })
@@ -303,6 +304,28 @@ Singleton {
                     else c.lineTo(railX + inward * bulge, ay);
                 }
                 c.stroke();
+            }
+        } else if (key === "stars") {
+            // a scatter of stars linked by one faint constellation
+            var sx = [12, 26, 42, 55, 71, 86, 18, 34, 62, 79, 48, 92];
+            var sy = [14, 9, 20, 7, 17, 11, 29, 33, 26, 31, 36, 24];
+            c.fillStyle = faint;
+            for (var si = 0; si < sx.length; si++) {
+                dot(c, sx[si] * W / 100, sy[si] * H / 50, si % 4 === 0 ? 1.5 : 0.9);
+                c.fill();
+            }
+            c.strokeStyle = dim; c.lineWidth = 0.9;
+            c.beginPath();
+            var chain = [0, 2, 4, 7, 9];
+            for (var ci = 0; ci < chain.length; ci++) {
+                var px = sx[chain[ci]] * W / 100, py = sy[chain[ci]] * H / 50;
+                if (ci === 0) c.moveTo(px, py); else c.lineTo(px, py);
+            }
+            c.stroke();
+            c.fillStyle = fg;
+            for (var cn = 0; cn < chain.length; cn++) {
+                dot(c, sx[chain[cn]] * W / 100, sy[chain[cn]] * H / 50, 1.6);
+                c.fill();
             }
         }
     }

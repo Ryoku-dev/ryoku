@@ -47,6 +47,11 @@ Singleton {
         "auraIdleMotion", "auraAttack", "auraRelease", "auraProfile",
         "auraAccent", "auraSensitivity"
     ]
+    // Same for the stars look: primary folds and applies these flat keys too,
+    // so the Stage editor's Sky controls work on the primary as well as extras.
+    readonly property var starKeys: [
+        "starGlow", "starConstellations", "starHeight", "starY", "starDrift", "starShooting", "starDensity", "starHaze"
+    ]
     function primaryData() {
         var d = {
             "id": adapter.instanceId, "style": adapter.style, "shape": adapter.shape,
@@ -61,6 +66,8 @@ Singleton {
         };
         for (var i = 0; i < root.auraKeys.length; i++)
             d[root.auraKeys[i]] = adapter[root.auraKeys[i]];
+        for (var j = 0; j < root.starKeys.length; j++)
+            d[root.starKeys[j]] = adapter[root.starKeys[j]];
         return d;
     }
     function dataAt(index) {
@@ -152,6 +159,16 @@ Singleton {
     readonly property string styleId:       act.styleId
     readonly property bool   isPolar:       act.isPolar
     readonly property bool   isAura:        act.isAura
+    readonly property bool   isStars:       act.isStars
+    readonly property bool   isField:       act.isField
+    readonly property real   starGlow:          act.starGlow
+    readonly property string starConstellations: act.starConstellations
+    readonly property real   starHeight:        act.starHeight
+    readonly property real   starY:             act.starY
+    readonly property real   starDrift:         act.starDrift
+    readonly property real   starShooting:      act.starShooting
+    readonly property real   starDensity:       act.starDensity
+    readonly property bool   starHaze:          act.starHaze
     readonly property bool   peaksApply:    act.peaksApply
     readonly property bool   mirrorApplies: act.mirrorApplies
     readonly property int    bars:          act.bars
@@ -506,6 +523,11 @@ Singleton {
             if (o[k] !== undefined)
                 adapter[k] = o[k];
         }
+        for (var j = 0; j < root.starKeys.length; j++) {
+            var sk = root.starKeys[j];
+            if (o[sk] !== undefined)
+                adapter[sk] = o[sk];
+        }
     }
     function replaceVisualizer(i, data) {
         var idx = Math.max(0, Math.min(root.count - 1, i));
@@ -663,6 +685,16 @@ Singleton {
             property string auraProfile: "flat"
             property real auraAccent: 0.7
             property real auraSensitivity: 0.72
+            // The night sky's knobs, flat and star-prefixed like every other key.
+            // Mirrors VizItem's defaults so untouched keys stay out of the file.
+            property real starGlow: 1.35
+            property string starConstellations: "random"
+            property real starHeight: 1.0
+            property real starY: 0.0
+            property real starDrift: 0.6
+            property real starShooting: 0.6
+            property real starDensity: 1.0
+            property bool starHaze: false
             // Stable identity is stored with each instance. The active pointer is
             // an id, never a list position, so removing one cannot retarget the
             // editor or make another instance inherit its selection.
