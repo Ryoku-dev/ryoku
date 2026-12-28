@@ -12,6 +12,10 @@
   saved state, so an interrupted run could leave the desktop naming a file
   that was gone and waking to an empty background. The state now moves
   before the old file leaves; if the trash refuses, both pictures stay.
+- **The first switch between light and dark on a new account repaints at once.**
+  The file that holds the choice did not exist yet, and the shell did not count
+  its first appearance as a change. The look stayed as it was until the second
+  switch.
 - **The password window no longer vanishes after the last wrong password.** It
   used to close without a word. It now stays, shows what the system says about
   it, for example that the account is locked and for how long, and waits for you

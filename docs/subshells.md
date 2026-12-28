@@ -452,11 +452,9 @@ goes to `$XDG_STATE_HOME/ryoku/surfaces/runtime-<id>.log`. Its `[shell.env]`
 joins the shell's environment, and the active item's value wins a key both
 set. A change to that env restarts the shell on the next commit.
 
-No daemon code names an item id. Nomarchy's command links and Shima's optional
-full upstream runtime (opt-in with `RYOKU_SHIMA_UPSTREAM=1` on niri) are these
-scripts inside their items; `subshells/nomarchy/README.md` and
-`subshells/iris/README.md` in the catalogue repo cover how they work and how
-they are updated from upstream.
+No daemon code names an item id. Nomarchy's command links are such a script
+inside its item; `subshells/nomarchy/README.md` in the catalogue repo covers how
+they work and how they are updated from upstream.
 
 ## Settings
 

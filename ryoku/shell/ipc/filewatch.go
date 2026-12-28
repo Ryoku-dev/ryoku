@@ -11,20 +11,21 @@ import (
 // Watch the parent because shell and Hub saves replace the file by rename.
 func (d *daemon) watchFile(path string, onChange func()) {
 	var last time.Time
+	started := false // the file as it is at the start is no change; one that appears later is
 	check := func() {
 		fi, err := os.Stat(path)
 		if err != nil {
 			return
 		}
 		if m := fi.ModTime(); !m.Equal(last) {
-			changed := !last.IsZero()
 			last = m
-			if changed {
+			if started {
 				onChange()
 			}
 		}
 	}
 	check()
+	started = true
 
 	fd, err := unix.InotifyInit1(unix.IN_CLOEXEC | unix.IN_NONBLOCK)
 	if err == nil {
