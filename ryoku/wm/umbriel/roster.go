@@ -39,7 +39,10 @@ type rosterEntry struct {
 	Current       bool   `json:"current"`
 	Rebuildable   bool   `json:"rebuildable"`
 	Removable     bool   `json:"removable"`
-	SettingKey    string `json:"settingKey,omitempty"`
+	// Repair is set when ryoku doctor may fetch this copy again. A newer
+	// commit in someone else's repository waits until Update is pressed.
+	Repair     bool   `json:"repair"`
+	SettingKey string `json:"settingKey,omitempty"`
 }
 
 type rosterCompositor struct {
@@ -189,6 +192,7 @@ func (f rosterFacts) entry(kind, name string, e *effect) rosterEntry {
 	case e != nil:
 		out.Source, out.Rebuildable, out.Removable = "built", true, true
 		want := source.commit
+		pinnedCopy := isPinnedEffectCopy(*e)
 		if !known {
 			out.Bundled = false
 			out.Desc = effectPlace(*e)
@@ -198,14 +202,15 @@ func (f rosterFacts) entry(kind, name string, e *effect) rosterEntry {
 			out.Docs = r.Repo
 			// A known preset installed from another repository is compared
 			// with that repository, not with Ryoku's pinned commit.
-			if tracksRepository(*e) {
+			if !pinnedCopy {
 				want = f.heads[r.Repo]
 			}
 			out.Current = want == "" || r.Commit == want
 		} else {
 			// Without a receipt only a known effect can be fetched again.
-			out.Current, out.Rebuildable = !pinned, pinned
+			out.Current, out.Rebuildable = !pinnedCopy, pinnedCopy
 		}
+		out.Repair = pinnedCopy && !out.Current
 	default:
 		out.Source, out.Rebuildable = "none", pinned && supported
 		if pinned {
@@ -242,6 +247,9 @@ func (f rosterFacts) entry(kind, name string, e *effect) rosterEntry {
 		out.Status = "running"
 	}
 	out.Loaded = out.Enabled && f.states[name] != "" && f.states[name] != "failed"
+	if name == "audio" && out.Enabled && !regularFile(audioFeedPath(f.userDir)) {
+		out.Detail = "The Audio border needs the audio spectrum feed"
+	}
 	return out
 }
 
@@ -288,6 +296,19 @@ func (f rosterFacts) plugins() []rosterEntry {
 			add(e.kind, e.name, e)
 		}
 	}
+	// A chosen effect whose files are gone is not in the folder any more.
+	// Keep its row, so the list can say that.
+	for _, key := range effectSlotOrder {
+		slot := effectSlots[key]
+		name, _ := storeGet(f.store, effectKeyPrefix+key)
+		chosen, _ := name.(string)
+		if chosen == "" || chosen == "off" || knownEffect(slot.kind, chosen) {
+			continue
+		}
+		if findEffect(f.effects, slot.kind, chosen) == nil {
+			add(slot.kind, chosen, nil)
+		}
+	}
 	return out
 }
 
@@ -318,6 +339,7 @@ func (f rosterFacts) audioFeed() rosterEntry {
 	default:
 		out.Status = "ready"
 	}
+	out.Repair = out.Installed && out.Rebuildable && !out.Current
 	return out
 }
 
@@ -381,18 +403,20 @@ type rosterPending struct {
 }
 
 func pendingEffects(r effectRoster) rosterPending {
-	out := rosterPending{Compositor: r.Compositor.Version, Plugins: []string{}, CanBuild: r.Toolchain.OK, Args: []string{}}
+	names := []string{}
 	for _, p := range r.Plugins {
 		if p.Enabled && p.Rebuildable && p.Status == "missing" {
-			out.Plugins = append(out.Plugins, p.Name)
+			names = append(names, p.Name)
 		}
 	}
-	if len(out.Plugins) > 0 {
-		out.Pending = true
-		out.Title, out.Detail = "Install %1 again", "You selected it, but its files are gone, so it draws nothing."
-		out.Args = []string{strings.Join(out.Plugins, ", ")}
+	if len(names) == 0 {
+		return rosterPending{Compositor: r.Compositor.Version, Plugins: names, CanBuild: r.Toolchain.OK, Args: []string{}}
 	}
-	return out
+	return rosterPending{
+		Pending: true, Compositor: r.Compositor.Version, Plugins: names, CanBuild: r.Toolchain.OK,
+		Title: "Install %1 again", Detail: "Selected, but the files for %1 are gone, so it draws nothing.",
+		Args: []string{strings.Join(names, ", ")},
+	}
 }
 
 // buildReport is what an install or update did, per effect.
@@ -419,13 +443,15 @@ func (r *buildReport) note(id string, err error) {
 func refreshEffects(f rosterFacts, args []string, fetch func(string) ([]byte, error)) (buildReport, error) {
 	report := newBuildReport()
 	var ids []string
-	stale, all := false, false
+	stale, all, pinnedOnly := false, false, false
 	for _, a := range args {
 		switch {
 		case a == "--stale":
 			stale = true
 		case a == "--all":
 			all = true
+		case a == "--pinned":
+			pinnedOnly = true
 		case strings.HasPrefix(a, "-"):
 			return report, fmt.Errorf("plugins rebuild: unknown option %s", a)
 		default:
@@ -456,32 +482,32 @@ func refreshEffects(f rosterFacts, args []string, fetch func(string) ([]byte, er
 			continue
 		}
 		seen[p.ID] = true
-		if stale && p.Current {
+		if (pinnedOnly && !p.Repair) || (stale && p.Current) {
 			report.Skipped = append(report.Skipped, p.ID)
 			continue
 		}
-		report.note(p.ID, refreshOne(f, p, fetch))
+		report.note(p.ID, refreshOne(f, p, pinnedOnly, fetch))
 	}
 	return report, nil
 }
 
 // refreshOne fetches the copy that is installed, not whichever known effect
 // shares its folder name. A folder that holds another preset is left alone.
-func refreshOne(f rosterFacts, p rosterEntry, fetch func(string) ([]byte, error)) error {
+func refreshOne(f rosterFacts, p rosterEntry, pinnedOnly bool, fetch func(string) ([]byte, error)) error {
 	if p.ID == audioFeedID {
 		fmt.Fprintln(os.Stderr, "Downloading "+p.Name)
 		return installPinned(p.ID, f.userDir, fetch)
 	}
 	kind, folder, _ := strings.Cut(p.ID, "/")
 	current, err := readEffect(f.userDir, kind, folder)
-	source, pinned := pinnedEffect(p.ID)
+	if err == nil && isPinnedEffectCopy(current) {
+		fmt.Fprintln(os.Stderr, "Downloading "+p.Name)
+		return installPinned(p.ID, f.userDir, fetch)
+	}
+	if pinnedOnly {
+		return fmt.Errorf("the installed copy is not a Ryoku-pinned effect")
+	}
 	if err == nil {
-		sameKnown := pinned && current.name == folder
-		fromPinned := current.receipt == nil || current.receipt.Repo == source.repo
-		if sameKnown && fromPinned {
-			fmt.Fprintln(os.Stderr, "Downloading "+p.Name)
-			return installPinned(p.ID, f.userDir, fetch)
-		}
 		if current.receipt != nil {
 			one, addErr := addEffects(current.receipt.Repo, []string{p.ID})
 			if addErr == nil && one.Failed[p.ID] != "" {
@@ -491,7 +517,7 @@ func refreshOne(f rosterFacts, p rosterEntry, fetch func(string) ([]byte, error)
 		}
 		return fmt.Errorf("%s holds another effect", p.ID)
 	}
-	if pinned {
+	if _, pinned := pinnedEffect(p.ID); pinned {
 		fmt.Fprintln(os.Stderr, "Downloading "+p.Name)
 		return installPinned(p.ID, f.userDir, fetch)
 	}
@@ -613,6 +639,15 @@ func runPlugins(args []string) error {
 		if verb == "list" {
 			ch := developmentChannel()
 			r.Channel = &ch
+		} else {
+			// Older Doctor clients must not take the interactive rebuild path.
+			for i := range r.Plugins {
+				p := &r.Plugins[i]
+				p.Rebuildable = false
+				if p.Status == "stale" {
+					p.Status = ""
+				}
+			}
 		}
 		return reply(r, nil)
 	case "pending":

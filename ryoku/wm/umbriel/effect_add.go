@@ -390,14 +390,12 @@ func upstreamHeads(dir string) map[string]string {
 // commit of the repository it came from. A known preset fetched from Ryoku's
 // pinned source is compared with that pin instead.
 func tracksRepository(e effect) bool {
-	if e.receipt == nil {
-		return false
-	}
-	if !knownEffect(e.kind, e.name) {
-		return true
-	}
+	return e.receipt != nil && !isPinnedEffectCopy(e)
+}
+
+func isPinnedEffectCopy(e effect) bool {
 	source, pinned := pinnedEffect(e.id)
-	return !pinned || e.receipt.Repo != source.repo
+	return pinned && e.id == e.kind+"/"+e.name && (e.receipt == nil || e.receipt.Repo == source.repo)
 }
 
 func checkEffectRepositories(dir string, effects []effect) error {

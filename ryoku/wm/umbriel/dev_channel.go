@@ -45,7 +45,7 @@ func developmentChannel() rosterChannel {
 			Title: "Rebuild Umbriel from its newest source?",
 		}
 	}
-	ch.Text = "Save your work first. A terminal shows what the package manager will replace and asks you to agree. A development build can break your session, so sign out only after the configuration check at the end succeeds."
+	ch.Text = "Save your work first. A terminal shows what the package manager will replace and asks you to agree. A development build can break your session, so sign out only after the configuration check at the end succeeds. This page has no way back to the stable packages."
 	pair := " " + strings.Join(developmentPackages, " ")
 	if exec.CommandContext(ctx, "pacman", append([]string{"-Si"}, developmentPackages...)...).Run() == nil {
 		ch.Text += " This also updates your system packages."

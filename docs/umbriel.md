@@ -101,9 +101,13 @@ a settings button, and one place to install and update.
   installed copy. A downloaded effect can be updated from the repository it
   came from, even when its preset uses a name Ryoku also knows. **Check for
   updates** then compares that copy with the repository it came from.
+  `ryoku doctor` and `ryoku update` fetch a known effect again only when it
+  is behind the commit Ryoku pinned. A newer commit in someone else's
+  repository waits until Update is pressed.
 - A saved effect the installed build cannot run is left out, and apply says so.
 - On pacman systems the page can also switch to, and rebuild, the development
-  packages of Umbriel and its portal, always together and in a terminal.
+  packages of Umbriel and its portal, always together and in a terminal. The
+  dialog says this page has no way back to the stable packages.
 
 The settings sit beside what they change: glass and borders in **Window
 style**, the pointer in **Mouse**, window and workspace effects in
@@ -131,14 +135,22 @@ every window and come before all others, so an app rule or `user.toml` wins:
 | Blur menus and pop-ups | `blur_popups` |
 | See through to the wallpaper | `blur_optimized` |
 
+**See through to the wallpaper** writes that rule only while **Cache the
+blur** is on. With the cache off, the rule would hide the windows behind.
+
 A window that paints itself fully opaque shows nothing behind it on any
-compositor, unless its opacity is lowered.
+compositor, unless its opacity is lowered. With the cutoff at 0, a window
+that paints only part of itself, such as a round one, gets blur in the
+unpainted corners as well.
 
 ### Audio border
 
 The Audio border needs a spectrum feed. **Audio spectrum feed** in the list
 installs one. It runs only while Audio is the selected border, and listens to
-playback, never the microphone.
+playback, never the microphone. If the feed cannot start, the rest of the
+desktop settings still save, and the Audio row says the feed is missing or
+not running. The feed stops when Umbriel's socket stops answering, and a
+later Umbriel with another socket gets a new feed.
 
 ## Computer use and agents
 

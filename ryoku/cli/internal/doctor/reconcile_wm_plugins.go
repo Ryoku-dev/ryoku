@@ -22,6 +22,7 @@ import (
 type wmPluginState struct {
 	capable   bool
 	listed    bool     // the provider answered
+	effects   bool     // repairs must use the provider's pin-only path
 	stale     []string // enabled, installed, rebuildable, built for another build
 	mismatch  []string // incompatible at runtime, no local rebuild would help
 	enabled   int
@@ -47,6 +48,7 @@ var gatherWmPlugins = func() wmPluginState {
 func parseWmPluginRoster(out []byte) wmPluginState {
 	s := wmPluginState{capable: true}
 	var roster struct {
+		Kind      string `json:"kind"`
 		Toolchain struct {
 			OK      bool     `json:"ok"`
 			Missing []string `json:"missing"`
@@ -58,21 +60,27 @@ func parseWmPluginRoster(out []byte) wmPluginState {
 			Current     bool   `json:"current"`
 			Status      string `json:"status"`
 			Rebuildable bool   `json:"rebuildable"`
+			Repair      bool   `json:"repair"`
 		} `json:"plugins"`
 	}
 	if json.Unmarshal(out, &roster) != nil {
 		return s
 	}
 	s.listed = true
+	s.effects = roster.Kind == "effects"
 	s.toolchain, s.missing = roster.Toolchain.OK, roster.Toolchain.Missing
 	for _, p := range roster.Plugins {
 		if !p.Enabled {
 			continue
 		}
 		s.enabled++
-		if p.Installed && !p.Current && p.Rebuildable {
+		needsRepair := p.Installed && !p.Current && p.Rebuildable
+		if s.effects {
+			needsRepair = p.Repair
+		}
+		if needsRepair {
 			s.stale = append(s.stale, p.ID)
-		} else if p.Installed && p.Status == "stale" {
+		} else if !s.effects && p.Installed && p.Status == "stale" {
 			s.mismatch = append(s.mismatch, p.ID)
 		}
 	}
@@ -83,9 +91,12 @@ func parseWmPluginRoster(out []byte) wmPluginState {
 
 // repairWmPlugins rebuilds the stale enabled plugins through the provider and
 // reports which ones the builder could not.
-var repairWmPlugins = func(ids []string) (map[string]string, error) {
-	args := append([]string{"rebuild", "--stale"}, ids...)
-	out, err := wm.Open().Plugins(args...)
+func repairWmPlugins(effects bool, ids []string) (map[string]string, error) {
+	args := []string{"rebuild", "--stale"}
+	if effects {
+		args = append(args, "--pinned")
+	}
+	out, err := wm.Open().Plugins(append(args, ids...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -160,5 +171,8 @@ func planPluginRebuild(s wmPluginState, checkOnly bool, repair func([]string) (m
 }
 
 func reconcileWmPlugins(checkOnly bool) recResult {
-	return planWmPlugins(gatherWmPlugins(), checkOnly, repairWmPlugins)
+	s := gatherWmPlugins()
+	return planWmPlugins(s, checkOnly, func(ids []string) (map[string]string, error) {
+		return repairWmPlugins(s.effects, ids)
+	})
 }

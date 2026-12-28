@@ -34,6 +34,25 @@ func TestWmPluginsRuntimeMismatchSurvivesCurrentHeaders(t *testing.T) {
 	}
 }
 
+func TestDoctorLeavesARepositoryUpdateAlone(t *testing.T) {
+	state := parseWmPluginRoster([]byte(`{"kind":"effects","toolchain":{"ok":true},"plugins":[
+		{"id":"border/beach-surf","enabled":true,"installed":true,"current":false,"rebuildable":true,"repair":false,"status":"stale"},
+		{"id":"border/pulse","enabled":true,"installed":true,"current":false,"rebuildable":true,"repair":true,"status":"stale"}
+	]}`))
+	if got := strings.Join(state.stale, ","); got != "border/pulse" || len(state.mismatch) != 0 {
+		t.Fatalf("doctor repair set = %+v", state)
+	}
+}
+
+func TestDoctorDoesNotRebuildEffectsFromAnOlderProvider(t *testing.T) {
+	state := parseWmPluginRoster([]byte(`{"kind":"effects","toolchain":{"ok":true},"plugins":[
+		{"id":"border/beach-surf","enabled":true,"installed":true,"current":false,"rebuildable":true,"status":"stale"}
+	]}`))
+	if len(state.stale) != 0 {
+		t.Fatalf("older effects provider offered automatic repair: %+v", state)
+	}
+}
+
 func TestPlanWmPlugins(t *testing.T) {
 	noRepair := func([]string) (map[string]string, error) { t.Fatal("repair must not run"); return nil, nil }
 	stale := wmPluginState{capable: true, listed: true, enabled: 2, stale: []string{"dynamic-cursors"}, toolchain: true}
