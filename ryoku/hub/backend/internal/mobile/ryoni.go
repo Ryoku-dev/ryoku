@@ -20,7 +20,7 @@ func ryoniAccess(p permissions) bool { return p.Ryoni }
 
 type nativeThread struct {
 	ID, Title, Cwd, Harness string
-	Local, Failed           bool
+	Local, Failed, Stopped  bool
 	Updated                 float64
 	Model                   *struct{ ID, Name string }
 }
@@ -85,6 +85,7 @@ type threadRow struct {
 	Permission string `json:"permission"`
 	State      string `json:"state"`
 	Failed     bool   `json:"failed,omitempty"`
+	Stopped    bool   `json:"stopped,omitempty"`
 }
 
 // nativeTrash is a thread the engine keeps out of the list until it comes back.
@@ -210,9 +211,11 @@ func (s *ryoniSnapshot) row(owner string, t nativeThread) threadRow {
 		}
 	}
 	title := titleLabel(t.Title, "Conversation")
-	// An error from before says nothing about a turn that runs or waits now.
+	// An error from before says nothing about a turn that runs or waits now. A stopped turn is
+	// told the same way, and an error is the better word for a thread that has both.
 	failed := t.Failed && !activity.Working && !activity.Attention
-	return threadRow{kitID(owner, "thread", t.ID), project, title, int64(t.Updated), musicLabel(model, ""), s.Workspace.OmpChatAccess[t.ID], state, failed}
+	stopped := t.Stopped && !failed && !activity.Working && !activity.Attention
+	return threadRow{kitID(owner, "thread", t.ID), project, title, int64(t.Updated), musicLabel(model, ""), s.Workspace.OmpChatAccess[t.ID], state, failed, stopped}
 }
 func (s *ryoniSnapshot) projects(owner string) ([]projectRow, []threadRow) {
 	seen := map[string]bool{}

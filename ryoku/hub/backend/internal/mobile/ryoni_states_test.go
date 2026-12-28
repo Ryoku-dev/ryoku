@@ -64,9 +64,9 @@ func statesEngine(t *testing.T, calls chan map[string]string) (*fixture, string)
 		body := ""
 		switch raw["op"] {
 		case "omp-chats":
-			body = `"ompChats":[{"id":"chat","cwd":"/w","title":"New conversation"},{"id":"bad","cwd":"/w","title":"Fix /events","failed":true},{"id":"busy","cwd":"/w","title":"Retrying","failed":true}]`
+			body = `"ompChats":[{"id":"chat","cwd":"/w","title":"New conversation"},{"id":"bad","cwd":"/w","title":"Fix /events","failed":true,"stopped":true},{"id":"busy","cwd":"/w","title":"Retrying","failed":true},{"id":"halted","cwd":"/w","title":"Stopped turn","stopped":true},{"id":"living","cwd":"/w","title":"Stopping now","stopped":true}]`
 		case "omp-chat-activity":
-			body = `"ompChatActivity":{"busy":{"working":true}}`
+			body = `"ompChatActivity":{"busy":{"working":true},"living":{"working":true}}`
 		case "omp-chat":
 			body = `"ompChat":{"messages":[{"id":"1","role":"user","text":"run it"},{"id":"2","role":"bot","text":"No.","activity":[{"kind":"tool","name":"bash","state":"complete","denied":true},{"kind":"tool","name":"write","state":"denied","denied":true},{"kind":"tool","name":"read","state":"complete"}]},{"id":"3","role":"bot","text":"Half","stopped":true}]}`
 		case "omp-chat-trash":
@@ -176,8 +176,12 @@ func TestRyoniSaysStoppedDeniedAndFailed(t *testing.T) {
 	for _, row := range home.Threads {
 		rows[row["title"]] = row
 	}
-	if rows["New conversation"] == nil || rows["New conversation"]["failed"] != nil || rows["Fix /events"]["failed"] != true || rows["Retrying"]["failed"] != nil {
+	if rows["New conversation"] == nil || rows["New conversation"]["failed"] != nil || rows["New conversation"]["stopped"] != nil || rows["Fix /events"]["failed"] != true || rows["Fix /events"]["stopped"] != nil || rows["Retrying"]["failed"] != nil {
 		t.Fatalf("thread rows: %v", home.Threads)
+	}
+	// A turn the person stopped is told, but not while the thread runs, and not behind an error.
+	if rows["Stopped turn"]["stopped"] != true || rows["Stopping now"]["stopped"] != nil {
+		t.Fatalf("a stopped thread: %v", home.Threads)
 	}
 	key := rows["Fix /events"]["id"].(string)
 	page := f.expect(200, token, "GET", "ryoni/threads/"+key, "")
