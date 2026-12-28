@@ -730,11 +730,18 @@ func studioInstall(build func(tmp string) error) (string, string, error) {
 }
 
 func studioCreate(name, template string, fromWorn bool) (string, string, error) {
+	id, dir, _, err := studioCreateFrom(name, template, fromWorn, "")
+	return id, dir, err
+}
+
+// studioCreateFrom takes the picture in before the design exists, so a file that cannot be read
+// leaves none behind. A drawing is only tried: it goes in as a paste, like every SVG
+func studioCreateFrom(name, template string, fromWorn bool, picture string) (string, string, *studioImported, error) {
 	p := studioNewProject("Untitled")
 	if template != "" {
 		made, err := studioReadTemplate(template)
 		if err != nil {
-			return "", "", err
+			return "", "", nil, err
 		}
 		p = made
 	}
@@ -746,7 +753,24 @@ func studioCreate(name, template string, fromWorn bool) (string, string, error) 
 	} else if p.Card.Words == (designWords{}) {
 		studioSeedWords(&p)
 	}
-	return studioInstall(func(tmp string) error { return studioWrite(tmp, p) })
+	var got *studioImported
+	id, dir, err := studioInstall(func(tmp string) error {
+		if err := studioWrite(tmp, p); err != nil || picture == "" {
+			return err
+		}
+		if strings.EqualFold(filepath.Ext(picture), ".svg") {
+			raw, err := readBoundedFile(picture, studioPasteLimit)
+			if err == nil {
+				out := studioPasteResult{Assets: map[string]studioAsset{}}
+				err = studioPasteInto(&out, tmp, studioPasteBoxFor("background"), "background", "picture", string(raw))
+			}
+			return err
+		}
+		in, err := studioImportInto(tmp, picture)
+		got = &in
+		return err
+	})
+	return id, dir, got, err
 }
 
 // studioSeed starts a project from the card as it is worn: the worn design's palette, effects,
@@ -986,7 +1010,10 @@ func studioImportFile(id, path string) (studioImported, error) {
 	if err != nil {
 		return studioImported{}, err
 	}
-	var got studioImported
+	return studioImportInto(dir, path)
+}
+
+func studioImportInto(dir, path string) (got studioImported, err error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".ase", ".aseprite":
 		got, err = studioImportAse(dir, path)
@@ -1420,17 +1447,21 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		name := fs.String("name", "", "")
 		fromWorn := fs.Bool("from-worn", false, "")
 		template := fs.String("template", "", "")
+		picture := fs.String("picture", "", "")
 		if err := fs.Parse(args[1:]); err != nil {
 			return nil, err
 		}
 		if fs.NArg() != 0 || *fromWorn && *template != "" {
-			return nil, errors.New("usage: studio create [--name N] [--template T | --from-worn]")
+			return nil, errors.New("usage: studio create [--name N] [--template T | --from-worn] [--picture FILE]")
 		}
-		id, dir, err := studioCreate(*name, *template, *fromWorn)
+		id, dir, in, err := studioCreateFrom(*name, *template, *fromWorn, *picture)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]string{"id": id, "dir": dir}, nil
+		if in != nil {
+			return map[string]any{"id": id, "dir": dir, "picture": *in}, nil
+		}
+		return map[string]any{"id": id, "dir": dir}, nil
 	case "load":
 		if len(args) == 3 && args[2] == "--with-base" {
 			p, _, digest, err := studioLoadRevision(args[1])

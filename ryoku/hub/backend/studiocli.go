@@ -32,7 +32,7 @@ const studioUsage = `Card Studio: design the system card. Answers are JSON; a fa
 Designs
   ryoku-hub studio list
   ryoku-hub studio templates
-  ryoku-hub studio create [--name N] [--template T | --from-worn]
+  ryoku-hub studio create [--name N] [--template T | --from-worn] [--picture FILE]
   ryoku-hub studio export-project <id> <file.ryokuproject>     save editable layers and art, without QML
   ryoku-hub studio import-project <file.ryokuproject>          open a new editable copy
   ryoku-hub studio import-card <card id>         start a design from a card file in your binder

@@ -38,6 +38,7 @@ FocusScope {
     property bool editorWanted: false
     property bool projectsStarted: false
     property bool creating: false
+    property bool coming: false // the design being made starts from a picture
     property var previousSelection: []
     property bool wasPlaying: false
     signal saveFailed()
@@ -244,6 +245,7 @@ FocusScope {
             visible: root.section === "create"
             projects: projects
             library: studioLibrary
+            preparing: root.coming && busy
             onBuild: (key, name, play) => root.make(key, name, play, "")
             onChoosePicture: cover.open()
             onOpenProjects: {
@@ -716,7 +718,7 @@ FocusScope {
         currentFolder: "file://" + Paths.picturesDir
         // named after its file, as the picture's layer is
         onAccepted: {
-            const file = String(cover.selectedFile); // importFile decodes the address itself
+            const file = String(cover.selectedFile);
             root.make("", decodeURIComponent(file).split("/").pop().replace(/\.[^.]+$/, "").trim() || I18n.tr("My artwork"), true, file);
         }
     }
@@ -755,13 +757,21 @@ FocusScope {
         if (projects.switching || projects.working)
             return;
         root.creating = true;
-        projects.create(key ? ["--template", key] : [], () => {
+        // a picture that cannot be read makes no design, and the start page keeps the reason
+        const file = path ? decodeURIComponent(path.replace(/^file:\/\//, "")) : "";
+        root.coming = file !== "";
+        if (file)
+            root.section = "create";
+        projects.create(file ? ["--picture", file] : key ? ["--template", key] : [], made => {
             if (!key)
                 studioProject.setCard({ sticker: { enabled: true, finish: "orbit", back: true, x: .5, y: .5 } });
             studioProject.forgetHistory();
             root.beginEditing(play);
-            if (path)
-                studioProject.importFile(path, added => { if (added) studioProject.forgetHistory(); }, { plane: "background" }, true);
+            if (made.picture) {
+                studioProject.place(made.picture, file, { plane: "background" }, true);
+                studioProject.forgetHistory();
+            } else if (file)
+                studioProject.importFile(file, added => { if (added) studioProject.forgetHistory(); }, { plane: "background" }, true);
         }, name);
     }
 

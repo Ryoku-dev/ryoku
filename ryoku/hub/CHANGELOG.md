@@ -11,6 +11,8 @@
 - Fixed: Card Studio takes BMP and AVIF pictures, links to a picture, and names with
   a % in them. Adding a picture is several times faster and says that it is on its
   way.
+- Fixed: a picture that cannot be read no longer leaves an empty design behind, and
+  the start page of Card Studio keeps the reason.
 - Fixed: playing a friend's card keeps its window open on systems with Weston 16.
 - Card Studio's Electron window lists the installed fonts and names the one a
   design uses.

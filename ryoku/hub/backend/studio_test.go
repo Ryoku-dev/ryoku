@@ -742,6 +742,48 @@ func TestStudioImportTakesEveryPictureItOffers(t *testing.T) {
 	}
 }
 
+// a new design from a picture that cannot be read used to stay behind, empty
+func TestStudioCreateFromAPicture(t *testing.T) {
+	studioTestHome(t)
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	good := filepath.Join(dir, "100% me.png")
+	if err := studioWritePNG(good, image.NewNRGBA(image.Rect(0, 0, 64, 48)), png.BestSpeed); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{write("broken.png", "\x89PNG\r\n\x1a\nnot a picture"), write("text.jpg", "hello"), write("bad.svg", "<p>no drawing</p>"), write("bad.aseprite", "no"), filepath.Join(dir, "gone.png")} {
+		if got, err := studioCommand([]string{"create", "--name", "Mine", "--picture", bad}, nil); err == nil {
+			t.Errorf("%s made a design: %v", bad, got)
+		}
+		if left, _ := os.ReadDir(studioRoot()); len(left) != 0 {
+			t.Fatalf("%s left %v behind", bad, left)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dataHome(), "Trash")); err == nil {
+		t.Error("a design that never was went to the Trash")
+	}
+	for _, path := range []string{good, write("ok.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h9v9z"/></svg>`)} {
+		raw, err := studioCommand([]string{"create", "--picture", path}, nil)
+		if err != nil {
+			t.Fatal(path, err)
+		}
+		got := raw.(map[string]any)
+		if picture, ok := got["picture"].(studioImported); path == good && (!ok || picture.Width != 64) {
+			t.Fatalf("no picture in the answer: %+v", got)
+		} else if path == good {
+			if _, err := os.Stat(filepath.Join(got["dir"].(string), "assets", picture.Asset)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
+
 // a design with only its emblem drawn used to leave the card's window empty
 func TestStudioBakeShowsTheEmblemWhereThereIsNoArt(t *testing.T) {
 	studioTestHome(t)

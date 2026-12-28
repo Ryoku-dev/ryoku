@@ -842,15 +842,19 @@ QtObject {
                 done(null);
                 return;
             }
-            var withFile = res.qml ? root.withQml(res) : root.withPicture(res);
-            var base = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
-            const layout = cover && res.asset ? Studio.framePicture(at.plane, res, true) : {};
-            var made = root.makeLayer(Object.assign({ plane: root.homePlane(), name: base }, at || {}, layout,
-                res.qml ? { kind: "qml", src: res.qml } : { kind: "image", src: res.asset }), withFile);
-            root.commit(root.withFields(withFile, { layers: withFile.layers.concat([made]) }), "");
-            root.selected = [made.id];
+            root.place(res, file, at, cover);
             done(res);
         }, { timeout: 120000 });
+    }
+    // the layer for a file the design already holds; res is the backend's answer for it
+    function place(res, file, at, cover) {
+        var withFile = res.qml ? root.withQml(res) : root.withPicture(res);
+        var base = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
+        const layout = cover && res.asset ? Studio.framePicture(at.plane, res, true) : {};
+        var made = root.makeLayer(Object.assign({ plane: root.homePlane(), name: base }, at || {}, layout,
+            res.qml ? { kind: "qml", src: res.qml } : { kind: "image", src: res.asset }), withFile);
+        root.commit(root.withFields(withFile, { layers: withFile.layers.concat([made]) }), "");
+        root.selected = [made.id];
     }
     function withPicture(res) {
         var assets = Object.assign({}, root.data.assets || {});

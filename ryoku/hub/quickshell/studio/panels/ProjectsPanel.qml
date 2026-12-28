@@ -58,7 +58,7 @@ Dialog {
             var answer = root.parsed(ok, out, err);
             if (answer && done)
                 done(answer);
-        }, { timeout: 30000 });
+        }, { timeout: args.includes("--picture") ? 120000 : 30000 });
     }
     function refresh(then) {
         root.studio(["list"], function (list) {
@@ -142,14 +142,14 @@ Dialog {
             root.studio(["rescue", id, name], made => root.openProject(made.id));
         }));
     }
-    // args: [] for a blank design, ["--from-worn"], or ["--template", id]
+    // args: [] for a blank design, ["--from-worn"], ["--template", id] or ["--picture", file]
     function create(args, then, name) {
         root.refresh(() => root.studio(["create", "--name", Studio.freshName(name || I18n.tr("My card"), root.projects.map(p => p.name))].concat(args), function (made) {
             root.refresh();
             root.switchTo(made.id, function () {
                 root.close();
                 if (then)
-                    then();
+                    then(made);
             });
         }));
     }
