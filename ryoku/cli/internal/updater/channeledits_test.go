@@ -1,6 +1,7 @@
 package updater
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -160,25 +161,43 @@ func TestSyncChannelDivergenceProtectsUntracked(t *testing.T) {
 }
 
 func TestSyncChannelReportsUntrackedCollisionBeforeConsent(t *testing.T) {
-	work := checkoutForUpdate(t, map[string]string{"note": "base"}, map[string]string{"new": "upstream"})
-	writeFile(t, filepath.Join(work, "note"), "local edit")
-	writeFile(t, filepath.Join(work, "new"), "local untracked")
-	before := mustGit(t, work, "rev-parse", "HEAD")
-	acceptConsent(t)
-	consentStash = func(string, string, []string) bool {
-		t.Error("asked for consent even though the checkout cannot move")
-		return false
-	}
-	if err := syncChannel(work, "main", "origin/main"); err == nil || !strings.Contains(err.Error(), "Move the untracked files in the way of the update first: new") {
-		t.Errorf("syncChannel error = %v, want the colliding path", err)
-	}
-	if mustGit(t, work, "rev-parse", "HEAD") != before || mustGit(t, work, "stash", "list") != "" {
-		t.Fatal("blocked checkout moved or created a stash")
-	}
-	for name, want := range map[string]string{"note": "local edit", "new": "local untracked"} {
-		if b, err := os.ReadFile(filepath.Join(work, name)); err != nil || string(b) != want {
-			t.Errorf("%s = %q, %v; want %q", name, b, err, want)
-		}
+	// The message is the only notice before the update stops, so no path may
+	// be traded for a count.
+	for _, count := range []int{1, 5} {
+		t.Run(fmt.Sprint(count), func(t *testing.T) {
+			inTheWay := make([]string, count)
+			upstream := map[string]string{}
+			for i := range inTheWay {
+				inTheWay[i] = fmt.Sprintf("way%d", i+1)
+				upstream[inTheWay[i]] = "upstream"
+			}
+			work := checkoutForUpdate(t, map[string]string{"note": "base"}, upstream)
+			writeFile(t, filepath.Join(work, "note"), "local edit")
+			for _, path := range inTheWay {
+				writeFile(t, filepath.Join(work, path), "local untracked")
+			}
+			before := mustGit(t, work, "rev-parse", "HEAD")
+			acceptConsent(t)
+			consentStash = func(string, string, []string) bool {
+				t.Error("asked for consent even though the checkout cannot move")
+				return false
+			}
+			err := syncChannel(work, "main", "origin/main")
+			if err == nil || !strings.Contains(err.Error(), "Move the untracked files in the way of the update first: "+strings.Join(inTheWay, ", ")) {
+				t.Errorf("syncChannel error = %v, want every colliding path", err)
+			}
+			if mustGit(t, work, "rev-parse", "HEAD") != before || mustGit(t, work, "stash", "list") != "" {
+				t.Fatal("blocked checkout moved or created a stash")
+			}
+			if b, _ := os.ReadFile(filepath.Join(work, "note")); string(b) != "local edit" {
+				t.Errorf("note = %q, want the local edit", b)
+			}
+			for _, path := range inTheWay {
+				if b, err := os.ReadFile(filepath.Join(work, path)); err != nil || string(b) != "local untracked" {
+					t.Errorf("%s = %q, %v; want the untracked copy", path, b, err)
+				}
+			}
+		})
 	}
 }
 
