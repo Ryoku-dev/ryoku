@@ -39,7 +39,7 @@ PanelWindow {
     readonly property real depth: band.baseSize
     // Inner clearance for an icon's shadow and launch bounce, and more for a
     // magnified icon to rise into; it grows into the desktop, never off the
-    // screen edge. The hover label is its own popup and needs none.
+    // screen edge. The hover label is a surface of its own and needs none.
     readonly property real headroom: 30 + ((Dock.cfg("magnify", true) && !Perf.reduceMotion) ? 22 : 0)
 
     // The dock band's along-edge size and centre in screen coordinates (0 size
@@ -184,6 +184,26 @@ PanelWindow {
             HoverHandler { id: peekHover }
         }
     }
+    LazyLoader {
+        active: Wm.caps.popupsAboveWindows !== true
+        DockLabelLayer {
+            // Where the hovered island is on the dock's surface, also in the editor's card.
+            readonly property rect at: dock.horizontal
+                ? frameLayer.maskRect(band.x + band.labelAlong, band.y, 0, band.height)
+                : frameLayer.maskRect(band.x, band.y + band.labelAlong, band.width, 0)
+            screen: dock.screen
+            visible: dock.visible && band.labelShown
+            // Over the dock too, while the editor or the lifted desktop holds it up there.
+            WlrLayershell.layer: dock.WlrLayershell.layer === WlrLayer.Overlay ? WlrLayer.Overlay : WlrLayer.Top
+            edge: dock.edge
+            name: band.labelName
+            along: dock.horizontal ? at.x : at.y
+            off: 8 - dock.exclusiveZone + (dock.edge === "bottom" ? dock.height - at.y
+                : dock.edge === "top" ? at.y + at.height
+                : dock.edge === "right" ? dock.width - at.x : at.x + at.width)
+        }
+    }
+
     readonly property rect bandInputRect: frameLayer.maskRect(band.x, band.y, band.width, band.height)
     readonly property rect peekInputRect: frameLayer.maskRect(peekStrip.x, peekStrip.y,
         peekStrip.width, peekStrip.height)

@@ -156,9 +156,9 @@ with nothing behind it.
 Shared by both:
 
     animations  focusHistory  keyboardLayoutSwitch  layerRules  monitorConfig
-    nightLight  outputPower  outputVrr  paletteBorder  sessionExit
-    touchpadToggle  windowFloat  windowRules  windowWorkspaceMap  workspaces
-    workspaceMoveToOutput
+    nightLight  outputPower  outputVrr  paletteBorder  popupsAboveWindows
+    sessionExit  touchpadToggle  windowFloat  windowRules  windowWorkspaceMap
+    workspaces  workspaceMoveToOutput
 
 
 Hyprland only:
@@ -173,7 +173,8 @@ niri only:
     columnFill  keyboardGrabSharesPointer  nativeOverview  nestedSession
     overviewBackdrop  overviewState
 
-Umbriel claims the shared set except `focusHistory` and `outputVrr`, and also:
+Umbriel claims the shared set except `focusHistory`, `outputVrr` and
+`popupsAboveWindows`, and also:
 
     blursEveryWindow  cachedWindowBlur  cursorSet  keyboardGrabSharesPointer
     nativeOverview  outputHdr  overviewState  persistentScreenCapture  releaseBinds  stackingLayout
@@ -217,6 +218,9 @@ that change what a user sees:
   from the moment it opens; on Hyprland it asks on demand and takes the keyboard
   as the pointer crosses the desktop, which keeps the editor's toolbar and
   catalogue clickable.
+- **`popupsAboveWindows`** is absent on Umbriel, which draws a layer's popup at
+  the layer's own height. The dock lies under the windows, so the name of the app
+  under the pointer is a popup elsewhere and a layer surface of its own there.
 - **`submap`**, **`specialWorkspace`**, **`screenShader`**, **`plugins`** and
   **`cursorSet`** have no niri equivalent, so the binds and settings that need
   them are reported by `apply` rather than silently dropped.

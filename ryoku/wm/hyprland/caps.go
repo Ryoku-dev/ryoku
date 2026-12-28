@@ -41,6 +41,7 @@ var capsManifest = []wm.Capability{
 	wm.CapSubmap,
 	wm.CapGlobalShortcuts,
 	wm.CapFocusGrab,
+	wm.CapPopupsAboveWindows,
 	wm.CapWorkspaceSlideStyle,
 	wm.CapScreenShader,
 	wm.CapPlugins,

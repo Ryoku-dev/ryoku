@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Ryoku.Ui.Singletons
 import shell.services
 import Lithic as L
 
@@ -357,13 +358,16 @@ Item {
 
     // ── the hover name label ──────────────────────────────────────────────────
     // The window preview names the app itself, so the label yields to it.
+    readonly property bool labelShown: band.labels && band.hoveredApp !== null && band.labelReady
+        && !DockPreview.holds.has(band.screenName)
+    readonly property string labelName: band.hoveredApp ? band.appLabel(band.hoveredApp.cn) : ""
+    readonly property real labelAlong: band.hoveredApp ? band.hoveredApp.center : 0
     DockLabel {
-        visible: band.labels && band.hoveredApp !== null && band.labelReady
-            && !DockPreview.holds.has(band.screenName)
+        visible: band.labelShown && Wm.caps.popupsAboveWindows === true
         band: band
         edge: band.edge
-        name: band.hoveredApp ? band.appLabel(band.hoveredApp.cn) : ""
-        along: band.hoveredApp ? band.hoveredApp.center : 0
+        name: band.labelName
+        along: band.labelAlong
         depth: band.baseSize
     }
 

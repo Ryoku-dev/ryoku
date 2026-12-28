@@ -81,6 +81,7 @@ var capsManifest = []wm.Capability{
 	// niri routes the pointer by input region whatever holds the keyboard, so
 	// an exclusive grab leaves every other surface clickable.
 	wm.CapKeyboardGrabSharesPointer,
+	wm.CapPopupsAboveWindows,
 	// nest runs niri inside a headless weston; niri takes virtual pointer and
 	// keyboard input and answers wlr-screencopy there as on a desktop.
 	wm.CapNestedSession,

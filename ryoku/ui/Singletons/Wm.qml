@@ -64,6 +64,7 @@ Singleton {
         paletteBorder: false,
         persistentScreenCapture: false,
         keyboardGrabSharesPointer: false,
+        popupsAboveWindows: false,
         nestedSession: false,
         perWorkspaceLayout: false,
         pointerPosition: false,

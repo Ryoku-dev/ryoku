@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Wayland
 import Ryoku.Blobs
 import shell.services
 import "modules/bar/popouts" as BarPopouts
@@ -66,10 +67,21 @@ ShellRoot {
         }
     }
 
+    Component {
+        id: labelLayerComponent
+        DockParts.DockLabelLayer {
+            edge: "left"
+            name: "Files"
+            along: 0
+            off: 8
+            visible: false
+        }
+    }
+
     QtObject {
         id: probeLogic
         property int failures: 0
-        property int checksTotal: 18
+        property int checksTotal: 19
         property int checksCompleted: 0
         function check(name, cond) {
             try {
@@ -146,6 +158,10 @@ ShellRoot {
             probeLogic.check("a long name shows in full",
                 full.implicitWidth > 100 && full.implicitWidth < full.maxWidth);
             probeLogic.check("a longer name is capped", capped.implicitWidth === capped.maxWidth);
+            const layer = labelLayerComponent.createObject(stage);
+            probeLogic.check("where a popup stays under the windows the name has a layer above them",
+                layer.WlrLayershell.layer === WlrLayer.Top);
+            layer.destroy();
             full.destroy();
             capped.destroy();
             band.destroy();

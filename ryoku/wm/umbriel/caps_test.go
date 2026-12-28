@@ -29,6 +29,15 @@ func TestManifestIsDeliverable(t *testing.T) {
 	}
 }
 
+// Umbriel draws a layer's popup at the layer's own height, so the dock's app
+// name stayed under the window it should lie over. Claiming this hides it again.
+func TestDeniesPopupsAboveWindows(t *testing.T) {
+	c := wm.Caps{Supports: capsManifest}
+	if c.Has(wm.CapPopupsAboveWindows) {
+		t.Error("Umbriel draws the popups of a bottom layer under the windows; the manifest must not claim otherwise")
+	}
+}
+
 // The advertised rule vocabulary is the writer's own table, so it cannot
 // drift from what rulesSettings renders.
 func TestRuleVocabularyMatchesWriter(t *testing.T) {
