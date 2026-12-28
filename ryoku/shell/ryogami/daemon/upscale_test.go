@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -669,85 +668,31 @@ func TestPublishClipTakenNamesCostNoCopy(t *testing.T) {
 	}
 }
 
-// A disk that refuses the claim must end the count at once: re-copying a
-// gigabyte film onto the same full disk fifty times fixes nothing. The child
-// holds fresh user and mount namespaces, where an unprivileged user can mount
-// a tmpfs with room for exactly the root, the source and the hidden temp, so
-// the claim asks for a fourth file slot and the kernel answers ENOSPC.
+// a full disk has to end it on the first try, not after fifty copies of a big film
 func TestPublishClipFailureStopsAtOnce(t *testing.T) {
-	if os.Getenv("RYOGAMI_FULLDISK_CHILD") == "1" {
-		fullDiskDrive(t)
-		return
+	old := renameNoreplace
+	calls := 0
+	renameNoreplace = func(string, string) error {
+		calls++
+		return syscall.ENOSPC
 	}
-	self, err := os.Executable()
-	if err != nil {
-		t.Skipf("cannot find the test binary: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, self, "-test.run", "^TestPublishClipFailureStopsAtOnce$", "-test.v")
-	cmd.Env = append(os.Environ(), "RYOGAMI_FULLDISK_CHILD=1")
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		Cloneflags: syscall.CLONE_NEWUSER | syscall.CLONE_NEWNS,
-		UidMappings: []syscall.SysProcIDMap{
-			{ContainerID: 0, HostID: os.Getuid(), Size: 1},
-		},
-		GidMappings: []syscall.SysProcIDMap{
-			{ContainerID: 0, HostID: os.Getgid(), Size: 1},
-		},
-	}
-	out, err := cmd.CombinedOutput()
-	if errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EACCES) {
-		t.Skipf("the runner refuses a private namespace: %v", err)
-	}
-	if line := firstLineWith(string(out), "--- SKIP"); line != "" {
-		t.Skip(strings.TrimSpace(line))
-	}
-	if ctx.Err() == context.DeadlineExceeded {
-		t.Fatalf("the child kept re-copying onto the full disk past its limit:\n%s", out)
-	}
-	if err != nil {
-		t.Fatalf("full-disk child failed: %v\n%s", err, out)
-	}
-	if firstLineWith(string(out), "--- PASS") == "" {
-		t.Fatalf("the child body never ran: %s", out)
-	}
-}
-
-// fullDiskDrive (child process): the copy lands, the claim is refused. The film
-// is a pipe with two writers, so a run that copies a second time blocks on the
-// pipe after the writers run out and the child never reports -- the parent's
-// timeout is what fails it. Only the first copy can finish inside the limit.
-func fullDiskDrive(t *testing.T) {
+	defer func() { renameNoreplace = old }()
 	root := isolateRyogami(t)
-	mp := filepath.Join(root, "full")
-	if err := os.MkdirAll(mp, 0o755); err != nil {
+	dir := filepath.Join(root, "pics")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.Mount("tmpfs", mp, "tmpfs", 0, "nr_inodes=3"); err != nil {
-		t.Skipf("the kernel refuses the tmpfs mount: %v", err)
-	}
-	t.Cleanup(func() { _ = syscall.Unmount(mp, 0) })
-	src := filepath.Join(mp, "clip.mkv")
+	src := filepath.Join(dir, "clip.mkv")
 	writeFilm(t, src, "PERSON")
 	film := filepath.Join(root, "final.mp4")
-	if err := syscall.Mkfifo(film, 0o600); err != nil {
-		t.Skipf("no fifos here: %v", err)
-	}
-	go func() {
-		for n := 0; n < 2; n++ {
-			w, err := os.OpenFile(film, os.O_WRONLY, 0)
-			if err != nil {
-				return
-			}
-			_, _ = w.WriteString("FILM")
-			_ = w.Close()
-		}
-	}()
+	writeFilm(t, film, "FILM")
 	if got := publishClip(film, src); got != "" {
 		t.Fatalf("a refusing disk published to %q", got)
 	}
-	if got := folderLists(t, mp); got != "clip.mkv" {
+	if calls != 1 {
+		t.Fatalf("a refusing disk was tried %d times, want the count stopped at once", calls)
+	}
+	if got := folderLists(t, dir); got != "clip.mkv" {
 		t.Fatalf("left behind: %s", got)
 	}
 }

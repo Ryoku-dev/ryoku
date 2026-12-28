@@ -504,6 +504,169 @@ func TestPublishFileRefusesExisting(t *testing.T) {
 	}
 }
 
+// a fresh name has to stay empty until the whole file is there, on each of the three ways
+func TestPublishFileEachWay(t *testing.T) {
+	ways := []struct {
+		name    string
+		rename  func(string, string) error
+		link    func(string, string) error
+		wantUse string // the step this way must have landed with
+	}{
+		{"renameat2", nil, nil, "rename"},
+		{"link", func(string, string) error { return syscall.EINVAL }, nil, "link"},
+		{"claim", func(string, string) error { return syscall.ENOSYS }, func(string, string) error { return syscall.EPERM }, "claim"},
+	}
+	for _, w := range ways {
+		t.Run(w.name, func(t *testing.T) {
+			oldRename, oldLink := renameNoreplace, linkPath
+			t.Cleanup(func() { renameNoreplace, linkPath = oldRename, oldLink })
+			var calls []string
+			var strictName string // set while a fresh name lands; steps must find it empty
+			failed := map[string]bool{}
+			renameStep, linkStep := oldRename, os.Link
+			if w.rename != nil {
+				renameStep = w.rename
+			}
+			if w.link != nil {
+				linkStep = w.link
+			}
+			watch := func(step string, inner func(string, string) error) func(string, string) error {
+				return func(old, new string) error {
+					calls = append(calls, step)
+					if new == strictName {
+						if _, err := os.Lstat(new); !errors.Is(err, os.ErrNotExist) {
+							t.Errorf("%s step called while something already stood at final (lstat err %v)", step, err)
+						}
+					}
+					if b, err := os.ReadFile(old); err != nil || string(b) != "OURS" {
+						t.Errorf("%s step called but tmp was not whole: %q (err %v)", step, b, err)
+					}
+					err := inner(old, new)
+					failed[step] = err != nil
+					if err == nil {
+						if b, err := os.ReadFile(new); err != nil || string(b) != "OURS" {
+							t.Errorf("%s step returned nil but final does not hold the whole content: %q (err %v)", step, b, err)
+						}
+					}
+					return err
+				}
+			}
+			renameNoreplace = watch("rename", renameStep)
+			linkPath = watch("link", linkStep)
+			for _, held := range []string{"file", "link", "dir"} {
+				t.Run("taken-"+held, func(t *testing.T) {
+					root := isolateRyogami(t)
+					tmp := filepath.Join(root, ".new.ryogami.webp")
+					final := filepath.Join(root, "keep.webp")
+					elsewhere := filepath.Join(root, "elsewhere.bin")
+					switch held {
+					case "file":
+						if err := os.WriteFile(final, []byte("PERSON"), 0o644); err != nil {
+							t.Fatal(err)
+						}
+					case "link":
+						if err := os.WriteFile(elsewhere, []byte("TARGET"), 0o644); err != nil {
+							t.Fatal(err)
+						}
+						if err := os.Symlink("elsewhere.bin", final); err != nil {
+							t.Fatal(err)
+						}
+					case "dir":
+						if err := os.Mkdir(final, 0o755); err != nil {
+							t.Fatal(err)
+						}
+						if err := os.WriteFile(filepath.Join(final, "inner"), []byte("IN"), 0o644); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if err := os.WriteFile(tmp, []byte("OURS"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					if got := publishFile(tmp, final); got != "skip" {
+						t.Fatalf("taken %s: want skip, got %q", held, got)
+					}
+					if fileExists(tmp) {
+						t.Fatalf("taken %s: tmp survived the refusal", held)
+					}
+					switch held {
+					case "file":
+						if b, err := os.ReadFile(final); err != nil || string(b) != "PERSON" {
+							t.Fatalf("the person's file changed: %q, %v", b, err)
+						}
+					case "link":
+						if tgt, err := os.Readlink(final); err != nil || tgt != "elsewhere.bin" {
+							t.Fatalf("the link now points at %q (err %v)", tgt, err)
+						}
+						if b, err := os.ReadFile(elsewhere); err != nil || string(b) != "TARGET" {
+							t.Fatalf("the file behind the link was written through: %q, %v", b, err)
+						}
+					case "dir":
+						if fi, err := os.Lstat(final); err != nil || !fi.IsDir() {
+							t.Fatalf("the folder is gone (err %v)", err)
+						}
+						if b, err := os.ReadFile(filepath.Join(final, "inner")); err != nil || string(b) != "IN" {
+							t.Fatalf("the folder's own file changed: %q, %v", b, err)
+						}
+					}
+				})
+			}
+			t.Run("fresh", func(t *testing.T) {
+				root := isolateRyogami(t)
+				tmp := filepath.Join(root, ".new.ryogami.webp")
+				fresh := filepath.Join(root, "fresh.webp")
+				strictName = fresh
+				calls = nil
+				defer func() { strictName = "" }()
+				if err := os.WriteFile(tmp, []byte("OURS"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if got := publishFile(tmp, fresh); got != "ok" {
+					t.Fatalf("fresh name: want ok, got %q", got)
+				}
+				if b, err := os.ReadFile(fresh); err != nil || string(b) != "OURS" {
+					t.Fatalf("the bytes did not land: %q, %v", b, err)
+				}
+				if fileExists(tmp) {
+					t.Fatal("tmp survived the landing")
+				}
+				want := []string{"rename"}
+				if w.wantUse != "rename" {
+					want = append(want, "link")
+				}
+				if strings.Join(calls, " ") != strings.Join(want, " ") {
+					t.Fatalf("used steps %v, want %v", calls, want)
+				}
+				if failed[w.wantUse] {
+					t.Fatalf("the %s step failed, yet the name landed", w.wantUse)
+				}
+			})
+		})
+	}
+}
+
+// giving up here would throw the finished film away
+func TestPublishFileAsksAgainWhenInterrupted(t *testing.T) {
+	calls := 0
+	renameNoreplace = func(old, new string) error {
+		if calls++; calls < 3 {
+			return syscall.EINTR
+		}
+		return renameat2Noreplace(old, new)
+	}
+	t.Cleanup(func() { renameNoreplace = renameat2Noreplace })
+	root := t.TempDir()
+	tmp, final := filepath.Join(root, ".new.webp"), filepath.Join(root, "done.webp")
+	if err := os.WriteFile(tmp, []byte("OURS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := publishFile(tmp, final); got != "ok" || calls != 3 {
+		t.Fatalf("want ok on the third ask, got %q after %d", got, calls)
+	}
+	if b, err := os.ReadFile(final); err != nil || string(b) != "OURS" {
+		t.Fatalf("the film did not land: %q, %v", b, err)
+	}
+}
+
 // The scene.webp vs Scene.webp pair on a casefolded folder. The body runs in a
 // child holding fresh user and mount namespaces, where an unprivileged user can
 // mount a tmpfs the kernel casefolds; no root is needed.

@@ -18,6 +18,8 @@
   of yours under that name could be emptied, removed or written through, and a
   very long file name stopped the job. Each one is now made under a name only
   Ryogami holds, and a long name still fits.
+- **Closing Ryogami right when a picture is saved no longer leaves an empty file.**
+  Ryogami skipped that picture forever before, now it converts it next time.
 - **Stopping a video while it is being sharpened clears up after itself.**
   The loose frames stayed on the disk when you stopped a video: about 1800
   pictures and 700 MB for a one-minute video in our measurement. They now go
