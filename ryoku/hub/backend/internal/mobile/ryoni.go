@@ -210,10 +210,6 @@ func (s *ryoniSnapshot) row(owner string, t nativeThread) threadRow {
 		}
 	}
 	title := titleLabel(t.Title, "Conversation")
-	// The engine's placeholder is no name: the phone has the words that were asked.
-	if t.Title == "New conversation" {
-		title = ""
-	}
 	// An error from before says nothing about a turn that runs or waits now.
 	failed := t.Failed && !activity.Working && !activity.Attention
 	return threadRow{kitID(owner, "thread", t.ID), project, title, int64(t.Updated), musicLabel(model, ""), s.Workspace.OmpChatAccess[t.ID], state, failed}

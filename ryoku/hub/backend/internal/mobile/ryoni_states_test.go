@@ -40,8 +40,9 @@ func TestRyoniTitlesHideOnlyPathsOfThisComputer(t *testing.T) {
 		"Open file:/tmp/x":                 hidden,
 		"Move ../data/someone/plans.md up": hidden,
 		"Index LOCAL:abc":                  hidden,
-		"New conversation":                 "",
-		"":                                 hidden,
+		// A phone from before 0.35 shows a title as it comes, so the placeholder is sent as it is.
+		"New conversation": "New conversation",
+		"":                 hidden,
 	} {
 		if got := view.row("phone", nativeThread{ID: "a", Cwd: "/w", Title: title}).Title; got != want {
 			t.Errorf("%q became %q, want %q", title, got, want)
@@ -175,7 +176,7 @@ func TestRyoniSaysStoppedDeniedAndFailed(t *testing.T) {
 	for _, row := range home.Threads {
 		rows[row["title"]] = row
 	}
-	if rows[""] == nil || rows[""]["failed"] != nil || rows["Fix /events"]["failed"] != true || rows["Retrying"]["failed"] != nil {
+	if rows["New conversation"] == nil || rows["New conversation"]["failed"] != nil || rows["Fix /events"]["failed"] != true || rows["Retrying"]["failed"] != nil {
 		t.Fatalf("thread rows: %v", home.Threads)
 	}
 	key := rows["Fix /events"]["id"].(string)

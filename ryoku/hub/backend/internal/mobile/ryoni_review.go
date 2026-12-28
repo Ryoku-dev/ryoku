@@ -402,7 +402,7 @@ func ryoniPoll(ctx context.Context, owner string) (reviews, working []string) {
 		listed[thread.ID] = true
 	}
 	for id, busy := range snapshot.OmpChatActivity {
-		if busy.Working && !listed[id] {
+		if (busy.Working || busy.Attention) && !listed[id] {
 			working = nil
 			break
 		}
