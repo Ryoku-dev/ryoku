@@ -272,6 +272,8 @@
   caller left (`backend/main.go`, `backend/provider_flatpak.go`).
 
 ### Fixed
+- `ryoni/`: **Ryoku Ember stays off after you turn it off.** A computer-use task could turn it on
+  again and send it your screen. Now it stays off until you turn it on.
 - `ryostore/`: **Opening the store opts out of MangoHud (#831).**
   A session-wide gaming overlay can crash Qt's video initialization; games keep their overlay.
 - `ryostore/`: **Installed rices open the Ryogami picker's Rices tab (#813).**
