@@ -1,6 +1,12 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Once Ryoku Ember is turned off in Ryoni, voice control and agents send it
+  nothing.** The desktop went on sending it what you said and pictures of your
+  screen. If you have a TypeSafe key of your own, that answers in its place.
+- **Voice control can be set to Off for matching commands Ryoku does not know.**
+  No model is asked for that then, and “where is …” takes no picture. Handing
+  such a command to Ryoni has its own switch.
 - **Checkout updates list blocking untracked files before asking to stash.**
   Move those files out of the checkout, then retry the update.
 - **Void with Umbriel or the CachyOS kernel gets updates from UniversalRepository
