@@ -233,15 +233,12 @@ Item {
     function spawnShooting() {
         var w = Math.max(1, root.width);
         var h = Math.max(1, root.height);
-        var dir = root.rand(root.t + 31.7) < 0.5 ? 1 : -1;
-        var angle = (0.28 + root.rand(root.t + 37.1) * 0.32) * Math.PI;
+        var angle = root.rand(root.t + 37.1) * Math.PI * 2;
         var speed = Math.min(w, h) * (0.45 + root.rand(root.t + 41.3) * 0.35);
-        var startX = dir > 0 ? -0.05 * w : 1.05 * w;
-        var startY = root.rand(root.t + 53.9) * h * 0.7;
         return {
-            x: startX,
-            y: startY,
-            vx: dir * Math.cos(angle) * speed,
+            x: root.rand(root.t + 31.7) * w,
+            y: root.rand(root.t + 53.9) * h,
+            vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
             life: 0,
             ttl: 1.1 + root.rand(root.t + 59.3) * 0.5,
@@ -276,8 +273,6 @@ Item {
             if (c.fading && c.alpha < 0.01) {
                 root.constellation = { nodes: [], lines: [], alpha: 0, life: 0, ttl: 0, fading: false };
                 root.nextIn = 5 + root.rand(root.t + 8.3) * 9;
-            } else {
-                root.constellation = c;
             }
         }
         var sh = root.shower.slice();
@@ -298,7 +293,8 @@ Item {
             m.life += dt;
             m.x += m.vx * dt;
             m.y += m.vy * dt;
-            if (m.life < m.ttl && m.x > -w * 0.2 && m.x < w * 1.2 && m.y < h * 1.2)
+            if (m.life < m.ttl && m.x > -w * 0.25 && m.x < w * 1.25
+                && m.y > -h * 0.25 && m.y < h * 1.25)
                 alive.push(m);
         }
         root.shower = alive;
@@ -346,13 +342,16 @@ Item {
             var ab = Math.round(root.accentColor.b * 255);
             var lv = root.levels;
             var t = root.t;
+            var starRgb = "rgba(" + sr + "," + sg + "," + sb + ",";
+            var accentRgb = "rgba(" + ar + "," + ag + "," + ab + ",";
+            var minWH = Math.min(w, h);
 
             // Optional faint accent haze; off by default so the wallpaper shows
             // through untouched behind the stars.
             if (root.haze) {
                 var haze = ctx.createRadialGradient(w * 0.5, h * 0.78, 0, w * 0.5, h * 0.78, Math.max(w, h) * 0.65);
-                haze.addColorStop(0, "rgba(" + ar + "," + ag + "," + ab + "," + ((0.025 + music * 0.03 * glow) * veil).toFixed(4) + ")");
-                haze.addColorStop(1, "rgba(" + ar + "," + ag + "," + ab + ",0)");
+                haze.addColorStop(0, accentRgb + ((0.025 + music * 0.03 * glow) * veil).toFixed(4) + ")");
+                haze.addColorStop(1, accentRgb + "0)");
                 ctx.fillStyle = haze;
                 ctx.fillRect(0, 0, w, h);
             }
@@ -372,10 +371,10 @@ Item {
                     ctx.moveTo(la.x * w, la.y * h);
                     ctx.lineTo(lb.x * w, lb.y * h);
                 }
-                ctx.strokeStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(0.22, ca * 0.38).toFixed(4) + ")";
+                ctx.strokeStyle = starRgb + Math.min(0.22, ca * 0.38).toFixed(4) + ")";
                 ctx.lineWidth = 3.2;
                 ctx.stroke();
-                ctx.strokeStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(0.65, ca * 1.3).toFixed(4) + ")";
+                ctx.strokeStyle = starRgb + Math.min(0.65, ca * 1.3).toFixed(4) + ")";
                 ctx.lineWidth = 0.9;
                 ctx.stroke();
 
@@ -385,21 +384,21 @@ Item {
                     var nr = nd.r || 1.2;
                     var na = c.alpha * (0.30 + music * 0.08 * glow) * veil;
                     var halo = ctx.createRadialGradient(nx, ny, 0, nx, ny, nr * 5.5);
-                    halo.addColorStop(0, "rgba(" + ar + "," + ag + "," + ab + "," + Math.min(0.55, na * 0.6).toFixed(4) + ")");
-                    halo.addColorStop(1, "rgba(" + ar + "," + ag + "," + ab + ",0)");
+                    halo.addColorStop(0, accentRgb + Math.min(0.55, na * 0.6).toFixed(4) + ")");
+                    halo.addColorStop(1, accentRgb + "0)");
                     ctx.fillStyle = halo;
                     ctx.beginPath();
                     ctx.arc(nx, ny, nr * 5.5, 0, Math.PI * 2);
                     ctx.fill();
 
-                    ctx.fillStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(1, na * 1.5).toFixed(4) + ")";
+                    ctx.fillStyle = starRgb + Math.min(1, na * 1.5).toFixed(4) + ")";
                     ctx.beginPath();
                     ctx.arc(nx, ny, nr * 0.95, 0, Math.PI * 2);
                     ctx.fill();
 
                     if (nr > 1.5) {
                         var flare = nr * 3.2;
-                        ctx.strokeStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(0.5, na * 0.55).toFixed(4) + ")";
+                        ctx.strokeStyle = starRgb + Math.min(0.5, na * 0.55).toFixed(4) + ")";
                         ctx.lineWidth = 0.8;
                         ctx.beginPath();
                         ctx.moveTo(nx - flare, ny); ctx.lineTo(nx + flare, ny);
@@ -413,31 +412,32 @@ Item {
             // star lifts with its band and the music on top of its steady twinkle.
             var bloom = root.bloom;
             var g = Math.max(0, glow);
+            var starHalo = bloom > 0.01 ? bloom * (0.45 + 0.55 * g) : 0;
             for (var i = 0; i < root.stars.length; i++) {
                 var s = root.stars[i];
                 var tw = 0.62 + 0.38 * Math.sin(t * s.tw + s.ph);
                 var band = (lv && s.band < lv.length) ? (lv[s.band] || 0) : 0;
                 var idle = s.base * tw;
                 var react = (music * 0.55 + band * 0.75) * g;
-                var a = Math.max(0.005, Math.min(1, (idle + react) * veil));
+                var a = Math.min(1, (idle + react) * veil);
+                if (a < 0.004) continue;
                 var x = s.x * w;
                 var y = s.y * h;
                 var r = s.r * (0.88 + Math.min(1.6, react) * 0.55 + music * g * 0.10);
 
-                if (bloom > 0.01) {
-                    var halo = bloom * (0.45 + 0.55 * g);
-                    ctx.fillStyle = "rgba(" + sr + "," + sg + "," + sb + "," + (a * 0.13 * halo).toFixed(4) + ")";
+                if (starHalo > 0.01) {
+                    ctx.fillStyle = starRgb + (a * 0.13 * starHalo).toFixed(4) + ")";
                     ctx.beginPath();
-                    ctx.arc(x, y, r * (1.5 + 1.6 * halo), 0, Math.PI * 2);
+                    ctx.arc(x, y, r * (1.5 + 1.6 * starHalo), 0, Math.PI * 2);
                     ctx.fill();
 
-                    ctx.fillStyle = "rgba(" + sr + "," + sg + "," + sb + "," + (a * 0.30 * halo).toFixed(4) + ")";
+                    ctx.fillStyle = starRgb + (a * 0.30 * starHalo).toFixed(4) + ")";
                     ctx.beginPath();
-                    ctx.arc(x, y, r * (1.2 + 0.5 * halo), 0, Math.PI * 2);
+                    ctx.arc(x, y, r * (1.2 + 0.5 * starHalo), 0, Math.PI * 2);
                     ctx.fill();
                 }
 
-                ctx.fillStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(1, a * 1.18).toFixed(4) + ")";
+                ctx.fillStyle = starRgb + Math.min(1, a * 1.18).toFixed(4) + ")";
                 ctx.beginPath();
                 ctx.arc(x, y, r, 0, Math.PI * 2);
                 ctx.fill();
@@ -450,11 +450,11 @@ Item {
                 var fade = Math.sin(Math.PI * Math.min(1, Math.max(0, progress)));
                 var sa = Math.min(1, fade * (0.65 + music * 0.35) * veil);
                 var mag = Math.sqrt(m.vx * m.vx + m.vy * m.vy) || 1;
-                var tailX = m.x - (m.vx / mag) * m.len * Math.min(w, h);
-                var tailY = m.y - (m.vy / mag) * m.len * Math.min(w, h);
+                var tailX = m.x - (m.vx / mag) * m.len * minWH;
+                var tailY = m.y - (m.vy / mag) * m.len * minWH;
                 var tail = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
-                tail.addColorStop(0, "rgba(" + sr + "," + sg + "," + sb + "," + sa.toFixed(4) + ")");
-                tail.addColorStop(1, "rgba(" + sr + "," + sg + "," + sb + ",0)");
+                tail.addColorStop(0, starRgb + sa.toFixed(4) + ")");
+                tail.addColorStop(1, starRgb + "0)");
                 ctx.strokeStyle = tail;
                 ctx.lineWidth = 1.8;
                 ctx.beginPath();
@@ -462,7 +462,7 @@ Item {
                 ctx.lineTo(tailX, tailY);
                 ctx.stroke();
 
-                ctx.fillStyle = "rgba(" + sr + "," + sg + "," + sb + "," + Math.min(1, sa * 1.2).toFixed(4) + ")";
+                ctx.fillStyle = starRgb + Math.min(1, sa * 1.2).toFixed(4) + ")";
                 ctx.beginPath();
                 ctx.arc(m.x, m.y, 1.6, 0, Math.PI * 2);
                 ctx.fill();
