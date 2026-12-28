@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -23,8 +24,15 @@ type threadMessage struct {
 func (d nativeDetail) transcript(owner, key, before string) ([]threadMessage, bool) {
 	lines := []threadMessage{}
 	budget := 192 << 10
-	for i := len(d.Messages) - 1; i >= 0; i-- {
-		m := d.Messages[i]
+	// A running turn's own words are only in the live parts until the turn is saved.
+	all := slices.Clip(d.Messages)
+	for _, part := range d.StreamParts {
+		if part.Kind == "prompt" && !slices.ContainsFunc(d.Messages, func(m nativeMessage) bool { return m.PromptID == part.Message.PromptID }) {
+			all = append(all, part.Message)
+		}
+	}
+	for i := len(all) - 1; i >= 0; i-- {
+		m := all[i]
 		if len(m.Images) > 0 {
 			for _, im := range m.Images[:min(2, len(m.Images))] {
 				m.Text = "▧ " + musicLabel(im.Name, "Image") + "\n" + m.Text
@@ -34,7 +42,8 @@ func (d nativeDetail) transcript(owner, key, before string) ([]threadMessage, bo
 		if m.Role != "bot" && m.Role != "user" || strings.TrimSpace(m.Text) == "" && len(tools) == 0 {
 			continue
 		}
-		id := kitID(owner, "message", key+"\x00"+m.ID)
+		// The live prompt and the saved message share only the prompt id.
+		id := kitID(owner, "message", key+"\x00"+cmp.Or(m.PromptID, m.ID))
 		if before != "" {
 			if id == before {
 				before = ""

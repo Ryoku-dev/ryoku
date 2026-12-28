@@ -51,16 +51,21 @@ func (t nativeTask) stage() string {
 	return t.Flow.Stage
 }
 
+type nativeMessage struct {
+	ID, Role, Text, PromptID string
+	Activity                 []chatTool
+	Images                   []struct{ Name string }
+	At                       int64
+	Stopped                  bool
+}
 type nativeDetail struct {
 	chatProgress
 	Busy                   bool
 	Stream, Status, Queued string
-	Messages               []struct {
-		ID, Role, Text string
-		Activity       []chatTool
-		Images         []struct{ Name string }
-		At             int64
-		Stopped        bool
+	Messages               []nativeMessage
+	StreamParts            []struct {
+		Kind    string
+		Message nativeMessage
 	}
 	Dialogs        []nativeDialog
 	QueuedMessages []queuedTurn

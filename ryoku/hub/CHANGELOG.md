@@ -12,7 +12,7 @@
 - **A paired phone is told what really happened in Ryoni.** A step you refused no
   longer counts as done, a stopped answer and a turn that broke are marked, a run
   that could not start is not put as a question, and a title with a word such as
-  /events keeps its name.
+  /events keeps its name. The words of a turn that still runs are on its page.
 - **A phone can see what a Ryoni thread changed, and commit, push, undo or redo
   it.** Files that look like keys or passwords keep their contents on the
   computer. A locked screen or a phone you removed stops the action.

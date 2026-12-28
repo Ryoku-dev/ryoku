@@ -200,3 +200,27 @@ func TestRyoniSaysWhatANewThreadGets(t *testing.T) {
 		t.Fatalf("omp default: %+v", got)
 	}
 }
+
+// A running turn's words are only in the engine's live parts. They belong on the page
+// once, and must keep their name when the turn is saved, so the phone drops its own copy.
+func TestRyoniShowsTheWordsOfARunningTurnOnce(t *testing.T) {
+	page := func(detail string) (lines []threadMessage) {
+		var d nativeDetail
+		if err := json.Unmarshal([]byte(detail), &d); err != nil {
+			t.Fatal(err)
+		}
+		lines, _ = d.transcript("phone", "key", "")
+		return lines
+	}
+	const before = `{"id":"s1","role":"user","text":"first","promptId":"a"},{"id":"s2","role":"bot","text":"Done."}`
+	const parts = `"streamParts":[{"id":"prompt:a","kind":"prompt","message":{"id":"live:1:0","role":"user","text":"first","promptId":"a"}},
+    {"id":"assistant:x:0","kind":"text","text":"Wor"},{"id":"prompt:b","kind":"prompt","message":{"id":"live:2:0","role":"user","text":"second","promptId":"b","at":7}}]`
+	running := page(`{"busy":true,"messages":[` + before + `],` + parts + `}`)
+	if len(running) != 3 || !running[2].Mine || running[2].Text != "second" || running[2].At != 7 {
+		t.Fatalf("running turn: %+v", running)
+	}
+	saved := page(`{"messages":[` + before + `,{"id":"s3","role":"user","text":"second","promptId":"b","at":7}],` + parts + `}`)
+	if len(saved) != 3 || saved[2].ID != running[2].ID || saved[0].ID != running[0].ID {
+		t.Fatalf("saved turn: %+v, running: %+v", saved, running)
+	}
+}
