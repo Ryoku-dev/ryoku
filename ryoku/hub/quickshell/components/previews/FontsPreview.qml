@@ -1,5 +1,6 @@
 import QtQuick
 import Lithic
+import Ryoku.Ui.Singletons
 import "../../Singletons"
 
 // Fonts & icons' preview: the interface font large and at the chosen size, and a line in the
