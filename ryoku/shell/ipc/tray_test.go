@@ -393,27 +393,47 @@ func TestTrayActivatePrefersWindow(t *testing.T) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("TRAY_TEST_FOCUS", focusLog)
 	script := `#!/bin/sh
-printf '%s\n' "$*" > "$TRAY_TEST_FOCUS"
+if [ "$1" = caps ]; then
+    printf '%s\n' "$TRAY_TEST_CAPS"
+else
+    printf '%s\n' "$*" > "$TRAY_TEST_FOCUS"
+fi
 `
 	if err := os.WriteFile(filepath.Join(dir, "ryoku-wm-testwm"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	d := &daemon{wmc: wm.OpenNamed("testwm")}
+	d := &daemon{}
 	d.registerTrayCalls(&trayState{conn: host, items: map[string]*trayItem{"app": item}})
 	const click = `call tray.activate {"service":"app","x":12,"y":34}`
-	window := wm.Window{ID: "existing", Pid: os.Getpid(), FocusOrder: 1}
+	window := func(id string, order int) wm.Window {
+		return wm.Window{ID: id, Pid: os.Getpid(), FocusOrder: order}
+	}
+	old, recent, active := window("old", 5), window("recent", 2), window("active", 0)
 	for _, tc := range []struct {
 		name     string
 		windows  []wm.Window
+		history  bool
 		focus    string
 		activate bool
 	}{
-		{name: "unfocused", windows: []wm.Window{window}, focus: "act window.focus existing\n"},
-		{name: "focused", windows: []wm.Window{{ID: window.ID, Pid: window.Pid}}},
+		{name: "one unfocused", windows: []wm.Window{recent}, focus: "act window.focus recent\n"},
+		{name: "one focused toggles", windows: []wm.Window{active}, activate: true},
 		{name: "no window", activate: true},
-		{name: "ambiguous", windows: []wm.Window{window, {ID: "other", Pid: window.Pid, FocusOrder: 2}}, activate: true},
+		{name: "MRU not first in frame", windows: []wm.Window{old, recent}, history: true, focus: "act window.focus recent\n"},
+		{name: "MRU still selected after reordering", windows: []wm.Window{recent, old}, history: true, focus: "act window.focus recent\n"},
+		{name: "active among several toggles", windows: []wm.Window{old, active, recent}, history: true, activate: true},
+		{name: "no focus history", windows: []wm.Window{old, recent}, activate: true},
+		{name: "tied ranks", windows: []wm.Window{recent, window("tied", 2)}, history: true, activate: true},
+		{name: "unknown ranks", windows: []wm.Window{window("first", -1), window("second", -1)}, history: true, activate: true},
+		{name: "known rank before unknown", windows: []wm.Window{window("unknown", -1), recent}, history: true, focus: "act window.focus recent\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			caps := `{"name":"testwm"}`
+			if tc.history {
+				caps = `{"name":"testwm","supports":["focusHistory"]}`
+			}
+			t.Setenv("TRAY_TEST_CAPS", caps)
+			d.wmc = wm.OpenNamed("testwm")
 			d.wmWindows = tc.windows
 			if reply := d.handleCall(click); reply != `{"ok":true}` {
 				t.Fatal(reply)
@@ -444,18 +464,18 @@ printf '%s\n' "$*" > "$TRAY_TEST_FOCUS"
 
 func TestTrayWindowMatch(t *testing.T) {
 	d := daemon{wmWindows: []wm.Window{{ID: "a", Pid: 10, FocusOrder: 1}, {ID: "b", Pid: 11, FocusOrder: 0}}}
-	if id, focused := d.trayWindow(10); id != "a" || focused {
-		t.Fatalf("unfocused match = %q, %t", id, focused)
+	if id, needsHistory := d.trayWindow(10); id != "a" || needsHistory {
+		t.Fatalf("unfocused match = %q, needs history = %t", id, needsHistory)
 	}
-	if id, focused := d.trayWindow(11); id != "b" || !focused {
-		t.Fatalf("focused match = %q, %t", id, focused)
+	if id, _ := d.trayWindow(11); id != "" {
+		t.Fatalf("active PID should not refocus %q", id)
 	}
 	if id, _ := d.trayWindow(0); id != "" {
 		t.Fatalf("unknown PID selected %q", id)
 	}
 	d.wmWindows = append(d.wmWindows, wm.Window{ID: "c", Pid: 10, FocusOrder: 2})
-	if id, _ := d.trayWindow(10); id != "" {
-		t.Fatalf("ambiguous PID selected %q", id)
+	if id, needsHistory := d.trayWindow(10); id != "a" || !needsHistory {
+		t.Fatalf("MRU match = %q, needs history = %t", id, needsHistory)
 	}
 }
 

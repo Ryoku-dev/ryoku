@@ -185,10 +185,8 @@ func (d *daemon) registerTrayCalls(t *trayState) {
 	d.registerCall("tray.activate", func(raw json.RawMessage) (any, error) {
 		a := trayPoint(raw)
 		if d.wmc != nil {
-			if id, focused := d.trayWindow(t.itemPid(a.Service)); id != "" {
-				if focused {
-					return nil, nil
-				}
+			if id, needsHistory := d.trayWindow(t.itemPid(a.Service)); id != "" &&
+				(!needsHistory || d.wmc.Can(wm.CapFocusHistory)) {
 				return nil, d.wmc.Act(wm.ActionWindowFocus, id)
 			}
 		}
@@ -655,23 +653,45 @@ func (t *trayState) itemPid(service string) int {
 	return int(pid)
 }
 
-// Never guess which window to focus when a PID has several.
-func (d *daemon) trayWindow(pid int) (id string, focused bool) {
+// Leave an app with an active window to handle the click itself. Among several
+// windows only a unique, known focus rank can pick the one used most recently.
+func (d *daemon) trayWindow(pid int) (id string, needsHistory bool) {
 	if pid <= 0 {
 		return "", false
 	}
 	d.wmMu.Lock()
 	defer d.wmMu.Unlock()
+	var count int
+	var latest wm.Window
+	var tied bool
 	for _, w := range d.wmWindows {
 		if w.Pid != pid {
 			continue
 		}
-		if id != "" {
+		if w.FocusOrder == 0 {
 			return "", false
 		}
-		id, focused = w.ID, w.FocusOrder == 0
+		if w.ID == "" {
+			continue
+		}
+		count++
+		id = w.ID
+		if w.FocusOrder < 0 {
+			continue
+		}
+		if latest.ID == "" || w.FocusOrder < latest.FocusOrder {
+			latest, tied = w, false
+		} else if w.FocusOrder == latest.FocusOrder {
+			tied = true
+		}
 	}
-	return id, focused
+	if count <= 1 {
+		return id, false
+	}
+	if tied {
+		return "", false
+	}
+	return latest.ID, latest.ID != ""
 }
 
 func (t *trayState) menuEvent(service string, id int) error {

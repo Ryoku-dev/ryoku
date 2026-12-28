@@ -558,9 +558,10 @@ pages, power profiles, and hold-to-activate session actions. The other pages
 cover media, weather, notifications grouped by app, tray menus, power, system,
 and session. Right-click empty bar space to open Controls.
 
-Rail, Kairos and Orpheus share tray controls. Left-click brings a single
-matching window forward and leaves an already focused one alone. If no window
-can be matched safely, it asks the app to act. For menu-only icons, left-click
+Rail, Kairos and Orpheus share tray controls. Left-click brings the last-used
+matching window forward if the window manager can identify it. If the app
+already has focus or no window can be matched safely, the app gets the click
+and can open, hide, or toggle its window. For menu-only icons, left-click
 opens the menu instead. Right-click requests the menu.
 Middle-click and scrolling in either direction go to the app, which decides
 what they do. Hover over an icon to read its description.
