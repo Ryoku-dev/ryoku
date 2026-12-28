@@ -515,6 +515,7 @@ func (d *daemon) bootstrap() {
 	d.startStage()
 	go d.watchRyogami()
 	go d.watchMatugenKnobs()
+	go d.watchAppsPalette()
 	go d.ledsWorker()
 	d.startWM()
 	go d.watchPowerSounds()

@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
+  apps, folder icons and window borders take the palette the subshell asks for
+  while it is the one you use, and go back to the desktop's when you leave it.
+  Shima's ANSi and NiHiL do this, with a switch in their settings.
 - **Sharpening a video no longer replaces another film.** The sharpened clip
   took the name next to its own, which could be another film of yours, or the
   clip itself, and that one was gone for good. It now takes the next free name

@@ -1720,3 +1720,73 @@ func TestMatugenColoursSig(t *testing.T) {
 		}
 	}
 }
+
+// A subshell can dress the apps in its own palette while it is the one selected. Only plain colours pass, since they
+// land in other programs' config files, and the shell's own colors.json stays the desktop's.
+func TestSubshellDressesTheApps(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	writeShim(t, filepath.Join(bin, "matugen"), ":")
+	shell := filepath.Join(home, ".config", "ryoku", "shell.json")
+	cache := filepath.Join(home, ".cache", "ryoku")
+	for _, dir := range []string{filepath.Dir(shell), cache} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pal := matugenShellPalette(map[string]string{"surface": "#101010", "background": "#101010", "on_surface": "#eeeeee", "primary": "#ffaa88", "secondary": "#8899aa"})
+	carried := func() map[string]string {
+		matugenRenderTemplates(pal, pal, pal, "dark", matugenKnobs{})
+		b, err := os.ReadFile(filepath.Join(cache, "matugen-carrier.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			Colors map[string]struct {
+				Hex string `json:"hex"`
+			} `json:"colors"`
+		}
+		if err := json.Unmarshal(b, &doc); err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for name, c := range doc.Colors {
+			out[name] = c.Hex
+		}
+		return out
+	}
+	expect := func(when string, want map[string]string) {
+		t.Helper()
+		got := carried()
+		for name, hex := range want {
+			if got[name] != hex {
+				t.Errorf("%s: %s = %q, want %q", when, name, got[name], hex)
+			}
+		}
+	}
+
+	writeFile(t, shell, `{"subshell":"iris"}`)
+	expect("nothing asked", map[string]string{"primary": "#ffaa88", "color2": "#ffaa88", "color0": "#101010"})
+
+	writeFile(t, appsPalettePath(), `{"subshell":"iris","colors":{"primary":"#33ff66","surface":"#001100","on_surface":"#ccffcc","secondary":"url(x)","color1":"#ff0000"}}`)
+	expect("worn", map[string]string{
+		"primary": "#33ff66", "surface": "#001100", "secondary": "#8899aa", // what is no colour is left out
+		"color0": "#001100", "color7": "#ccffcc", "foreground": "#ccffcc", // the terminal's ground and ink follow
+		"color2": "#ffaa88", "color1": "#ff0000", // and its hues stay, but for one that is given
+	})
+
+	writeFile(t, matugenColorsPath(), `{"primary":"#ffaa88","background":"#101010"}`)
+	if active, inactive, _ := paletteBorderColors(); active != "#33ff66" || inactive != "#101010" {
+		t.Errorf("window border = %q, %q", active, inactive)
+	}
+
+	writeFile(t, shell, `{"subshell":"nomarchy"}`)
+	expect("another subshell", map[string]string{"primary": "#ffaa88", "color0": "#101010"})
+	if pal["primary"] != "#ffaa88" || pal["color2"] != "#ffaa88" {
+		t.Errorf("the desktop's own palette changed: %v", pal)
+	}
+}

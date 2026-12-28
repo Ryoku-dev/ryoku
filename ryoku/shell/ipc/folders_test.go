@@ -62,6 +62,8 @@ func newFolderEnv(t *testing.T, theme string) folderEnv {
 	writeShim(t, filepath.Join(bin, "dconf"), logLine)
 	writeShim(t, filepath.Join(bin, "gtk-update-icon-cache"), logLine+"\nprintf cache > \"$2/icon-theme.cache\"")
 	t.Setenv("PATH", bin)
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	return folderEnv{
 		tint: folderTint{
 			papirus: folderFixture(t),
@@ -311,6 +313,20 @@ func TestFolderTintAccentSource(t *testing.T) {
 	mustApply(t, e.tint, "#20e020", false)
 	if got := tree(t, filepath.Join(e.tint.base, folderGensDir, e.live(t))); !slices.Contains(got, "places/folder.svg: <svg>folder green</svg>") {
 		t.Errorf("explicit accent ignored: %v", got)
+	}
+
+	// The subshell that dresses the apps dresses their folders.
+	shell := filepath.Join(ryokuConfigDir(), "shell.json")
+	for _, path := range []string{shell, appsPalettePath()} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, shell, `{"subshell":"iris"}`)
+	writeFile(t, appsPalettePath(), `{"subshell":"iris","colors":{"primary":"#20e020"}}`)
+	mustApply(t, e.tint, "", false)
+	if got := tree(t, filepath.Join(e.tint.base, folderGensDir, e.live(t))); !slices.Contains(got, "places/folder.svg: <svg>folder green</svg>") {
+		t.Errorf("the apps' palette ignored: %v", got)
 	}
 }
 

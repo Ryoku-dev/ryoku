@@ -1822,6 +1822,9 @@ func (d *daemon) startSettings() {
 		if sig := shellSelectionSig(f); sig != lastShellSelectionSig {
 			lastShellSelectionSig = sig
 			d.scheduleShellsSync()
+			if isFile(appsPalettePath()) { // the apps may wear the subshell that leaves
+				d.scheduleTheme()
+			}
 		}
 		if sig := matugenThemeSig(f); sig != lastThemeSig {
 			lastThemeSig = sig

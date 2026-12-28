@@ -452,6 +452,24 @@ goes to `$XDG_STATE_HOME/ryoku/surfaces/runtime-<id>.log`. Its `[shell.env]`
 joins the shell's environment, and the active item's value wins a key both
 set. A change to that env restarts the shell on the next commit.
 
+### Colours for the apps
+
+A subshell with a palette of its own can dress the apps in it, over the desktop's:
+write `$XDG_CACHE_HOME/ryoku/apps-palette.json`, whole and by rename.
+
+```json
+{ "subshell": "my-shell", "colors": { "primary": "#33ff66", "surface": "#001100", "color1": "#ff5555" } }
+```
+
+The names are the ones the app templates read: Material roles in snake case and
+`color0` to `color15` for terminals. What is left out keeps the desktop's colour,
+except that a terminal's background and text follow the roles, and anything but
+`#rrggbb` is dropped. Folder icons take `primary`, window borders `primary` and
+`background`. The daemon repaints when the file changes, and lays it over only
+while `subshell` is the one selected, so nothing has to be undone on the way out.
+The shell's own `colors.json`, and Ryoku's apps that read it, keep the desktop's
+palette. Give the person a switch for it.
+
 No daemon code names an item id. Nomarchy's command links are such a script
 inside its item; `subshells/nomarchy/README.md` in the catalogue repo covers how
 they work and how they are updated from upstream.
