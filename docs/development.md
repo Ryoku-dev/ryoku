@@ -71,7 +71,8 @@ After displayed copy changes, regenerate translations by dispatching the
 - QML: `qmllint` when available. After a change to the parts library or
   Settings, `tests/ui/style-faults.sh` draws every Settings page in the four
   styles and fails on words that overlap, spill or leave their shape (it needs
-  `qmake6`, to find Qt's `qml` runner).
+  `qmake6`, to find Qt's `qml` runner). `STYLE_LANG=he` draws the pages from
+  right to left.
   `tests/ui/shell-style-faults.sh` does the same for the shell's own panels (it
   needs `weston`); `SHELL_STYLE_ONLY=osd,sidebar` draws only those.
   `tests/ui/qml-loads.sh` compiles every QML file of the shell and Settings, opened

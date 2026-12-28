@@ -22,6 +22,8 @@ ShellRoot {
             id: hub
             anchors.fill: parent
             focus: true
+            LayoutMirroring.enabled: I18n.rtl
+            LayoutMirroring.childrenInherit: true
         }
     }
 

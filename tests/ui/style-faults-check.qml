@@ -26,9 +26,13 @@ Item {
     Shape { y: 80; width: 248; height: 52; Text { x: 20; y: 28; text: "Updates"; font.pixelSize: 16 } }
     // words that really leave their shape
     Shape { y: 160; width: 90; height: 24; Text { x: 4; y: 4; text: "much too long for it"; font.pixelSize: 14 } }
+    // a name with no room at all, and one whose parent folded away
+    Item { width: 100; height: 20; Text { width: 0; text: "gone"; font.pixelSize: 14 } }
+    Item { width: -20; height: 20; Text { width: parent.width; text: "crossed"; elide: Text.ElideRight; font.pixelSize: 14 } }
+    Item { width: 0; height: 20; Text { width: 0; text: "folded"; font.pixelSize: 14 } }
     Component.onCompleted: {
         const found = JSON.stringify(Faults.faults(root).faults.map(f => f.words + ": " + f.kind));
-        const want = JSON.stringify(["much too long for it: leaves its shape"]);
+        const want = JSON.stringify(["gone: has no room", "crossed: has no room", "much too long for it: leaves its shape"]);
         console.log(found === want ? "STYLE-FAULTS-CHECK-PASS" : "STYLE-FAULTS-CHECK-FAIL " + found);
         Qt.quit();
     }
