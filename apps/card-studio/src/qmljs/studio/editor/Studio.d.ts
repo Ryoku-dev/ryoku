@@ -22,6 +22,7 @@ export interface BakeStep { name: PlaneName; frames: number; width: number; heig
 export interface Budget { pixels: number; limit: number; fraction: number; heaviest: PlaneName | ""; heaviestMoves: boolean }
 export type Restack = "front" | "back" | "forward" | "backward";
 
+export function freshName(wanted: string, taken: readonly string[]): string;
 export const FPS: number;
 export const MAX_FRAMES: number;
 export const CARD: Size;

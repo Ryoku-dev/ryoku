@@ -1,3 +1,4 @@
+import * as Studio from "@hub/studio/editor/Studio.js";
 import * as editor from "../editor/api.ts";
 import { addLayer, addPasted, addPicture, bare, setCard } from "../editor/edits.ts";
 import { DEFAULTS, update } from "../editor/session.ts";
@@ -30,14 +31,6 @@ export async function openDesign(id: string, playing = false) {
   }));
 }
 
-/** A name nothing on the shelf has yet: "My card", then "My card 2". ryoku-hub takes 24 characters. */
-export function freshName(wanted: string, taken: readonly string[]): string {
-  const base = [...wanted].slice(0, 24).join("").trim();
-  let name = base;
-  for (let n = 2; taken.includes(name); n++) name = `${[...base].slice(0, 23 - `${n}`.length).join("").trim()} ${n}`;
-  return name;
-}
-
 export async function makeDesign(options: { template?: api.Template; fromWorn?: boolean; picture?: string; media?: string; playing?: boolean } = {}) {
   if (store.readOnly) throw new Error(store.readOnly);
   await flush();
@@ -45,7 +38,7 @@ export async function makeDesign(options: { template?: api.Template; fromWorn?: 
   const file = (picture ?? media)?.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "";
   // named after the file it starts from; a pasted one has no name of its own
   const wanted = template ? tr(template.name) : /^[0-9a-f-]{36}$/.test(file) ? tr("My artwork") : file.trim() || tr("My card");
-  const name = freshName(wanted, (await core.projects()).map(design => design.name));
+  const name = Studio.freshName(wanted, (await core.projects()).map(design => design.name));
   const { id } = await core.create({ name, template: template?.id, fromWorn });
   // the picture is read before the design opens, so one that cannot be added leaves no blank design behind
   const answer = picture ? await editor.importFile(id, picture, "background").catch(async error => {

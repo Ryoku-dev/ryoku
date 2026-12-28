@@ -6,6 +6,7 @@ import Quickshell.Io
 import Lithic
 import Ryoku.Ui.Singletons
 import "../../Singletons"
+import "../editor/Studio.js" as Studio
 
 // the studio's designs: each one a project ryoku-hub keeps under card-studio/projects. Opens the
 // last one edited when the studio starts; with none yet it stays open on the ready-made ones
@@ -123,14 +124,14 @@ Dialog {
     }
     // args: [] for a blank design, ["--from-worn"], or ["--template", id]
     function create(args, then, name) {
-        root.studio(["create", "--name", name || I18n.tr("My card")].concat(args), function (made) {
+        root.refresh(() => root.studio(["create", "--name", Studio.freshName(name || I18n.tr("My card"), root.projects.map(p => p.name))].concat(args), function (made) {
             root.refresh();
             root.switchTo(made.id, function () {
                 root.close();
                 if (then)
                     then();
             });
-        });
+        }));
     }
     // the open design is named through the editor, so an autosave never writes the old name back
     function rename(id, name) {
@@ -259,25 +260,6 @@ Dialog {
                     width: shelf.width - LithicTokens.space.s4
                     spacing: LithicTokens.space.s4
                     Label {
-                        visible: root.templates.length > 0
-                        text: I18n.tr("Ready-made, yours to change")
-                        typeRole: "group"
-                        inkRole: "fg2"
-                    }
-                    Flow {
-                        width: parent.width
-                        spacing: LithicTokens.space.s3
-                        Repeater {
-                            model: root.templates
-                            delegate: TemplateTile {
-                                required property var modelData
-                                template: modelData
-                                enabled: root.working === ""
-                                onPicked: root.create(["--template", modelData.id], null, I18n.tr(modelData.name))
-                            }
-                        }
-                    }
-                    Label {
                         visible: root.projects.length > 0
                         text: I18n.tr("Yours")
                         typeRole: "group"
@@ -400,6 +382,25 @@ Dialog {
                                         onClicked: root.remove(tile.modelData)
                                     }
                                 }
+                            }
+                        }
+                    }
+                    Label {
+                        visible: root.templates.length > 0
+                        text: I18n.tr("Ready-made, yours to change")
+                        typeRole: "group"
+                        inkRole: "fg2"
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: LithicTokens.space.s3
+                        Repeater {
+                            model: root.templates
+                            delegate: TemplateTile {
+                                required property var modelData
+                                template: modelData
+                                enabled: root.working === ""
+                                onPicked: root.create(["--template", modelData.id], null, I18n.tr(modelData.name))
                             }
                         }
                     }

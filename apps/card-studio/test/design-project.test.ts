@@ -24,12 +24,3 @@ test("a failed picture import removes the design it made and never opens it", as
   await assert.rejects(makeDesign({ picture: "/x/bad.png" }), /not a picture/);
   assert.deepEqual(calls.filter(c => /create|editor:import|delete|load/.test(c)), ["studio:core:create", "studio:editor:import", "studio:core:delete"]);
 });
-
-test("a new design gets a name the shelf does not have yet, within ryoku-hub's 24 characters", async () => {
-  const { freshName } = await import("../src/flows/design-project.ts");
-  assert.equal(freshName("My card", []), "My card");
-  assert.equal(freshName("My card", ["My card", "My card 2"]), "My card 3");
-  const long = "IMG_20261224_183022_portrait_final";
-  assert.equal(freshName(long, []), "IMG_20261224_183022_port");
-  assert.equal(freshName(long, ["IMG_20261224_183022_port"]), "IMG_20261224_183022_po 2");
-});

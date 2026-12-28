@@ -714,7 +714,11 @@ FocusScope {
         overlayParent: studioHost
         title: I18n.tr("Start with a picture or GIF")
         currentFolder: "file://" + Paths.picturesDir
-        onAccepted: root.make("", I18n.tr("My artwork"), true, String(cover.selectedFile))
+        // named after its file, as the picture's layer is
+        onAccepted: {
+            const file = decodeURIComponent(String(cover.selectedFile));
+            root.make("", file.split("/").pop().replace(/\.[^.]+$/, "").trim() || I18n.tr("My artwork"), true, file);
+        }
     }
     ImageChooser {
         id: pictures

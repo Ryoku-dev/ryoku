@@ -54,3 +54,14 @@ test("a window that draws no frame still opens the next design", () => {
     p.waiting.forEach(once => once());
     assert.equal(p.project.projectId, "new");
 });
+
+test("your own designs come first, and a second one gets a second name", () => {
+    assert.ok(source.indexOf('I18n.tr("Yours")') < source.indexOf('I18n.tr("Ready-made, yours to change")'));
+    const p = panel(["create"]);
+    const asked = [];
+    p.refresh = then => { p.projects = [{ name: "My card" }]; if (then) then(); };
+    p.studio = args => asked.push(Array.from(args));
+    p.create([]);
+    p.create(["--from-worn"], null, "flower");
+    assert.deepEqual(asked, [["create", "--name", "My card 2"], ["create", "--name", "flower", "--from-worn"]]);
+});
