@@ -21,6 +21,8 @@ import (
 	"unicode"
 
 	wm "ryoku-wm"
+
+	"ryoku-cli/internal/host"
 )
 
 // Voice control: what the owner says after Super+` in voice control mode.
@@ -1157,7 +1159,15 @@ func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceR
 		started, err = ryoniSend(ctx, request)
 	}
 	if errors.Is(err, errNoRyoni) {
-		result.Reply = "I didn't catch a command. Install Ryoni from Ryoku Settings › Ryoku apps to ask anything."
+		// Ryoku apps offers Ryoni through pacman alone
+		advice := "Install Ryoni from Ryoku Settings › Ryoku apps to ask anything."
+		switch manager, _ := host.Default().PackageManager(); manager {
+		case host.DNF:
+			advice = "Ryoni is not available for Fedora yet."
+		case host.XBPS:
+			advice = "Ryoni is not available for Void Linux yet."
+		}
+		result.Reply = "I didn't catch a command. " + advice
 		return result
 	}
 	if err != nil {
