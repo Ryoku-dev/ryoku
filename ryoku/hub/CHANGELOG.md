@@ -1,6 +1,9 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Undoing a Ryoni turn from a phone says which files it changes.** With a
+  current Ryoni, files changed again since the turn stay as they are, and the
+  phone is told how many.
 - **A phone can answer the approvals of an Oh My Pi thread.** They only said to
   continue on the computer. A request too long to show in full still does.
 - **Ryoni on a paired phone goes on while this computer is locked.** Super+K >

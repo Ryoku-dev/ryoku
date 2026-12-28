@@ -34,7 +34,11 @@ type turnChanges struct {
 	Files []struct{ Path, Status string }
 	More  int
 	Redo  bool
+	Kept  int // files of the turn changed again since, which stay
 }
+
+// turnNames is how many of them a phone lists by name before undo or redo.
+const turnNames = 60
 
 type engineChange struct {
 	Path         string
@@ -67,6 +71,8 @@ type changeList struct {
 	Unpushed   int          `json:"unpushed"`
 	More       int          `json:"more"`
 	Turn       int          `json:"turn"`
+	TurnFiles  []string     `json:"turnFiles"`
+	TurnKept   int          `json:"turnKept"`
 	Redo       bool         `json:"redo"`
 	Files      []changeFile `json:"files"`
 }
@@ -120,14 +126,14 @@ func (s Service) threadDiff(w http.ResponseWriter, r *http.Request, t *nativeThr
 	return page.WorkspaceDiff, true
 }
 
-// turnUndo is what putting the last turn back would touch: the files the engine lists,
-// plus the ones it would not name. It stays 0 when Git cannot say, which is the truth.
-func turnUndo(ctx context.Context, chat string) (int, bool) {
+// turnUndo is what putting the last turn back, or forward again, would touch. It stays
+// empty when Git cannot say, which is the truth.
+func turnUndo(ctx context.Context, chat string) turnChanges {
 	data, err := ryoniRPC(ctx, map[string]any{"op": "workspace-turn-changes", "chatId": chat})
 	if err != nil || data.TurnChanges == nil {
-		return 0, false
+		return turnChanges{}
 	}
-	return len(data.TurnChanges.Files) + data.TurnChanges.More, data.TurnChanges.Redo
+	return *data.TurnChanges
 }
 
 func (s Service) ryoniChanges(w http.ResponseWriter, r *http.Request, st state, id string) {
@@ -146,13 +152,18 @@ func (s Service) ryoniChanges(w http.ResponseWriter, r *http.Request, st state, 
 		}{false})
 		return
 	}
-	turn, redo := turnUndo(r.Context(), t.ID)
+	turn := turnUndo(r.Context(), t.ID)
+	names := []string{}
+	for _, file := range turn.Files[:min(turnNames, len(turn.Files))] {
+		names = append(names, file.Path)
+	}
 	rows := make([]changeFile, 0, len(diff.Files))
 	for _, file := range diff.Files {
 		rows = append(rows, changeFile{changeID(owner, key, file.Path), file.Path, file.PreviousPath,
 			file.Status, file.Added, file.Removed, file.Binary, file.Truncated, changeIsSecret(file)})
 	}
-	s.ryoniResult(w, r, changesRight, changeList{true, diff.Branch, diff.Added, diff.Removed, diff.Unpushed, diff.More, turn, redo, rows})
+	s.ryoniResult(w, r, changesRight, changeList{true, diff.Branch, diff.Added, diff.Removed, diff.Unpushed, diff.More,
+		len(turn.Files) + turn.More, names, turn.Kept, turn.Redo, rows})
 }
 
 func (s Service) ryoniChangeFile(w http.ResponseWriter, r *http.Request, st state, id string) {

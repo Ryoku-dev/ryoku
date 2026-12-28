@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,7 +22,7 @@ func changeAnswer(extra func(string) (int, string)) func(map[string]any) (int, s
 				`{"path":"a/go","previousPath":"old/go","status":"renamed","added":5,"removed":1,"patch":"MARKER-PATCH"},` +
 				`{"path":"b.png","status":"modified","binary":true,"truncated":true}]}}`
 		case "workspace-turn-changes":
-			body = `{"turnChanges":{"files":[{"path":"a/go","status":"modified"},{"path":"b.png","status":"modified"}],"more":2,"redo":true}}`
+			body = `{"turnChanges":{"files":[{"path":"a/go","status":"modified"},{"path":"b.png","status":"modified"}],"more":2,"redo":true,"kept":3}}`
 		default:
 			if extra != nil {
 				status, body = extra(op)
@@ -63,6 +64,10 @@ func TestRyoniChangesList(t *testing.T) {
 	if !list.Repository || list.Branch != "main" || list.Added != 12 || list.Removed != 3 ||
 		list.Unpushed != 2 || list.Turn != 4 || !list.Redo {
 		t.Fatalf("wrong counts: %s", got)
+	}
+	// What undo or redo would touch, by name, and how much of the turn stays.
+	if !strings.Contains(got, `"turnFiles":["a/go","b.png"]`) || list.TurnKept != 3 {
+		t.Fatalf("the undo does not say what it touches: %s", got)
 	}
 	want := changeID(hash(token), key, "a/go")
 	if len(list.Files) != 2 || list.Files[0].ID != want || list.Files[0].Path != "a/go" ||
@@ -534,5 +539,25 @@ func TestRyoniChangeUnknownActivity(t *testing.T) {
 	}
 	if got := counted(calls, "workspace-push"); got != 0 {
 		t.Fatalf("the push ran %d times", got)
+	}
+}
+
+func TestRyoniChangesNamesAreBounded(t *testing.T) {
+	f, _ := kitFixture(t)
+	token := changesPhone(t, f)
+	rows := make([]string, 70)
+	for i := range rows {
+		rows[i] = fmt.Sprintf(`{"path":"src/%02d","status":"modified"}`, i)
+	}
+	ryoniEngineWith(t, nil, func(raw map[string]any) (int, string) {
+		if raw["op"] == "workspace-turn-changes" {
+			return 0, `{"workspace":{},"turnChanges":{"files":[` + strings.Join(rows, ",") + `],"more":5}}`
+		}
+		return changeAnswer(nil)(raw)
+	})
+	var list changeList
+	got := f.expect(200, token, "GET", "ryoni/threads/"+kitID(hash(token), "thread", "two")+"/changes", "")
+	if json.Unmarshal([]byte(got), &list) != nil || list.Turn != 75 || len(list.TurnFiles) != 60 || list.TurnFiles[59] != "src/59" {
+		t.Fatalf("wrong names: %s", got)
 	}
 }
