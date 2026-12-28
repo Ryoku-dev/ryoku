@@ -223,6 +223,20 @@ func TestImportWithoutHardLinksNeverExposesAnEmptyDestination(t *testing.T) {
 	}
 }
 
+func TestImportOntoADriveThatKeepsItsOwnRights(t *testing.T) {
+	d, _, _ := daemonWithDirs(t)
+	src := filepath.Join(t.TempDir(), "photo.jpg")
+	writeMedia(t, src, "mine")
+	noHardLinks(t)
+	orig := chmodFile
+	chmodFile = func(*os.File, os.FileMode) error { return syscall.EPERM }
+	t.Cleanup(func() { chmodFile = orig })
+
+	if got, err := d.importToLibrary(src); err != nil || readBody(t, got) != "mine" {
+		t.Fatalf("imported to %q: %v", got, err)
+	}
+}
+
 func TestImportWithoutHardLinksSkipsAStaleClaim(t *testing.T) {
 	d, wall, _ := daemonWithDirs(t)
 	src := filepath.Join(t.TempDir(), "photo.jpg")
