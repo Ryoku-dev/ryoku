@@ -164,6 +164,17 @@ class CatalogueExtractionTest(unittest.TestCase):
             sync._scan_launcher_actions(keys, path)
         self.assertEqual(keys, {"Lock Screen", "Locks the screen right away"})
 
+    def test_no_direction_is_named_like_a_running_server(self):
+        # Ryoport says Up and Down for a server, Russian reads online and offline
+        wrong = []
+        for root, _, files in os.walk(os.path.join(sync.REPO, "ryoku")):
+            for name in files:
+                if name.endswith((".qml", ".js")):
+                    with open(os.path.join(root, name), encoding="utf-8") as fh:
+                        if re.search(r'\btr\(\s*["\'](Up|Down)["\']', fh.read()):
+                            wrong.append(name)
+        self.assertEqual(sorted(wrong), [])
+
     def test_gestures_and_mouse_buttons_reach_the_catalogue(self):
         keys = sync.extract_keys()
         for word in ("left and right", "a pinch in", "on no direction", "DPI up", "Thumb back", "Side 12"):

@@ -184,7 +184,7 @@ Column {
     MenuSlider {
         id: ySld
         visible: !opts.aura
-        label: I18n.tr("Down")
+        label: opts.cap(I18n.tr("down"))
         from: 0; to: 1
         value: opts.cfg.y + opts.cfg.h / 2
         valueText: Math.round(ySld.value * 100) + "%"

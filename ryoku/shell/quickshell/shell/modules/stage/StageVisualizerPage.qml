@@ -350,7 +350,7 @@ Item {
                 SliderRow {
                     visible: !page.aura
                     divider: true
-                    label: I18n.tr("Down")
+                    label: page.cap(I18n.tr("down"))
                     desc: I18n.tr("Centre from top to bottom")
                     amount: page.cfg.y + page.cfg.h / 2
                     writeValue: v => page.placeChange(() => page.cfg.moveBox(page.cfg.x, v - page.cfg.h / 2, page.aspect))
