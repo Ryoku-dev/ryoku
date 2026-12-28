@@ -50,7 +50,7 @@ func promptServer(t *testing.T, reply string) <-chan string {
 	return lines
 }
 
-func TestAskShellPromptSendsTheQuestionAndReadsTheChoice(t *testing.T) {
+func TestAskShellPromptRoundTrip(t *testing.T) {
 	lines := promptServer(t, `{"ok":true,"result":{"choice":"positive","id":"1"}}`)
 
 	choice, ok := askShellPrompt("Stash your local edits?", "3 files", "Stash and move", "Keep the checkout as it is")

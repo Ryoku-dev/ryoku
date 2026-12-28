@@ -107,6 +107,9 @@ func prepareCheckout(repo, ch, commit string) (bool, error) {
 	changed := nulPaths(out)
 	overlap := overlappingPaths(edits.files, changed)
 	if len(edits.files) > 0 {
+		if err := edits.checkUntracked(repo, changed); err != nil {
+			return false, err
+		}
 		if !consentStash(repo, ch, edits.files) || (len(overlap) > 0 && !consentOverlap(repo, ch, overlap)) {
 			progress.logf(i18n.T("Kept the uncommitted changes in %s, so the checkout stays on %s"), repo, gitShort(repo, "HEAD"))
 			return false, nil
@@ -155,15 +158,22 @@ func prepareCheckout(repo, ch, commit string) (bool, error) {
 	return true, nil
 }
 
-func (edits checkoutEdits) stillCurrent(repo string, changed []string) (bool, error) {
+func (edits checkoutEdits) checkUntracked(repo string, changed []string) error {
 	// Include ignored files. Even reset --keep can overwrite one, and restoring
 	// a staged deletion can overwrite a new, untracked copy of the same path.
 	others, err := sys.RunOut("git", "-C", repo, "ls-files", "--others", "-z")
 	if err != nil {
-		return false, err
+		return err
 	}
-	if collisions := overlappingPaths(nulPaths(others), append(changed, edits.staged...)); len(collisions) > 0 {
-		return false, fmt.Errorf(i18n.T("Move the untracked files in the way of the update first: %s"), previewPaths(collisions, 4))
+	if collisions := overlappingPaths(nulPaths(others), append(slices.Clone(changed), edits.staged...)); len(collisions) > 0 {
+		return fmt.Errorf(i18n.T("Move the untracked files in the way of the update first: %s"), previewPaths(collisions, len(collisions)))
+	}
+	return nil
+}
+
+func (edits checkoutEdits) stillCurrent(repo string, changed []string) (bool, error) {
+	if err := edits.checkUntracked(repo, changed); err != nil {
+		return false, err
 	}
 	current, err := trackedEdits(repo)
 	if err != nil {

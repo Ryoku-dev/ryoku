@@ -1,6 +1,8 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Checkout updates list blocking untracked files before asking to stash.**
+  Move those files out of the checkout, then retry the update.
 - **Void with Umbriel or the CachyOS kernel gets updates from UniversalRepository
   again.** They sign with a new key since 25 December, and `ryoku update` on an
   installed PC stops at 25 % on XBPS's hidden question about it. Run
