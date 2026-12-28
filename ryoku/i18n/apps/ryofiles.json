@@ -938,7 +938,7 @@
   "You picked up a file here",
   "You were in here last",
   "You were looking at %1",
-  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, only learns the names of the documents that contain the words it searched for",
+  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, learns their names, folders, dates and sizes, and which of its words are in which",
   "Your recipes, and three to begin from",
   "Z to A",
   "about %1 h left",

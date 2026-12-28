@@ -29207,7 +29207,7 @@
   "Your displays go back to how they were unless you keep the change.": "Vos écrans reviennent comme avant sauf si vous gardez le changement.",
   "Your distribution has %1 updates waiting.": "Votre distribution a %1 mises à jour en attente.",
   "Your distribution has one update waiting.": "Votre distribution a une mise à jour en attente.",
-  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, only learns the names of the documents that contain the words it searched for": "Vos documents sont lus sur cet ordinateur et cette recherche n'envoie jamais leur texte. Le modèle qui vous répond, sur cet ordinateur ou en ligne, apprend seulement les noms des documents qui contiennent les mots qu'il a cherchés",
+  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, learns their names, folders, dates and sizes, and which of its words are in which": "Vos documents sont lus sur cet ordinateur et cette recherche n'envoie jamais leur texte. Le modèle qui vous répond, sur cet ordinateur ou en ligne, apprend leurs noms, dossiers, dates et tailles, et lesquels de ses mots recherchés se trouvent dans quel document",
   "Your empty desktop": "Votre bureau vide",
   "Your entire screen will be visible. Audio stays on this phone.": "Tout votre écran sera visible. L’audio reste sur ce téléphone.",
   "Your existing system has been inspected.": "Votre système actuel a été examiné.",

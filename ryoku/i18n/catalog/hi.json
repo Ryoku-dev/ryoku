@@ -29162,7 +29162,7 @@
   "Your displays go back to how they were unless you keep the change.": "बदलाव न रखने पर आपके डिस्प्ले पहले जैसे हो जाएँगे।",
   "Your distribution has %1 updates waiting.": "आपके डिस्ट्रीब्यूशन के %1 अपडेट बाकी हैं।",
   "Your distribution has one update waiting.": "आपके डिस्ट्रीब्यूशन का एक अपडेट बाकी है।",
-  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, only learns the names of the documents that contain the words it searched for": "आपके दस्तावेज़ इसी कंप्यूटर पर पढ़े जाते हैं और यह खोज उनका टेक्स्ट कभी नहीं भेजती। आपको जवाब देने वाला मॉडल, चाहे इस कंप्यूटर पर हो या ऑनलाइन, सिर्फ़ उन दस्तावेज़ों के नाम जानता है जिनमें उसके खोजे हुए शब्द हैं",
+  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, learns their names, folders, dates and sizes, and which of its words are in which": "आपके दस्तावेज़ इसी कंप्यूटर पर पढ़े जाते हैं और यह खोज उनका टेक्स्ट कभी नहीं भेजती। आपको जवाब देने वाला मॉडल, चाहे इस कंप्यूटर पर हो या ऑनलाइन, उनके नाम, फ़ोल्डर, तारीख़ें और आकार जानता है, और यह भी कि उसके खोजे हुए कौन-से शब्द किस दस्तावेज़ में हैं",
   "Your empty desktop": "आपका खाली डेस्कटॉप",
   "Your entire screen will be visible. Audio stays on this phone.": "आपकी पूरी स्क्रीन दिखेगी। ऑडियो इसी फ़ोन पर रहता है।",
   "Your existing system has been inspected.": "आपका मौजूदा सिस्टम जाँचा गया।",

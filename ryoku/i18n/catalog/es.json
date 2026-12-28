@@ -29141,7 +29141,7 @@
   "Your displays go back to how they were unless you keep the change.": "Tus pantallas vuelven a como estaban si no conservas el cambio.",
   "Your distribution has %1 updates waiting.": "Tu distribución tiene %1 actualizaciones pendientes.",
   "Your distribution has one update waiting.": "Tu distribución tiene una actualización pendiente.",
-  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, only learns the names of the documents that contain the words it searched for": "Tus documentos se leen en este equipo y esta búsqueda nunca envía su texto. El modelo que te responde, en este equipo o en línea, solo recibe los nombres de los documentos que contienen las palabras que buscó",
+  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, learns their names, folders, dates and sizes, and which of its words are in which": "Tus documentos se leen en este equipo y esta búsqueda nunca envía su texto. El modelo que te responde, en este equipo o en línea, recibe sus nombres, carpetas, fechas y tamaños, y qué palabras de su búsqueda están en cada documento",
   "Your empty desktop": "Tu escritorio vacío",
   "Your entire screen will be visible. Audio stays on this phone.": "Se verá toda tu pantalla. El audio se queda en este teléfono.",
   "Your existing system has been inspected.": "Se inspeccionó tu sistema actual.",

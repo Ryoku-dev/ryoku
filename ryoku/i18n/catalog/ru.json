@@ -24987,7 +24987,7 @@
   "Your displays go back to how they were unless you keep the change.": "Экраны вернутся как были, если не оставить изменение.",
   "Your distribution has %1 updates waiting.": "У дистрибутива ждут обновлений: %1.",
   "Your distribution has one update waiting.": "У дистрибутива ждёт одно обновление.",
-  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, only learns the names of the documents that contain the words it searched for": "Ваши документы читаются на этом компьютере, и этот поиск никогда не отправляет их текст. Модель, которая вам отвечает, на этом компьютере или в интернете, узнаёт только названия документов, в которых есть искомые слова",
+  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, learns their names, folders, dates and sizes, and which of its words are in which": "Ваши документы читаются на этом компьютере, и этот поиск никогда не отправляет их текст. Модель, которая вам отвечает, на этом компьютере или в интернете, узнаёт их названия, папки, даты и размеры, а также какие из искомых слов есть в каком документе",
   "Your empty desktop": "Ваш пустой стол",
   "Your entire screen will be visible. Audio stays on this phone.": "Будет виден весь экран. Звук остаётся на телефоне.",
   "Your existing system has been inspected.": "Ваша система осмотрена.",

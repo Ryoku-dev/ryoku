@@ -44307,7 +44307,7 @@
   "Your displays go back to how they were unless you keep the change.": "Your displays go back to how they were unless you keep the change.",
   "Your distribution has %1 updates waiting.": "Your distribution has %1 updates waiting.",
   "Your distribution has one update waiting.": "Your distribution has one update waiting.",
-  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, only learns the names of the documents that contain the words it searched for": "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, only learns the names of the documents that contain the words it searched for",
+  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, learns their names, folders, dates and sizes, and which of its words are in which": "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, learns their names, folders, dates and sizes, and which of its words are in which",
   "Your edited curve is kept. Open Settings → Power & Battery → Thermals & fans to apply or revert it.": "Your edited curve is kept. Open Settings → Power & Battery → Thermals & fans to apply or revert it.",
   "Your empty desktop": "Your empty desktop",
   "Your entire screen will be visible. Audio stays on this phone.": "Your entire screen will be visible. Audio stays on this phone.",

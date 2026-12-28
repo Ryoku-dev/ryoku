@@ -24978,7 +24978,7 @@
   "Your displays go back to how they were unless you keep the change.": "As telas voltam a como estavam, a menos que você mantenha a alteração.",
   "Your distribution has %1 updates waiting.": "Sua distribuição tem %1 atualizações aguardando.",
   "Your distribution has one update waiting.": "Sua distribuição tem uma atualização aguardando.",
-  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, only learns the names of the documents that contain the words it searched for": "Seus documentos são lidos neste computador, e esta busca nunca envia o texto deles. O modelo que responde a você, neste computador ou online, só fica sabendo os nomes dos documentos que contêm as palavras que ele procurou",
+  "Your documents are read on this computer, and this search never sends their text. The model that answers you, on this computer or online, learns their names, folders, dates and sizes, and which of its words are in which": "Seus documentos são lidos neste computador, e esta busca nunca envia o texto deles. O modelo que responde a você, neste computador ou online, fica sabendo os nomes, pastas, datas e tamanhos deles, e quais das palavras que procurou estão em qual documento",
   "Your empty desktop": "Sua área de trabalho vazia",
   "Your entire screen will be visible. Audio stays on this phone.": "Toda a sua tela ficará visível. O áudio fica neste celular.",
   "Your existing system has been inspected.": "Seu sistema atual foi inspecionado.",
