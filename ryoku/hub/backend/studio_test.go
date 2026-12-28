@@ -10,6 +10,7 @@ import (
 	"image/draw"
 	"image/gif"
 	"image/png"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -318,6 +319,45 @@ func TestStudioListNewestFirst(t *testing.T) {
 	}
 	if list, _ = studioList(); len(list) != 1 {
 		t.Fatal("deleted project still listed")
+	}
+}
+
+// a deleted design waits in the Trash with its pictures, and one restored there is a design again
+func TestStudioDeleteGoesToTrash(t *testing.T) {
+	studioTestHome(t)
+	trash := filepath.Join(dataHome(), "Trash")
+	var dirs []string
+	for range 2 {
+		id, dir := studioTestCreate(t, "Red moon / sea")
+		if err := os.WriteFile(filepath.Join(dir, "assets", "0123456789abcdef.png"), []byte("mine"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := studioDelete(id); err != nil {
+			t.Fatal(err)
+		}
+		dirs = append(dirs, dir)
+	}
+	if list, _ := studioList(); len(list) != 0 {
+		t.Fatalf("still listed: %+v", list)
+	}
+	for i, name := range []string{"Red moon _ sea", "Red moon _ sea 2"} {
+		info, err := os.ReadFile(filepath.Join(trash, "info", name+".trashinfo"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := strings.TrimPrefix(strings.Split(string(info), "\n")[1], "Path=")
+		if path, err = url.PathUnescape(path); err != nil || path != dirs[i] {
+			t.Fatalf("%s goes back to %q, want %q", name, path, dirs[i])
+		}
+		if raw, err := os.ReadFile(filepath.Join(trash, "files", name, "assets", "0123456789abcdef.png")); err != nil || string(raw) != "mine" {
+			t.Fatalf("picture: %q %v", raw, err)
+		}
+		if err := os.Rename(filepath.Join(trash, "files", name), path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if list, _ := studioList(); len(list) != 2 {
+		t.Fatalf("restored designs: %+v", list)
 	}
 }
 

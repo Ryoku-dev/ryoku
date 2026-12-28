@@ -22,6 +22,7 @@ import (
 	"image/png"
 	"io"
 	"math"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +30,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -886,6 +888,57 @@ func studioDiscard(path string) error {
 	return os.Rename(path, filepath.Join(trash, filepath.Base(path)))
 }
 
+// studioTrash moves a design to the desktop's Trash, named after the design. Restored there, it
+// lands at its own path again and is back in the list.
+func studioTrash(dir string) error {
+	var head struct {
+		Name string `json:"name"`
+	}
+	if raw, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit); err == nil {
+		_ = json.Unmarshal(raw, &head)
+	}
+	base := strings.TrimLeft(strings.TrimSpace(strings.ReplaceAll(head.Name, "/", "_")), ".")
+	if base == "" {
+		base = filepath.Base(dir)
+	}
+	root := filepath.Join(dataHome(), "Trash")
+	for _, sub := range []string{"info", "files"} {
+		if err := os.MkdirAll(filepath.Join(root, sub), 0o700); err != nil {
+			return err
+		}
+	}
+	text := fmt.Sprintf("[Trash Info]\nPath=%s\nDeletionDate=%s\n", (&url.URL{Path: dir}).EscapedPath(), time.Now().Format("2006-01-02T15:04:05"))
+	for n := 1; n <= 10000; n++ {
+		name := base
+		if n > 1 {
+			name = fmt.Sprintf("%s %d", base, n)
+		}
+		info, file := filepath.Join(root, "info", name+".trashinfo"), filepath.Join(root, "files", name)
+		if _, err := os.Lstat(file); err == nil {
+			continue
+		}
+		f, err := os.OpenFile(info, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		_, err = f.WriteString(text)
+		if closed := f.Close(); err == nil {
+			err = closed
+		}
+		if err == nil {
+			err = os.Rename(dir, file)
+		}
+		if err != nil {
+			os.Remove(info)
+		}
+		return err
+	}
+	return errors.New("the Trash has no free name for this design")
+}
+
 func studioDelete(id string) error {
 	dir, err := studioDir(id)
 	if err != nil {
@@ -903,7 +956,7 @@ func studioDelete(id string) error {
 		return err
 	}
 	defer lock.Close()
-	return studioDiscard(dir)
+	return studioTrash(dir)
 }
 
 var errStudioNotPicture = errors.New("Pick a picture or a GIF")
