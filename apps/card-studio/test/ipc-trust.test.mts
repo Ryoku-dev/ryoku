@@ -15,6 +15,7 @@ registerHooks({
 });
 const { grant } = await import("../electron/picks.mts");
 const editor = await import("../electron/ipc/editor.mts");
+const { fileFilter } = await import("../electron/files.mts");
 const profile = await import("../electron/ipc/profile.mts");
 
 let dir = "", log = "";
@@ -66,6 +67,15 @@ test("editor import and cloud take a picked path, never one the window made up",
   assert.ok(lines.includes(`studio import ${ID} ${file} --file-only`));
   assert.ok(lines.includes(`studio cloud ${ID} /home/me/points.ply --patch`));
   assert.equal(lines.some(line => line.includes("/etc/passwd")), false);
+});
+
+test("every picture the dialog offers goes to ryoku-hub", async () => {
+  const call = area(editor.register);
+  for (const extension of fileFilter("picture").extensions) {
+    if (extension === "svg") continue; // pasted as markup, below
+    await call("studio:editor:import", { id: ID, file: grant("/home/me/offered." + extension) });
+    assert.ok((await calls()).includes(`studio import ${ID} /home/me/offered.${extension} --file-only`), extension);
+  }
 });
 
 test("an SVG over 4 MiB is refused by its size, before it is read", async () => {
