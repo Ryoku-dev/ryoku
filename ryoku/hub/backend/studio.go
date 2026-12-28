@@ -217,6 +217,8 @@ type studioListed struct {
 	Updated int64  `json:"updated"`
 	Dir     string `json:"dir"`
 	Thumb   string `json:"thumb"`
+	// Damaged is a design whose project.json does not read: shown, so nobody thinks it is gone
+	Damaged bool `json:"damaged,omitempty"`
 }
 
 func (p *studioPlanes) art() []*studioArtPlane {
@@ -620,6 +622,9 @@ func studioWriteDigest(dir string, p studioProject) (string, error) {
 	return fmt.Sprintf("%x", md5.Sum(raw)), nil
 }
 
+// the first name in a project.json, as the design's own is
+var studioNamePattern = regexp.MustCompile(`"name"\s*:\s*("(?:[^"\\]|\\.)*")`)
+
 func studioList() ([]studioListed, error) {
 	out := []studioListed{}
 	entries, err := os.ReadDir(studioRoot())
@@ -636,26 +641,30 @@ func studioList() ([]studioListed, error) {
 		dir := filepath.Join(studioRoot(), entry.Name())
 		path := filepath.Join(dir, "project.json")
 		st, err := os.Lstat(path)
-		if err != nil || !st.Mode().IsRegular() {
-			continue
-		}
-		raw, err := readBoundedFile(path, studioProjectLimit)
 		if err != nil {
 			continue
 		}
+		raw, err := readBoundedFile(path, studioProjectLimit)
 		var head struct {
 			Name string `json:"name"`
 		}
-		if json.Unmarshal(raw, &head) != nil {
-			continue
+		damaged := err != nil || json.Unmarshal(raw, &head) != nil
+		if damaged {
+			// the name stands near the start of the file, so a cut one mostly still has it
+			if m := studioNamePattern.FindSubmatch(raw); m != nil {
+				_ = json.Unmarshal(m[1], &head.Name)
+			}
 		}
-		item := studioListed{ID: entry.Name(), Name: head.Name, Updated: st.ModTime().Unix(), Dir: dir}
+		item := studioListed{ID: entry.Name(), Name: head.Name, Updated: st.ModTime().Unix(), Dir: dir, Damaged: damaged}
 		if thumb := filepath.Join(dir, "thumb.png"); studioRegular(thumb) {
 			item.Thumb = thumb
 		}
 		out = append(out, item)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Damaged != out[j].Damaged {
+			return out[j].Damaged
+		}
 		if out[i].Updated != out[j].Updated {
 			return out[i].Updated > out[j].Updated
 		}

@@ -88,8 +88,9 @@ export async function makeDesign(options: { template?: api.Template; fromWorn?: 
 
 export async function startDesign() {
   if (store.id) return;
-  const [{ lastProject }, designs] = await Promise.all([api.state(), core.projects()]);
+  const [{ lastProject }, all] = await Promise.all([api.state(), core.projects()]);
   if (store.id) return;
+  const designs = all.filter(design => !design.damaged);
   const id = designs.find(d => d.id === lastProject)?.id ?? designs[0]?.id;
   if (id) await openDesign(id);
   else await makeDesign();

@@ -147,4 +147,4 @@ export interface CardScene {
 }
 
 // one row of `ryoku-hub studio list`, as studio:core:projects passes it on
-export interface ProjectEntry { id: string; name: string; updated: number; thumb: boolean }
+export interface ProjectEntry { id: string; name: string; updated: number; thumb: boolean; damaged?: boolean }

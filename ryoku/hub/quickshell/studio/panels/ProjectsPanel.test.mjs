@@ -95,3 +95,17 @@ test("a picture with a % in its name is handed on as it was chosen", () => {
     vm.runInNewContext(accepted, context);
     assert.deepEqual(made, [["", "50%20off 100%", true, "file:///p/50%2520off%20100%25.png"]]);
 });
+
+test("a damaged design says so when pressed, and is never the one the studio starts with", () => {
+    const p = panel(["openProject", "start", "refresh"]);
+    p.studio = (args, done) => done([{ id: "good", name: "Good" }, { id: "bad", name: "", dir: "/s/projects/bad", damaged: true }]);
+    const opened = [];
+    p.switchTo = id => opened.push(id);
+    p.wanted = "bad";
+    p.start();
+    assert.deepEqual(opened, ["good"]);
+    assert.equal(p.projects[1].name, "My card");
+    p.openProject("bad");
+    assert.match(p.error, /project file is damaged.*\/s\/projects\/bad/);
+    assert.deepEqual(opened, ["good"]);
+});

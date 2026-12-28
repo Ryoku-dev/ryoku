@@ -75,7 +75,7 @@ function Create() {
   const off = busy || !!readOnly;
   useEffect(() => {
     void templates().then(setList, error => setError(error.message));
-    void projects().then(setOwn, () => undefined);
+    void projects().then(all => setOwn(all.filter(p => !p.damaged)), () => undefined);
   }, []);
   useEffect(() => {
     if (!id) return;

@@ -633,6 +633,38 @@ func TestStudioImportAnimatedGIF(t *testing.T) {
 	}
 }
 
+// a design whose project.json was cut short or emptied was left out of the list without a word
+func TestStudioListShowsDamagedDesigns(t *testing.T) {
+	studioTestHome(t)
+	good, _ := studioTestCreate(t, "Good")
+	cut, cutDir := studioTestCreate(t, "Cut \"short\"")
+	empty, emptyDir := studioTestCreate(t, "Empty")
+	path := filepath.Join(cutDir, "project.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, raw[:len(raw)/2], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(emptyDir, "project.json"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	list, err := studioList()
+	if err != nil || len(list) != 3 || list[0].ID != good || list[0].Damaged {
+		t.Fatalf("the sound design is not first: %+v, %v", list, err)
+	}
+	for _, item := range list[1:] {
+		want := map[string]string{cut: `Cut "short"`, empty: ""}[item.ID]
+		if !item.Damaged || item.Name != want {
+			t.Errorf("%+v, want damaged and named %q", item, want)
+		}
+	}
+	if err = studioDelete(empty); err != nil {
+		t.Fatal("a damaged design cannot be deleted:", err)
+	}
+}
+
 // the picture window offers BMP, and wallpapers are often AVIF or links to a file elsewhere
 func TestStudioImportTakesEveryPictureItOffers(t *testing.T) {
 	needTools(t, "ffmpeg", "ffprobe")

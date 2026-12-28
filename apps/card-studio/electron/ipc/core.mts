@@ -33,8 +33,8 @@ export function register(ctx: Context): void {
       fn(payload === undefined || payload === null ? {} : check.object(payload), BrowserWindow.fromWebContents(event.sender)));
 
   on("projects", async () => {
-    const list = await studio("list") as { id: string; name: string; updated: number; thumb: string }[];
-    return list.map(({ id, name, updated, thumb }) => ({ id, name, updated, thumb: !!thumb }));
+    const list = await studio("list") as { id: string; name: string; updated: number; thumb: string; damaged?: boolean }[];
+    return list.map(({ id, name, updated, thumb, damaged }) => ({ id, name, updated, thumb: !!thumb, damaged: !!damaged }));
   });
   on("create", async p => {
     const args: string[] = [];

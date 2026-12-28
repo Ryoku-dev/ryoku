@@ -62,7 +62,7 @@ Dialog {
     }
     function refresh(then) {
         root.studio(["list"], function (list) {
-            root.projects = Array.isArray(list) ? list : [];
+            root.projects = (Array.isArray(list) ? list : []).map(p => p.name ? p : Object.assign(p, { name: I18n.tr("My card") }));
             if (then)
                 then();
         });
@@ -73,11 +73,11 @@ Dialog {
         root.refresh(function () {
             var last = root.wanted || state.lastProject;
             root.wanted = "";
-            var known = root.projects.some(p => p.id === last);
-            if (known)
+            var whole = root.projects.filter(p => !p.damaged);
+            if (whole.some(p => p.id === last))
                 root.openProject(last);
-            else if (root.projects.length > 0)
-                root.openProject(root.projects[0].id);
+            else if (whole.length > 0)
+                root.openProject(whole[0].id);
             else
                 root.create([], () => root.open());
         });
@@ -90,6 +90,11 @@ Dialog {
         }, { timeout: 15000 });
     }
     function openProject(id) {
+        var damaged = root.projects.find(p => p.id === id && p.damaged);
+        if (damaged) {
+            root.error = I18n.tr("This design cannot open, because its project file is damaged. What is left of it is in %1").replace("%1", damaged.dir);
+            return;
+        }
         root.switchTo(id, () => root.close());
     }
     // the open design is on disk before another one opens; then() runs once it has
@@ -176,7 +181,7 @@ Dialog {
                 gone();
                 return;
             }
-            var other = root.projects.find(p => p.id !== entry.id);
+            var other = root.projects.find(p => p.id !== entry.id && !p.damaged);
             if (other)
                 root.switchTo(other.id, gone);
             else
@@ -365,10 +370,11 @@ Dialog {
                                 }
                                 Label {
                                     width: tile.width
-                                    text: new Date(tile.modelData.updated * 1000).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+                                    text: tile.modelData.damaged ? I18n.tr("Its project file is damaged") : new Date(tile.modelData.updated * 1000).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
                                     typeRole: "caption"
-                                    inkRole: "fg3"
-                                    elide: Text.ElideRight
+                                    inkRole: tile.modelData.damaged ? "fg1" : "fg3"
+                                    wrapMode: tile.modelData.damaged ? Text.Wrap : Text.NoWrap
+                                    elide: tile.modelData.damaged ? Text.ElideNone : Text.ElideRight
                                 }
                                 Row {
                                     spacing: LithicTokens.space.s1
@@ -377,7 +383,7 @@ Dialog {
                                         kind: "quiet"
                                         glyph: "edit"
                                         accessibleName: I18n.tr("Rename")
-                                        enabled: root.working === ""
+                                        enabled: root.working === "" && !tile.modelData.damaged
                                         onClicked: root.renaming = tile.modelData.id
                                     }
                                     IconPlaque {
@@ -385,7 +391,7 @@ Dialog {
                                         kind: "quiet"
                                         glyph: "content_copy"
                                         accessibleName: I18n.tr("Duplicate")
-                                        enabled: root.working === ""
+                                        enabled: root.working === "" && !tile.modelData.damaged
                                         onClicked: root.duplicate(tile.modelData.id)
                                     }
                                     IconPlaque {
