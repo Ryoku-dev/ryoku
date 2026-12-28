@@ -101,6 +101,11 @@ Item {
                         Math.max(1, Math.round(height * Screen.devicePixelRatio * 2)))
                 }
 
+                K.PressLayer {
+                    hovered: itemPress.containsMouse
+                    pressed: itemPress.pressed
+                }
+
                 TrayPointer {
                     id: itemPress
                     entry: trayItem.modelData

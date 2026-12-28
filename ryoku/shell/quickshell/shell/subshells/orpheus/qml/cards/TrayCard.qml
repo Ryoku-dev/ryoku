@@ -458,6 +458,11 @@ K.Sheet {
                         tone: "variant"
                     }
 
+                    K.PressLayer {
+                        hovered: overflowPress.containsMouse
+                        pressed: overflowPress.pressed
+                    }
+
                     TrayPointer {
                         id: overflowPress
                         entry: overflowRow.modelData

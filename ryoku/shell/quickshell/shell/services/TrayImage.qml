@@ -24,7 +24,7 @@ Item {
         id: movie
         anchors.fill: parent
         source: !Motion.reduce && root.entry.status === "NeedsAttention"
-            ? Icons.path(root.entry.attentionMovie, true) : ""
+            ? Icons.moviePath(root.entry.attentionMovie) : ""
         playing: visible && source.toString().length > 0
         fillMode: Image.PreserveAspectFit
     }

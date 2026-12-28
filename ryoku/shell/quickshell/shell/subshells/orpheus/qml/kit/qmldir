@@ -5,6 +5,7 @@ Shape Shape.qml
 Label Label.qml
 Glyph Glyph.qml
 Press Press.qml
+PressLayer PressLayer.qml
 Hint Hint.qml
 Plate Plate.qml
 Sheet Sheet.qml
