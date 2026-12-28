@@ -11299,7 +11299,7 @@
   "Machine started": "Machine started",
   "Machine stopped": "Machine stopped",
   "Machine storage": "Machine storage",
-  "Machines": "Виртуальные машины",
+  "Machines": "Машины",
   "Machines that own a real GPU, bound to the guest and shown through the Looking Glass client. A world apart from the quickemu yard.": "Машины с реальным GPU, привязанные к гостю и показываемые через клиент Looking Glass. Отдельный мир от quickemu.",
   "Machines, servers, consoles and containers": "Машины, серверы, консоли и контейнеры",
   "Macro": "Macro",
