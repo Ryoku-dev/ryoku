@@ -462,3 +462,25 @@ test("a setting or page is found by the name a model read, whatever its case", (
     assert.ok(!desk.called("", [""]));
     assert.ok(!desk.called("Dim", ["Dim the keyboard light"]));
 });
+
+test("the search offers to ask with the typed words, and a sentence goes there by itself", () => {
+    const pick = source("../SearchResults.qml").match(/^    function pickCursor\(\) \{[^]*?^    \}/m)[0];
+    const chosen = (query, results) => {
+        const root = { query, results, hits: results.concat([{ kind: "ask", display: "Ask Settings" }]), cursor: 0 };
+        vm.runInNewContext(`(${pick})()`, { root });
+        return root.hits[root.cursor].display;
+    };
+    const gaps = { display: "Between windows", kw: "gaps in, inner gaps", desc: "", crumb: "Windows › Gaps" };
+    const apps = { display: "Installed apps", isPage: true, groupKey: "apps", kw: "", desc: "" };
+    assert.equal(chosen("gaps", [apps, gaps]), "Installed apps");
+    assert.equal(chosen("inner gaps windows", [gaps]), "Between windows");
+    assert.equal(chosen("why is everything so tiny", [apps, gaps]), "Ask Settings");
+    assert.equal(chosen("settings", [apps]), "Installed apps");
+    assert.equal(chosen("xyzzy", []), "Ask Settings");
+
+    const button = { context: () => ({ where: "Home", question: "" }), script: "", hub: {} };
+    let sent;
+    const open = source("AskButton.qml").match(/^    function open\(question\) \{[^]*?^    \}/m)[0];
+    vm.runInNewContext(`(${open})("make it bigger")`, { button, JSON, Object, Changes: { run: (argv, done, more) => sent = JSON.parse(more.env.RYOKU_ASK) } });
+    assert.deepEqual(plain(sent), { where: "Home", question: "make it bigger" });
+});

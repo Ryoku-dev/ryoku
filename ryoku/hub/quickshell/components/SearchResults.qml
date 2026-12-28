@@ -36,7 +36,9 @@ Item {
         }
         return out;
     }
-    readonly property var hits: root.lines.filter(l => !l.head).map(l => l.entry)
+    // the last choice is always to ask, with the words typed so far
+    readonly property var asking: ({ kind: "ask", question: root.query.trim(), display: I18n.tr("Ask %1").arg(I18n.tr("Settings")) })
+    readonly property var hits: root.lines.filter(l => !l.head).map(l => l.entry).concat(root.query.trim() === "" ? [] : [root.asking])
 
     function move(delta) {
         if (root.hits.length === 0)
@@ -62,13 +64,17 @@ Item {
     function pickCursor() {
         var plain = s => String(s || "").replace(/[_\-.\/]+/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
         var q = plain(root.query);
-        var named = q === "" ? -1 : root.hits.findIndex(e => plain(e.display) === q);
+        var named = q === "" ? -1 : root.hits.findIndex(e => e.kind !== "ask" && plain(e.display) === q);
         if (named < 0 && q !== "")
-            named = root.hits.findIndex(e => !e.isPage && plain(e.display).indexOf(q) >= 0);
+            named = root.hits.findIndex(e => !e.isPage && e.kind !== "ask" && plain(e.display).indexOf(q) >= 0);
         if (named < 0 && q !== "" && root.hits.length > 0 && root.hits[0].isPage) {
             var page = root.hits[0].groupKey;
-            named = root.hits.findIndex(e => !e.isPage && e.groupKey === page && (" " + plain(e.kw) + " ").indexOf(" " + q + " ") >= 0);
+            named = root.hits.findIndex(e => !e.isPage && e.kind !== "ask" && e.groupKey === page && (" " + plain(e.kw) + " ").indexOf(" " + q + " ") >= 0);
         }
+        // a sentence no result holds is a wish, not a name: Enter asks
+        var words = q.split(" ");
+        if (named < 0 && words.length > 2 && !root.results.some(e => words.every(w => plain([e.display, e.kw, e.desc, e.crumb].join(" ")).indexOf(w) >= 0)))
+            named = root.hits.length - 1;
         root.cursor = Math.max(0, named);
     }
     // the query and the hits drawn from its results update one after the other
@@ -113,6 +119,7 @@ Item {
     ListView {
         id: list
         anchors.fill: parent
+        anchors.bottomMargin: askRow.height + LithicTokens.space.s2
         visible: root.results.length > 0
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -198,11 +205,12 @@ Item {
     ScrollRail {
         flickable: list
         anchors.top: parent.top
-        anchors.bottom: parent.bottom
+        anchors.bottom: list.bottom
         anchors.right: parent.right
     }
 
     Column {
+        id: none
         visible: root.results.length === 0 && root.query.trim().length > 0
         width: parent.width
         spacing: LithicTokens.space.s3
@@ -234,5 +242,19 @@ Item {
                 onClicked: root.chosen(modelData)
             }
         }
+    }
+
+    // under the results, or right under the words that say there are none
+    PageRow {
+        id: askRow
+        visible: root.query.trim() !== ""
+        width: parent.width
+        y: list.visible ? root.height - height : none.height + LithicTokens.space.s3
+        glyph: "chat_bubble"
+        text: root.asking.display
+        summary: "“" + root.asking.question + "”"
+        cursor: root.cursor === root.hits.length - 1
+        focusPolicy: Qt.NoFocus
+        onClicked: root.chosen(root.asking)
     }
 }

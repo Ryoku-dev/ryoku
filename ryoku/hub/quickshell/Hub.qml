@@ -834,6 +834,13 @@ FocusScope {
             Spawn.runApp(entry.command, { label: String(entry.command[0]).replace(/^.*\//, "") });
             return;
         }
+        if (entry.kind === "ask") {
+            // the bubble hangs under the button, which the drawer covers
+            if (!hub.wide)
+                hub.narrowView = "work";
+            askButton.open(entry.question);
+            return;
+        }
         if (entry.kind === "home") {
             if (entry.studio === "binder")
                 hub.openBinder();
@@ -1054,6 +1061,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.rightMargin: 10
                 y: 4
+                endRoom: askButton.width + closeButton.width + 20
                 progress: hub.readProgress
             }
 
@@ -1063,6 +1071,7 @@ FocusScope {
                 hub: hub
                 y: 4
                 width: parent.width
+                endRoom: askButton.width + closeButton.width + 32
                 title: hub.pageId === "" ? "" : I18n.tr(Registry.page(hub.pageId).title)
                 scrolled: hub.pageScrolled
             }

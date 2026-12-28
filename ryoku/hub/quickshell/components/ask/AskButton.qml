@@ -8,18 +8,15 @@ import "../"
 import "desk.js" as Desk
 
 // the header's way to ask: Oni Helper opens its bubble under this button
-IconButton {
+Plaque {
     id: button
 
     required property var hub
 
+    kind: "quiet"
+    small: true
     glyph: "chat_bubble"
-    accessibleName: I18n.tr("Ask")
-
-    Tooltip {
-        anchorItem: button
-        text: button.accessibleName
-    }
+    text: I18n.tr("Ask")
 
     // exit 42 stands for "not installed": the page that installs it opens instead.
     // The context goes in by stdin; printf is the shell's own, so no argv holds it
@@ -33,13 +30,16 @@ IconButton {
             { x: Math.round(at.x), y: Math.round(at.y), w: Math.round(button.width), h: Math.round(button.height) });
     }
 
-    onClicked: {
+    onClicked: button.open("")
+
+    // question stands in the bubble's field; nothing is sent before the person sends it
+    function open(question) {
         Changes.run(["sh", "-c", button.script], (ok, out, err, code) => {
             if (code === 42)
                 button.hub.navigate("oni-helper", "");
             // 3: Oni Helper is turned off and has already opened its switch
             else if (!ok && code !== 3)
                 button.hub.confirm({ title: I18n.tr("Ask did not open"), text: Desk.unopened(err, I18n.tr), actionText: I18n.tr("OK"), destructive: false });
-        }, { timeout: 10000, env: { RYOKU_ASK: JSON.stringify(button.context()) } });
+        }, { timeout: 10000, env: { RYOKU_ASK: JSON.stringify(Object.assign(button.context(), { question: question })) } });
     }
 }
