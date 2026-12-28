@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Sharpening a video no longer replaces another film.** The sharpened clip
+  took the name next to its own, which could be another film of yours, or the
+  clip itself, and that one was gone for good. It now takes the next free name
+  beside the clip, and what you kept stays where it was.
 - **A converted video stays your wallpaper.** Converting deleted the old file
   while the desktop still looked for it: the next login began grey, then another
   picture took its place, and the video was gone from your favourites.

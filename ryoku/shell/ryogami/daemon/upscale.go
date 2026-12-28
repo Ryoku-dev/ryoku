@@ -291,7 +291,9 @@ func (u *Upscaler) enhanceImage(ctx context.Context, f string, scale int) map[st
 	if ext == "jpeg" {
 		ext = "jpg"
 	}
-	tmp := f + ".up." + ext
+	// Hidden, so the scanners skip it, and carrying the whole source name, so a
+	// person's own file beside the picture is never the temp file.
+	tmp := filepath.Join(filepath.Dir(f), "."+filepath.Base(f)+".ryogami."+ext)
 	for _, gpu := range u.waifu2xOrder(ctx) {
 		os.Remove(tmp)
 		if err := runCmd(ctx, upscaleImageTimeout, "waifu2x-ncnn-vulkan", buildWaifu2xArgs(f, tmp, scale, gpu)...); err != nil {
@@ -313,8 +315,8 @@ func (u *Upscaler) enhanceImage(ctx context.Context, f string, scale int) map[st
 
 // enhanceVideo enhances a clip frame by frame: ffmpeg extracts every frame,
 // waifu2x doubles the batch, ffmpeg reassembles at the source rate (audio copied
-// when present). It writes a correctly-named .mp4 beside the source and never
-// overwrites the original clip.
+// when present). It publishes the film under the first free .mp4 name beside the
+// source and never writes over a file it did not make in this run.
 func (u *Upscaler) enhanceVideo(ctx context.Context, f string, scale int) map[string]interface{} {
 	if _, err := u.lookPath("ffmpeg"); err != nil {
 		return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "tools")
@@ -389,11 +391,8 @@ func (u *Upscaler) enhanceVideo(ctx context.Context, f string, scale int) map[st
 		return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "assemble")
 	}
 
-	out, err := siblingExt(f, "mp4")
-	if err != nil {
-		return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "io")
-	}
-	if err := moveFile(final, out); err != nil {
+	out := publishClip(final, f)
+	if out == "" {
 		return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "io")
 	}
 	u.setPhase("done")
@@ -785,26 +784,55 @@ func midFrame(total int) int {
 	return 1
 }
 
-// siblingExt returns the input's path with its extension replaced, keeping the
-// stem and directory -- ryowalls' `${f%.*}.mp4` for the reassembled clip.
-func siblingExt(input, newExt string) (string, error) {
-	stem, _, err := stemExt(input)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(filepath.Dir(input), stem+"."+newExt), nil
-}
+// clipNameTries ends the count of free .mp4 names one clip may claim beside its
+// source; a folder holding that many films of one stem is not worth chasing.
+const clipNameTries = 50
 
-// moveFile renames, falling back to a copy across filesystems (the frame dump
-// lives in the temp dir, which may be a different mount than the wallpaper).
-func moveFile(src, dst string) error {
-	if err := os.Rename(src, dst); err == nil {
-		return nil
+// publishClip puts the finished film on the first free name beside src:
+// <stem>.mp4, else <stem>-2.mp4, <stem>-3.mp4 ... Nothing already there is
+// written over, the clip itself included. The film is copied into src's folder
+// first, because publishFile's rename cannot cross filesystems. "" means no
+// name could be claimed, and nothing is left behind.
+func publishClip(film, src string) string {
+	stem, _, err := stemExt(src)
+	if err != nil {
+		return ""
 	}
-	if err := copyFile(src, dst); err != nil {
-		return err
+	dir := filepath.Dir(src)
+	for n := 1; n <= clipNameTries; n++ {
+		name := stem + ".mp4"
+		if n > 1 {
+			name = fmt.Sprintf("%s-%d.mp4", stem, n)
+		}
+		target := filepath.Join(dir, name)
+		// The film can be gigabytes: look first, copy only for a free name.
+		if _, err := os.Lstat(target); err == nil {
+			continue
+		}
+		own, err := os.CreateTemp(dir, ".ryogami-*.mp4")
+		if err != nil {
+			return ""
+		}
+		tmp := own.Name()
+		own.Chmod(0o644)
+		own.Close()
+		if err := copyFile(film, tmp); err != nil {
+			os.Remove(tmp)
+			return ""
+		}
+		switch publishFile(tmp, target) {
+		case "ok":
+			return target
+		case "skip":
+			// A name taken since the look costs the copy again, and the count
+			// moves on; "fail" is a full or refusing disk, which no further
+			// name would answer any better.
+			continue
+		default:
+			return ""
+		}
 	}
-	return os.Remove(src)
+	return ""
 }
 
 func atoiFirst(s string) int {
