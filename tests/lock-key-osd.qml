@@ -10,16 +10,21 @@ ShellRoot {
     property int step: 0
     readonly property var fallback: [
         ["printf '1\n' > board/caps/brightness; printf '1\n' > headset/caps/brightness", "", ["caps-lock:Caps Lock On"]],
-        ["printf '0\n' > board/caps/brightness", "", ["caps-lock:Caps Lock Off"]],
-        ["printf '0\n' > board/num/brightness", "", ["num-lock:Num Lock Off"]],
+        ["printf '0\n' > board/caps/brightness", "", []],
+        ["printf '0\n' > headset/caps/brightness", "", ["caps-lock:Caps Lock Off"]],
+        ["printf '0\n' > board/num/brightness", "", []],
+        ["printf '0\n' > headset/num/brightness", "", ["num-lock:Num Lock Off"]],
         ["printf '1\n' > board/num/brightness", "", ["num-lock:Num Lock On"]],
         ["printf '1\n' > board/scroll/brightness", "", ["scroll-lock:Scroll Lock On"]],
         ["printf '0\n' > board/scroll/brightness", "", ["scroll-lock:Scroll Lock Off"]],
         ["printf '1\n' > board/fn/brightness", "", ["fn-lock:Fn Lock On"]],
         ["printf '1\n' > board/win/brightness", "", ["win-lock:Win Lock On"]],
-        ["mkdir hotplug; printf '1\n' > hotplug/brightness; ln -s ../hotplug leds/input10::capslock", "", [], 3500],
+        ["printf '1\n' > board/caps/brightness", "", ["caps-lock:Caps Lock On"]],
+        ["mkdir hotplug; printf '1\n' > hotplug/brightness; ln -s ../hotplug leds/input10::capslock; sleep 0.4; printf '0\n' > board/caps/brightness", "", [], 800],
         ["printf '0\n' > hotplug/brightness", "", ["caps-lock:Caps Lock Off"]],
         ["mkdir replacement; printf '1\n' > replacement/brightness; ln -sfn ../replacement leds/input10::capslock; rm hotplug/brightness", "", [], 3500],
+        ["mkdir unlit; printf '0\n' > unlit/brightness; printf '0\n' > replacement/brightness; ln -s ../unlit leds/input11::capslock", "", [], 800],
+        ["printf '1\n' > replacement/brightness", "", ["caps-lock:Caps Lock On"]],
         ["printf '0\n' > replacement/brightness", "", ["caps-lock:Caps Lock Off"]],
     ]
     readonly property var nativeSteps: [

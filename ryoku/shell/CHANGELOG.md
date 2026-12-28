@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Plugging in a keyboard no longer shows a false Lock Off pop-up.** When the
+  shell reads Caps, Num or Scroll Lock from keyboard LEDs, it checks every
+  matching light together, gives a newly connected keyboard a short settle
+  window, and still shows a normal lock change right away.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.
