@@ -7,7 +7,7 @@ import Lithic
 Item {
     id: host
     width: 700
-    height: 300
+    height: 490
 
     Rectangle { anchors.fill: parent; color: Lithic.stone2 }
 
@@ -31,6 +31,30 @@ Item {
         x: 20; y: 190; width: 280; height: 44
         Slider { id: barMirrored; width: parent.width; value: 25; hoverEnabled: false }
     }
+    DesignScope {
+        lithicDesign: "adwaita"
+        x: 20; y: 250; width: 280; height: 44
+        Slider { id: adwaita; width: parent.width; value: 25; hoverEnabled: false }
+    }
+    DesignScope {
+        lithicDesign: "adwaita"
+        LayoutMirroring.enabled: true
+        LayoutMirroring.childrenInherit: true
+        x: 20; y: 310; width: 280; height: 44
+        Slider { id: adwaitaMirrored; width: parent.width; value: 25; hoverEnabled: false }
+    }
+    DesignScope {
+        lithicDesign: "fluent"
+        x: 20; y: 370; width: 280; height: 44
+        Slider { id: fluent; width: parent.width; value: 25; hoverEnabled: false }
+    }
+    DesignScope {
+        lithicDesign: "fluent"
+        LayoutMirroring.enabled: true
+        LayoutMirroring.childrenInherit: true
+        x: 20; y: 430; width: 280; height: 44
+        Slider { id: fluentMirrored; width: parent.width; value: 25; hoverEnabled: false }
+    }
 
     TestCase {
         id: cases
@@ -41,7 +65,11 @@ Item {
             { s: wake, name: "wake", mirrored: false },
             { s: wakeMirrored, name: "wake mirrored", mirrored: true },
             { s: bar, name: "bar", mirrored: false },
-            { s: barMirrored, name: "bar mirrored", mirrored: true }
+            { s: barMirrored, name: "bar mirrored", mirrored: true },
+            { s: adwaita, name: "adwaita", mirrored: false },
+            { s: adwaitaMirrored, name: "adwaita mirrored", mirrored: true },
+            { s: fluent, name: "fluent", mirrored: false },
+            { s: fluentMirrored, name: "fluent mirrored", mirrored: true }
         ]
         // a probe clear of a rounded end, a hairline and the stop dot
         readonly property int room: 10
@@ -116,6 +144,8 @@ Item {
                 const n = reach(image, s, f);
                 verify(Math.abs(n - span / 4) <= span * 0.1 + 6,
                        f.name + " fills a quarter: " + n + " of " + span);
+                // reach stops at the knob, so a fill that runs on behind it is looked for here
+                verify(!Qt.colorEqual(seen(image, s, span / 2), colour), f.name + " is empty half way");
             }
         }
 
@@ -129,11 +159,16 @@ Item {
                 verify(drawn !== null, f.name + " draws a face");
                 settle(s);
                 const handle = face.mapToItem(s, drawn._at, face.height / 2);
+                // looked at above the knob's middle, where Fluent puts a second colour
+                const seat = s.mapToItem(host, handle.x, handle.y - s._s.size.sliderHandleWidth * 0.4);
+                const drawnThere = grabImage(host).pixel(Math.round(seat.x), Math.round(seat.y));
+                verify(Qt.colorEqual(drawnThere, Lithic.paint("sliderHandle", s._s)),
+                       f.name + " draws its handle where a press puts the value, saw " + drawnThere);
                 mouseClick(s, handle.x, handle.y);
                 verify(Math.abs(s.value - 25) <= 3, f.name + " keeps 25 where its handle stands, got " + s.value);
+                s.value = 25;
                 const hoop = ring(s).mapToItem(s, ring(s).width / 2, ring(s).height / 2);
                 verify(Math.abs(hoop.x - handle.x) <= 1, f.name + " rings the handle where it stands");
-                s.value = 25;
                 mouseClick(s, hoop.x, hoop.y);
                 verify(Math.abs(s.value - 25) <= 3, f.name + " keeps 25 where its ring stands, got " + s.value);
             }
@@ -171,6 +206,27 @@ Item {
                 keyClick(Qt.Key_End);
                 compare(s.value, 100, f.name + ": End goes to the end");
             }
+        }
+
+        // the wake is left at the value the move started from, not at the new one
+        function test_the_wake_starts_where_the_value_was() {
+            const was = Lithic.reduceMotion;
+            Lithic.reduceMotion = false;
+            for (const f of [ { s: wake, name: "wake", mirrored: false },
+                              { s: wakeMirrored, name: "wake mirrored", mirrored: true } ]) {
+                const s = f.s;
+                settle(s);
+                const far = f.mirrored ? 6 : s.width - 6;
+                const near = f.mirrored ? s.width - 6 : 6;
+                mousePress(s, far, s.height / 2);
+                compare(s._direction, 1, f.name + ": a press up the scale runs the wake forward");
+                verify(Math.abs(s._wakeX - 0.25) < 0.1, f.name + ": the wake starts where the value was, at " + s._wakeX);
+                mouseRelease(s, far, s.height / 2);
+                mousePress(s, near, s.height / 2);
+                compare(s._direction, -1, f.name + ": the way back turns the wake round");
+                mouseRelease(s, near, s.height / 2);
+            }
+            Lithic.reduceMotion = was;
         }
     }
 }
