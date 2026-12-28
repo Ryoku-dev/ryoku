@@ -299,12 +299,19 @@ func TestRyoniTrash(t *testing.T) {
 	token, id := f.pair()
 	f.command("allow", "ryoni", "on", id)
 	strict := false
+	refreshed := make(chan bool, 4)
 	calls := make(chan map[string]string, 24)
 	ryoniEngineWith(t, calls, func(op map[string]any) (int, string) {
 		switch op["op"] {
 		case "omp-chat-trash":
 			return 0, binReply
 		case "omp-chats":
+			if op["refresh"] == true {
+				select {
+				case refreshed <- true:
+				default:
+				}
+			}
 			// A thread in the bin is not in the live list.
 			return 0, `{"workspace":{"hiddenOmpProjects":["/private/Hidden"]},"ompChats":[{"id":"secret-id","cwd":"/private/Desk","title":"Track one"}]}`
 		case "omp-chat-restore":
@@ -337,6 +344,11 @@ func TestRyoniTrash(t *testing.T) {
 		!strings.Contains(got, "still in the bin") {
 		t.Fatal(got)
 	}
+	select {
+	case <-refreshed:
+		t.Fatal("a refused restore refreshed the chat list")
+	default:
+	}
 	strict = false
 	drained(calls)
 	if back := f.expect(200, token, "POST", "ryoni/trash/"+kitID(owner, "thread", "two"), `{"action":"restore"}`); strings.TrimSpace(back) != "{}" {
@@ -345,5 +357,10 @@ func TestRyoniTrash(t *testing.T) {
 	ops := drained(calls)
 	if len(ops) != 1 || ops[0]["op"] != "omp-chat-restore" {
 		t.Fatalf("%v", ops)
+	}
+	select {
+	case <-refreshed:
+	default:
+		t.Fatal("a restored thread did not refresh the chat list")
 	}
 }

@@ -379,7 +379,9 @@ func ryoniPoll(ctx context.Context, owner string) (reviews, working []string) {
 	// The engine answered, so an empty list is a real answer: nothing works right now.
 	working = []string{}
 	for _, thread := range snapshot.OmpChats {
-		if snapshot.OmpChatActivity[thread.ID].Working && snapshot.visible(thread.Cwd) {
+		// The phone reads a thread missing from this list as finished; one that waits is not.
+		busy := snapshot.OmpChatActivity[thread.ID]
+		if (busy.Working || busy.Attention) && snapshot.visible(thread.Cwd) {
 			working = append(working, kitID(owner, "thread", thread.ID))
 		}
 	}

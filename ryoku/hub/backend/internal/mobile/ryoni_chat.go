@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -120,9 +121,11 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 		if err != nil {
 			// A send that lands on a running thread is not a failure: the phone reads
 			// code "busy" and offers the same text as a queue instead.
-			if req.Action == "send" && faultOf(err) == engineRefused && s.threadWorking(r.Context(), t.ID) {
-				failCode(w, 409, busyText(err), "busy")
-				return
+			if req.Action == "send" && faultOf(err) == engineRefused {
+				if working, ok := s.threadWorking(r.Context(), t.ID); ok && working {
+					failCode(w, 409, busyText(err), "busy")
+					return
+				}
 			}
 			ryoniFault(w, err, ryoniUnavailable, ryoniUncertain)
 			return
@@ -161,21 +164,26 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 	})
 }
 
-// binText keeps the engine's own reason when it stays away from paths and long dumps.
 // threadWorking asks the engine, never the words: a refusal is busy only when that
-// thread is running, whatever else Ryoni happened to say.
-func (s Service) threadWorking(ctx context.Context, chat string) bool {
+// thread is running, whatever else Ryoni happened to say. ok is false when the engine
+// could not answer, which says nothing at all about the thread.
+func (s Service) threadWorking(ctx context.Context, chat string) (working, ok bool) {
 	activity, err := ryoniRPC(ctx, map[string]any{"op": "omp-chat-activity"})
-	return err == nil && activity.OmpChatActivity[chat].Working
+	if err != nil {
+		return false, false
+	}
+	return activity.OmpChatActivity[chat].Working, true
 }
 
 func busyText(err error) string {
-	if refused, ok := err.(engineError); ok && safeSentence(refused.text) {
-		return refused.text
+	var engine engineError
+	if errors.As(err, &engine) && safeSentence(engine.text) {
+		return engine.text
 	}
 	return "Ryoni is already working in this thread. Wait or stop it first."
 }
 
+// binText keeps the engine's own reason when it stays away from paths and long dumps.
 func binText(reason, fallback string) string {
 	if safeSentence(reason) {
 		return reason
@@ -279,6 +287,9 @@ func (s Service) ryoniTrashAction(w http.ResponseWriter, r *http.Request, st sta
 		}
 	}
 	// A bin thread is not in the live list, so nothing read here can describe it back. The
-	// phone asks for the list again and finds it where it belongs.
+	// phone asks for the list again and finds it where it belongs. The engine keeps its old
+	// list for a few seconds, so ask it to read the list again first; a failed refresh says
+	// nothing about a restore that worked.
+	ryoniRPC(r.Context(), map[string]any{"op": "omp-chats", "refresh": true})
 	s.ryoniResult(w, r, ryoniRight, struct{}{})
 }

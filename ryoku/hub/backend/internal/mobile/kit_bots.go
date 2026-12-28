@@ -102,6 +102,13 @@ type ryoniSnapshot struct {
 	OmpTrash              []nativeTrash
 	OmpDeleteResults      []trashResult
 	OmpRestoreFailures    []trashResult
+	// The changes screen and its actions.
+	WorkspaceDiff      *workspaceDiff
+	TurnChanges        *turnChanges
+	WorkspaceRefused   string
+	WorkspaceMessage   string
+	WorkspaceCommitted string
+	WorkspacePushed    string
 }
 
 // Resolve the local profile the same way as Ryoni's engine/src/paths.ts.
@@ -175,6 +182,8 @@ func ryoniTimeout(op map[string]any) time.Duration {
 		return 55 * time.Second
 	case strings.HasPrefix(action, "forge-"):
 		return 35 * time.Second
+	case action == "workspace-commit" || action == "workspace-commit-message" || action == "workspace-push":
+		return 140 * time.Second // hooks and remotes: the engine itself waits 135 s
 	}
 	return 12 * time.Second
 }

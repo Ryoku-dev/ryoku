@@ -1,6 +1,17 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Ryoni on a paired phone goes on while this computer is locked.** Super+K >
+  Phone > Access has a switch for each phone, Ryoni while locked. It is on for
+  phones paired from now on and off for the ones paired before.
+- **A phone can start a Ryoni thread with its own model, thinking level and
+  access.** It can also try a turn again, shorten, snooze, delete or restore a
+  thread, and see which ones still work.
+- **A message sent to Ryoni over a bad connection arrives once.** The phone gives
+  each action an id, and a repeat gets the first answer instead of a second run.
+- **A phone can see what a Ryoni thread changed, and commit, push, undo or redo
+  it.** Files that look like keys or passwords keep their contents on the
+  computer. A locked screen or a phone you removed stops the action.
 - **Keeping a subshell's own look is a tile beside the four styles.** On the
   Style page, Subshell design used to be a small switch further down. Turn the
   tile on and every bar, dock, launcher and subshell keeps the shapes and fonts

@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -457,6 +458,19 @@ func TestLockedRyoniEvents(t *testing.T) {
 	})
 	if got := wait(token); got.Working != nil {
 		t.Fatalf("a thread with no row was reported as a list: %+v", got)
+	}
+	// A thread that waits for the person's answer is still going. It stays in the list until
+	// it is answered; a thread that is neither busy nor waiting is not in it.
+	asking := strings.Replace(reviewFixture, `{"id":"hidden-a","cwd":"/hidden","title":"Hidden"}]`,
+		`{"id":"ask-a","cwd":"/workspace","title":"Waiting"},{"id":"quiet-a","cwd":"/workspace","title":"Quiet"},`+
+			`{"id":"hidden-a","cwd":"/hidden","title":"Hidden"}]`, 1)
+	asking = strings.Replace(asking, `"ompChatActivity":{"chat-a"`, `"ompChatActivity":{"ask-a":{"attention":true},"quiet-a":{},"chat-a"`, 1)
+	stop()
+	stop = ryoniEngineWith(t, calls, func(op map[string]any) (int, string) { return 0, asking })
+	want := []string{kitID(hash(token), "thread", "ask-a"), kitID(hash(token), "thread", "chat-a")}
+	slices.Sort(want)
+	if got := wait(token); !slices.Equal(seen(got.Working), want) {
+		t.Fatalf("a thread waiting for an answer left the list: %+v", got)
 	}
 	if _, err := os.Stat(filepath.Join(os.Getenv("HOME"), "wake")); err == nil {
 		t.Fatal("a poll started the engine")

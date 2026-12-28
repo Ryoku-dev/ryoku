@@ -191,6 +191,7 @@ type recorder struct {
 	body     bytes.Buffer
 	kept     int // the answer for the ledger when the phone was refused after the work ran
 	keptBody string
+	drop     bool // the answer is words for a commit, not a result: the row goes and the phone may ask again, even after a late refusal
 }
 
 func (rec *recorder) Header() http.Header { return rec.w.Header() }
@@ -286,6 +287,8 @@ func (s Service) once(fn endpoint) endpoint {
 			code = problem.Code
 		}
 		switch {
+		case rec.drop:
+			s.endRequest(id, peek.Request, 0, "")
 		case rec.kept != 0:
 			s.endRequest(id, peek.Request, rec.kept, rec.keptBody)
 		case rec.status >= 200 && rec.status < 300:
