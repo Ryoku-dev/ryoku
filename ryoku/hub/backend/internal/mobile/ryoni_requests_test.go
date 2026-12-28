@@ -432,3 +432,95 @@ func TestRyoniRequestComesToNothing(t *testing.T) {
 		t.Fatalf("engine calls: %v", got)
 	}
 }
+
+// A ledger that cannot be read is not an empty one. The first request after the damage may be
+// the one that already ran, so it is refused as uncertain and the ledger is rewritten with
+// just that row; a phone sends one thing at a time, so that is the repeat worth catching.
+func TestRyoniRequestLedgerDamaged(t *testing.T) {
+	for _, damage := range []struct{ name, data string }{
+		{"half a file", `{"phone":[`},
+		{"no bytes", ""},
+	} {
+		t.Run(damage.name, func(t *testing.T) {
+			f, _ := kitFixture(t)
+			token, id := f.pair()
+			calls := make(chan map[string]string, 24)
+			ryoniEngineWith(t, calls, nil)
+			if err := os.WriteFile(f.requestPath(), []byte(damage.data), 0600); err != nil {
+				t.Fatal(err)
+			}
+			route := "ryoni/threads/" + kitID(hash(token), "thread", "two")
+			rid := strings.Repeat("a", 32)
+			body := `{"action":"send","text":"twice","request":"` + rid + `"}`
+			for i := 1; i <= 2; i++ {
+				code, text := f.call(token, "POST", route, body)
+				if code != 409 || !strings.Contains(text, `"code":"uncertain"`) {
+					t.Fatalf("ask %d after the damage: %d %s", i, code, text)
+				}
+			}
+			if got := drained(calls); len(got) != 0 {
+				t.Fatalf("a request nobody can place reached the engine: %v", got)
+			}
+			if list := f.ledger(); len(list) != 1 || list[0].Phone != id || list[0].ID != rid || list[0].State != "started" {
+				t.Fatalf("the damage left the ledger as it was: %+v", list)
+			}
+			// The ledger holds this request now, so the next one runs as usual.
+			f.expect(200, token, "POST", route, `{"action":"send","text":"next","request":"`+strings.Repeat("b", 32)+`"}`)
+			if got := drained(calls); len(got) != 1 || got[0]["op"] != "omp-send" {
+				t.Fatalf("the request after the damage: %v", got)
+			}
+		})
+	}
+}
+
+// A ledger that is there but cannot be read at all is not a place to write either: the phone
+// hears that the hub is offline, the engine never moves, and nothing is saved over the file.
+func TestRyoniRequestLedgerUnreadable(t *testing.T) {
+	f, _ := kitFixture(t)
+	token, _ := f.pair()
+	calls := make(chan map[string]string, 24)
+	ryoniEngineWith(t, calls, nil)
+	// A folder where the file belongs. Making it unreadable with chmod would not stop root.
+	if err := os.Mkdir(f.requestPath(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	route := "ryoni/threads/" + kitID(hash(token), "thread", "two")
+	code, text := f.call(token, "POST", route, `{"action":"send","text":"held","request":"`+strings.Repeat("a", 32)+`"}`)
+	if code != 503 || !strings.Contains(text, `"code":"offline"`) {
+		t.Fatalf("%d %s", code, text)
+	}
+	if got := drained(calls); len(got) != 0 {
+		t.Fatalf("the engine ran while the ledger could not be read: %v", got)
+	}
+	if info, err := os.Stat(f.requestPath()); err != nil || !info.IsDir() {
+		t.Fatalf("something was written over the ledger: %v", err)
+	}
+}
+
+// Revoking a phone forgets its rows, but not a ledger it could not read: emptying it would
+// make a request that ran look like one that never did.
+func TestRyoniRequestLedgerStaysAfterRevoke(t *testing.T) {
+	f, _ := kitFixture(t)
+	_, id := f.pair()
+	const damage = `{"phone":[`
+	if err := os.WriteFile(f.requestPath(), []byte(damage), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.command("revoke", id)
+	if data, err := os.ReadFile(f.requestPath()); err != nil || string(data) != damage {
+		t.Fatalf("revoke rewrote a ledger it could not read: %q %v", data, err)
+	}
+}
+
+// With no ledger there is nothing that could have run before, so the request goes through.
+func TestRyoniRequestLedgerMissing(t *testing.T) {
+	f, _ := kitFixture(t)
+	token, _ := f.pair()
+	calls := make(chan map[string]string, 24)
+	ryoniEngineWith(t, calls, nil)
+	route := "ryoni/threads/" + kitID(hash(token), "thread", "two")
+	f.expect(200, token, "POST", route, `{"action":"send","text":"first","request":"`+strings.Repeat("a", 32)+`"}`)
+	if got := drained(calls); len(got) != 1 || got[0]["op"] != "omp-send" {
+		t.Fatalf("%v", got)
+	}
+}

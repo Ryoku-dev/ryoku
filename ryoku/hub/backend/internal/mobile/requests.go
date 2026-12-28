@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -59,13 +61,23 @@ func (s Service) withRequests(fn func() error) error {
 	return fn()
 }
 
-func (s Service) loadRequests() []requestEntry {
+// errDamaged says the ledger is there but is not a list anyone can read, so no one knows
+// which requests already ran. It is not the same as a file that is not there.
+var errDamaged = errors.New("damaged request ledger")
+
+func (s Service) loadRequests() ([]requestEntry, error) {
 	data, err := os.ReadFile(s.requestPath())
-	var list []requestEntry
-	if err != nil || json.Unmarshal(data, &list) != nil {
-		return nil
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
 	}
-	return list
+	if err != nil {
+		return nil, err
+	}
+	var list []requestEntry
+	if json.Unmarshal(data, &list) != nil {
+		return nil, errDamaged
+	}
+	return list, nil
 }
 
 // beginRequest writes a request down before the engine is asked. It says whether the
@@ -74,7 +86,19 @@ func (s Service) beginRequest(phone, request string) (entry requestEntry, fresh 
 	requestLock.Lock()
 	defer requestLock.Unlock()
 	err = s.withRequests(func() error {
-		list := s.loadRequests()
+		list, err := s.loadRequests()
+		if errors.Is(err, errDamaged) {
+			// Whether this id ran before is unknown, so it is written down alone and left
+			// started: the phone hears that the answer is unclear and looks before sending again.
+			// shortcut: a phone sends one thing at a time, so only that first request is caught;
+			// with several phones only the first to ask is.
+			entry = requestEntry{Phone: phone, ID: request, At: time.Now().Unix(), State: "started"}
+			fresh = false
+			return s.saveRequests([]requestEntry{entry})
+		}
+		if err != nil {
+			return err
+		}
 		for _, seen := range list {
 			if seen.Phone == phone && seen.ID == request {
 				entry, fresh = seen, false
@@ -122,11 +146,16 @@ func (s Service) waitForRequest(phone, request string, ctx context.Context) {
 	}
 }
 
-// requestRow reads one phone's entry back, and says whether the ledger still holds it.
+// requestRow reads one phone's entry back, and says whether the ledger still holds it. A list
+// it could not read holds nothing it can promise about.
 func (s Service) requestRow(phone, request string) (requestEntry, bool) {
 	var found requestEntry
 	_ = s.withRequests(func() error {
-		for _, entry := range s.loadRequests() {
+		list, err := s.loadRequests()
+		if err != nil {
+			return err
+		}
+		for _, entry := range list {
 			if entry.Phone == phone && entry.ID == request {
 				found = entry
 			}
@@ -142,7 +171,10 @@ func (s Service) endRequest(phone, request string, status int, body string) {
 	requestLock.Lock()
 	defer requestLock.Unlock()
 	_ = s.withRequests(func() error {
-		list := s.loadRequests()
+		list, err := s.loadRequests()
+		if err != nil {
+			return err // an empty list would erase rows nobody could count
+		}
 		kept := list[:0]
 		for _, entry := range list {
 			if entry.Phone == phone && entry.ID == request {
@@ -162,7 +194,10 @@ func (s Service) dropRequests(phone string) {
 	requestLock.Lock()
 	defer requestLock.Unlock()
 	_ = s.withRequests(func() error {
-		list := s.loadRequests()
+		list, err := s.loadRequests()
+		if err != nil {
+			return err
+		}
 		kept := list[:0]
 		for _, entry := range list {
 			if entry.Phone != phone {
