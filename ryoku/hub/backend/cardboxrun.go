@@ -177,8 +177,7 @@ func cardboxStage(o cardboxOpened, mode string, t cardboxTools, seconds int) (jo
 		Out: filepath.Join(work, "out"), Sock: filepath.Join(work, "sock"), Seconds: seconds, Width: cardboxWidth, Height: cardboxHeight}
 	if mode == "play" {
 		job.Width, job.Height = 472, 660
-		conf := "[output]\nname=" + cardboxWestonTitle + "\n"
-		if err = os.WriteFile(filepath.Join(work, "sock", cardboxWestonConf), []byte(conf), 0600); err != nil {
+		if err = os.WriteFile(filepath.Join(work, "sock", cardboxWestonConf), []byte(cardboxWestonIni), 0600); err != nil {
 			return fail(err)
 		}
 	}
