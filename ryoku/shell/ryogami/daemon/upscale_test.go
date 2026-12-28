@@ -292,7 +292,7 @@ func TestEnhanceVideoBranches(t *testing.T) {
 	u := mockUpscaler(t, map[string]bool{}, func(name string, args ...string) (string, error) {
 		return "", fmt.Errorf("unexpected %s", name)
 	})
-	if v := u.enhanceVideo(ctx, "clip.mp4", 2); v["result"] != "error" || v["why"] != "tools" {
+	if v := u.enhanceVideo(ctx, "clip.mp4", 2, ""); v["result"] != "error" || v["why"] != "tools" {
 		t.Fatalf("tools: %v", v)
 	}
 
@@ -300,7 +300,7 @@ func TestEnhanceVideoBranches(t *testing.T) {
 	u = mockUpscaler(t, map[string]bool{"ffmpeg": true}, func(name string, args ...string) (string, error) {
 		return "", fmt.Errorf("unexpected %s", name)
 	})
-	if v := u.enhanceVideo(ctx, "clip.mp4", 2); v["result"] != "unsupported" {
+	if v := u.enhanceVideo(ctx, "clip.mp4", 2, ""); v["result"] != "unsupported" {
 		t.Fatalf("unsupported: %v", v)
 	}
 
@@ -317,7 +317,7 @@ func TestEnhanceVideoBranches(t *testing.T) {
 		}
 		return "", fmt.Errorf("unexpected %s", name)
 	})
-	v := u.enhanceVideo(ctx, "clip.mp4", 2)
+	v := u.enhanceVideo(ctx, "clip.mp4", 2, "")
 	if v["result"] != "sharp" || v["px"] != 3000 || v["cap"] != 1920 {
 		t.Fatalf("sharp: %v", v)
 	}
@@ -404,7 +404,7 @@ func runVideo(t *testing.T, src string) map[string]interface{} {
 	fakeTools(t)
 	seedOutputs(t, nil)
 	u := mockUpscaler(t, map[string]bool{"ffmpeg": true, "waifu2x-ncnn-vulkan": true}, clipProbes)
-	return u.enhanceVideo(context.Background(), src, 2)
+	return u.enhanceVideo(context.Background(), src, 2, "")
 }
 
 func writeFilm(t *testing.T, path, body string) {

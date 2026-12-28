@@ -18,6 +18,11 @@
   of yours under that name could be emptied, removed or written through, and a
   very long file name stopped the job. Each one is now made under a name only
   Ryogami holds, and a long name still fits.
+- **Stopping a video while it is being sharpened clears up after itself.**
+  The loose frames stayed on the disk when you stopped a video: about 1800
+  pictures and 700 MB for a one-minute video in our measurement. They now go
+  once the job has stopped. A video that was finished was sometimes reported
+  as an error, even though the new file was there; that no longer happens.
 - **A converted video stays your wallpaper.** Converting deleted the old file
   while the desktop still looked for it: the next login began grey, then another
   picture took its place, and the video was gone from your favourites.
