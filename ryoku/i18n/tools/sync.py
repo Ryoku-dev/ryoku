@@ -116,6 +116,8 @@ QML_ROOT = os.path.join(REPO, "ryoku")
 # the Lithic library's own words (Changed, Cancel, ...), which Ryoku's apps
 # route through Lithic.tr to I18n.tr
 LITHIC_QML_ROOT = os.path.join(REPO, "docs", "lithic", "library", "qml", "Lithic")
+# the same, in the Go kit: the words kit.word and kit.wordf hand kit.Words
+LITHIC_KIT_ROOT = os.path.join(REPO, "docs", "lithic", "library", "go", "kit")
 # the graphical installer, which looks its words up in these catalogues through T.tr
 SHINKIGEN_QML_ROOT = os.path.join(REPO, "installation", "shinkigen", "gui")
 HUB_ROOT = os.path.join(REPO, "ryoku", "hub", "quickshell")
@@ -146,6 +148,8 @@ JS_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", 
               "\n": "", "\r": "", "\r\n": ""}
 # Go: i18n.T("..."), i18n.Tf("...", a, b) and the bare T/Tf a program dot-imports.
 GO_CALL = re.compile(r'\b(?:i18n\.)?Tf?\(\s*"((?:\\.|[^"\\])*)"')
+# the kit's own words: word("...") and wordf("...", value), collected the same way
+KIT_WORD_CALL = re.compile(r'\bwordf?\(\s*"((?:\\.|[^"\\])*)"')
 # "a\n" +<newline> "b" is one string to the program
 GO_JOIN = re.compile(r'"[ \t]*\+[ \t]*\n\s*"')
 # shell: the installer's own helpers. log/die take the message as their first
@@ -483,6 +487,20 @@ KT_CALL = re.compile(r'\btrf?\(\s*"((?:[^"\\\n]|\\.)*)"')
 APP_SENSE = re.compile(r'"([^"\\\n]+\\u0004[a-z]+)"')
 
 
+def _scan_kit_words(keys, kit_root):
+    """The words the Go kit hands the app's kit.Words translator."""
+    for root, _, files in os.walk(kit_root):
+        for f in files:
+            if not f.endswith(".go") or f.endswith("_test.go"):
+                continue
+            with open(os.path.join(root, f), encoding="utf-8", errors="ignore") as fh:
+                text = fh.read()
+            for body in KIT_WORD_CALL.findall(GO_JOIN.sub("", text)):
+                s = _unescape(body).strip()
+                if s and _copy(s):
+                    keys.add(s)
+
+
 def app_keys(checkout):
     """The strings one app repo shows. Store items under content/ are not its own."""
     keys, kotlin = set(), []
@@ -512,6 +530,12 @@ def app_keys(checkout):
     kotlin = "\n".join(kotlin)
     for f in glob.glob(os.path.join(checkout, "app/src/main/assets/i18n/*.json")):
         keys.update(k.strip() for k in load_json(f) if f'"{k}"' in kotlin)
+    # an app on the Go kit also shows the kit's own words
+    gomod = os.path.join(checkout, "go.mod")
+    if os.path.isfile(gomod):
+        with open(gomod, encoding="utf-8") as fh:
+            if "docs/lithic/library/go" in fh.read():
+                _scan_kit_words(keys, LITHIC_KIT_ROOT)
     return keys
 
 

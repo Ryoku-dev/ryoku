@@ -308,7 +308,7 @@ func (r *Rail) layoutHome(gtx layout.Context, th *theme.Theme, label bool) layou
 	}
 	dimensions := r.home.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		semantic.Button.Add(gtx.Ops)
-		semantic.LabelOp("Home").Add(gtx.Ops)
+		semantic.LabelOp(word("Home")).Add(gtx.Ops)
 		semantic.EnabledOp(gtx.Source.Enabled()).Add(gtx.Ops)
 		hovered := r.home.Hovered() || r.Preview == StateHover || r.Preview == StatePressed
 		hover := hoverValue(gtx, th, &r.home.hover, hovered)
@@ -325,7 +325,7 @@ func (r *Rail) layoutHome(gtx layout.Context, th *theme.Theme, label bool) layou
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				mark,
 				layout.Rigid(layout.Spacer{Height: unit.Dp(gap)}.Layout),
-				layout.Rigid(Text(th, th.T.Caption, th.R.Paint(th.Spec().Paint.NavInk), "Home")),
+				layout.Rigid(Text(th, th.T.Caption, th.R.Paint(th.Spec().Paint.NavInk), word("Home"))),
 			)
 		})
 	})

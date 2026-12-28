@@ -121,9 +121,9 @@ func (f *TextField) Layout(gtx layout.Context, th *theme.Theme) layout.Dimension
 		offset.Pop()
 
 		if f.Secret {
-			icon, description := iconVisibility, "Show value"
+			icon, description := iconVisibility, word("Show value")
 			if f.revealed {
-				icon, description = iconVisibilityOff, "Hide value"
+				icon, description = iconVisibilityOff, word("Hide value")
 			}
 			f.reveal.Small = true
 			f.reveal.Kind = PlaqueQuiet

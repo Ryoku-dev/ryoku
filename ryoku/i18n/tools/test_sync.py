@@ -301,6 +301,20 @@ class AppStringsTest(unittest.TestCase):
             sync.write_json(os.path.join(words, "es.json"), {"%1$s is away.": "a", " Saved %s.": "b", "Likes": "c"})
             self.assertEqual(sync.app_keys(app), {"%1$s is away.", "Saved %s."})
 
+    def test_an_app_on_the_lithic_kit_gets_the_kits_words(self):
+        with tempfile.TemporaryDirectory() as app:
+            with open(os.path.join(app, "go.mod"), "w", encoding="utf-8") as fh:
+                fh.write('module ryoku.example\n\n'
+                         'require github.com/ryoku-dev/ryoku/docs/lithic/library/go v0.0.0\n')
+            keys = sync.app_keys(app)
+        self.assertIn("Home", keys)
+        self.assertIn("Reset %s", keys)
+        with tempfile.TemporaryDirectory() as app:
+            with open(os.path.join(app, "go.mod"), "w", encoding="utf-8") as fh:
+                fh.write('module ryoku.example\n')
+            keys = sync.app_keys(app)
+        self.assertNotIn("Home", keys)
+
 
 class AppExportTest(unittest.TestCase):
     def test_export_writes_only_that_apps_translations(self):

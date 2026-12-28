@@ -198,7 +198,7 @@ func (r *SettingRow) Layout(gtx layout.Context, th *theme.Theme, control layout.
 		r.reset.Kind = PlaqueQuiet
 		r.reset.Small = true
 		r.reset.Icon = iconRestart
-		r.reset.Description = "Reset " + r.Title
+		r.reset.Description = wordf("Reset %s", r.Title)
 		offset := op.Offset(image.Pt(positions.reset.X, gap+positions.reset.Y)).Push(gtx.Ops)
 		fade := paint.PushOpacity(gtx.Ops, show)
 		r.reset.layoutWith(exactContext(gtx, image.Pt(resetSize, resetSize)), th, &r.Reset)
@@ -309,7 +309,7 @@ func (r *SettingRow) layoutTitle(gtx layout.Context, th *theme.Theme, width int)
 	markRecord := op.Record(gtx.Ops)
 	markGTX := gtx
 	markGTX.Constraints.Min = image.Point{}
-	markDims := Label{Style: th.T.Detail, Color: th.R.Fg3, MaxLines: 1}.Layout(markGTX, th, "Changed")
+	markDims := Label{Style: th.T.Detail, Color: th.R.Fg3, MaxLines: 1}.Layout(markGTX, th, word("Changed"))
 	markCall := markRecord.Stop()
 	space := gtx.Dp(th.Sp.S3)
 

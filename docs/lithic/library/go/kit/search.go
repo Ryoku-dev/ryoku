@@ -98,7 +98,7 @@ func (s *Search) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 		s.clear.Small = true
 		s.clear.Kind = PlaqueQuiet
 		s.clear.Icon = iconClearSearch
-		s.clear.Description = "Clear search"
+		s.clear.Description = word("Clear search")
 		offset = op.Offset(image.Pt(size.X-buttonSize-dp(gtx, th.Spec().Size.SearchClearInset), (size.Y-buttonSize)/2)).Push(gtx.Ops)
 		s.clear.Layout(exactContext(gtx, image.Pt(buttonSize, buttonSize)), th)
 		offset.Pop()
@@ -122,7 +122,7 @@ func (s *Search) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions {
 	editorGTX := exactContext(gtx, image.Pt(innerWidth, editorHeight))
 	offset = op.Offset(image.Pt(dp(gtx, th.Spec().Size.SearchLeading), (size.Y-editorHeight)/2)).Push(gtx.Ops)
 	semantic.Editor.Add(gtx.Ops)
-	semantic.LabelOp("Search").Add(gtx.Ops)
+	semantic.LabelOp(word("Search")).Add(gtx.Ops)
 	layoutTextEditor(editorGTX, th, &s.Editor, th.T.Body, s.Placeholder)
 	offset.Pop()
 	return layout.Dimensions{Size: size}
