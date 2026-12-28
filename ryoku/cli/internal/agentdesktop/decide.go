@@ -2,7 +2,6 @@ package agentdesktop
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -161,20 +160,11 @@ func ownJevKey(ctx context.Context) (string, error) {
 	return "", errEmberOff
 }
 
-// decidingModel is what answers voice now, for Settings to show: never Ember once it is turned off.
-func decidingModel() string {
-	choice, off := cmp.Or(agentSetting("decide"), "ember"), emberTurnedOff()
-	switch {
-	case choice == "ember" && off:
-		if _, err := ownJevKey(context.Background()); err == nil {
-			return "jev"
-		}
-		return "off"
-	case choice == "off" && !off:
-		return "ember"
-	}
-	return choice
-}
+// voiceOff tells whether the person chose Off: voice then asks nobody, whatever else is on or has
+// a key, until they choose something else.
+func voiceOff() bool { return agentSetting("decide") == "off" }
+
+var errVoiceOff = errors.New("Off is chosen for voice in Ryoku Settings › Voice and agents, so nothing was sent")
 
 // jevAccess is the key Jev questions go out with: Ryoku Ember's by default,
 // the owner's own TypeSafe key first when decide=jev, each the other's fallback.

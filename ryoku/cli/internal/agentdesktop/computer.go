@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -148,14 +149,9 @@ func runConfig(args []string) error {
 	if len(args) >= 2 && args[1] == "decide" {
 		switch {
 		case args[0] == "get" && len(args) == 2:
-			fmt.Println(decidingModel())
+			fmt.Println(cmp.Or(agentSetting("decide"), "ember"))
 			return nil
-		// nothing is asked, until Ember is on again
-		case args[0] == "set" && len(args) == 3 && args[2] == "off" && emberTurnedOff():
-			return setAgentSetting("decide", "off")
-		case args[0] == "set" && len(args) == 3 && args[2] == "ember" && emberTurnedOff():
-			return errors.New("Ryoku Ember is off in Ryoni. Turn it on in Ryoni under Settings › Models")
-		case args[0] == "set" && len(args) == 3 && (args[2] == "jev" || args[2] == "openai" || args[2] == "ember"):
+		case args[0] == "set" && len(args) == 3 && slices.Contains([]string{"ember", "jev", "openai", "off"}, args[2]):
 			if args[2] == "openai" {
 				if _, err := providerKey(context.Background(), "openai"); err != nil {
 					_ = exec.Command("ryoku", "agent", "key", "set", "openai", "--ask").Start()
@@ -164,7 +160,7 @@ func runConfig(args []string) error {
 			return setAgentSetting("decide", args[2])
 		}
 	}
-	return errors.New("use ryoku agent config get computer-use|web-apps|terminals|decide, or ryoku agent config set computer-use|web-apps|terminals true|false, or decide jev|ember|openai")
+	return errors.New("use ryoku agent config get computer-use|web-apps|terminals|decide, or ryoku agent config set computer-use|web-apps|terminals true|false, or decide ember|jev|openai|off")
 }
 
 func stopPath() string {
@@ -316,7 +312,8 @@ func focusedOutput(ctx context.Context, client *wm.Client, name string) (wm.Outp
 
 // screenshot captures one output, scaled so its long edge fits maxEdge, and
 // remembers the mapping so later pointer actions land on the same pixels.
-func screenshot(ctx context.Context, client *wm.Client, name string, maxEdge int) (capture, error) {
+// Tests swap it, since a test box has no screen to take.
+var screenshot = func(ctx context.Context, client *wm.Client, name string, maxEdge int) (capture, error) {
 	if err := allowComputer(false); err != nil {
 		return capture{}, err
 	}

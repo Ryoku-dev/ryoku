@@ -17,7 +17,7 @@ function agent(name) {
     return { store: "command", get: ["ryoku", "agent", "config", "get", name], set: ["ryoku", "agent", "config", "set", name, "{value}"] };
 }
 var controlling = { bind: vt("action"), is: ["control"] };
-// turned off in Ryoni, Ember is not offered here either; until that is known the row stands as usual
+// once Ember is turned off in Ryoni the text says so; until that is known the row stands as usual
 function decidingWith(off) { return { bind: vt("action"), is: ["control"], also: [{ bind: agent("ember-off"), is: off ? [true] : [false, undefined] }] }; }
 
 function model(key, label, detail, words) {
@@ -76,17 +76,17 @@ var rows = [
           { label: "This PC", value: "piper" }, { label: "OpenAI", value: "openai" }, { label: "ElevenLabs", value: "elevenlabs" }, { label: "xAI", value: "xai" }
       ], bind: vt("tts"), "default": "piper", when: { bind: vt("action"), is: ["control"], also: [{ bind: vt("speak"), is: [true] }] } },
     { id: "vt-decide", section: "control", label: "Understand other ways of saying it with",
-      detail: "When Ryoku does not know a command, a decision model matches what you said to one. Ryoku Ember runs TypeSafe Jev for you as part of your plan; TypeSafe Jev uses your own TypeSafe key; OpenAI uses your OpenAI key. Each gets what you said and, for a click, the app, the window's title and the names of its buttons. To find something on the screen, a picture of it goes to Ryoku Ember or, with your own key, to TypeSafe, also when OpenAI is chosen",
+      detail: "A decision model matches what you said to a command when Ryoku does not know it. Ryoku Ember runs TypeSafe Jev as part of your plan; TypeSafe Jev and OpenAI use your own key. It gets your words and, for a click, the app, the window's title and the names of its buttons. To find something on the screen, a picture goes to Ryoku Ember or, with your own key, to TypeSafe, also when OpenAI is chosen. With Off, no model is asked this way. Ryoku can still hand what you said to Ryoni; “Ask Ryoni” above decides that",
       keywords: ["decision model", "ember", "typesafe", "jev", "openai", "api key", "paraphrase", "understand"],
       control: "segmented", options: [
-          { label: "Ryoku Ember", value: "ember" }, { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }
+          { label: "Ryoku Ember", value: "ember" }, { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }, { label: "Off", value: "off" }
       ], bind: agent("decide"), "default": "ember", when: decidingWith(false) },
-    { id: "vt-decide-off", section: "control", label: "Understand other ways without Ryoku Ember",
-      detail: "Ryoku Ember is off in Ryoni, so nothing goes to it. Turn it on in Ryoni under Settings › Models to use it here. TypeSafe Jev uses your own TypeSafe key; OpenAI uses your OpenAI key. Each gets what you said and, for a click, the app, the window's title and the names of its buttons. With a TypeSafe key, TypeSafe also gets a picture of the screen when something has to be found on it, whatever you choose here",
+    { id: "vt-decide-off", section: "control", label: "Understand other ways while Ryoku Ember is off",
+      detail: "Ryoku Ember is off in Ryoni under Settings › Models. Until it is on again, your own TypeSafe key answers in its place if you have one. The model gets your words and, for a click, the app, the window's title and the names of its buttons. With a TypeSafe key, a picture goes to TypeSafe to find something on the screen, also when OpenAI is chosen. With Off, no model is asked this way. Ryoku can still hand what you said to Ryoni; “Ask Ryoni” above decides that",
       keywords: ["decision model", "ember", "typesafe", "jev", "openai", "api key", "paraphrase", "understand"],
       control: "segmented", options: [
-          { label: "Off", value: "off" }, { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }
-      ], bind: agent("decide"), "default": "off", when: decidingWith(true) },
+          { label: "Ryoku Ember", value: "ember" }, { label: "TypeSafe Jev", value: "jev" }, { label: "OpenAI", value: "openai" }, { label: "Off", value: "off" }
+      ], bind: agent("decide"), "default": "ember", when: decidingWith(true) },
     { id: "vt-typesafe", section: "control", label: "Understand other ways of saying it",
       detail: "Only needed without Ryoku Ember. Adds a TypeSafe Jev key, kept in your keyring. Ryoku then sends what you say, with the names of the focused window's buttons, to TypeSafe to match it to a command in under a second, and a screenshot when an agent asks where something is on screen",
       keywords: ["typesafe", "jev", "decision model", "api key", "paraphrase", "understand"],

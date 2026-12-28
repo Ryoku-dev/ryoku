@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	wm "ryoku-wm"
 )
 
 // Each provider gets its own endpoint, auth header and form, and every one
@@ -108,6 +110,25 @@ func TestKeyProvidersAreKnown(t *testing.T) {
 	if err := runAgentKey([]string{"set", "nobody"}, strings.NewReader(""), io.Discard); err == nil {
 		t.Error("an unknown provider must be refused")
 	}
+}
+
+// shownDecide is what `config get decide` prints, which is the choice the Settings row marks.
+func shownDecide(t *testing.T) string {
+	t.Helper()
+	out, err := os.Create(filepath.Join(t.TempDir(), "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	old := os.Stdout
+	os.Stdout = out
+	err = runConfig([]string{"get", "decide"})
+	os.Stdout = old
+	body, _ := os.ReadFile(out.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(body))
 }
 
 // Settings picks the decision model with `ryoku agent config set decide`.
@@ -328,11 +349,16 @@ func TestNothingGoesToEmberOnceItIsTurnedOff(t *testing.T) {
 		{"turned on again", `{"off":false}`, "{}", false},
 		{"damaged", `{"of`, `{"ember":"account"}`, true},
 		{"without the answer", `{}`, "", true},
+		{"not to be opened", "a folder", `{"ember":"account"}`, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			for name, body := range map[string]string{"ember.json": c.ember, "providers.json": c.providers} {
 				_ = os.Remove(filepath.Join(dir, name))
-				if body != "" {
+				if body == "a folder" {
+					if err := os.Mkdir(filepath.Join(dir, name), 0o700); err != nil {
+						t.Fatal(err)
+					}
+				} else if body != "" {
 					if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
 						t.Fatal(err)
 					}
@@ -347,30 +373,162 @@ func TestNothingGoesToEmberOnceItIsTurnedOff(t *testing.T) {
 			if off := errors.Is(err, errEmberOff) && errors.Is(late, errEmberOff); off != c.off || (hits["ember"] == 0) != c.off {
 				t.Errorf("off %v, want %v: said %v and %v, Ember asked %d times", off, c.off, err, late, hits["ember"])
 			}
-			if refused := runConfig([]string{"set", "decide", "ember"}) != nil; refused != c.off {
-				t.Errorf("choosing Ember for voice was refused: %v, want %v", refused, c.off)
-			}
 			clear(hits)
 			_ = setAgentSetting("typesafe", "true")
 			if _, err := decide(context.Background(), "s", q); err != nil || (hits["typesafe"] == 1) != c.off {
 				t.Errorf("with an own key: %v, TypeSafe asked %d times", err, hits["typesafe"])
 			}
-			// what the page shows is what happens, and Off is off with a key at hand too
-			want := map[bool][3]string{false: {"ember", "ember", "ember"}, true: {"jev", "off", "off"}}[c.off]
-			got := [3]string{decidingModel()}
+			// the page marks what was saved, never what answers in its place, and Off is off with a key at hand too
+			_ = setAgentSetting("decide", "")
+			got := [3]string{shownDecide(t)}
 			clear(hits)
-			_ = setAgentSetting("decide", "off")
-			got[1] = decidingModel()
+			if err := runConfig([]string{"set", "decide", "off"}); err != nil {
+				t.Errorf("choosing Off: %v", err)
+			}
+			got[1] = shownDecide(t)
 			_, _ = decide(context.Background(), "s", q)
-			if (hits["typesafe"]+hits["ember"] == 0) != c.off {
+			if len(hits) != 0 {
 				t.Errorf("Off: asked %v", hits)
 			}
-			_ = setAgentSetting("decide", "ember")
-			_ = setAgentSetting("typesafe", "false")
-			got[2] = decidingModel()
-			if got != want {
+			if err := runConfig([]string{"set", "decide", "ember"}); err != nil {
+				t.Errorf("choosing Ember: %v", err)
+			}
+			got[2] = shownDecide(t)
+			if want := [3]string{"ember", "off", "ember"}; got != want {
 				t.Errorf("the page shows %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+// With Off a spoken find sends nothing and takes no picture of the screen at all, and that
+// stays so when Ember is turned on again. Chosen a model, the picture still goes to TypeSafe,
+// and an agent finding a thing for itself is not voice's setting.
+func TestSpokenFindSendsNothingWhenVoiceHasNobody(t *testing.T) {
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	t.Setenv("RYONI_ENGINE_HOME", "")
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	if err := os.WriteFile(filepath.Join(bin, "secret-tool"), []byte("#!/bin/sh\necho ts_owner\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(state, "ryoku", "ryoni-engine", "harness", "ryoni")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "ember.json"), []byte(`{"off":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"typesafe", "computer_use"} {
+		if err := setAgentSetting(name, "true"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asks, pictures := map[string]int{}, map[string]int{}
+	serve := func(name string) string {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			body, _ := io.ReadAll(r.Body)
+			asks[name]++
+			if strings.Contains(string(body), "assets") {
+				pictures[name]++
+			}
+			_, _ = io.WriteString(w, `{"answers":{"seen":{"noul":1},"where":{"box":{"left":0.2,"top":0.2,"right":0.4,"bottom":0.4}}}}`)
+		}))
+		t.Cleanup(server.Close)
+		return server.URL
+	}
+	oldJev, oldEmber, oldAI, oldShot, oldDraw := jevURL, emberDecideURL, speechBase["openai"], screenshot, drawNote
+	t.Cleanup(func() {
+		jevURL, emberDecideURL, speechBase["openai"], screenshot, drawNote = oldJev, oldEmber, oldAI, oldShot, oldDraw
+	})
+	jevURL, emberDecideURL, speechBase["openai"] = serve("typesafe"), serve("ember"), serve("openai")
+	drawNote = func(agentNote) error { return nil }
+	seen := 0
+	screenshot = func(context.Context, *wm.Client, string, int) (capture, error) {
+		seen++
+		runtime, err := agentRuntime()
+		if err != nil {
+			return capture{}, err
+		}
+		shot := capture{Path: filepath.Join(runtime, "screen.png"), Output: "DP-1",
+			Width: 1000, Height: 800, ImageWidth: 1000, ImageHeight: 800, Scale: 1}
+		if err := os.WriteFile(shot.Path, []byte("a picture of a test screen"), 0o600); err != nil {
+			return capture{}, err
+		}
+		return shot, saveCapture(shot)
+	}
+	rule, m, ok := findVoiceRule("where is the save button")
+	if !ok {
+		t.Fatal("a spoken find matches no voice rule")
+	}
+	const said = "Finding things on the screen is off for voice. To use it, choose Ryoku Ember or TypeSafe Jev instead of Off in Ryoku Settings › Voice and agents"
+	for _, c := range []struct {
+		choice, words string
+		asks, pics    int
+	}{
+		{"off", said, 0, 0},
+		{"jev", "", 1, 1},
+		{"openai", "", 1, 1},
+	} {
+		if err := setAgentSetting("decide", c.choice); err != nil {
+			t.Fatal(err)
+		}
+		clear(asks)
+		clear(pictures)
+		seen = 0
+		_, err := rule.run(context.Background(), &voiceRun{}, m)
+		words := ""
+		if err != nil {
+			words = err.Error()
+		}
+		if words != c.words {
+			t.Errorf("%s: voice said %q, want %q", c.choice, words, c.words)
+		}
+		if asks["typesafe"] != c.asks || pictures["typesafe"] != c.pics || asks["ember"]+asks["openai"] != 0 || pictures["ember"]+pictures["openai"] != 0 {
+			t.Errorf("%s: asked %v, %d of them a picture, want %d with %d", c.choice, asks, pictures["typesafe"], c.asks, c.pics)
+		}
+		if took := seen > 0; took != (c.asks > 0) {
+			t.Errorf("%s: a screenshot was taken: %v", c.choice, took)
+		}
+	}
+	if err := setAgentSetting("decide", "off"); err != nil {
+		t.Fatal(err)
+	}
+	clear(asks)
+	clear(pictures)
+	if _, err := locateOnScreen(context.Background(), []string{"the save button"}); err != nil {
+		t.Fatal(err)
+	}
+	if asks["typesafe"] != 1 || pictures["typesafe"] != 1 || asks["ember"]+asks["openai"] != 0 {
+		t.Errorf("an agent's own find asked %v, %d of them a picture", asks, pictures["typesafe"])
+	}
+	// Ember comes back on: the Off still holds, and only somebody who never chose gets Ember again.
+	if err := os.WriteFile(filepath.Join(dir, "ember.json"), []byte(`{"off":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	oldKey := emberKey
+	t.Cleanup(func() { emberKey = oldKey })
+	emberKey = func(context.Context) (string, error) { return "emb_device", nil }
+	for _, c := range []struct {
+		choice, words string
+		asks          int
+	}{{"off", said, 0}, {"", "", 1}} {
+		if err := setAgentSetting("decide", c.choice); err != nil {
+			t.Fatal(err)
+		}
+		clear(asks)
+		clear(pictures)
+		seen = 0
+		_, err := rule.run(context.Background(), &voiceRun{}, m)
+		words := ""
+		if err != nil {
+			words = err.Error()
+		}
+		if words != c.words || asks["ember"] != c.asks || pictures["ember"] != c.asks || asks["typesafe"]+asks["openai"] != 0 || (seen > 0) != (c.asks > 0) {
+			t.Errorf("Ember on again, chosen %q: said %q, asked %v, %v of them a picture, %d screenshots", c.choice, words, asks, pictures, seen)
+		}
 	}
 }

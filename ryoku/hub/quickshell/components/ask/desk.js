@@ -74,7 +74,7 @@ var WARNINGS = {
     "voice-typing/vt-stt": { warn: "online", not: "local" },
     "voice-typing/vt-tts": { warn: "online", not: "piper" },
     "voice-typing/vt-speak": { warn: "online", to: true, unless: { id: "voice-typing/vt-tts", is: "piper" } },
-    "voice-typing/vt-decide": { warn: "online" },
+    "voice-typing/vt-decide": { warn: "online", not: "off" },
     "voice-typing/vt-decide-off": { warn: "online", not: "off" },
     "voice-typing/vt-ask-ryoni": { warn: "online", to: true },
     "voice-typing/vt-wake": { warn: "microphone", to: true },

@@ -936,10 +936,16 @@ func babble(heard string) bool {
 	return false
 }
 
+// errVoiceFindOff is what voice says to a find while Off is chosen.
+var errVoiceFindOff = errors.New("Finding things on the screen is off for voice. To use it, choose Ryoku Ember or TypeSafe Jev instead of Off in Ryoku Settings › Voice and agents")
+
 // showWhere circles what the owner asked about, as Skydive points: Jev
 // finds it in a fresh screenshot and the overlay draws round it, with no
-// agent in between.
+// agent in between. With Off chosen it does not even take the picture.
 func showWhere(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	if voiceOff() {
+		return "", errVoiceFindOff
+	}
 	v.op = "ui.locate"
 	out, err := locateOnScreen(ctx, []string{m[len(m)-1]})
 	if err != nil {

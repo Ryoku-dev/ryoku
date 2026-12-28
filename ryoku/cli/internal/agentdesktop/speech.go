@@ -160,8 +160,8 @@ func decide(ctx context.Context, state any, questions map[string]jevQuestion) (m
 		}
 		return openaiDecide(ctx, key, state, questions)
 	}
-	if agentSetting("decide") == "off" && emberTurnedOff() {
-		return nil, errEmberOff
+	if voiceOff() {
+		return nil, errVoiceOff
 	}
 	key, err := jevAccess(ctx)
 	if err != nil {
