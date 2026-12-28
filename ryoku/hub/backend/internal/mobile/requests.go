@@ -90,8 +90,9 @@ func (s Service) beginRequest(phone, request string) (entry requestEntry, fresh 
 		if errors.Is(err, errDamaged) {
 			// Whether this id ran before is unknown, so it is written down alone and left
 			// started: the phone hears that the answer is unclear and looks before sending again.
-			// shortcut: a phone sends one thing at a time, so only that first request is caught;
-			// with several phones only the first to ask is.
+			// shortcut: only the first request after the damage is caught. A phone does send one
+			// thing at a time, but a message for another thread, or another phone asking first,
+			// puts a new request in front of the repeat, and then that repeat runs a second time.
 			entry = requestEntry{Phone: phone, ID: request, At: time.Now().Unix(), State: "started"}
 			fresh = false
 			return s.saveRequests([]requestEntry{entry})

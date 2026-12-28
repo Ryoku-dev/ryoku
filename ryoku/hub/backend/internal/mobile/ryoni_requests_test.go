@@ -512,6 +512,21 @@ func TestRyoniRequestLedgerStaysAfterRevoke(t *testing.T) {
 	}
 }
 
+// An answer closes the row that asked for it, but a closing does not write over a ledger it
+// could not read: the rows it cannot see are rows it must not erase.
+func TestRyoniRequestLedgerStaysAfterEnd(t *testing.T) {
+	f, _ := kitFixture(t)
+	_, id := f.pair()
+	const damage = `{"phone":[`
+	if err := os.WriteFile(f.requestPath(), []byte(damage), 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.endRequest(id, strings.Repeat("a", 32), 200, "{}")
+	if data, err := os.ReadFile(f.requestPath()); err != nil || string(data) != damage {
+		t.Fatalf("an answer was written over a ledger it could not read: %q %v", data, err)
+	}
+}
+
 // With no ledger there is nothing that could have run before, so the request goes through.
 func TestRyoniRequestLedgerMissing(t *testing.T) {
 	f, _ := kitFixture(t)
