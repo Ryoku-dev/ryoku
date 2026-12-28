@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Fixed: connecting Bluetooth headphones with media controls no longer shows
+  the keyboard layout pop-up on Hyprland.
 - Fixed: the phone app's texts that say where to press on the computer named the
   buttons in English, mostly in German, Russian, French, Hindi and Italian. They
   now use the words the computer shows. The phone gets them with its next version.
