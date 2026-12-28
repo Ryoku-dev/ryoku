@@ -279,9 +279,12 @@ T.AbstractButton {
         // the line's Japanese gloss, its seal beside the Latin name
         Label {
             id: glossLabel
+            // where the name starts, from its margins: mirrored, name.x depends on this label
+            readonly property real nameLeft: (number.visible ? number.anchors.leftMargin + number.width
+                : mark.visible ? mark.anchors.leftMargin + mark.width : 0) + name.anchors.leftMargin
             // the seal is ornament: it gives its room up to a name that needs it
             visible: root.gloss !== "" && root._engraved && UiPreferences.showJapaneseGloss
-                && name.implicitWidth <= body.width - name.x - implicitWidth - tail.width - (tail.width > 0 ? 8 : 0) - 6
+                && name.implicitWidth <= body.width - nameLeft - implicitWidth - tail.width - (tail.width > 0 ? 8 : 0) - 6
             anchors.right: tail.left
             anchors.rightMargin: tail.width > 0 ? 8 : 0
             anchors.verticalCenter: parent.verticalCenter
