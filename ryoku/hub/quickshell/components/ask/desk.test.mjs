@@ -165,6 +165,8 @@ for (const [, file, name] of source("../../schema/index.js").matchAll(/^\.import
     files[name] = file;
 const synonyms = vm.runInContext(source("../../Hub.qml").match(/readonly property var synonyms: (\(\{[\s\S]*?\}\))/)[1], vm.createContext({}));
 
+const layouts = [{ code: "us", name: "English (US)" }, { code: "de", name: "German" }, { code: "fr", name: "French" }];
+
 function everything(manager) {
     registry.useManager(manager);
     const out = [];
@@ -184,7 +186,7 @@ function everything(manager) {
         const make = pageId === "bar" ? bar.screenRow : pageId === "desktop-dock" ? widgets.screenRow : null;
         const added = make ? screens.map(s => ({ ...make(s, tr), keywords: [desk.screenWords(s)] })) : [];
         const rows = (schema.rows || []).filter(r => !(make && (r.id === "show-bar" || r.id === "show-widgets"))).concat(added);
-        for (const row of rows)
+        for (const row of rows.map(r => desk.choosable(r, pageId + "/" + r.id, layouts, false)))
             out.push(desk.entry(pageId, page, row, sections[row.section], tr));
     }
     return desk.distinct(out);
@@ -217,6 +219,34 @@ test("sign-in, agent access and switches that cut you off are shown only", () =>
     // reading aloud sends the words away unless the voice is the one on this computer
     const speak = (voice, to = true) => desk.warning("voice-typing/vt-speak", to, !to, undefined, id => id === "voice-typing/vt-tts" ? voice : undefined);
     assert.deepEqual([speak("openai"), speak("piper"), speak(undefined), speak("openai", false)], ["online", "", "online", ""]);
+});
+
+test("idle times, the lid, the keyboard layout and the style are changed by a plan", () => {
+    const at = id => real.find(e => e.id === id);
+    const times = real.filter(e => e.row && e.row.idle && e.row.control !== "toggle");
+    assert.equal(times.length, 8);
+    for (const e of times) {
+        assert.equal(e.change, true, e.id);
+        assert.match(e.row.changeLabel, / on battery$| when plugged in$/, e.id);
+        for (const word of ["never", "Never", "0"])
+            assert.equal(desk.readValue(e.row, word, tr).value, 0, `${e.id} ${word}`);
+        assert.equal(desk.readValue(e.row, "10 min", tr).value, 10, e.id);
+        assert.equal(desk.shown(e.row, 0, tr), "Never");
+        assert.ok(desk.readValue(e.row, 9999, tr).error, e.id);
+    }
+    const layout = at("keyboard/layout").row, second = at("keyboard/second-layout").row;
+    assert.equal(desk.readValue(layout, "German", tr).value, "de");
+    assert.equal(desk.readValue(layout, "fr", tr).value, "fr");
+    assert.ok(desk.readValue(layout, "Klingon", tr).error);
+    assert.equal(desk.readValue(second, "None", tr).value, "");
+    assert.ok(desk.takes(layout, tr).length < 80);
+    assert.equal(desk.readValue(at("style/design").row, "Material", tr).value, "material");
+    // a layout with a style, or before the list is read, stays shown only
+    const raw = load("../../schema/keyboard.js").rows.find(r => r.id === "layout");
+    assert.equal(desk.changeable(desk.choosable(raw, "keyboard/layout", layouts, true), "keyboard/layout"), false);
+    assert.equal(desk.changeable(desk.choosable(raw, "keyboard/layout", [], false), "keyboard/layout"), false);
+    assert.equal(desk.warning("power/lid-only-when-plugged-in", false, true), "lid");
+    assert.equal(desk.warning("power/lid-only-when-plugged-in", true, false), "");
 });
 
 test("a row that opens the computer up, sends words away or deletes a way back is warned about", () => {

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Services.UPower
 import Ryoku.Ui.Singletons
 import "../../Singletons"
 import "../../registry/registry.js" as Registry
@@ -74,7 +75,35 @@ Scope {
     // the rows a search reaches wait for the same things the pages wait for
     function ready(age) {
         desk.hub.armSearch();
-        return (Settings.loaded && Changes.desktopReady && ProviderSchema.ready) || age > 5000;
+        desk.readLayouts();
+        return (desk.layoutsRead || age > 3000) && (Settings.loaded && Changes.desktopReady && ProviderSchema.ready) || age > 5000;
+    }
+
+    // the keyboard layouts this machine has, read once
+    property var layouts: []
+    property bool layoutsRead: false
+    property bool layoutsAsked: false
+    function readLayouts() {
+        if (desk.layoutsAsked)
+            return;
+        desk.layoutsAsked = true;
+        Changes.run(["ryoku-hub", "desktop", "layouts"], (ok, out) => {
+            try {
+                desk.layouts = ok ? JSON.parse(out) : [];
+            } catch (e) {}
+            desk.layoutsAsked = desk.layouts.length > 0;
+            desk.layoutsRead = true;
+        }, { timeout: 15000 });
+    }
+
+    // a laptop, a computer without a battery, or "" while that is not known
+    readonly property string machine: {
+        var b = UPower.displayDevice;
+        return !b || !b.ready ? "" : b.isLaptopBattery ? "laptop" : "desktop";
+    }
+    function onMachine(row) {
+        return !(desk.machine === "desktop" && (row.onBattery || row.section === "battery" || row.section === "idle-battery")
+            || desk.machine === "laptop" && row.noBattery);
     }
 
     function screenRows(pageId) {
@@ -116,7 +145,8 @@ Scope {
                 .concat(screens).concat(desk.hub.providerRowsFor(pageId));
             rows.forEach(row => {
                 var id = pageId + "/" + row.id;
-                if (seen[id] || !desk.hub.rowAvailable(row) || (row.editor && row.editor !== desk.hub.barEditor))
+                row = Desk.choosable(row, id, desk.layouts, desk.styled(id));
+                if (seen[id] || !desk.onMachine(row) || !desk.hub.rowAvailable(row) || (row.editor && row.editor !== desk.hub.barEditor))
                     return;
                 seen[id] = true;
                 out.push(Desk.entry(pageId, p, row, sections[row.section], desk.tr));
@@ -157,7 +187,17 @@ Scope {
     }
 
     function unread(list) {
-        return list.some(e => e.change && desk.current(e) === undefined);
+        // the power store says when it has read: a machine without a lid then has no value to wait for
+        return list.some(e => e.change && desk.current(e) === undefined
+            && !(e.row.bind.store === "power" && Changes.stores.power && Changes.stores.power.ready));
+    }
+
+    // Put back returns a layout by its name alone: not one with a style, nor one with a third behind it
+    function styled(id) {
+        if (id.indexOf("keyboard/") !== 0)
+            return false;
+        return /[^,\s]/.test(String(Changes.value({ store: "desktop", key: "input.kbVariant" }) || ""))
+            || String(Changes.value({ store: "desktop", key: "input.kbLayout" }) || "").split(",").length > 2;
     }
 
     function hit(e, all, query) {
@@ -201,6 +241,9 @@ Scope {
 
     // a row whose condition is not met yet takes the value and shows nothing for it
     function parentOf(entry, all) {
+        // idle times count on a computer without a battery only once that is turned on
+        if (entry.row.idle && entry.row.idle !== "onDesktops" && desk.machine === "desktop" && Changes.value({ store: "power", key: "idle.onDesktops" }) === false)
+            return all.find(e => e.id === "power/idle-desktops") || null;
         var when = entry.row.when;
         if (!when || when.is.some(v => Changes.same(v, Changes.value(when.bind))))
             return null;
@@ -255,6 +298,7 @@ Scope {
             snapshots: I18n.tr("The oldest snapshots are deleted, and Put back does not return them."),
             copied: I18n.tr("Everything you copy, passwords too, also goes to the phone."),
             wireless: I18n.tr("The phone can then be controlled over the network."),
+            lid: I18n.tr("Turned off, a shut laptop also keeps running on battery. It drains the battery and can overheat in a bag, so leave this on unless you need it"),
             unlock: I18n.tr("The phone can then be unlocked from this computer."),
             sharing: I18n.tr("Screen sharing then starts without asking you.")
         };
