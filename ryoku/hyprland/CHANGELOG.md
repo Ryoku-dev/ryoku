@@ -1,6 +1,10 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Bodycam no longer tears, so its picture does not freeze on laptops with
+  Intel and NVIDIA graphics (#1332).** Only this game changes. An "Allow
+  tearing" rule of your own still wins. Nobody could try it here on such a
+  laptop.
 - **Arc A-series (Alchemist) cards no longer draw to an uncompressed screen
   buffer.** Ryoku set `AQ_NO_MODIFIERS=1` on every machine without nvidia; on an
   Arc A380 that made the final copy to the screen 4-5x slower in an offscreen
