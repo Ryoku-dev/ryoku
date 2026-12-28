@@ -409,9 +409,11 @@ func buildWaifu2xArgs(in, out string, scale, gpu int) []string {
 }
 
 // buildExtractArgs is ryowalls' lossless frame extract: `ffmpeg -y -i F
-// -qscale:v 1 -qmin 1 -qmax 1 -vsync 0 OUT/%08d.png`.
+// -qscale:v 1 -qmin 1 -qmax 1 -fps_mode passthrough OUT/%08d.png`. ffmpeg 9
+// dropped -vsync, the option this used before; -fps_mode passthrough says the
+// same thing and has existed since 5.1.
 func buildExtractArgs(src, pattern string) []string {
-	return []string{"-y", "-i", src, "-qscale:v", "1", "-qmin", "1", "-qmax", "1", "-vsync", "0", pattern}
+	return []string{"-y", "-i", src, "-qscale:v", "1", "-qmin", "1", "-qmax", "1", "-fps_mode", "passthrough", pattern}
 }
 
 // buildAssembleArgs is ryowalls' reassemble: H.264 at the source rate, source

@@ -5,6 +5,10 @@
   took the name next to its own, which could be another film of yours, or the
   clip itself, and that one was gone for good. It now takes the next free name
   beside the clip, and what you kept stays where it was.
+- **Sharpening a video works again on systems with ffmpeg 9.** The frame step
+  asked ffmpeg for an option ffmpeg 9 no longer takes, so sharpening ended in
+  an error before a frame was read. It now asks in the wording every ffmpeg
+  since 5.1 answers to, and every frame still comes out exactly once.
 - **A converted video stays your wallpaper.** Converting deleted the old file
   while the desktop still looked for it: the next login began grey, then another
   picture took its place, and the video was gone from your favourites.

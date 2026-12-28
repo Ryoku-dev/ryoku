@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -77,7 +79,7 @@ func TestUpscaleArgBuilders(t *testing.T) {
 	}
 
 	ex := buildExtractArgs("clip.mp4", "d/in/%08d.png")
-	wantEx := []string{"-y", "-i", "clip.mp4", "-qscale:v", "1", "-qmin", "1", "-qmax", "1", "-vsync", "0", "d/in/%08d.png"}
+	wantEx := []string{"-y", "-i", "clip.mp4", "-qscale:v", "1", "-qmin", "1", "-qmax", "1", "-fps_mode", "passthrough", "d/in/%08d.png"}
 	if !reflect.DeepEqual(ex, wantEx) {
 		t.Fatalf("extract args:\n got %v\nwant %v", ex, wantEx)
 	}
@@ -89,6 +91,76 @@ func TestUpscaleArgBuilders(t *testing.T) {
 	wantAs := []string{"-y", "-framerate", "30/1", "-i", "d/out/%08d.png", "-i", "clip.mp4", "-map", "0:v:0", "-map", "1:a:0?", "-c:a", "copy", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "final.mp4"}
 	if !reflect.DeepEqual(as, wantAs) {
 		t.Fatalf("assemble args:\n got %v\nwant %v", as, wantAs)
+	}
+}
+
+// The extract the way the daemon really runs it, on a real film of uneven frame
+// times: a person's clip is not metronomic, and every frame of it must come out
+// exactly once. Only a machine without ffmpeg skips this.
+func TestExtractRealFilmOnceEach(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffmpeg is not installed")
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "vfr.mp4")
+	// Five frames at ten a second joined to four at four a second: the frame
+	// times cannot be even across the join. mpeg4 would demand a coarser
+	// timebase than this gives it, so the fixture encodes as H.264.
+	mk := exec.Command("ffmpeg", "-y", "-v", "error",
+		"-f", "lavfi", "-i", "testsrc=size=64x64:rate=10:duration=0.5",
+		"-f", "lavfi", "-i", "testsrc=size=64x64:rate=4:duration=1",
+		"-filter_complex", "[0:v]settb=AVTB[a];[1:v]settb=AVTB[b];[a][b]concat=n=2:v=1",
+		"-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-pix_fmt", "yuv420p", src)
+	if out, err := mk.CombinedOutput(); err != nil {
+		t.Fatalf("cannot make the film: %v\n%s", err, out)
+	}
+	pout, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+		"-count_frames", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", src).Output()
+	if err != nil {
+		t.Fatalf("cannot count the film: %v", err)
+	}
+	want, err := strconv.Atoi(strings.TrimSpace(string(pout)))
+	if err != nil || want < 6 {
+		t.Fatalf("the film should hold at least six frames, ffprobe says %q", strings.TrimSpace(string(pout)))
+	}
+	// Guard the fixture: if the gaps are all one size nothing is being tested.
+	tout, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
+		"-show_entries", "frame=best_effort_timestamp_time", "-of", "csv=p=0", src).Output()
+	if err != nil {
+		t.Fatalf("cannot read the frame times: %v", err)
+	}
+	var times []float64
+	for _, line := range strings.Fields(string(tout)) {
+		v, err := strconv.ParseFloat(line, 64)
+		if err != nil {
+			t.Fatalf("frame time %q: %v", line, err)
+		}
+		times = append(times, v)
+	}
+	if len(times) != want {
+		t.Fatalf("ffprobe counted %d frames but timed %d", want, len(times))
+	}
+	uneven := false
+	for i := 2; i < len(times); i++ {
+		if math.Abs((times[i]-times[i-1])-(times[1]-times[0])) > 1e-6 {
+			uneven = true
+		}
+	}
+	if !uneven {
+		t.Fatal("the film came out metronomic; the fixture needs work")
+	}
+	frames := filepath.Join(dir, "in")
+	if err := os.MkdirAll(frames, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("ffmpeg", buildExtractArgs(src, filepath.Join(frames, "%08d.png"))...).CombinedOutput(); err != nil {
+		t.Fatalf("the extract failed: %v\n%s", err, out)
+	}
+	if got := countPNGs(frames); got != want {
+		t.Fatalf("the film has %d frames, the extract holds %d", want, got)
 	}
 }
 
@@ -266,7 +338,7 @@ for a in "$@"; do last="$a"; done
 case " $* " in
 *" -encoders "*) printf ' VFS..D libx264 x264\n';;
 *" -decoders "*) printf ' VFS..D h264 H.264\n';;
-*" -vsync "*)
+*" -fps_mode "*)
 	d=${last%/*}
 	n=1
 	while [ $n -le 3 ]; do printf FRAME > "$d/0000000$n.png"; n=$((n+1)); done;;
