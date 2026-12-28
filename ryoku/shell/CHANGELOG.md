@@ -5,6 +5,8 @@
   shown when you point at a dock icon sat below your windows, so a window near
   the dock covered it. It now shows above them, while the dock itself still
   stays below.
+- **The desktop's right-click menu has a "Power…" row.** It opens the power
+  menu: lock, log out, suspend, restart and power off.
 - **The Stage Editor's preview keeps the bar.** The desktop covered it while
   editing, so the card did not show what the screen would look like.
 - **The Stage Editor shows a Wallpaper Engine wallpaper in its preview (#1340).**

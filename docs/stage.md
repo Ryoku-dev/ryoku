@@ -62,8 +62,9 @@ Right-click opens one menu at the pointer, drawn with the Lithic library
 style and takes arrow keys, Enter and Escape. On bare wallpaper it offers
 **Edit desktop**, **New folder**, **Add app…**, **Sort icons** (Name, Type,
 Date added, Most used, Keep sorted, Auto-arrange), **Show desktop icons**,
-**Change wallpaper…**, **Display settings**, and **Settings**. Edit desktop
-opens the Stage Editor on the monitor whose desktop was clicked.
+**Change wallpaper…**, **Display settings**, **Settings**, and **Power…**,
+which opens the power menu. Edit desktop opens the Stage Editor on the monitor
+whose desktop was clicked.
 
 A widget, visualizer or store widget opens the same short menu:
 **Settings…**, **Style** (a checked list of its looks), **Size** (Smaller,
