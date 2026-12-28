@@ -620,4 +620,12 @@ run_suite() {
 run_suite python3 fedora/tests/fedora-extras.py
 run_suite bash tests/fedora-fetch-hook-retry.sh
 
+# a hook that is called directly is never asked again
+if [[ $(grep -c 'run_fetch_hook "\$package" "\$hook"' "$SPECS/prepare-srpms.sh") != 1 ]]; then
+	fail "prepare-srpms.sh must run the fetch hook exactly once through run_fetch_hook"
+fi
+if grep -qE 'RYOKU_[A-Z_]+=.*\$hook|^[[:space:]]+"?\$\{?hook' "$SPECS/prepare-srpms.sh"; then
+	fail "prepare-srpms.sh calls the fetch hook directly; it must go through run_fetch_hook"
+fi
+
 echo "fedora-packages: package closure, translations, and RPM dependencies are complete"

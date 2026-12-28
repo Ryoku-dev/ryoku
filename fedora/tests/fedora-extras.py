@@ -7,6 +7,7 @@ import importlib.util
 import io
 from pathlib import Path
 import socket
+import ssl
 import tempfile
 import threading
 import unittest
@@ -18,6 +19,20 @@ loader = importlib.machinery.SourceFileLoader('extra', str(helper))
 spec = importlib.util.spec_from_loader('extra', loader)
 extra = importlib.util.module_from_spec(spec)
 loader.exec_module(extra)
+
+
+class GoodResponse:
+    def __init__(self, body):
+        self.body = body
+
+    def read(self, cap):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
 
 
 class Extras(unittest.TestCase):
@@ -235,6 +250,65 @@ class DownloadRetry(unittest.TestCase):
         data, error, waits, asks, log = self.download_against(replies)
         self.assertIsNone(error)
         self.assertEqual(waits, [2])
+
+    def test_no_route_is_asked_again(self):
+        failure = OSError(113, 'No route to host')
+        with patch.object(extra.urllib.request, 'urlopen',
+                          side_effect=[failure, GoodResponse(self.good)]) as opened, \
+                patch.object(extra, 'time', create=True) as slept, \
+                contextlib.redirect_stderr(io.StringIO()):
+            data = extra.fetch_bytes('https://example.invalid/font.tar.xz')
+        self.assertEqual(data, self.good)
+        self.assertEqual(opened.call_count, 2)
+        self.assertEqual([c.args[0] for c in slept.sleep.call_args_list], [2])
+
+    def test_ssl_error_while_reading_asks_again(self):
+        class HalfRead:
+            def __init__(self):
+                self.n = 0
+
+            def read(self, cap):
+                self.n += 1
+                if self.n == 1:
+                    raise ssl.SSLError('unexpected handshake while reading')
+                return DownloadRetry.good
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        with patch.object(extra.urllib.request, 'urlopen',
+                          return_value=HalfRead()) as opened, \
+                patch.object(extra, 'time', create=True) as slept, \
+                contextlib.redirect_stderr(io.StringIO()):
+            data = extra.fetch_bytes('https://example.invalid/font.tar.xz')
+        self.assertEqual(data, self.good)
+        self.assertEqual(opened.call_count, 2)
+        self.assertEqual([c.args[0] for c in slept.sleep.call_args_list], [2])
+
+    def test_bad_certificate_wrapped_is_asked_once(self):
+        cert = ssl.SSLCertVerificationError(1, 'certificate verify failed')
+        failure = urllib.error.URLError(cert)
+        with patch.object(extra.urllib.request, 'urlopen', side_effect=failure) as opened, \
+                patch.object(extra, 'time', create=True) as slept, \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(urllib.error.URLError):
+                extra.fetch_bytes('https://example.invalid/font.tar.xz')
+        self.assertEqual(opened.call_count, 1)
+        self.assertEqual(slept.sleep.call_args_list, [])
+
+    def test_bad_certificate_raw_is_asked_once(self):
+        # this one is an OSError too
+        failure = ssl.SSLCertVerificationError(1, 'certificate verify failed')
+        with patch.object(extra.urllib.request, 'urlopen', side_effect=failure) as opened, \
+                patch.object(extra, 'time', create=True) as slept, \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(ssl.SSLCertVerificationError):
+                extra.fetch_bytes('https://example.invalid/font.tar.xz')
+        self.assertEqual(opened.call_count, 1)
+        self.assertEqual(slept.sleep.call_args_list, [])
 
 
 if __name__ == '__main__':

@@ -15,7 +15,6 @@ import sys
 import tarfile
 import tempfile
 import time
-import urllib.error
 import urllib.request
 import zipfile
 
@@ -40,9 +39,8 @@ FONTS = ("geologica", "space-grotesk", "material-symbols", "material-symbols-sha
 # One 503 from a release host used to cost a whole publish. 5xx, 429 and a
 # broken connection are asked again; other 4xx and an unverifiable certificate
 # are not. The error raised at the end is the last one received.
-TRANSIENT_ERRORS = (
-    urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError,
-)
+# OSError is wide, so keep our own file work out of the try below
+TRANSIENT_ERRORS = (http.client.HTTPException, OSError)
 
 
 def fetch_bytes(url):
@@ -58,7 +56,7 @@ def fetch_bytes(url):
                 return data
         except TRANSIENT_ERRORS as error:
             reason = getattr(error, "reason", None)
-            if isinstance(error, urllib.error.URLError) and isinstance(
+            if isinstance(error, ssl.SSLCertVerificationError) or isinstance(
                     reason, ssl.SSLCertVerificationError):
                 raise
             status = getattr(error, "code", None)
