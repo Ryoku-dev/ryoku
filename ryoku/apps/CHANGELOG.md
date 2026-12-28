@@ -1,6 +1,7 @@
 # Changelog: ryoku/apps/
 
 ## Unreleased
+- `ryostore/`: **A Store shell with Python helpers is no longer unpacked again while it runs.** Their `__pycache__` folders counted as damage, so each sync deleted the folder the shell was running from and some of its panels stayed away until the next start.
 - `fontconfig/`: **Arabic and Persian text uses a plain, upright face.** It was drawn in the Urdu calligraphy face, whose lines are twice as high, so letters were cut off in Ryoku and in other programs. Urdu keeps that face, and a font set in your own fontconfig file still comes first. On a system without Noto Sans Arabic UI nothing changes.
 - `ryostore/`: **"Healing the system" during an update finishes faster and picks up where it stopped.** Store items download eight files at a time, files already downloaded are not fetched again after an interrupted run, and the download progress reaches the update screen once the doctor passes it through (#1149).
 - `ryostore/`: **An update no longer swaps your Store bar for Orpheus over a network error.** When the catalogue cannot be read or the bar fails to install, QS Bar, Python, Nomarchy or Iris stays selected and the next update installs it; when a bar really does fall back, `shell.json` is first copied to `shell.json.before-fallback-<time>`.

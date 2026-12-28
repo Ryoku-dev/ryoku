@@ -58,6 +58,32 @@ preview = "qml/launcher/Preview.qml"
 	}
 }
 
+// The shell runs from the unpacked folder: what an item's Python helpers cache
+// there must not make a sync delete it and unpack it again.
+func TestShellsSyncKeepsAnUnpackedItemWithPythonCaches(t *testing.T) {
+	f := newShellFixture(t)
+	f.addShipped("orpheus", shippedTOML("orpheus"))
+	installTestShell(t, f, "barstyles", "demo", testShellManifest())
+	f.writeConfig("shell.json", map[string]any{"barStyle": "demo"})
+	if _, err := runShellsSync(false); err != nil {
+		t.Fatal(err)
+	}
+	receipt, _ := readReceipt("barstyles", "demo")
+	cached := filepath.Join(shellUnpackedDir("barstyles", "demo", shellReceiptDigest(receipt)), "qml", "__pycache__", "core.pyc")
+	if err := os.MkdirAll(filepath.Dir(cached), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cached, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runShellsSync(false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cached); err != nil {
+		t.Fatalf("the running item was unpacked again: %v", err)
+	}
+}
+
 func TestShellsSyncUnpacksWhatIsInUseAndPrunesOnlyOnRequest(t *testing.T) {
 	f := newShellFixture(t)
 	f.addShipped("orpheus", shippedTOML("orpheus"))
