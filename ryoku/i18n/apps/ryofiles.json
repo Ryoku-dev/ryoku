@@ -169,6 +169,7 @@
   "Close tab",
   "Close the second folder",
   "Close what is open, clear the selection, then go back",
+  "Close window",
   "Close work item",
   "Collapse work list",
   "Commit",
@@ -961,5 +962,6 @@
   "px",
   "read only",
   "small",
+  "tags and notes were not kept, this drive cannot hold them",
   "was %1"
 ]
