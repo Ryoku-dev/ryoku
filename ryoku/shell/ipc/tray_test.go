@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -374,14 +375,87 @@ func TestTrayCalls(t *testing.T) {
 	}
 }
 
-func TestTrayWindowFallback(t *testing.T) {
+func TestTrayActivatePrefersWindow(t *testing.T) {
+	connect := trayTestBus(t)
+	host, app := connect(), connect()
+	item := &trayItem{busName: app.Names()[0], path: "/Item"}
+	activations := make(chan [2]int32, 4)
+	if err := app.ExportMethodTable(map[string]any{
+		"Activate": func(x, y int32) *dbus.Error {
+			activations <- [2]int32{x, y}
+			return nil
+		},
+	}, item.path, itemIface); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	focusLog := filepath.Join(dir, "focus")
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TRAY_TEST_FOCUS", focusLog)
+	script := `#!/bin/sh
+printf '%s\n' "$*" > "$TRAY_TEST_FOCUS"
+`
+	if err := os.WriteFile(filepath.Join(dir, "ryoku-wm-testwm"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d := &daemon{wmc: wm.OpenNamed("testwm")}
+	d.registerTrayCalls(&trayState{conn: host, items: map[string]*trayItem{"app": item}})
+	const click = `call tray.activate {"service":"app","x":12,"y":34}`
+	window := wm.Window{ID: "existing", Pid: os.Getpid(), FocusOrder: 1}
+	for _, tc := range []struct {
+		name     string
+		windows  []wm.Window
+		focus    string
+		activate bool
+	}{
+		{name: "unfocused", windows: []wm.Window{window}, focus: "act window.focus existing\n"},
+		{name: "focused", windows: []wm.Window{{ID: window.ID, Pid: window.Pid}}},
+		{name: "no window", activate: true},
+		{name: "ambiguous", windows: []wm.Window{window, {ID: "other", Pid: window.Pid, FocusOrder: 2}}, activate: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d.wmWindows = tc.windows
+			if reply := d.handleCall(click); reply != `{"ok":true}` {
+				t.Fatal(reply)
+			}
+			select {
+			case point := <-activations:
+				if !tc.activate || point != [2]int32{12, 34} || len(activations) != 0 {
+					t.Fatalf("unexpected Activate(%v)", point)
+				}
+			default:
+				if tc.activate {
+					t.Fatal("missing Activate")
+				}
+			}
+			focus, err := os.ReadFile(focusLog)
+			if tc.focus == "" && os.IsNotExist(err) {
+				return
+			}
+			if err != nil || string(focus) != tc.focus {
+				t.Fatalf("focus = %q, want %q, err = %v", focus, tc.focus, err)
+			}
+			if err := os.Remove(focusLog); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestTrayWindowMatch(t *testing.T) {
 	d := daemon{wmWindows: []wm.Window{{ID: "a", Pid: 10, FocusOrder: 1}, {ID: "b", Pid: 11, FocusOrder: 0}}}
-	if d.trayWindow(10) != "a" || d.trayWindow(11) != "" || d.trayWindow(0) != "" {
-		t.Fatal("only an unfocused window should be raised")
+	if id, focused := d.trayWindow(10); id != "a" || focused {
+		t.Fatalf("unfocused match = %q, %t", id, focused)
+	}
+	if id, focused := d.trayWindow(11); id != "b" || !focused {
+		t.Fatalf("focused match = %q, %t", id, focused)
+	}
+	if id, _ := d.trayWindow(0); id != "" {
+		t.Fatalf("unknown PID selected %q", id)
 	}
 	d.wmWindows = append(d.wmWindows, wm.Window{ID: "c", Pid: 10, FocusOrder: 2})
-	if d.trayWindow(10) != "" {
-		t.Fatal("ambiguous PID selected a window")
+	if id, _ := d.trayWindow(10); id != "" {
+		t.Fatalf("ambiguous PID selected %q", id)
 	}
 }
 

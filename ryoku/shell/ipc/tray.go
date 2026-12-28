@@ -184,13 +184,15 @@ func (d *daemon) startTray() {
 func (d *daemon) registerTrayCalls(t *trayState) {
 	d.registerCall("tray.activate", func(raw json.RawMessage) (any, error) {
 		a := trayPoint(raw)
-		err := t.itemCall(a.Service, itemIface+".Activate", int32(a.X), int32(a.Y))
-		if err != nil && d.wmc != nil {
-			if id := d.trayWindow(t.itemPid(a.Service)); id != "" {
+		if d.wmc != nil {
+			if id, focused := d.trayWindow(t.itemPid(a.Service)); id != "" {
+				if focused {
+					return nil, nil
+				}
 				return nil, d.wmc.Act(wm.ActionWindowFocus, id)
 			}
 		}
-		return nil, err
+		return nil, t.itemCall(a.Service, itemIface+".Activate", int32(a.X), int32(a.Y))
 	})
 	d.registerCall("tray.secondaryActivate", func(raw json.RawMessage) (any, error) {
 		a := trayPoint(raw)
@@ -653,24 +655,23 @@ func (t *trayState) itemPid(service string) int {
 	return int(pid)
 }
 
-// After a failed Activate, a PID identifies a window only for single-window clients.
-func (d *daemon) trayWindow(pid int) string {
+// Never guess which window to focus when a PID has several.
+func (d *daemon) trayWindow(pid int) (id string, focused bool) {
 	if pid <= 0 {
-		return ""
+		return "", false
 	}
 	d.wmMu.Lock()
 	defer d.wmMu.Unlock()
-	id := ""
 	for _, w := range d.wmWindows {
 		if w.Pid != pid {
 			continue
 		}
-		if id != "" || w.FocusOrder == 0 {
-			return ""
+		if id != "" {
+			return "", false
 		}
-		id = w.ID
+		id, focused = w.ID, w.FocusOrder == 0
 	}
-	return id
+	return id, focused
 }
 
 func (t *trayState) menuEvent(service string, id int) error {
