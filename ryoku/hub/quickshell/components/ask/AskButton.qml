@@ -22,6 +22,13 @@ Plaque {
     // The context goes in by stdin; printf is the shell's own, so no argv holds it
     readonly property string script: "command -v oni-helper >/dev/null 2>&1 || exit 42; printf %s \"$RYOKU_ASK\" | oni-helper ask settings"
 
+    // whether Oni Helper is installed, looked up anew with each search
+    property bool there: false
+    function look() {
+        Changes.run(["sh", "-c", "command -v oni-helper"], ok => button.there = ok, { timeout: 5000 });
+    }
+    Component.onCompleted: button.look()
+
     // the key's bubble opens under this button too, so both ways ask with the same context
     function context() {
         var page = Registry.page(button.hub.pageId);

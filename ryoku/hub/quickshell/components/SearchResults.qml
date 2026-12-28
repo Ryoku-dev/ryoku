@@ -43,7 +43,8 @@ Item {
     function move(delta) {
         if (root.hits.length === 0)
             return;
-        root.cursor = Math.max(0, Math.min(root.hits.length - 1, root.cursor + delta));
+        var last = root.results.length - (root.hub.askThere ? 0 : 1);
+        root.cursor = Math.max(Math.min(0, last), Math.min(last, root.cursor + delta));
         for (var i = 0; i < root.lines.length; i++) {
             if (root.lines[i].ordinal === root.cursor) {
                 list.positionViewAtIndex(i, ListView.Contain);
@@ -52,8 +53,10 @@ Item {
         }
     }
 
+    // who has no Oni Helper only searched: the keys leave Ask to its row, which leads to the
+    // page that installs it
     function activate() {
-        if (root.cursor >= 0 && root.cursor < root.hits.length)
+        if (root.cursor >= 0 && root.cursor < root.hits.length && (root.hub.askThere || root.hits[root.cursor].kind !== "ask"))
             root.chosen(root.hits[root.cursor]);
     }
 
@@ -74,9 +77,9 @@ Item {
         // a sentence no result holds is a wish, not a name: Enter asks
         var folded = s => plain(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "");
         var words = folded(q).split(/[\s,;:()&+?!]+/).filter(w => w !== "");
-        if (named < 0 && words.length > 4 && !root.results.some(e => words.every(w => folded([e.display, e.kw, e.desc, e.crumb].join(" ")).indexOf(w) >= 0)))
+        if (named < 0 && root.hub.askThere && words.length > 4 && !root.results.some(e => words.every(w => folded([e.display, e.kw, e.desc, e.crumb].join(" ")).indexOf(w) >= 0)))
             named = root.hits.length - 1;
-        root.cursor = Math.max(0, named);
+        root.cursor = root.results.length === 0 && !root.hub.askThere ? -1 : Math.max(0, named);
     }
     // the query and the hits drawn from its results update one after the other
     onHitsChanged: root.pickCursor()

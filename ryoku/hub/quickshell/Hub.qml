@@ -276,6 +276,7 @@ FocusScope {
     }
 
     function askContext() { return askButton.context(); }
+    readonly property bool askThere: askButton.there
 
     // a page id, alias or "page/row"; unknown lands on Home
     // quiet: the frame chose the page (a category's tile), so it is not remembered as where the
@@ -652,8 +653,10 @@ FocusScope {
             searchRebuild.restart();
     }
     onSearchingChanged: {
-        if (hub.searching)
+        if (hub.searching) {
             hub.armSearch();
+            askButton.look();
+        }
     }
     function armSearch() {
         if (hub.searchArmed)

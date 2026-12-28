@@ -505,9 +505,13 @@ test("a setting or page is found by the name a model read, whatever its case", (
 
 test("the search offers to ask with the typed words, and a sentence goes there by itself", () => {
     const pick = source("../SearchResults.qml").match(/^    function pickCursor\(\) \{[^]*?^    \}/m)[0];
-    const chosen = (query, results) => {
-        const root = { query, results, hits: results.concat([{ kind: "ask", display: "Ask Settings" }]), cursor: 0 };
+    const search = (query, results, askThere) => {
+        const root = { query, results, hits: results.concat([{ kind: "ask", display: "Ask Settings" }]), cursor: 0, hub: { askThere } };
         vm.runInNewContext(`(${pick})()`, { root });
+        return root;
+    };
+    const chosen = (query, results) => {
+        const root = search(query, results, true);
         return root.hits[root.cursor].display;
     };
     const gaps = { display: "Between windows", kw: "gaps in, inner gaps", desc: "", crumb: "Windows › Gaps" };
@@ -524,6 +528,25 @@ test("the search offers to ask with the typed words, and a sentence goes there b
     assert.equal(chosen("écran, éteint après sur batterie", [sleep]), sleep.display);
     assert.equal(chosen("pourquoi tout est-il si petit ?", [sleep]), "Ask Settings");
     assert.equal(chosen("xyzzy", []), "Ask Settings");
+
+    // who has no Oni Helper gets the best hit on Enter, or nothing, and the arrows stop above Ask
+    const body = name => source("../SearchResults.qml").match(new RegExp(`^    function ${name}\\([^]*?^    \\}`, "m"))[0];
+    const keys = (askThere, query, results, steps = 0) => {
+        const root = search(query, results, askThere);
+        let opened = "nothing";
+        root.lines = [];
+        root.chosen = entry => opened = entry.display;
+        for (let i = 0; i < steps; i++)
+            vm.runInNewContext(`(${body("move")})(1)`, { root, Math });
+        vm.runInNewContext(`(${body("activate")})()`, { root });
+        return opened;
+    };
+    assert.equal(keys(false, "why is everything so tiny", [apps, gaps]), "Installed apps");
+    assert.equal(keys(false, "why is everything so tiny", [apps, gaps], 5), "Between windows");
+    assert.equal(keys(false, "xyzzy", []), "nothing");
+    assert.equal(keys(false, "xyzzy", [], 2), "nothing");
+    assert.equal(keys(true, "xyzzy", []), "Ask Settings");
+    assert.equal(keys(true, "gaps", [apps, gaps], 5), "Ask Settings");
 
     const button = { context: () => ({ where: "Home", question: "" }), script: "", hub: {} };
     let sent;
