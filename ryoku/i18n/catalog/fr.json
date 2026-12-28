@@ -1198,7 +1198,7 @@
   "%s tokens saved": "%s tokens économisés",
   "%s took control of %s": "%s a pris le contrôle de %s",
   "%s took too long to respond": "%s a mis trop de temps à répondre",
-  "%s tried to go on %s, and waits for you": "%s a voulu continuer sur %s et vous attend",
+  "%s tried to go on %s, and waits for you": "%s a voulu continuer %s et vous attend",
   "%s turned off": "%s désactivé",
   "%s turned on": "%s activé",
   "%s unavailable: %s": "%s indisponible : %s",

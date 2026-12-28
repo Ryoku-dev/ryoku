@@ -996,7 +996,7 @@
   "%s tokens saved": "Сэкономлено токенов: %s",
   "%s took control of %s": "%s теперь управляет машиной %s",
   "%s took too long to respond": "%s отвечает слишком долго",
-  "%s tried to go on %s, and waits for you": "%s пытается продолжить работу в %s и ждёт вас",
+  "%s tried to go on %s, and waits for you": "%s: попытка продолжить %s, ждёт вас",
   "%s turned off": "%s: выключено",
   "%s turned on": "%s: включено",
   "%s unavailable: %s": "%s недоступно: %s",

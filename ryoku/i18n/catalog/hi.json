@@ -1194,7 +1194,7 @@
   "%s tokens saved": "%s टोकन बचे",
   "%s took control of %s": "%s ने %s का कंट्रोल ले लिया",
   "%s took too long to respond": "%s ने जवाब देने में बहुत समय लिया",
-  "%s tried to go on %s, and waits for you": "%s ने %s पर आगे बढ़ने की कोशिश की और आपका इंतज़ार कर रहा है",
+  "%s tried to go on %s, and waits for you": "%s ने %s आगे बढ़ने की कोशिश की और आपका इंतज़ार कर रहा है",
   "%s turned off": "%s बंद किया गया",
   "%s turned on": "%s चालू किया गया",
   "%s unavailable: %s": "%s अनुपलब्ध: %s",
