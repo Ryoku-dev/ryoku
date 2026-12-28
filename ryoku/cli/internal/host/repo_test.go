@@ -1339,6 +1339,7 @@ func TestUnknownKeyKeepsRyokuRepo(t *testing.T) {
 	const (
 		other = "http://127.0.0.1:8001/other"
 		pin   = "https://mirror.example/pin"
+		void  = "https://repo-default.voidlinux.org/current"
 		cost  = "The packages from it (Umbriel, its portal, the CachyOS kernel) then get no updates until you add it again with sudo ryoku-host repo enable universal. That command works only once Ryoku knows the new key."
 	)
 	for _, tc := range []struct {
@@ -1352,6 +1353,13 @@ func TestUnknownKeyKeepsRyokuRepo(t *testing.T) {
 	}{
 		{"a channel of the base", XBPSRepoBase + "/channels/testing", "", "", false, false, "own"},
 		{"a pinned mirror", pin, "", xbpsRepoConfig, false, false, "own"},
+		{"Void's main, shipped", void, "", "00-repository-main.conf", true, false, "own"},
+		{"Void's nonfree, shipped", void + "/nonfree", "", "10-repository-nonfree.conf", true, false, "own"},
+		{"a person's mirror in Void's file", other, "", "00-repository-main.conf", false, false, "own"},
+		{"a Void host in a person's file", void, "", "90-mirror.conf", false, false, "own"},
+		{"a Void host no file names", void, "", "", false, false, "own"},
+		{"a host that starts like Void", "https://voidlinux.org.evil.example/x", "", "99-other.conf", false, false, "here"},
+		{"a host that ends like Void", "https://evilvoidlinux.org/x", "", "99-other.conf", false, false, "here"},
 		{"a third party here", other, "", "99-other.conf", false, false, "here"},
 		{"the universal file here", other, "", universalRepoFile, false, false, "here"},
 		{"spaces around the sign", other, "repository = " + other, "99-spaced.conf", false, false, "here"},
@@ -1395,6 +1403,9 @@ func TestUnknownKeyKeepsRyokuRepo(t *testing.T) {
 			case "own":
 				if !strings.HasSuffix(said, "publishes the same one.") {
 					t.Errorf("%q offers to remove the repository Ryoku updates from", said)
+				}
+				if strings.Contains(said, "remove") || strings.Contains(said, "empty file") || strings.Contains(said, "could not find") {
+					t.Errorf("%q gives a way out of a repository that has to stay", said)
 				}
 			case "here":
 				want := "To update without this repository, remove " + path + ", then update again."

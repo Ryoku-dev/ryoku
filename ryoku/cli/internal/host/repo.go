@@ -612,15 +612,15 @@ func cleanRepoAddress(raw string) string {
 }
 
 // UnknownKeyError says which repository stopped the run, and where it was found.
-// Own keeps quiet about removing it: a box with no Ryoku repository gets no
-// updates at all, so the sentence stops after the fingerprint. File sits in Dir
+// Own keeps quiet about removing it: a box with no Ryoku or Void repository gets
+// no updates at all, so the sentence stops after the fingerprint. File sits in Dir
 // when a person can remove it, and in the shipped folder when a package owns it.
 type UnknownKeyError struct {
 	Address string // what XBPS printed, "" when it could not be read
 	File    string // the file that selects the repository, "" when none does
 	Dir     string // the config directory a person writes in
 	Shipped string // the config directory a package writes in
-	Own     bool   // the Ryoku repository itself, however it is pinned
+	Own     bool   // a repository that has to stay: Ryoku's own, or one of Void's
 }
 
 func (e *UnknownKeyError) Error() string {
@@ -663,6 +663,13 @@ func (a *App) UnknownKey(address string) *UnknownKeyError {
 	if own, err := a.RepoURL(); err == nil && own == stop.Address {
 		stop.Own = true
 	}
+	// Without Void's own repositories a box gets no system updates. A mirror
+	// elsewhere is known by the name of its file, further down.
+	if ref, err := url.Parse(stop.Address); err == nil {
+		if host := ref.Hostname(); host == "voidlinux.org" || strings.HasSuffix(host, ".voidlinux.org") {
+			stop.Own = true
+		}
+	}
 	// These are the files XBPS reads, in its order: the .conf files in its own
 	// directory, then the one .repo file a shipped .conf includes by name, then the
 	// .conf files a package shipped, which a file of the same name here overrides.
@@ -683,7 +690,8 @@ func (a *App) UnknownKey(address string) *UnknownKeyError {
 			continue
 		}
 		stop.File = path
-		if path == filepath.Join(dir, xbpsRepoConfig) || path == a.xbpsShippedConfig() {
+		voidFile, _ := filepath.Match("[0-9][0-9]-repository-*.conf", filepath.Base(path))
+		if voidFile || path == filepath.Join(dir, xbpsRepoConfig) || path == a.xbpsShippedConfig() {
 			stop.Own = true
 		}
 		return stop

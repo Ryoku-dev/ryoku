@@ -31,7 +31,7 @@
   answers for you: the update stops, names the repository, gives the command that
   shows the key's fingerprint, and says what to do about the file that adds it: take
   it out, or put an empty file of the same name in /etc/xbps.d when a package shipped
-  it. A repository of Ryoku's own is never offered for removal.
+  it. Ryoku's own repository and Void's are never offered for removal.
 - **A PC on the unstable track gets the newest Ryofiles and Ryoni.** `ryoku track
   unstable` pointed the package list at the track but never fetched it, and `ryoku
   update` then moved Ryotunes, Ryoport and Hikari only. The switch and each update
