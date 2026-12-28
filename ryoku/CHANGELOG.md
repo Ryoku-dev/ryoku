@@ -6,7 +6,7 @@
   French, Hindi and Italian were still in English: the screen and window effects,
   the messages of an update on Void, why the Store could not install or remove
   something, and texts in Ryofiles and Hikari. Texts that come with Store items,
-  such as subshells and plugins, stay in English.
+  such as subshells and plugins, can still be in English.
 - Removed: Ryoku now comes in eight languages: English, Spanish, German,
   Russian, Brazilian Portuguese, French, Hindi and Italian. The other 27 are
   gone. If you used one of them, Ryoku follows your system's language when it is
