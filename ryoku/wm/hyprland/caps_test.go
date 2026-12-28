@@ -130,6 +130,19 @@ func TestDeniesNestedSession(t *testing.T) {
 	}
 }
 
+// Hyprland can blur from a kept picture (new_optimizations, xray), which the
+// shell must know to keep the visualizer moving. It ships tiles opaque, so only
+// the user's settings ask for that blur.
+func TestClaimsCachedWindowBlurButNotOnEveryWindow(t *testing.T) {
+	c := wm.Caps{Supports: capsManifest}
+	if !c.Has(wm.CapCachedWindowBlur) {
+		t.Error("Hyprland keeps a blurred copy of the desktop; the manifest must say so")
+	}
+	if c.Has(wm.CapBlursEveryWindow) {
+		t.Error("Hyprland's shipped settings blur no tiled window; claiming it pins every look to the desktop")
+	}
+}
+
 // every window-rule action any provider or the App rules page knows, plus the
 // layer-rule ones Hyprland once advertised for windows
 var knownRuleActions = []string{

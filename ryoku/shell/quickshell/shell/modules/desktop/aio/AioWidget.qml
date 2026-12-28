@@ -28,9 +28,27 @@ Item {
     property bool active: true               // visible/enabled
 
     readonly property bool tall: root.style === "tall"
+    // While the bars show elsewhere or not at all they rest, or they would keep
+    // repainting this window. They come back at their height, not easing up to it.
+    readonly property bool barsLive: root.active && root.visible
+    property bool barsEase: false
+    onBarsLiveChanged: root.easeBars()
+    Component.onCompleted: root.easeBars()
+    function easeBars() {
+        root.barsEase = false;
+        if (root.barsLive)
+            Qt.callLater(() => root.barsEase = root.barsLive);
+    }
 
     implicitWidth: box.width * root.s
     implicitHeight: box.height * root.s
+
+    // Everything drawn: a long date or month runs past the design box.
+    readonly property rect inkRect: {
+        const left = box.item ? box.item.spillLeft : 0;
+        const right = box.item ? box.item.spillRight : 0;
+        return Qt.rect(-left * root.s, 0, (left + box.width + right) * root.s, root.implicitHeight);
+    }
 
     // The design box, drawn at its native pixel size and scaled as one. A Loader
     // keeps only the active layout alive, so the other layout's spectrum never
@@ -52,6 +70,9 @@ Item {
             id: w
             implicitWidth: 708
             implicitHeight: 454
+            readonly property real spillLeft: 0
+            readonly property real spillRight: Math.max(0, weekday.x + weekday.width - 708,
+                date.x + date.width - 708)
             readonly property color ink: Theme.inkOn2(root.underL, root.inkColorA)
             readonly property color dim: Theme.inkDimOn2(root.underL, root.inkColorA)
             readonly property string sym: "Material Symbols Rounded"
@@ -116,6 +137,7 @@ Item {
 
             // ---- big weekday ----
             Text {
+                id: weekday
                 x: 34; y: 150
                 text: Now.date.toLocaleDateString(Svc.Config.formatLoc, "ddd").toUpperCase(); color: w.ink
                 font.family: Theme.display; font.weight: Font.Black
@@ -147,6 +169,7 @@ Item {
                 }
             }
             Text {
+                id: date
                 x: 392; y: 168
                 text: w.dateLine; color: w.dim
                 font.family: Theme.display; font.weight: Font.Medium; font.pixelSize: 17; font.letterSpacing: 3
@@ -158,7 +181,7 @@ Item {
                 id: vizW
                 x: 330; y: 300
                 width: 302; height: 120
-                readonly property bool wanted: root.active && root.visible
+                readonly property bool wanted: root.barsLive
                 onWantedChanged: AudioBars.setActive(vizW, vizW.wanted)
                 Component.onCompleted: AudioBars.setActive(vizW, vizW.wanted)
                 Component.onDestruction: AudioBars.setActive(vizW, false)
@@ -172,11 +195,11 @@ Item {
                             id: barW
                             required property int index
                             readonly property int band: Math.round(barW.index * (AudioBars.bars - 1) / 33)
-                            readonly property real lvl: AudioBars.active ? (AudioBars.levels[barW.band] || 0) : 0
+                            readonly property real lvl: root.barsLive && AudioBars.active ? (AudioBars.levels[barW.band] || 0) : 0
                             width: 5; radius: 2.5; color: Theme.accentOn2(root.underL, root.inkColorA)
                             anchors.bottom: parent.bottom
                             height: Math.max(6, Math.min(120, barW.lvl * 120))
-                            Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutSine } }
+                            Behavior on height { enabled: root.barsEase; NumberAnimation { duration: 90; easing.type: Easing.OutSine } }
                         }
                     }
                 }
@@ -191,6 +214,8 @@ Item {
             id: t
             implicitWidth: 714
             implicitHeight: 885
+            readonly property real spillLeft: Math.max(0, day.width - 714, month.width - 714) / 2
+            readonly property real spillRight: t.spillLeft
 
 
             // ---- waveform (top): the cava feed across 74 slivers, grown from
@@ -198,7 +223,7 @@ Item {
             Item {
                 id: vizT
                 anchors.fill: parent
-                readonly property bool wanted: root.active && root.visible
+                readonly property bool wanted: root.barsLive
                 onWantedChanged: AudioBars.setActive(vizT, vizT.wanted)
                 Component.onCompleted: AudioBars.setActive(vizT, vizT.wanted)
                 Component.onDestruction: AudioBars.setActive(vizT, false)
@@ -211,14 +236,14 @@ Item {
                             id: barT
                             required property int index
                             readonly property int band: Math.round(barT.index * (AudioBars.bars - 1) / 73)
-                            readonly property real lvl: AudioBars.active ? (AudioBars.levels[barT.band] || 0) : 0
+                            readonly property real lvl: root.barsLive && AudioBars.active ? (AudioBars.levels[barT.band] || 0) : 0
                             width: 3; height: 70
                             Rectangle {
                                 width: 2; radius: 1; color: Theme.accentOn2(root.underL, root.inkColorA); opacity: 0.85
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: Math.max(2, Math.min(56, barT.lvl * 56))
-                                Behavior on height { NumberAnimation { duration: 90; easing.type: Easing.OutSine } }
+                                Behavior on height { enabled: root.barsEase; NumberAnimation { duration: 90; easing.type: Easing.OutSine } }
                             }
                         }
                     }
@@ -238,6 +263,7 @@ Item {
 
             // ---- month overlaid ----
             Text {
+                id: month
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: 430
                 text: Now.date.toLocaleDateString(Svc.Config.formatLoc, "MMMM").toUpperCase()

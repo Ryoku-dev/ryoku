@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { gripAt, anchorAt, resize, intoBox, magnet, wrap, shortestTurn, turn, boxMatrix,
-        tiltMatrix, flat, project } = require("./place.js");
+        tiltMatrix, flat, project, turnedBounds, pixelStep, pixelBox, meet } = require("./place.js");
 
 const screen = { w: 2560, h: 1600 };
 const min = { w: 0.04, h: 0.03 };
@@ -213,4 +213,113 @@ test("a spin with no lean is exactly a spin", () => {
         near(got.x, t.x + W / 2, `spin only: x at ${x},${y}`);
         near(got.y, t.y + H / 2, `spin only: y at ${x},${y}`);
     }
+});
+
+// The window a look leaves for is cut from these four, so a box too small clips
+// its bloom and a box off the pixel grid resamples it.
+
+function cornersOf(x, y, w, h, deg) {
+    const a = deg * Math.PI / 180;
+    const cx = x + w / 2, cy = y + h / 2;
+    return [[-w / 2, -h / 2], [w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2]].map(([dx, dy]) => [
+        cx + dx * Math.cos(a) - dy * Math.sin(a),
+        cy + dx * Math.sin(a) + dy * Math.cos(a),
+    ]);
+}
+
+test("turned bounds hold every corner of the turned box and no more", () => {
+    for (const deg of [...angles, -15, -90, -200, 405])
+        for (const [x, y, w, h] of [[100, 200, 300, 40], [0, 0, 50, 50], [-20, 7.5, 1, 900]]) {
+            const b = turnedBounds(x, y, w, h, deg);
+            const pts = cornersOf(x, y, w, h, deg);
+            const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+            near(b.x, Math.min(...xs), `left at ${deg}`);
+            near(b.y, Math.min(...ys), `top at ${deg}`);
+            near(b.x + b.width, Math.max(...xs), `right at ${deg}`);
+            near(b.y + b.height, Math.max(...ys), `bottom at ${deg}`);
+        }
+});
+
+test("square on, turned bounds are the box; a quarter turn swaps its sides about the centre", () => {
+    assert.deepEqual(turnedBounds(10, 20, 30, 40, 0), { x: 10, y: 20, width: 30, height: 40 });
+    const q = turnedBounds(100, 100, 200, 50, 90);
+    near(q.x, 175, "x");
+    near(q.y, 25, "y");
+    near(q.width, 50, "width");
+    near(q.height, 200, "height");
+});
+
+const gcd = (a, b) => b ? gcd(b, a % b) : a;
+
+test("the pixel step is the smallest whole run of device pixels", () => {
+    for (const [dpr, step] of [[1, 1], [2, 1], [3, 1], [1.25, 4], [1.5, 2], [1.75, 4], [1.6, 5],
+                               [1.2, 5], [16 / 15, 15], [1.0667, 15], [4 / 3, 3], [5 / 3, 3]])
+        assert.equal(pixelStep(dpr), step, `scale ${dpr}`);
+    // every scale Wayland can ask for is a whole number of 120ths
+    for (let k = 60; k <= 480; k++)
+        assert.equal(pixelStep(k / 120), 120 / gcd(k, 120), `scale ${k}/120`);
+});
+
+test("a pixel box contains the look, sits on whole device pixels and grows by under a step", () => {
+    const sw = 1920, sh = 1080;
+    for (const dpr of [1, 1.25, 1.5, 1.6, 16 / 15, 2])
+        for (const box of [{ x: 101.3, y: 7.1, width: 50.2, height: 33.9 },
+                           { x: 0.5, y: 599.999, width: 1234.5, height: 0.25 },
+                           { x: 960, y: 540, width: 480, height: 240 }]) {
+            const n = pixelStep(dpr);
+            const out = pixelBox(box, dpr, sw, sh);
+            const edges = [out.x, out.y, out.x + out.width, out.y + out.height];
+            for (const e of edges)
+                near(e * dpr, Math.round(e * dpr), `scale ${dpr}: edge ${e} on a device pixel`);
+            assert.ok(out.x <= box.x && box.x - out.x < n, `scale ${dpr}: left`);
+            assert.ok(out.y <= box.y && box.y - out.y < n, `scale ${dpr}: top`);
+            const right = out.x + out.width - (box.x + box.width);
+            const bottom = out.y + out.height - (box.y + box.height);
+            assert.ok(right >= -1e-9 && right < n, `scale ${dpr}: right`);
+            assert.ok(bottom >= -1e-9 && bottom < n, `scale ${dpr}: bottom`);
+        }
+});
+
+test("a pixel box stops at the screen's edges", () => {
+    assert.deepEqual(pixelBox({ x: -35, y: -1, width: 100, height: 50 }, 1.25, 800, 600),
+                     { x: 0, y: 0, width: 68, height: 52 });
+    assert.deepEqual(pixelBox({ x: 750, y: 590, width: 100, height: 50 }, 1.25, 800, 600),
+                     { x: 748, y: 588, width: 52, height: 12 });
+    // a logical screen need not be a multiple of the step: the edge wins
+    const odd = pixelBox({ x: 1000, y: 900, width: 2000, height: 500 }, 1.6, 1803, 1013);
+    near(odd.x + odd.width, 1803, "right edge");
+    near(odd.y + odd.height, 1013, "bottom edge");
+});
+
+test("a look wholly off the screen gets an empty box, never a negative one", () => {
+    for (const box of [{ x: -500, y: 10, width: 100, height: 20 }, { x: 900, y: 10, width: 100, height: 20 },
+                       { x: 10, y: -400, width: 20, height: 100 }, { x: 10, y: 700, width: 20, height: 100 }]) {
+        const out = pixelBox(box, 1.5, 800, 600);
+        assert.ok(out.width === 0 || out.height === 0, JSON.stringify(out));
+        assert.ok(out.width >= 0 && out.height >= 0, JSON.stringify(out));
+    }
+});
+
+test("boxes meet only past a shared edge, from any side", () => {
+    const a = { x: 100, y: 100, width: 100, height: 100 };
+    const beside = gap => [
+        { x: 200 + gap, y: 120, width: 40, height: 40 }, { x: 60 - gap, y: 120, width: 40, height: 40 },
+        { x: 120, y: 200 + gap, width: 40, height: 40 }, { x: 120, y: 60 - gap, width: 40, height: 40 },
+    ];
+    for (const [gap, reach, want] of [[0, 0, false], [-0.5, 0, true], [0, 0.5, true],
+                                      [71.5, 72, true], [72, 72, false], [90, 72, false]])
+        for (const b of beside(gap)) {
+            assert.equal(meet(a, b, reach), want, `gap ${gap} reach ${reach} ${JSON.stringify(b)}`);
+            assert.equal(meet(b, a, reach), want, `reversed, gap ${gap} reach ${reach}`);
+        }
+    assert.equal(meet(a, { x: 140, y: 140, width: 10, height: 10 }, 0), true, "one inside the other");
+    // near on one axis only is not near
+    assert.equal(meet(a, { x: 205, y: 400, width: 10, height: 10 }, 20), false);
+});
+
+test("a turned look meets what its square box would miss", () => {
+    const look = { x: 100, y: 300, width: 400, height: 40 };
+    const above = { x: 280, y: 150, width: 40, height: 40 };
+    assert.equal(meet(above, look, 0), false);
+    assert.equal(meet(above, turnedBounds(look.x, look.y, look.width, look.height, 45), 0), true);
 });

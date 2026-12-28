@@ -152,8 +152,8 @@ Shared by both:
 
 Hyprland only:
 
-    configReload  cursorSet  focusGrab  globalShortcuts  liveConfigEval
-    outputHdr  outputMirror  persistentScreenCapture  plugins
+    cachedWindowBlur  configReload  cursorSet  focusGrab  globalShortcuts
+    liveConfigEval  outputHdr  outputMirror  persistentScreenCapture  plugins
     pointerPosition  releaseBinds  screenShader  specialWorkspace  submap
     tiledLayout  windowGeometry  workspaceFullscreenState  workspaceSlideStyle
 
@@ -164,8 +164,8 @@ niri only:
 
 Umbriel claims the shared set except `focusHistory` and `outputVrr`, and also:
 
-    cursorSet  keyboardGrabSharesPointer  nativeOverview  outputHdr
-    overviewState  persistentScreenCapture  releaseBinds  stackingLayout
+    blursEveryWindow  cachedWindowBlur  cursorSet  keyboardGrabSharesPointer
+    nativeOverview  outputHdr  overviewState  persistentScreenCapture  releaseBinds  stackingLayout
     targetedWindowControl  tiledLayout  titleBar  windowGeometry
 
 `docs/umbriel.md` says why each of the others is left out.

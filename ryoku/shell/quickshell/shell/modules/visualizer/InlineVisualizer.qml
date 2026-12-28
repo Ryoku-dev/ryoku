@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import Ryoku.Ui
 import "Singletons"
 
 Repeater {
@@ -13,16 +14,37 @@ Repeater {
     // when silence would otherwise unload them, so they can be seen and placed.
     property bool demo: false
 
-    // Repeater parents each view directly to the desktop, so each instance
+    // The host allows a look to leave for its own small window. `coveredAt`
+    // answers whether something the window cannot draw sits over a region, and
+    // `coverFor` hands it what it can.
+    property bool detachable: false
+    property real dpr: 1
+    property var coveredAt: null
+    property var coverFor: null
+
+    // Two looks that share pixels blend with each other, so neither may leave.
+    function meetsAnother(index, area) {
+        for (var i = 0; i < root.count; i++) {
+            const other = i === index ? null : root.itemAt(i);
+            if (other && PlaceMath.meet(area, other.paintRect, 0))
+                return true;
+        }
+        return false;
+    }
+
+    // Repeater parents each seat directly to the desktop, so each instance
     // can sit on a different side of the subject in the same scene.
     model: root.active && (Performance.visualizerResident || root.demo) && Config.enabled ? Config.count : 0
-    delegate: VisualizerView {
-        id: vizView
+    delegate: VisualizerSeat {
+        id: seat
         anchors.fill: parent
-        z: root.depthFor ? root.depthFor(instanceId) : 0
+        z: root.depthFor ? root.depthFor(seat.instanceId) : 0
         opacity: root.viewOpacity
         demo: root.demo
-        instanceId: Config.idAt(vizView.index)
-        cfg: VizItem { data: Config.dataById(vizView.instanceId) }
+        dpr: root.dpr
+        allowed: root.detachable && !root.demo
+            && !root.meetsAnother(seat.index, seat.paintRect)
+            && !(root.coveredAt && root.coveredAt(seat.instanceId, seat.paintRect))
+        cover: root.coverFor ? root.coverFor(seat.instanceId) : null
     }
 }

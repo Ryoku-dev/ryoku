@@ -138,6 +138,14 @@ const (
 	// server pairs its regions with those streams, so it sizes a lone
 	// output's region in pixels too and the client's aim lands.
 	CapScreenCastPixels Capability = "screenCastPixels"
+	// CapCachedWindowBlur is set when windows may be blurred from a kept copy of
+	// the desktop that is refreshed only when the desktop's own surface commits.
+	// A child surface animating over the desktop then stands still behind them,
+	// so the shell draws it on the desktop while such a blur is in use.
+	CapCachedWindowBlur Capability = "cachedWindowBlur"
+	// CapBlursEveryWindow is set when the shipped settings already blur what is
+	// behind every window, rather than only floating ones.
+	CapBlursEveryWindow Capability = "blursEveryWindow"
 	// CapHyprdrive is set when the provider offers Hyprdrive, the compositor
 	// plugin with a mission-control overview, Mosaic layouts and window
 	// motion, through the hyprdrive verb.
@@ -168,6 +176,7 @@ func All() []Capability {
 		CapTouchpadToggle, CapPaletteBorder, CapPersistentScreenCapture,
 		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition, CapHyprdrive,
 		CapReleaseBinds, CapBindRepeat, CapCleanRelease, CapScreenCastPixels,
+		CapCachedWindowBlur, CapBlursEveryWindow,
 	}
 }
 

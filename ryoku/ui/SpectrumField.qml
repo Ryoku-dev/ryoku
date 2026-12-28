@@ -117,6 +117,13 @@ Item {
     // The box plus room for the bloom to fall off, centred on the box so a turn
     // about the pass centre is a turn about the box centre.
     readonly property rect passRect: Qt.rect(pass.x, pass.y, pass.width, pass.height)
+    // Everything the turned pass can touch, bloom included.
+    readonly property rect paintRect: {
+        if (root.frame)
+            return root.passRect;
+        var b = PlaceMath.turnedBounds(pass.x, pass.y, pass.width, pass.height, root.angle);
+        return Qt.rect(b.x, b.y, b.width, b.height);
+    }
     // The box itself, for a host drawing placement guides.
     readonly property rect boxRect: root.frame ? Qt.rect(0, 0, root.width, root.height)
         : Qt.rect(root.bx, root.by, root.bw, root.bh)
@@ -124,11 +131,8 @@ Item {
     readonly property rect coverRect: {
         if (root.frame)
             return Qt.rect(0, 0, root.width, root.height);
-        var a = root.angle * Math.PI / 180;
-        var c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
-        var w = root.bw * c + root.bh * s;
-        var h = root.bw * s + root.bh * c;
-        return Qt.rect(root.bx + (root.bw - w) / 2, root.by + (root.bh - h) / 2, w, h);
+        var b = PlaceMath.turnedBounds(root.bx, root.by, root.bw, root.bh, root.angle);
+        return Qt.rect(b.x, b.y, b.width, b.height);
     }
 
     Item {
