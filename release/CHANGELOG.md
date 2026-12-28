@@ -1,6 +1,8 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Installing the fonts and tools on Fedora no longer fails when a server
+  refuses once.** Ryoku asks up to five times, and waits a little longer each time.
 - **The Store says in plain words why an install failed.** It names the cause
   when the package manager's own output proves it: no connection, a closed
   password window, a file in the way, another install still running. Otherwise it

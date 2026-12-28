@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
+import contextlib
 import hashlib
+import http.server
 import importlib.machinery
 import importlib.util
+import io
 from pathlib import Path
+import socket
 import tempfile
+import threading
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 helper = Path(__file__).resolve().parents[2] / 'fedora/system/extras/ryoku-install-extra'
@@ -110,6 +116,125 @@ class Extras(unittest.TestCase):
         with patch.object(extra.urllib.request, 'urlopen', return_value=io.BytesIO(b'partial')):
             with self.assertRaises(ValueError):
                 extra.download('https://example.invalid', hashlib.sha256(b'complete').hexdigest())
+
+
+class DownloadRetry(unittest.TestCase):
+    good = b'\x00\x01\x00\x00font bytes'
+
+    def serve(self, replies):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            requests = 0
+
+            def do_GET(self):
+                reply = replies[min(type(self).requests, len(replies) - 1)]
+                type(self).requests += 1
+                if 'cut' in reply:
+                    self.wfile.write(reply['cut'])
+                    self.close_connection = True
+                    return
+                self.send_response(reply.get('status', 200))
+                for name, value in reply.get('headers', ()):
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(reply.get('body', b''))
+
+            def log_message(self, *args):
+                pass
+        return Handler
+
+    def download_against(self, replies, digest=None):
+        handler = self.serve(replies)
+        server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = 'http://127.0.0.1:%d/JetBrainsMono.tar.xz' % server.server_address[1]
+        log = io.StringIO()
+        try:
+            with patch.object(extra, 'time', create=True) as slept, contextlib.redirect_stderr(log):
+                try:
+                    data = extra.download(url, digest or hashlib.sha256(self.good).hexdigest())
+                    error = None
+                except Exception as exc:
+                    data, error = None, exc
+        finally:
+            server.shutdown()
+            server.server_close()
+        waits = [call.args[0] for call in slept.sleep.call_args_list]
+        return data, error, waits, handler.requests, log.getvalue()
+
+    def test_503_then_payload_succeeds_on_second_ask(self):
+        data, error, waits, asks, log = self.download_against([{'status': 503}, {'body': self.good}])
+        self.assertIsNone(error)
+        self.assertEqual(data, self.good)
+        self.assertEqual(asks, 2)
+        self.assertEqual(waits, [2])
+        self.assertIn('JetBrainsMono.tar.xz', log)
+        self.assertIn('503', log)
+
+    def test_cut_off_mid_answer_asks_again(self):
+        cut = b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nxxxxx\r\n'
+        data, error, waits, asks, log = self.download_against([{'cut': cut}, {'body': self.good}])
+        self.assertIsNone(error)
+        self.assertEqual(data, self.good)
+        self.assertEqual(asks, 2)
+        self.assertEqual(waits, [2])
+
+    def test_answer_shorter_than_its_content_length_asks_again(self):
+        cut = b'HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\nxxxxx'
+        data, error, waits, asks, log = self.download_against([{'cut': cut}, {'body': self.good}])
+        self.assertIsNone(error)
+        self.assertEqual(data, self.good)
+        self.assertEqual(asks, 2)
+        self.assertEqual(waits, [2])
+
+    def test_unresolvable_name_is_asked_once_more(self):
+        failure = urllib.error.URLError(socket.gaierror(-2, 'Name or service not known'))
+        with patch.object(extra.urllib.request, 'urlopen', side_effect=failure) as opened, \
+                patch.object(extra, 'time', create=True) as slept, \
+                contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(urllib.error.URLError):
+                extra.fetch_bytes('https://nowhere.invalid/font.tar.xz')
+        self.assertEqual(opened.call_count, 2)
+        self.assertEqual([c.args[0] for c in slept.sleep.call_args_list], [2])
+
+    def test_still_503_after_five_asks_fails_with_503(self):
+        data, error, waits, asks, log = self.download_against([{'status': 503}])
+        self.assertIsInstance(error, urllib.error.HTTPError)
+        self.assertEqual(error.code, 503)
+        self.assertEqual(asks, 5)
+        self.assertEqual(waits, [2, 4, 8, 16])
+
+    def test_404_is_not_asked_again(self):
+        data, error, waits, asks, log = self.download_against([{'status': 404}])
+        self.assertIsInstance(error, urllib.error.HTTPError)
+        self.assertEqual(error.code, 404)
+        self.assertEqual(asks, 1)
+        self.assertEqual(waits, [])
+
+    def test_wrong_checksum_is_not_asked_again(self):
+        digest = hashlib.sha256(self.good).hexdigest()
+        data, error, waits, asks, log = self.download_against([{'body': b'other bytes'}], digest)
+        self.assertIsInstance(error, ValueError)
+        self.assertEqual(asks, 1)
+        self.assertEqual(waits, [])
+
+    def test_retry_after_seconds_is_honoured(self):
+        replies = [{'status': 429, 'headers': [('Retry-After', '7')]}, {'body': self.good}]
+        data, error, waits, asks, log = self.download_against(replies)
+        self.assertIsNone(error)
+        self.assertEqual(waits, [7])
+
+    def test_retry_after_capped_at_sixty(self):
+        replies = [{'status': 503, 'headers': [('Retry-After', '9999')]}, {'body': self.good}]
+        data, error, waits, asks, log = self.download_against(replies)
+        self.assertIsNone(error)
+        self.assertEqual(waits, [60])
+
+    def test_retry_after_date_falls_back_to_the_normal_wait(self):
+        replies = [{'status': 503, 'headers': [('Retry-After', 'Wed, 21 Oct 2015 07:28:00 GMT')]},
+                   {'body': self.good}]
+        data, error, waits, asks, log = self.download_against(replies)
+        self.assertIsNone(error)
+        self.assertEqual(waits, [2])
 
 
 if __name__ == '__main__':

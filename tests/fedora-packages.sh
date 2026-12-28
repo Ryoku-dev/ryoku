@@ -608,4 +608,14 @@ for tool in udisks2 e2fsprogs btrfs-progs ntfsprogs exfatprogs dosfstools xfspro
 	grep -qE "^Requires:[[:space:]]+$tool\$" "$SPECS/ryomanager.spec" || fail "ryomanager does not require $tool"
 done
 
+# Nothing else runs the suite for the extras download; these workflows run this script.
+run_suite() {
+	local output
+	if ! output=$(cd "$ROOT" && "$@" 2>&1); then
+		printf '%s\n' "$output" >&2
+		fail "$* failed"
+	fi
+}
+run_suite python3 fedora/tests/fedora-extras.py
+
 echo "fedora-packages: package closure, translations, and RPM dependencies are complete"

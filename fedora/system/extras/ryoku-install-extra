@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
 """Install pinned desktop extras; failed downloads never replace a working file."""
 import hashlib
+import http.client
 import io
 import json
 import os
 import posixpath
 from pathlib import Path
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -32,13 +37,58 @@ RELEASES = {
 FONTS = ("geologica", "space-grotesk", "material-symbols", "material-symbols-sharp", "material-symbols-outlined", "jetbrains-mono-nerd-fonts", "space-mono-nerd-fonts")
 
 
+# One 503 from a release host used to cost a whole publish. 5xx, 429 and a
+# broken connection are asked again; other 4xx and an unverifiable certificate
+# are not. The error raised at the end is the last one received.
+TRANSIENT_ERRORS = (
+    urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError,
+)
+
+
+def fetch_bytes(url):
+    cap = 128 * 1024 * 1024 + 1
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                data = response.read(cap)
+                # A promised length that did not arrive returns short data with no
+                # error, which would read as a checksum mismatch on a good server.
+                if getattr(response, "length", None) and len(data) < cap:
+                    raise http.client.IncompleteRead(data, response.length)
+                return data
+        except TRANSIENT_ERRORS as error:
+            reason = getattr(error, "reason", None)
+            if isinstance(error, urllib.error.URLError) and isinstance(
+                    reason, ssl.SSLCertVerificationError):
+                raise
+            status = getattr(error, "code", None)
+            if status is not None and status < 500 and status != 429:
+                raise
+            # A name that will not resolve means there is no network here, not a
+            # busy server: ask once more after 2s, then report it.
+            if attempt == (1 if isinstance(reason, socket.gaierror) else 4):
+                raise
+            wait = 2 ** (attempt + 1)
+            if status in (429, 503):
+                try:
+                    seconds = int(error.headers.get("Retry-After"))
+                except (TypeError, ValueError):
+                    seconds = 0
+                if seconds >= 1:
+                    wait = min(seconds, 60)
+            sys.stderr.write(
+                "ryoku-install-extra: %s: %s; asking again in %ss\n"
+                % (url.rsplit("/", 1)[-1], error, wait)
+            )
+            time.sleep(wait)
+
+
 def download(url, digest):
     cache = os.environ.get("RYOKU_EXTRA_CACHE")
     if cache:
         data = (Path(cache) / digest).read_bytes()
     else:
-        with urllib.request.urlopen(url, timeout=60) as response:
-            data = response.read(128 * 1024 * 1024 + 1)
+        data = fetch_bytes(url)
     if hashlib.sha256(data).hexdigest() != digest:
         raise ValueError("download checksum mismatch: " + url)
     return data
