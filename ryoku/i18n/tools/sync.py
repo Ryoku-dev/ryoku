@@ -126,6 +126,7 @@ KIT_COMMANDS_ROOT = os.path.join(REPO, "ryoku", "shell", "quickshell", "shell",
 # the launcher's system actions: data in a JS literal, shown through I18n.tr
 LAUNCHER_ACTIONS = os.path.join(REPO, "ryoku", "shell", "quickshell", "shell", "modules",
                                 "launcher", "shared", "providers", "actions", "catalog.js")
+MOUSE_NAMES = os.path.join(REPO, "ryoku", "shell", "ipc", "mousecatalog.json")
 ACTION_FIELD = re.compile(r'\b(?:name|description):\s*"((?:[^"\\]|\\.)*)"')
 GO_ROOTS = [os.path.join(REPO, p) for p in
             ("installation/tui", "ryoku-shell-installer", "ryoku/cli",
@@ -384,6 +385,12 @@ def _scan_launcher_actions(keys, path):
             keys.add(s)
 
 
+def _scan_mouse_names(keys, path):
+    # the button names of known mice, buttons.js hands them to tr
+    for mouse in load_json(path):
+        keys.update(mouse.get("labels", {}).values())
+
+
 def _scan_hub_data(keys, hub_root):
     # keywords stay English: search matches them beside the translated titles
     for sub in ("registry", "schema"):
@@ -607,6 +614,7 @@ def extract_keys(store_root=None):
     _scan_hub_data(keys, HUB_ROOT)
     _scan_command_catalogue(keys, KIT_COMMANDS_ROOT)
     _scan_launcher_actions(keys, LAUNCHER_ACTIONS)
+    _scan_mouse_names(keys, MOUSE_NAMES)
     _scan_app(keys, APP_ROOT)
     if os.path.isdir(APPS):
         for f in os.listdir(APPS):

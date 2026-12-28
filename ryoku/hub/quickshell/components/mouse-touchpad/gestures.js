@@ -79,13 +79,13 @@ function shadowsSwipe(g) {
 // tr is I18n.tr. the placeholders are filled here, so the line does not need Qt's arg.
 function describe(g, tr) {
     var labels = {
-        horizontal: "left and right", vertical: "up and down",
-        left: "left", right: "right", up: "up", down: "down",
-        swipe: "any swipe", pinch: "a pinch",
-        pinchin: "a pinch in", pinchout: "a pinch out"
+        horizontal: tr("left and right"), vertical: tr("up and down"),
+        left: tr("left"), right: tr("right"), up: tr("up"), down: tr("down"),
+        swipe: tr("any swipe"), pinch: tr("a pinch"),
+        pinchin: tr("a pinch in"), pinchout: tr("a pinch out")
     };
-    var way = labels[g.direction] || "on no direction";
-    return tr("%1 fingers %2").replace("%1", String(fingers(g))).replace("%2", tr(way));
+    var way = labels[g.direction] || tr("on no direction");
+    return tr("%1 fingers %2").replace("%1", String(fingers(g))).replace("%2", way);
 }
 
 // turning the overview swipe on clears the old workspace-swipe switch.

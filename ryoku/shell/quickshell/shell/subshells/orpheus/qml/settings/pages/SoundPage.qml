@@ -83,7 +83,7 @@ Item {
 
             SettingRow {
                 width: parent.width
-                label: I18n.tr("Mirror")
+                label: I18n.tr("Symmetric")
                 desc: I18n.tr("Balance the wave around its centre.")
                 controlWidth: 54
                 divider: true

@@ -448,7 +448,7 @@ Column {
         readonly property real cw: (width - 2 * columnSpacing) / 3
         MenuChip {
             width: parent.cw; height: Theme.ctlH
-            label: I18n.tr("Mirror"); selected: opts.inst.mirror
+            label: I18n.tr("Symmetric"); selected: opts.inst.mirror
             onClicked: opts.cfg.toggleMirror()
         }
         MenuChip {

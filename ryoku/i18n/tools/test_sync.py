@@ -164,6 +164,11 @@ class CatalogueExtractionTest(unittest.TestCase):
             sync._scan_launcher_actions(keys, path)
         self.assertEqual(keys, {"Lock Screen", "Locks the screen right away"})
 
+    def test_gestures_and_mouse_buttons_reach_the_catalogue(self):
+        keys = sync.extract_keys()
+        for word in ("left and right", "a pinch in", "on no direction", "DPI up", "Thumb back", "Side 12"):
+            self.assertIn(word, keys)
+
     def test_translation_bridge_call_is_catalogued(self):
         calls = sync.TR_CALL.findall('text: Translation.tr("Dock settings")\n'
                                      'accessibleName: Lithic.tr("Reset %1").arg(title)')

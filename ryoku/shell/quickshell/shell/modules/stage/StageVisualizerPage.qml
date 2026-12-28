@@ -659,7 +659,7 @@ Item {
                 SwitchRow {
                     visible: page.cfg.mirrorApplies
                     divider: true
-                    label: I18n.tr("Mirror")
+                    label: I18n.tr("Symmetric")
                     desc: I18n.tr("Reflect the signal across its axis")
                     onState: page.inst.mirror
                     writeValue: value => page.cfg.poke("mirror", value)

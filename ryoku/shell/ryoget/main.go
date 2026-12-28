@@ -371,8 +371,8 @@ func printTasks(w io.Writer, tasks []proto.Task, st proto.Stats) {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s/s\t%s\t%s\t%s\n", t.ID, state, done, human(t.Speed), eta, conns, name)
 	}
 	tw.Flush()
-	fmt.Fprintf(w, "%s %s/s  %s %s/s  %d active, %d queued, %d seeding\n",
-		i18n.T("down"), human(st.Down), i18n.T("up"), human(st.Up), st.Active, st.Queued, st.Seeding)
+	fmt.Fprintf(w, "↓ %s/s  ↑ %s/s  %d active, %d queued, %d seeding\n",
+		human(st.Down), human(st.Up), st.Active, st.Queued, st.Seeding)
 }
 
 func human(n int64) string {
