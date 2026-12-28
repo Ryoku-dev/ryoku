@@ -37,5 +37,5 @@ function label(node) {
     return node.shortcut ? text + "    " + node.shortcut : text;
 }
 
-if (typeof module !== "undefined")
+if (typeof module !== "undefined" && module && module.exports)
     module.exports = { action, scroll, submenu, mark, label };
