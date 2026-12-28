@@ -1,6 +1,10 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Keeping a subshell's own look is a tile beside the four styles.** On the
+  Style page, Subshell design used to be a small switch further down. Turn the
+  tile on and every bar, dock, launcher and subshell keeps the shapes and fonts
+  it was made with, while your apps keep the style you picked.
 - **The Oni Helper page offers no Ryoni where there is none.** On Fedora and Void
   Linux its button opened Ryoku apps, which does not list Ryoni there. The page
   now says that Ryoni is not available for the system yet. A Ryoni from its own

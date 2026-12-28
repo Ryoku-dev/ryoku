@@ -33,6 +33,12 @@ Item {
     onChosenChanged: root.previewing = ""
     readonly property string shown: root.previewing !== "" ? root.previewing : root.chosen
 
+    readonly property var ownRow: Schema.rows.find(r => r.id === "subshell-design")
+    readonly property bool own: {
+        Changes.revision;
+        return Changes.value(root.ownRow.bind) === "original";
+    }
+
     function focusRow(rowId) {
         page.focusRow(rowId);
     }
@@ -41,6 +47,12 @@ Item {
         var d = Schema.designs.find(x => x.value === id);
         Changes.set(root.designRow.bind, id, root.designRow.label, "style",
                     I18n.tr("Design set to %1").replace("%1", I18n.tr(d ? d.label : id)));
+    }
+
+    function toggleOwn() {
+        var o = root.ownRow.options.find(x => x.value === (root.own ? "system" : "original"));
+        Changes.set(root.ownRow.bind, o.value, root.ownRow.label, "style",
+                    I18n.tr("Design set to %1").replace("%1", I18n.tr(o.label)));
     }
 
     SettingsPage {
@@ -105,6 +117,16 @@ Item {
                         }
                     }
                 }
+            }
+
+            StyleChoice {
+                width: parent.width
+                design: "material"
+                own: true
+                text: I18n.tr("Subshell design")
+                detail: I18n.tr(root.ownRow.detail)
+                chosen: root.own
+                onClicked: root.toggleOwn()
             }
 
             // the preview is a picture: say so before it, so its switches never read as settings

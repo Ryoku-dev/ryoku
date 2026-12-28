@@ -15,6 +15,7 @@ test("desktop original design has a separate setting from the four application s
     assert.equal(row.bind.key, "theme.subshellDesign");
     assert.equal(row.default, "system");
     assert.deepEqual(Array.from(row.options, option => option.value), ["system", "original"]);
+    assert.ok(row.template && row.section === "design", "its tile stands with the four styles");
     assert.deepEqual(Array.from(schema.designs, design => design.value), ["lithic", "material", "adwaita", "fluent"]);
 });
 

@@ -6,20 +6,22 @@ import "../../Singletons"
 
 // one design to choose: its name, what sets it apart, and its shapes in small (a button, a
 // switch, a card corner) drawn in it. Resting on it previews the design below at full size;
-// the one in use carries a ring and a mark
+// the one in use carries a ring and a mark. With `own` it is the choice beside the styles: every part
+// keeps the look it was made with, so its shapes are of three styles
 T.AbstractButton {
     id: root
 
     property string design: "lithic"
     property string detail: ""
     property bool chosen: false
+    property bool own: false
     readonly property var _s: Lithic.styleFor(root.design)
     readonly property bool _lit: root.hovered || root.visualFocus
 
     implicitHeight: shapes.height + words.implicitHeight + 34
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
-    Accessible.role: Accessible.RadioButton
+    Accessible.role: root.own ? Accessible.CheckBox : Accessible.RadioButton
     Accessible.name: root.text
     Accessible.description: root.detail
     Accessible.checked: root.chosen
@@ -50,6 +52,7 @@ T.AbstractButton {
                     width: 54
                     height: 32
                     part: "button"
+                    design: root.own ? "lithic" : ""
                     fill: Tone.accent
                     Glyph {
                         anchors.centerIn: parent
@@ -63,6 +66,7 @@ T.AbstractButton {
                     width: root._s.size.toggleWidth
                     height: root._s.size.toggleHeight
                     part: "switchTrack"
+                    design: root.own ? "material" : ""
                     fill: Tone.accent
                     CutRect {
                         anchors.right: parent.right
@@ -71,6 +75,7 @@ T.AbstractButton {
                         width: root._s.size.toggleKnobOn
                         height: width
                         part: "switchKnob"
+                        design: root.own ? "material" : ""
                         fill: Tone.accentInk
                     }
                 }
@@ -78,6 +83,7 @@ T.AbstractButton {
                     width: 40
                     height: 32
                     part: "card"
+                    design: root.own ? "fluent" : ""
                     fill: "transparent"
                     strokeWidth: 1.5
                     strokeColor: Lithic.fg2
