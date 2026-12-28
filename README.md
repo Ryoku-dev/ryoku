@@ -94,5 +94,5 @@ settings from [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShe
 
 The Shape desktop widget and the Shima bar style: Based on iNiR by snowarch (https://github.com/snowarch/inir)
 
-[NOTICE](NOTICE) has every attribution and [CREDITS.md](CREDITS.md) everything Ryoku
-is built on. Ryoku is free software under the [GNU GPL v3](LICENSE).
+[NOTICE](NOTICE) and [CREDITS.md](CREDITS.md) have the attributions and everything
+Ryoku is built on. Ryoku is free software under the [GNU GPL v3](LICENSE).
