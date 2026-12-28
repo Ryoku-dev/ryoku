@@ -54,6 +54,9 @@ for finer detail.
   filters by screen. Accessible via `shell.json` (`qsbar.isolateMonitors`),
   `ryoku-shell bar set workspaces isolateMonitors on/off`, and QS Bar Settings >
   Identity > Workspaces (#767).
+- Ryoni on a paired phone keeps working while the computer is locked, when
+  Super+K > Phone > Access > Ryoni while locked is on. It is on for phones paired
+  from now on and off for phones already paired.
 
 ### Removed
 - Wayfire support is removed from the compositor choices, desktop packages,

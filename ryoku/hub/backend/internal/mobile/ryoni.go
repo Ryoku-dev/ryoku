@@ -214,7 +214,7 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 			break
 		}
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"threads": threads, "projects": projects, "tasks": tasks, "reviews": data.reviews(owner)})
+	s.ryoniResult(w, r, ryoniAccess, map[string]any{"threads": threads, "projects": projects, "tasks": tasks, "reviews": data.reviews(owner)})
 }
 
 // The harness list reports "omp" for both the factory default and an explicit
@@ -260,7 +260,7 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 		}
 		op["cwd"] = path
 	}
-	if !s.stillAllowed(r, ryoniAccess) {
+	if !s.ryoniStillAllowed(r, ryoniAccess) {
 		fail(w, 403, "Ryoni paused")
 		return
 	}
@@ -268,7 +268,7 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 	if err == errOMPUnconfigured && choice.Model == "" && noHarnessPreference() {
 		options, loadErr := ryoniRPC(r.Context(), map[string]any{"op": "harnesses"})
 		if loadErr == nil && options.DefaultHarness == "omp" && options.chooseEngine(owner, "", op) {
-			if !s.stillAllowed(r, ryoniAccess) {
+			if !s.ryoniStillAllowed(r, ryoniAccess) {
 				fail(w, 403, "Ryoni paused")
 				return
 			}
@@ -283,5 +283,5 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 		fail(w, 503, "Couldn’t start the thread. Check the project and try another connected model.")
 		return
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"thread": created.row(owner, *created.OmpNewChat)})
+	s.ryoniResult(w, r, ryoniAccess, map[string]any{"thread": created.row(owner, *created.OmpNewChat)})
 }

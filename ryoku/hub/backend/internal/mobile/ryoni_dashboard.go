@@ -70,7 +70,7 @@ func (s Service) ryoniEngines(w http.ResponseWriter, r *http.Request, st state, 
 		fail(w, 503, ryoniUnavailable)
 		return
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"options": data.engineOptions(st.Keys[id])})
+	s.ryoniResult(w, r, ryoniAccess, map[string]any{"options": data.engineOptions(st.Keys[id])})
 }
 
 type usageTotals struct {
@@ -192,5 +192,5 @@ func (s Service) ryoniUsage(w http.ResponseWriter, r *http.Request, _ state, _ s
 		}
 		result["prowl"] = map[string]any{"indexed": indexed, "queries": queries, "saved": saved, "answers": answers, "incomplete": stats.ProwlOverview.Incomplete}
 	}
-	s.kitResult(w, r, ryoniAccess, result)
+	s.ryoniResult(w, r, ryoniAccess, result)
 }

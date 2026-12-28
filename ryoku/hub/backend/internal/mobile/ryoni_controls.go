@@ -109,7 +109,7 @@ func (s Service) ryoniControl(w http.ResponseWriter, r *http.Request, st state, 
 		fail(w, 409, "This changed in Ryoni. Refresh and try again.")
 		return
 	}
-	if !s.stillAllowed(r, allowed) {
+	if !s.ryoniStillAllowed(r, allowed) {
 		fail(w, 403, "Sharing paused")
 		return
 	}

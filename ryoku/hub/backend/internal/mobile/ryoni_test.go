@@ -11,14 +11,10 @@ import (
 	"testing"
 )
 
-func TestRyoniThreads(t *testing.T) {
-	f, other := kitFixture(t)
-	token, id := f.pair()
-	f.command("allow", "bots", "on")
-	f.command("allow", "ryoni", "off", id)
-	f.expect(403, token, "GET", "ryoni", "")
-	f.command("allow", "ryoni", "on", id)
-	f.expect(403, other, "GET", "ryoni", "")
+// ryoniEngine answers the Ryoni ops with the same workspace the thread tests
+// expect. Recorded ops go to calls; nil drops them.
+func ryoniEngine(t *testing.T, calls chan map[string]string) {
+	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(ryoniSocket()), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +22,6 @@ func TestRyoniThreads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	calls := make(chan map[string]string, 12)
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var op map[string]string
 		if json.NewDecoder(r.Body).Decode(&op) != nil {
@@ -43,17 +38,33 @@ func TestRyoniThreads(t *testing.T) {
 		case "omp-chat":
 			io.WriteString(w, `"ompChat":{"messages":[{"id":"A","role":"user","text":"hello"},{"id":"B","role":"bot","text":"hi","activity":[{"kind":"reasoning","name":"hidden activity"},{"kind":"tool","name":"Read","state":"complete","summary":"hidden content"}]}],"stream":"Writing","streamThinking":"hidden thoughts"}}`)
 		case "omp-chat-new":
-			calls <- op
+			if calls != nil {
+				calls <- op
+			}
 			io.WriteString(w, `"ompNewChat":{"id":"new","cwd":"/private/Desk","title":"New"}}`)
 		case "get":
 			io.WriteString(w, `"active":[]}`)
 		default:
-			calls <- op
+			if calls != nil {
+				calls <- op
+			}
 			io.WriteString(w, `"active":[]}`)
 		}
 	})}
 	go server.Serve(sock)
-	defer server.Close()
+	t.Cleanup(func() { _ = server.Close() })
+}
+
+func TestRyoniThreads(t *testing.T) {
+	f, other := kitFixture(t)
+	token, id := f.pair()
+	f.command("allow", "bots", "on")
+	f.command("allow", "ryoni", "off", id)
+	f.expect(403, token, "GET", "ryoni", "")
+	f.command("allow", "ryoni", "on", id)
+	f.expect(403, other, "GET", "ryoni", "")
+	calls := make(chan map[string]string, 12)
+	ryoniEngine(t, calls)
 	var home struct {
 		Threads  []threadRow
 		Projects []projectRow

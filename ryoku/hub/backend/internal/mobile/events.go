@@ -61,11 +61,15 @@ func (s Service) events(w http.ResponseWriter, r *http.Request, st state, id str
 	for {
 		open := s.eventUnlocked(r.Context())
 		event := activity{Unlocked: open, Clipboard: open && st.Clipboard, Files: open && st.Files, Inbox: []transfer{}}
-		if open && ryoniReview(st.forPhone(id)) {
+		phone := st.forPhone(id)
+		if !open {
+			phone = lockedAccess(phone)
+		}
+		if ryoniReview(phone) {
 			if checkReviews {
 				checkReviews = false
 				reviews = pendingReviewIDs(ctx, st.Keys[id])
-				if len(reviews) > 0 && !s.stillAllowed(r, ryoniReview) {
+				if len(reviews) > 0 && !s.ryoniStillAllowed(r, ryoniReview) {
 					reviews = nil
 				}
 			}

@@ -324,7 +324,7 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 			fail(w, 400, "Choose an answer for this request.")
 			return
 		}
-		if !s.stillAllowed(r, ryoniReview) {
+		if !s.ryoniStillAllowed(r, ryoniReview) {
 			fail(w, 403, "Ryoni reviews paused")
 			return
 		}
@@ -332,7 +332,7 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 			fail(w, 409, "Ryoni couldn’t confirm your answer. Refresh before trying again.")
 			return
 		}
-		s.kitResult(w, r, ryoniReview, struct{}{})
+		s.ryoniResult(w, r, ryoniReview, struct{}{})
 		return
 	}
 	fail(w, 409, "This request changed or was already answered. Refresh to see what’s waiting.")

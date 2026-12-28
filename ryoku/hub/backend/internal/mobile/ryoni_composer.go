@@ -134,7 +134,7 @@ func (s Service) ryoniModels(w http.ResponseWriter, r *http.Request, st state, i
 		fail(w, 503, "Couldn’t load models from Ryoni.")
 		return
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"models": rows})
+	s.ryoniResult(w, r, ryoniAccess, map[string]any{"models": rows})
 }
 
 func (c composerRequest) apply(ctx context.Context, owner, thread string, op map[string]any) bool {

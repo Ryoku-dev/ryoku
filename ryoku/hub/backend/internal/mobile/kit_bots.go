@@ -303,14 +303,14 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 			continue
 		}
 		if r.Method == http.MethodGet {
-			s.kitResult(w, r, bots, map[string]any{"bot": row, "messages": thread.lines()})
+			s.ryoniResult(w, r, bots, map[string]any{"bot": row, "messages": thread.lines()})
 			return
 		}
 		if body.Thread != row.Thread || row.Blocked != "" {
 			fail(w, 409, "The conversation changed. Refresh before sending.")
 			return
 		}
-		if !s.stillAllowed(r, bots) {
+		if !s.ryoniStillAllowed(r, bots) {
 			fail(w, 403, "Bots paused")
 			return
 		}
@@ -334,5 +334,5 @@ func (s Service) kitBots(w http.ResponseWriter, r *http.Request, st state, id st
 		fail(w, 404, "This bot is no longer available.")
 		return
 	}
-	s.kitResult(w, r, bots, map[string]any{"bots": rows})
+	s.ryoniResult(w, r, bots, map[string]any{"bots": rows})
 }

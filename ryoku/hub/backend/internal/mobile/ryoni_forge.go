@@ -159,7 +159,7 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 	}
 	op["cwd"] = cwd
 	run := func(request map[string]any) *ryoniSnapshot {
-		if !s.stillAllowed(r, ryoniAccess) {
+		if !s.ryoniStillAllowed(r, ryoniAccess) {
 			fail(w, 403, "Sharing paused")
 			return nil
 		}
@@ -188,7 +188,7 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 			fail(w, 404, "This item is no longer available.")
 			return
 		}
-		if !s.stillAllowed(r, ryoniAccess) {
+		if !s.ryoniStillAllowed(r, ryoniAccess) {
 			fail(w, 403, "Sharing paused")
 			return
 		}
@@ -196,7 +196,7 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 		replies, err := ryoniRPC(r.Context(), op)
 		if err != nil || replies.ForgeError != "" || replies.ForgeContent == nil || len(replies.ForgeContent.Comments) > 90 {
 			data["comments"], data["commentsError"], data["more"] = []string{}, "Couldn’t load this page.", false
-			s.kitResult(w, r, ryoniAccess, data)
+			s.ryoniResult(w, r, ryoniAccess, data)
 			return
 		}
 		content := replies.ForgeContent
@@ -222,7 +222,7 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 			}
 		}
 		data["comments"], data["more"] = comments, content.More
-		s.kitResult(w, r, ryoniAccess, data)
+		s.ryoniResult(w, r, ryoniAccess, data)
 		return
 	}
 	response := run(op)
@@ -238,5 +238,5 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 	for _, row := range page.Items {
 		items = append(items, row.summary(kind))
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"repository": page.Repository.slug(), "items": items, "more": page.More, "total": page.Total})
+	s.ryoniResult(w, r, ryoniAccess, map[string]any{"repository": page.Repository.slug(), "items": items, "more": page.More, "total": page.Total})
 }

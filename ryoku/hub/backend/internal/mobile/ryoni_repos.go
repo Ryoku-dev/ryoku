@@ -38,5 +38,5 @@ func (s Service) ryoniRepos(w http.ResponseWriter, r *http.Request, st state, id
 			out = append(out, project)
 		}
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"projects": out})
+	s.ryoniResult(w, r, ryoniAccess, map[string]any{"projects": out})
 }

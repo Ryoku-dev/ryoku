@@ -124,6 +124,12 @@ func fail(w http.ResponseWriter, status int, message string) {
 	send(w, status, map[string]string{"error": message})
 }
 
+// failCode carries the machine-readable reason of the contract, so a phone can
+// tell "unlock the desktop" from "this feature is off" without reading English.
+func failCode(w http.ResponseWriter, status int, message, code string) {
+	send(w, status, map[string]string{"error": message, "code": code})
+}
+
 func decode(w http.ResponseWriter, r *http.Request, limit int64, dst any) bool {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
@@ -155,10 +161,21 @@ func (s Service) stillAllowed(r *http.Request, allowed func(permissions) bool) b
 }
 
 func lockedAccess(p permissions) permissions {
-	if !p.Controls || !p.LockedControls {
-		return permissions{}
+	locked := permissions{}
+	if p.Controls && p.LockedControls {
+		locked = permissions{Controls: true, Music: p.Music, phoneGrants: phoneGrants{LockedControls: true}}
 	}
-	return permissions{Controls: true, Music: p.Music, phoneGrants: phoneGrants{LockedControls: true}}
+	// Ryoni while locked is its own grant: it opens no control, no media and no screen.
+	if p.Ryoni && p.RyoniLocked {
+		locked.Ryoni, locked.Reviews, locked.RyoniLocked = true, p.Reviews, true
+	}
+	return locked
+}
+
+// ryoniStillAllowed is stillAllowed for the routes that may answer while locked.
+func (s Service) ryoniStillAllowed(r *http.Request, allowed func(permissions) bool) bool {
+	p, _ := s.controlAccess(r)
+	return allowed(p)
 }
 
 // Read grants after the lock query so revocation during that query takes effect.
@@ -251,7 +268,23 @@ func (s Service) handler() http.Handler {
 	secure("POST /v1/desk/commands", controls, unlocked(desk.create))
 	secure("DELETE /v1/desk/commands/{id}", controls, unlocked(desk.remove))
 	secure("POST /v1/tune/{id}", canPlayTune, unlocked(s.pauseTune))
-	s.kitRoutes(secure, unlocked)
+	ryoni := func(fn endpoint) endpoint {
+		return func(w http.ResponseWriter, r *http.Request, st state, id string) {
+			if s.unlocked(r.Context()) {
+				fn(w, r, st, id)
+				return
+			}
+			// Grants read after the lock query, so taking one away during that
+			// query still stops the request. An unknown state is refused too.
+			p, _ := s.controlAccess(r)
+			if !p.Ryoni || !p.RyoniLocked {
+				failCode(w, 403, "Unlock your desktop first", "locked")
+				return
+			}
+			fn(w, r, st, id)
+		}
+	}
+	s.kitRoutes(secure, unlocked, ryoni)
 	remoteMirror := &mirrorBridge{Service: s}
 	secure("GET /v1/mirror/status", mirrorEnabled, unlocked(remoteMirror.mirrorStatus))
 	secure("POST /v1/mirror/start", mirrorEnabled, unlocked(remoteMirror.mirrorStart))
@@ -356,7 +389,7 @@ func (s Service) redeem(w http.ResponseWriter, r *http.Request) {
 		} else {
 			st.Devices = append(st.Devices, device{
 				ID: id, Name: req.Name,
-				phoneGrants: phoneGrants{Mirror: true, Ryoni: true, Reviews: true},
+				phoneGrants: phoneGrants{Mirror: true, Ryoni: true, Reviews: true, RyoniLocked: true},
 			})
 		}
 		st.Keys[id] = hash(token)

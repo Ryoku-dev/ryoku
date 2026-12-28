@@ -100,7 +100,7 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 				return
 			}
 		}
-		if !s.stillAllowed(r, ryoniAccess) {
+		if !s.ryoniStillAllowed(r, ryoniAccess) {
 			fail(w, 403, "Ryoni paused")
 			return
 		}
@@ -109,7 +109,7 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 			fail(w, 409, "Ryoni couldn’t confirm that action. Check the thread before retrying.")
 			return
 		}
-		s.kitResult(w, r, ryoniAccess, struct{}{})
+		s.ryoniResult(w, r, ryoniAccess, struct{}{})
 		return
 	}
 	snapshot, err := ryoniRPC(r.Context(), map[string]any{"op": "omp-chat", "chatId": t.ID})
@@ -131,7 +131,7 @@ func (s Service) ryoniChat(w http.ResponseWriter, r *http.Request, st state, id 
 		queued = append(queued, boundedText(d.Queued, 800))
 	}
 	queue := d.QueuedMessages[:min(len(d.QueuedMessages), 8)]
-	s.kitResult(w, r, ryoniAccess, map[string]any{
+	s.ryoniResult(w, r, ryoniAccess, map[string]any{
 		"progress": d.progress(), "queue": queue,
 		"thread": index.row(owner, *t), "messages": messages, "more": more,
 		"busy": d.Busy, "status": musicLabel(d.Status, ""), "stream": boundedText(d.Stream, 24000), "queued": queued,
