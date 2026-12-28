@@ -70,6 +70,10 @@ on:
 permissions:
   contents: read
 
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
 jobs:
   bluetooth-audio:
     name: Codec order holds, and a chosen codec survives a reconnect
