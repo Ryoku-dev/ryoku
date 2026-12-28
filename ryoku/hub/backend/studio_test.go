@@ -405,6 +405,57 @@ func TestStudioDeleteGoesToTrash(t *testing.T) {
 	}
 }
 
+// a designs folder that is a shortcut to another disk: rename cannot reach the Trash from there
+func TestStudioDeleteGoesToTrashFromAnotherDisk(t *testing.T) {
+	studioTestHome(t)
+	var here, there syscall.Stat_t
+	away, err := os.MkdirTemp("/var/tmp", "ryoku-studio-disk-")
+	if err != nil {
+		t.Skip("no second place to write to:", err)
+	}
+	t.Cleanup(func() { os.RemoveAll(away) })
+	if err = os.MkdirAll(filepath.Join(dataHome(), "ryoku"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if syscall.Stat(dataHome(), &here) != nil || syscall.Stat(away, &there) != nil || here.Dev == there.Dev {
+		t.Skip("/var/tmp is on the same disk as the test's home")
+	}
+	if err = os.Symlink(away, filepath.Join(dataHome(), "ryoku", "card-studio")); err != nil {
+		t.Fatal(err)
+	}
+	id, dir := studioTestCreate(t, "Far")
+	picture := filepath.Join("assets", "0123456789abcdef.png")
+	if err = os.WriteFile(filepath.Join(dir, picture), []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err = studioDelete(id); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(filepath.Join(dataHome(), "Trash", "files", "Far", picture)); err != nil || string(raw) != "mine" {
+		t.Fatalf("picture in the Trash: %q %v", raw, err)
+	}
+	if _, err = os.Lstat(dir); !os.IsNotExist(err) {
+		t.Fatal("the design is still in its place", err)
+	}
+	// a copy that cannot be finished leaves the design whole and nothing half in the Trash
+	id, dir = studioTestCreate(t, "Stuck")
+	locked := filepath.Join(dir, picture)
+	if err = os.WriteFile(locked, []byte("mine"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err = studioDelete(id); err == nil {
+		t.Fatal("a picture nobody can read was deleted")
+	}
+	if _, err = os.Lstat(locked); err != nil {
+		t.Fatal("the design lost a picture:", err)
+	}
+	for _, sub := range []string{"files/Stuck", "info/Stuck.trashinfo"} {
+		if _, err = os.Lstat(filepath.Join(dataHome(), "Trash", sub)); !os.IsNotExist(err) {
+			t.Errorf("%s was left in the Trash", sub)
+		}
+	}
+}
+
 func TestStudioDuplicateCopiesAssets(t *testing.T) {
 	studioTestHome(t)
 	id, dir := studioTestCreate(t, "Original")

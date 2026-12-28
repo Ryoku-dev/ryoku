@@ -30,6 +30,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	"unicode/utf8"
 )
@@ -939,6 +940,13 @@ func studioTrash(dir string) error {
 		}
 		if err == nil {
 			err = os.Rename(dir, file)
+		}
+		// designs kept on another disk than the Trash: copied whole first, removed only then
+		if errors.Is(err, syscall.EXDEV) {
+			if err = os.CopyFS(file, os.DirFS(dir)); err == nil {
+				return os.RemoveAll(dir)
+			}
+			os.RemoveAll(file)
 		}
 		if err != nil {
 			os.Remove(info)
