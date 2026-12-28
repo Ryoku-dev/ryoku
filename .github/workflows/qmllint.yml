@@ -84,7 +84,8 @@ jobs:
             if sudo apt-get update -o Acquire::Retries=3 \
               && sudo apt-get install -y -o Acquire::Retries=3 qt6-declarative-dev qml-qt6 \
                 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-effects \
-                qml6-module-qttest qml6-module-qtqml-workerscript; then
+                qml6-module-qttest qml6-module-qtqml-workerscript \
+                qml6-module-qt-labs-platform; then
               break
             fi
             if (( attempt == 2 )); then
@@ -111,6 +112,22 @@ jobs:
             | tee "$RUNNER_TEMP/qt-tests.tap"
           if grep -q '# SKIP' "$RUNNER_TEMP/qt-tests.tap"; then
             echo "::error::a test that needs Qt was skipped"
+            exit 1
+          fi
+
+      # WallpaperUrl.js encodes the wallpaper addresses, and no job but this
+      # one has Qt to load it. a run that checked nothing guards nothing, so
+      # the Totals line is the gate too, not just the runner's exit status.
+      - name: Run the wallpaper address test
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$(mktemp -d "$RUNNER_TEMP/wallpaper-url-XXXXXX")"
+          out="$RUNNER_TEMP/wallpaper-url.txt"
+          QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner \
+            -input tests/qml/tst_wallpaperurl.qml | tee "$out"
+          if ! grep -qE '^Totals: [1-9][0-9]* passed, 0 failed' "$out"; then
+            echo "::error::the wallpaper address test ran no clean checks"
             exit 1
           fi
 

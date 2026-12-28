@@ -36,6 +36,7 @@ Item {
             const rows = [
                 { tag: "plain", name: "fil47-plain.png" },
                 { tag: "tab", name: "fil47-\t.png" },
+                { tag: "delete", name: "fil47-\u007f.png" },
                 { tag: "space", name: "fil47-two words.png" },
                 { tag: "two spaces", name: "fil47-a  b.png" },
                 { tag: "accent", name: "fil47-caf\u00e9.png" },
