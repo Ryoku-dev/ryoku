@@ -86,8 +86,9 @@ var WARNINGS = {
     "phone/clipboard": { warn: "copied", to: true },
     "phone/wireless": { warn: "wireless", to: true },
     "phone/auto-unlock": { warn: "unlock", to: true },
-    "keyboard/layout": { warn: "keys" },
+    "keyboard/layout": { warn: "layout" },
     "keyboard/second-layout": { warn: "keys" },
+    "power/lid-keep-running": { warn: "lid", to: true, unless: { id: "power/lid-only-when-plugged-in", is: true } },
     "power/lid-only-when-plugged-in": { warn: "lid", to: false }
 };
 

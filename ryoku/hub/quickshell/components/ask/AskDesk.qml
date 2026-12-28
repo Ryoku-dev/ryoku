@@ -192,12 +192,13 @@ Scope {
             && !(e.row.bind.store === "power" && Changes.stores.power && Changes.stores.power.ready));
     }
 
-    // Put back returns a layout by its name alone: not one with a style, nor one with a third behind it
+    // Put back returns a layout by its name alone: not one with a style, nor one with a third behind
+    // it. A new first layout drops the second one, so it is left to its page while there is one
     function styled(id) {
         if (id.indexOf("keyboard/") !== 0)
             return false;
         return /[^,\s]/.test(String(Changes.value({ store: "desktop", key: "input.kbVariant" }) || ""))
-            || String(Changes.value({ store: "desktop", key: "input.kbLayout" }) || "").split(",").length > 2;
+            || String(Changes.value({ store: "desktop", key: "input.kbLayout" }) || "").split(",").length > (id === "keyboard/layout" ? 1 : 2);
     }
 
     function hit(e, all, query) {
@@ -298,7 +299,8 @@ Scope {
             snapshots: I18n.tr("The oldest snapshots are deleted, and Put back does not return them."),
             copied: I18n.tr("Everything you copy, passwords too, also goes to the phone."),
             wireless: I18n.tr("The phone can then be controlled over the network."),
-            lid: I18n.tr("Turned off, a shut laptop also keeps running on battery. It drains the battery and can overheat in a bag, so leave this on unless you need it"),
+            lid: I18n.tr("With the lid closed, the laptop then keeps running on battery too. That drains the battery, and in a bag it can overheat."),
+            layout: I18n.tr("The keys change at once. You then type your password with the new keys too, also on the lock screen."),
             unlock: I18n.tr("The phone can then be unlocked from this computer."),
             sharing: I18n.tr("Screen sharing then starts without asking you.")
         };

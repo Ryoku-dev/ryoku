@@ -247,6 +247,16 @@ test("idle times, the lid, the keyboard layout and the style are changed by a pl
     assert.equal(desk.changeable(desk.choosable(raw, "keyboard/layout", [], false), "keyboard/layout"), false);
     assert.equal(desk.warning("power/lid-only-when-plugged-in", false, true), "lid");
     assert.equal(desk.warning("power/lid-only-when-plugged-in", true, false), "");
+    const keep = plugged => desk.warning("power/lid-keep-running", true, false, undefined, () => plugged);
+    assert.deepEqual([keep(true), keep(false), keep(undefined)], ["", "lid", "lid"]);
+    assert.equal(desk.warning("keyboard/layout", "ru", "us"), "layout");
+
+    const styled = source("AskDesk.qml").match(/^    function styled\(id\) \{[^]*?^    \}/m)[0];
+    const kept = (id, kbLayout, kbVariant) => vm.runInNewContext(`(${styled})(${JSON.stringify(id)})`,
+        { Changes: { value: b => ({ "input.kbLayout": kbLayout, "input.kbVariant": kbVariant })[b.key] } });
+    assert.deepEqual([kept("keyboard/layout", "us", ""), kept("keyboard/layout", "us,ru", ","), kept("keyboard/layout", "us", "intl")], [false, true, true]);
+    assert.deepEqual([kept("keyboard/second-layout", "us,ru", ","), kept("keyboard/second-layout", "us,ru,de", ",,")], [false, true]);
+    assert.equal(kept("style/design", "us,ru", "intl"), false);
 });
 
 test("a row that opens the computer up, sends words away or deletes a way back is warned about", () => {
