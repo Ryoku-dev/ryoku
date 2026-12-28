@@ -65,4 +65,13 @@ want tag "Test and publish the NixOS version" pass
 want branch "Test the NixOS install with little memory" pass
 want tag "Test the NixOS install with little memory" pass
 want branch "Desktop tests" block
+# One 503 from raw.githubusercontent.com stopped the gate twice on Dec 27, and
+# the publishes wait for the same checks: these downloads must try again.
+for name in go-unit-tests nixos-pin; do
+  raw=$(grep -E 'curl .*(raw\.githubusercontent\.com|"\$raw/)' "$root/.github/workflows/$name.yml") \
+    || { echo "FAIL: no download from raw.githubusercontent.com in $name.yml; correct this test" >&2; exit 1; }
+  ! grep -v -- '--retry 6 --retry-all-errors ' <<<"$raw" \
+    || { echo "FAIL: this download in $name.yml gives up at the first error" >&2; exit 1; }
+done
+
 echo "PASS: every publish runs to the end, and no refresh cancels one waiting"

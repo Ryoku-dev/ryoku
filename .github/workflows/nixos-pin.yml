@@ -56,7 +56,7 @@ jobs:
             channel=${pair%:*} branch=${pair#*:}
             revision=$(git ls-remote "https://github.com/$PORT" "refs/heads/$branch" | cut -f1)
             [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the newest $branch commit of $PORT"; exit 1; }
-            version=$(curl -fsS --retry 3 "$raw/$revision/VERSION")
+            version=$(curl -fsS --retry 6 --retry-all-errors "$raw/$revision/VERSION")
             # The image's NixOS steps need the 2.x installer.
             if ((${version%%.*} < 2)); then
               echo "::notice::$channel: $branch is still $version"
@@ -109,7 +109,7 @@ jobs:
       - name: Write the version to test
         run: |
           set -euo pipefail
-          nixpkgs=$(curl -fsS --retry 3 "https://raw.githubusercontent.com/$PORT/$REVISION/flake.lock" |
+          nixpkgs=$(curl -fsS --retry 6 --retry-all-errors "https://raw.githubusercontent.com/$PORT/$REVISION/flake.lock" |
             jq -er '.nodes[.nodes[.root].inputs.nixpkgs].locked.rev')
           printf 'date=%s\nrevision=%s\nnixpkgs=%s\n' "$(date +%s)" "$REVISION" "$nixpkgs" | tee "$RUNNER_TEMP/nixos.pin"
       - name: Install NixOS and boot it
