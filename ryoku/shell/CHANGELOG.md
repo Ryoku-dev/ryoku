@@ -1,6 +1,11 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Stopping Ryogami while it shrinks a picture keeps your wallpaper.** The
+  old file used to go to the trash before the new one took its place in the
+  saved state, so an interrupted run could leave the desktop naming a file
+  that was gone and waking to an empty background. The state now moves
+  before the old file leaves; if the trash refuses, both pictures stay.
 - **The password window no longer vanishes after the last wrong password.** It
   used to close without a word. It now stays, shows what the system says about
   it, for example that the account is locked and for how long, and waits for you

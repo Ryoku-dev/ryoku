@@ -4,10 +4,26 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 )
+
+// isolateRyogami points HOME and every XDG directory at the test's temp root,
+// so no run can reach the machine's real wallpapers, trash or state.
+func isolateRyogami(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	for _, key := range []string{"HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"} {
+		dir := filepath.Join(root, strings.ToLower(key))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Setenv(key, dir)
+	}
+	return root
+}
 
 // recorder captures the events emitted by an Optimizer run and closes done when
 // the terminal finished event arrives.
@@ -83,6 +99,7 @@ func TestOptimizeRunConvertsPNGs(t *testing.T) {
 	if !haveMagick() {
 		t.Skip("magick not installed")
 	}
+	isolateRyogami(t)
 	wall := t.TempDir()
 	writePNG(t, filepath.Join(wall, "a.png"), color.RGBA{200, 20, 20, 255})
 	writePNG(t, filepath.Join(wall, "b.png"), color.RGBA{20, 200, 20, 255})
@@ -135,6 +152,7 @@ func TestOptimizeCancelStopsEarly(t *testing.T) {
 	if !haveMagick() {
 		t.Skip("magick not installed")
 	}
+	isolateRyogami(t)
 	wall := t.TempDir()
 	const n = 8
 	for i := range n {
@@ -221,6 +239,7 @@ func TestAutoOptimizeTouchesOnlyNewImages(t *testing.T) {
 	if !haveMagick() {
 		t.Skip("magick not installed")
 	}
+	isolateRyogami(t)
 	wall := t.TempDir()
 	existing := filepath.Join(wall, "existing.png")
 	arrival := filepath.Join(wall, "arrival.png")
@@ -244,5 +263,90 @@ func TestAutoOptimizeTouchesOnlyNewImages(t *testing.T) {
 	}
 	if fileExists(arrival) || !fileExists(filepath.Join(wall, "arrival.webp")) {
 		t.Fatal("the new image was not optimised")
+	}
+}
+
+// The saved wallpaper state must name a file that exists at every instant of
+// the swap: repoint lands after the rename, before the original is trashed.
+func TestOptimizeRepointsBeforeTrash(t *testing.T) {
+	if !haveMagick() {
+		t.Skip("magick not installed")
+	}
+	root := isolateRyogami(t)
+	wall := filepath.Join(root, "wall")
+	writePNG(t, filepath.Join(wall, "a.png"), color.RGBA{200, 20, 20, 255})
+
+	rec := newRecorder()
+	o := NewOptimizer(wall, filepath.Join(root, "videos"), rec.emit)
+	var origAt, newAt bool
+	o.repoint = func(oldPath, newPath string) {
+		origAt, newAt = fileExists(oldPath), fileExists(newPath)
+	}
+	if err := o.Start(kindOptimize, "balanced", "1080p", nil); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	select {
+	case <-rec.done:
+	case <-time.After(60 * time.Second):
+		t.Fatal("run did not finish in time")
+	}
+
+	if !origAt || !newAt {
+		t.Fatalf("at repoint original=%v webp=%v: both must exist while the state moves", origAt, newAt)
+	}
+	// The happy path ends where it did before: webp kept, original in the trash.
+	if fileExists(filepath.Join(wall, "a.png")) {
+		t.Fatal("the original was not trashed")
+	}
+	if !fileExists(filepath.Join(wall, "a.webp")) {
+		t.Fatal("the webp is missing")
+	}
+	trashed, _ := filepath.Glob(filepath.Join(root, "xdg_data_home", "ryogami", "trash", "*-a.png"))
+	if len(trashed) != 1 {
+		t.Fatalf("want the original in the trash once, got %v", trashed)
+	}
+	if st := o.Status(kindOptimize); st["optimized"] != 1 {
+		t.Fatalf("finished optimized: want 1, got %v", st["optimized"])
+	}
+}
+
+// A refused trash must not undo the swap: both pictures stay on disk and the
+// state names the webp, so an interrupted or failing run leaves no dangling
+// wallpaper. The result still counts as failed.
+func TestOptimizeTrashRefusalKeepsBoth(t *testing.T) {
+	if !haveMagick() {
+		t.Skip("magick not installed")
+	}
+	root := isolateRyogami(t)
+	// A plain file where the trash wants its folder makes every move refuse.
+	if err := os.WriteFile(filepath.Join(root, "xdg_data_home", "ryogami"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	wall := filepath.Join(root, "wall")
+	writePNG(t, filepath.Join(wall, "a.png"), color.RGBA{20, 200, 20, 255})
+
+	rec := newRecorder()
+	o := NewOptimizer(wall, filepath.Join(root, "videos"), rec.emit)
+	repointed := false
+	o.repoint = func(oldPath, newPath string) {
+		repointed = fileExists(oldPath) && fileExists(newPath)
+	}
+	if err := o.Start(kindOptimize, "balanced", "1080p", nil); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	select {
+	case <-rec.done:
+	case <-time.After(60 * time.Second):
+		t.Fatal("run did not finish in time")
+	}
+
+	if !repointed {
+		t.Fatal("the state never moved to the webp while both files existed")
+	}
+	if !fileExists(filepath.Join(wall, "a.png")) || !fileExists(filepath.Join(wall, "a.webp")) {
+		t.Fatal("both pictures must survive a refused trash")
+	}
+	if st := o.Status(kindOptimize); st["optimized"] != 0 || st["failed"] != 1 {
+		t.Fatalf("finished: want optimized=0 failed=1, got %v", st)
 	}
 }

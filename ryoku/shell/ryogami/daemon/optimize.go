@@ -266,17 +266,18 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 		return "fail"
 	}
 
-	// The original leaves first, so a failure never lists both copies.
-	if err := trashOriginal(src); err != nil {
-		os.Remove(tmp)
-		return "fail"
-	}
+	// The original leaves last. Until the trash takes it, the saved state
+	// already names the webp, and both files are on disk, so an interrupt or a
+	// refused trash never leaves the wallpaper pointing at a missing file.
 	if err := os.Rename(tmp, final); err != nil {
 		os.Remove(tmp)
 		return "fail"
 	}
 	if o.repoint != nil {
 		o.repoint(src, final)
+	}
+	if err := trashOriginal(src); err != nil {
+		return "fail"
 	}
 	return "ok"
 }
