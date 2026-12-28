@@ -84,6 +84,26 @@ func statesEngine(t *testing.T, calls chan map[string]string) (*fixture, string)
 	return f, token
 }
 
+// A long error is still a failed task with its own name, not "Continue on your computer".
+func TestRyoniLongFailureKeepsItsTask(t *testing.T) {
+	var view ryoniSnapshot
+	question := strings.Repeat("The model refused. ", 80)[:1200] + "… (truncated)"
+	raw, _ := json.Marshal(question)
+	if err := json.Unmarshal([]byte(`{"workspace":{"bots":[{"id":"b","name":"Orbit"}],"tasks":[
+  {"id":"broken","botId":"b","title":"Cache /events","flow":{"stage":"ask","question":`+string(raw)+`,"log":[{"kind":"failed"}]}},
+  {"id":"asking","botId":"b","title":"Ship /login","flow":{"stage":"ask","question":`+string(raw)+`,"log":[{"kind":"asked"}]}}]}}`), &view); err != nil {
+		t.Fatal(err)
+	}
+	got := view.reviews("phone")
+	if len(got) != 2 || got[0].Kind != "desktop" || !got[0].failed || got[0].Title != "Cache /events" ||
+		got[0].Origin != "Orbit" || got[0].Detail != question {
+		t.Fatalf("a long failure: %+v", got)
+	}
+	if got[1].Title != "Continue on your computer" || got[1].failed {
+		t.Fatalf("a long question: %+v", got[1])
+	}
+}
+
 // The engine keeps a run it could not start in the stage of a question. A phone must
 // not put a box under it that any typed answer seems to answer.
 func TestRyoniFailedRunIsNotAQuestion(t *testing.T) {

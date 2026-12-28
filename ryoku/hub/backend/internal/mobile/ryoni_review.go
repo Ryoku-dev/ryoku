@@ -134,21 +134,23 @@ func (snapshot *ryoniSnapshot) reviews(owner string) []mobileReview {
 		}
 		item := newReview(owner, "task-answer", task.ID, "Ryoni", task)
 		item.Kind, item.Title, item.Detail = "input", task.Title, task.Flow.Question
-		if previewAtLimit(task.Flow.Question, 1200) {
-			item = item.desktop()
-		} else {
-			for _, bot := range snapshot.Workspace.Bots {
-				if bot.ID == task.BotID {
-					item.Origin = bot.Name
-					break
-				}
+		for _, bot := range snapshot.Workspace.Bots {
+			if bot.ID == task.BotID {
+				item.Origin = bot.Name
+				break
 			}
+		}
+		switch {
+		// A failed run is a card that says why, with nothing to type into. A reason that Ryoni cut
+		// short still says enough; only a question has to be read whole before it is answered.
+		case task.failed() && strings.TrimSpace(task.Title) != "":
+			item.Kind = "desktop"
+		case previewAtLimit(task.Flow.Question, 1200):
+			item = item.desktop()
+		default:
 			item = item.checked()
 		}
-		// A failed run is a card that says why, with nothing to type into.
-		if task.failed() {
-			item.Kind, item.failed = "desktop", true
-		}
+		item.failed = task.failed()
 		items = append(items, item)
 	}
 	return items
