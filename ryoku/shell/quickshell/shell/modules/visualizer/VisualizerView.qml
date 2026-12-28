@@ -252,7 +252,7 @@ Item {
         fade: motion.fade
         phase: motion.phase
         demo: root.demo
-        fps: Config.fps
+        fps: motion.fps
         active: root.visible && Config.enabled
         reduceMotion: Performance.visualizerHardFrozen
         bloom: root.cfg.bloom

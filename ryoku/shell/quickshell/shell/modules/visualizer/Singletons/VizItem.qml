@@ -130,7 +130,7 @@ QtObject {
     readonly property real starGlow: Math.max(0, Math.min(2.5, item.val("starGlow", 1.35)))
     readonly property string starConstellations: "" + item.val("starConstellations", "random")
     readonly property real starHeight: Math.max(0.1, Math.min(1, item.val("starHeight", 1.0)))
-    readonly property real starY: Math.max(0, Math.min(0.9, item.val("starY", 0.0)))
+    readonly property real starY: Math.max(0, Math.min(1 - item.starHeight, item.val("starY", 0.0)))
     readonly property real starDrift: Math.max(0, Math.min(2, item.val("starDrift", 0.6)))
     readonly property real starShooting: Math.max(0, Math.min(1, item.val("starShooting", 0.6)))
     readonly property real starDensity: Math.max(0.2, Math.min(2.5, item.val("starDensity", 1.0)))

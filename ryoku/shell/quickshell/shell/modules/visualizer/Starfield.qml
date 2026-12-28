@@ -152,6 +152,7 @@ Item {
         root.shower = [];
         root.nextIn = 1.5 + root.rand(root.t + 3.1) * 2.5;
         root.nextShoot = 2 + root.rand(root.t + 9.7) * 4;
+        if (sky) sky.requestPaint();
     }
 
     function pickConstellation() {
@@ -316,7 +317,22 @@ Item {
     onWidthChanged: root.buildStars()
     onHeightChanged: root.buildStars()
     onDensityChanged: root.buildStars()
-    onConstellationsChanged: root.constellation = { nodes: [], lines: [], alpha: 0, life: 0, ttl: 0, fading: false }
+    onConstellationsChanged: {
+        root.constellation = { nodes: [], lines: [], alpha: 0, life: 0, ttl: 0, fading: false };
+        if (sky) sky.requestPaint();
+    }
+    Connections {
+        target: root
+        function onBrightnessChanged() { if (sky) sky.requestPaint() }
+        function onGlowChanged() { if (sky) sky.requestPaint() }
+        function onBloomChanged() { if (sky) sky.requestPaint() }
+        function onHazeChanged() { if (sky) sky.requestPaint() }
+        function onStarColorChanged() { if (sky) sky.requestPaint() }
+        function onAccentColorChanged() { if (sky) sky.requestPaint() }
+        function onLevelsChanged() { if (sky) sky.requestPaint() }
+        function onEnergyChanged() { if (sky) sky.requestPaint() }
+        function onFadeChanged() { if (sky) sky.requestPaint() }
+    }
     Component.onCompleted: root.buildStars()
 
     Canvas {

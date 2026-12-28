@@ -16,16 +16,6 @@ Item {
 
     signal chose(string key)
 
-    readonly property var looks: {
-        var out = VizStyles.styles.slice();
-        var has = false;
-        for (var i = 0; i < out.length; i++)
-            if (out[i].key === "stars") has = true;
-        if (!has)
-            out.push({ key: "stars", kind: "field",
-                       what: I18n.tr("A night sky of stars that glow with the music, traced constellations and shooting stars") });
-        return out;
-    }
     readonly property real gap: LithicTokens.space.s2
     readonly property int columns: Math.max(2, Math.floor((gallery.width + gallery.gap) / (124 + gallery.gap)))
     readonly property real tileWidth: (gallery.width - gallery.gap * (gallery.columns - 1)) / gallery.columns
@@ -49,12 +39,7 @@ Item {
             }
             Text {
                 width: parent.width
-                text: {
-                    for (var i = 0; i < gallery.looks.length; i++)
-                        if (gallery.looks[i].key === gallery.current)
-                            return gallery.looks[i].what;
-                    return VizStyles.whatOf(gallery.current);
-                }
+                text: VizStyles.whatOf(gallery.current)
                 color: Lithic.fg2
                 wrapMode: Text.WordWrap
                 font.family: Lithic.font.sans
@@ -69,7 +54,7 @@ Item {
             rowSpacing: gallery.gap
 
             Repeater {
-                model: gallery.looks
+                model: VizStyles.styles
 
                 Item {
                     id: tile
