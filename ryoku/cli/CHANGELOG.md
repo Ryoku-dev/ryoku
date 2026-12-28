@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Doctor no longer reports the equalizer as sound on the wrong device (#1330).**
+  With the equalizer as the default output, its own way to the speakers counted
+  as a stray stream at every run. The sound itself was fine.
 - **Once Ryoku Ember is turned off in Ryoni, voice control and agents send it
   nothing.** The desktop went on sending it what you said and pictures of your
   screen. If you have a TypeSafe key of your own, that answers in its place.
