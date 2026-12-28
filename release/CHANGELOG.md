@@ -1,6 +1,20 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **The Store says in plain words why an install failed.** It names the cause
+  when the package manager's own output proves it: no connection, a closed
+  password window, a file in the way, another install still running. Otherwise it
+  shows the package manager's last line.
+- **On Fedora, the Store says when it cannot look through Fedora's own packages.**
+  It said it had found nothing. Now it gives the command that installs the
+  package in a terminal; apps from Flathub work as before.
+- **A notice in the Store leaves when its time is up.** It could stay on the
+  screen, and its "See why" did nothing.
+- **The Store shows what is really installed.** That holds for what was installed
+  or removed outside it too, and it looks for updates every time, not every
+  second time.
+- **A subshell from the Store keeps all its parts.** The Store could unpack it
+  again while it was running, and parts stayed away until the next start.
 - **The Store asks for your password when an install needs it.** Installs and
   removals through your package managers failed without asking, and three tries
   could lock the account for ten minutes. If your account uses sudo without a
