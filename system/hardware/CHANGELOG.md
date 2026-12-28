@@ -82,6 +82,10 @@
   headless one exits at once.
 
 ### Fixed
+- `power/ryoku-clamshell`: **unplugging with the lid closed suspends in
+  Plugged in mode.** The daemon recognizes a keep-running close even if no
+  hardware event updated its cached state before unplugging. Covered by
+  `tests/clamshell-policy.sh`.
 - `audio/ryoku-mic`: **a saved microphone level is kept at login.** The helper
   capped the default source at Base Volume on every login, overwriting the level
   WirePlumber restored. It now skips the cap when WirePlumber already has a
