@@ -19,7 +19,7 @@ export interface Arrival { kind: ArrivalKind; file: string; name: string; own?: 
 
 const KINDS: [ArrivalKind, string[]][] = [
   ["cardfile", ["ryocard"]], ["card", ["ryokucard"]], ["project", ["ryokuproject"]],
-  ["picture", ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ase", "aseprite"]],
+  ["picture", ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ase", "aseprite"]],
   ["song", ["mp3", "m4a", "aac", "ogg", "opus", "wav", "flac"]], ["video", ["mp4", "mov", "webm", "mkv"]],
 ];
 const CARRIES_CARD = /\.(png|jpe?g|webp|gif|bmp)$/i; // pictures that can be a card or a card file's key

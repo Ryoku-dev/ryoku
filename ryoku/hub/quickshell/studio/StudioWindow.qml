@@ -710,7 +710,7 @@ FocusScope {
     ImageChooser {
         id: cover
         inspectImages: true
-        extraFilters: ["*.svg", "*.ase", "*.aseprite"]
+        extraFilters: ["*.avif", "*.svg", "*.ase", "*.aseprite"]
         overlayParent: studioHost
         title: I18n.tr("Start with a picture or GIF")
         currentFolder: "file://" + Paths.picturesDir
@@ -723,7 +723,7 @@ FocusScope {
     ImageChooser {
         id: pictures
         inspectImages: true
-        extraFilters: ["*.svg", "*.ase", "*.aseprite"]
+        extraFilters: ["*.avif", "*.svg", "*.ase", "*.aseprite"]
         overlayParent: studioHost
         title: I18n.tr("Choose a picture or GIF for the card")
         currentFolder: "file://" + Paths.picturesDir

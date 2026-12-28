@@ -1036,7 +1036,7 @@ func studioImportQML(id, path string) (map[string]string, error) {
 func studioImportBytes(dir string, raw []byte) (studioImported, error) {
 	var out studioImported
 	kind, err := sniffPicture(raw)
-	if err != nil || kind.video || (kind.ext != "png" && kind.ext != "jpg" && kind.ext != "gif" && kind.ext != "webp") {
+	if err != nil || kind.video {
 		return out, errStudioNotPicture
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), mediaDeadline)

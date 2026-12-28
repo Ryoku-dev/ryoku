@@ -633,6 +633,32 @@ func TestStudioImportAnimatedGIF(t *testing.T) {
 	}
 }
 
+// the picture window offers BMP, and wallpapers are often AVIF or links to a file elsewhere
+func TestStudioImportTakesEveryPictureItOffers(t *testing.T) {
+	needTools(t, "ffmpeg", "ffprobe")
+	studioTestHome(t)
+	id, _ := studioTestCreate(t, "Pictures")
+	dir := t.TempDir()
+	for _, name := range []string{"a.png", "a.jpg", "a.bmp", "a.avif", "link.png"} {
+		path := filepath.Join(dir, name)
+		if name == "link.png" {
+			if err := os.Symlink(filepath.Join(dir, "a.png"), path); err != nil {
+				t.Fatal(err)
+			}
+		} else if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x48", "-frames:v", "1", path).CombinedOutput(); err != nil {
+			if name == "a.avif" {
+				t.Logf("no AVIF encoder here: %s", out)
+				continue
+			}
+			t.Fatalf("%s: %v %s", name, err, out)
+		}
+		got, err := studioImport(id, path)
+		if err != nil || got.Width != 64 || got.Height != 48 {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+	}
+}
+
 // a design with only its emblem drawn used to leave the card's window empty
 func TestStudioBakeShowsTheEmblemWhereThereIsNoArt(t *testing.T) {
 	studioTestHome(t)
