@@ -78,7 +78,7 @@ func (item mobileReview) desktop() mobileReview {
 
 func (item mobileReview) checked() mobileReview {
 	raw, _ := json.Marshal(item)
-	if len(raw) > 32<<10 || strings.TrimSpace(item.Title) == "" || strings.Contains(string(raw), "… (truncated)") {
+	if len(raw) > 32<<10 || strings.TrimSpace(item.Title) == "" || strings.Contains(string(raw), "… (truncated)") || strings.Contains(string(raw), "ch elided…]") {
 		return item.desktop()
 	}
 	return item
@@ -171,9 +171,11 @@ func (detail *nativeDetail) reviews(owner string, thread nativeThread) []mobileR
 }
 
 func (item mobileReview) dialog(d nativeDialog) mobileReview {
+	// Oh My Pi sends no message with an approval: the whole request is under the title's first line.
+	_, asked, _ := strings.Cut(d.Title, "\n")
 	if d.Secret || d.HTML != "" || d.URL != "" || previewAtLimit(d.Title, 2000) || previewAtLimit(d.Text, 20000) || previewAtLimit(d.Prefill, 20000) ||
 		d.SelectionMarker == "checkbox" || len(d.CheckedIndices) != 0 || d.MarkableCount > 0 || previewAtLimit(d.Placeholder, 2000) ||
-		d.Approval && (strings.TrimSpace(d.Text) == "" || previewAtLimit(strings.TrimPrefix(d.Text, "Arguments: "), 8000)) {
+		d.Approval && (strings.TrimSpace(d.Text+asked) == "" || previewAtLimit(strings.TrimPrefix(d.Text, "Arguments: "), 8000)) {
 		return item.desktop()
 	}
 	item.Kind, item.Title, item.Detail = d.Kind, d.Title, d.Text

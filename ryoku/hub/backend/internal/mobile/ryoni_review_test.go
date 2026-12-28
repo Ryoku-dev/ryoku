@@ -195,3 +195,31 @@ func TestRyoniReviewDecision(t *testing.T) {
 	f.command("allow", "ryoni", "on", id)
 	post(403, home[0], `{"allow":true}`)
 }
+
+// Oh My Pi puts the whole request in the title and sends no message. A phone can answer that;
+// only a request that names nothing, or one Oh My Pi shortened, stays on the computer.
+func TestRyoniReviewTitleOnlyApproval(t *testing.T) {
+	card := func(title string) mobileReview {
+		var detail nativeDetail
+		raw, _ := json.Marshal(map[string]any{"dialogs": []map[string]any{{"id": "ask", "kind": "select", "approval": true,
+			"title": title, "options": []string{"Approve", "Deny"}}}})
+		if err := json.Unmarshal(raw, &detail); err != nil {
+			t.Fatal(err)
+		}
+		return detail.reviews("phone", nativeThread{ID: "chat-a", Title: "Release"})[0]
+	}
+	whole := "Allow tool: bash\nCommand: rm -r build"
+	if got := card(whole); got.Kind != "select" || got.Title != whole || len(got.Options) != 2 {
+		t.Fatalf("a whole request in the title: %+v", got)
+	}
+	for _, title := range []string{
+		"Allow tool: bash",
+		"Allow tool: bash\n \n",
+		"Allow tool: bash\nCommand: " + strings.Repeat("x", 2000),
+		"Allow tool: write\nContent: start[…40ch elided…]",
+	} {
+		if got := card(title); got.Kind != "desktop" {
+			t.Errorf("offered to the phone: %.40q %+v", title, got.Kind)
+		}
+	}
+}

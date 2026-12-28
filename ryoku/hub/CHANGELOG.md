@@ -1,6 +1,8 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **A phone can answer the approvals of an Oh My Pi thread.** They only said to
+  continue on the computer. A request too long to show in full still does.
 - **Ryoni on a paired phone goes on while this computer is locked.** Super+K >
   Phone > Access has a switch for each phone, Ryoni while locked. It is on for
   phones paired from now on and off for the ones paired before.
