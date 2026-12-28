@@ -1339,6 +1339,7 @@ func TestUnknownKeyKeepsRyokuRepo(t *testing.T) {
 	const (
 		other = "http://127.0.0.1:8001/other"
 		pin   = "https://mirror.example/pin"
+		cost  = "The packages from it (Umbriel, its portal, the CachyOS kernel) then get no updates until you add it again with sudo ryoku-host repo enable universal. That command works only once Ryoku knows the new key."
 	)
 	for _, tc := range []struct {
 		name    string
@@ -1397,8 +1398,11 @@ func TestUnknownKeyKeepsRyokuRepo(t *testing.T) {
 				}
 			case "here":
 				want := "To update without this repository, remove " + path + ", then update again."
-				if !strings.Contains(said, want) {
-					t.Errorf("%q does not say %q", said, want)
+				if tc.file == universalRepoFile {
+					want += " " + cost
+				}
+				if !strings.HasSuffix(said, want) {
+					t.Errorf("%q does not end with %q", said, want)
 				}
 				if strings.Contains(said, "empty file") {
 					t.Errorf("%q treats a file a person can take out as packaged", said)
@@ -1419,6 +1423,9 @@ func TestUnknownKeyKeepsRyokuRepo(t *testing.T) {
 				if strings.Contains(said, "remove") || strings.Contains(said, "empty file") {
 					t.Errorf("%q gives an instruction about a file it did not find", said)
 				}
+			}
+			if tc.file != universalRepoFile && strings.Contains(said, "repo enable universal") {
+				t.Errorf("%q costs UniversalRepository for another file", said)
 			}
 		})
 	}

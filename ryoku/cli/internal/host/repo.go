@@ -637,7 +637,11 @@ func (e *UnknownKeyError) Error() string {
 	if filepath.Dir(e.File) != e.Dir {
 		return said + " " + i18n.Tf("It is named in %s, which belongs to a package. To update without it, put an empty file of the same name in %s, then update again.", e.File, e.Dir)
 	}
-	return said + " " + i18n.Tf("To update without this repository, remove %s, then update again.", e.File)
+	said += " " + i18n.Tf("To update without this repository, remove %s, then update again.", e.File)
+	if filepath.Base(e.File) == universalRepoFile {
+		said += " " + i18n.T("The packages from it (Umbriel, its portal, the CachyOS kernel) then get no updates until you add it again with sudo ryoku-host repo enable universal. That command works only once Ryoku knows the new key.")
+	}
+	return said
 }
 
 func (e *UnknownKeyError) Unwrap() error { return ErrUnknownKey }

@@ -37789,6 +37789,7 @@
   "The package is installed. Run ryoku doctor to check the previous launcher.": "The package is installed. Run ryoku doctor to check the previous launcher.",
   "The package manager did not install %s.": "The package manager did not install %s.",
   "The package repository %s has a new signing key, so this stopped. Run sudo xbps-install -S to see the key's fingerprint, and type y only if the repository publishes the same one.": "The package repository %s has a new signing key, so this stopped. Run sudo xbps-install -S to see the key's fingerprint, and type y only if the repository publishes the same one.",
+  "The packages from it (Umbriel, its portal, the CachyOS kernel) then get no updates until you add it again with sudo ryoku-host repo enable universal. That command works only once Ryoku knows the new key.": "The packages from it (Umbriel, its portal, the CachyOS kernel) then get no updates until you add it again with sudo ryoku-host repo enable universal. That command works only once Ryoku knows the new key.",
   "The packages ship new versions of config files you changed. Merge them so updates keep working.": "The packages ship new versions of config files you changed. Merge them so updates keep working.",
   "The pacman keyring is empty: it has not been populated yet.": "The pacman keyring is empty: it has not been populated yet.",
   "The pacman keyring is not ready: %s": "The pacman keyring is not ready: %s",
