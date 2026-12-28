@@ -449,21 +449,17 @@ Item {
                 var y = s.y * h;
                 var r = s.r * (0.88 + Math.min(1.6, react) * 0.55 + music * g * 0.10);
 
-                if (starHalo > 0.01) {
-                    ctx.fillStyle = starRgb + (a * 0.13 * starHalo).toFixed(4) + ")";
-                    ctx.beginPath();
-                    ctx.arc(x, y, r * (1.5 + 1.6 * starHalo), 0, Math.PI * 2);
-                    ctx.fill();
-
-                    ctx.fillStyle = starRgb + (a * 0.30 * starHalo).toFixed(4) + ")";
-                    ctx.beginPath();
-                    ctx.arc(x, y, r * (1.2 + 0.5 * starHalo), 0, Math.PI * 2);
-                    ctx.fill();
-                }
-
-                ctx.fillStyle = starRgb + Math.min(1, a * 1.18).toFixed(4) + ")";
+                var coreA = Math.min(1, a * 1.18);
+                var haloR = r * (starHalo > 0.01 ? (1.5 + 1.6 * starHalo) : 1.6);
+                var coreStop = Math.min(0.6, (r / haloR) * 0.9);
+                var starGrad = ctx.createRadialGradient(x, y, 0, x, y, haloR);
+                starGrad.addColorStop(0, starRgb + coreA.toFixed(4) + ")");
+                starGrad.addColorStop(coreStop, starRgb + (coreA * 0.72).toFixed(4) + ")");
+                starGrad.addColorStop(Math.min(0.92, coreStop + 0.28), starRgb + (coreA * Math.max(0.06, 0.22 * starHalo)).toFixed(4) + ")");
+                starGrad.addColorStop(1, starRgb + "0)");
+                ctx.fillStyle = starGrad;
                 ctx.beginPath();
-                ctx.arc(x, y, r, 0, Math.PI * 2);
+                ctx.arc(x, y, haloR, 0, Math.PI * 2);
                 ctx.fill();
             }
 
