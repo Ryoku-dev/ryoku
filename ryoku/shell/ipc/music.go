@@ -329,21 +329,33 @@ func (s *musicState) resolveLyrics(gen int, t musicTrack) {
 		s.setLyrics(gen, nil, nil, musNone)
 		return
 	}
-	cache := filepath.Join(s.dir, "lyrics", musicLyricsCacheName(title, artist, t.Album, t.Length))
-	if lines, plain, status, ok := musicReadLyricsCache(cache); ok {
+	lines, plain, status := s.lookupLyrics(gen, t, title, artist, false)
+	if status == musNone {
+		if song, by, ok := musicUploadName(t, title); ok {
+			lines, plain, status = s.lookupLyrics(gen, t, song, by, true)
+		}
+	}
+	if status != "" {
 		s.setLyrics(gen, lines, plain, status)
-		return
+	}
+}
+
+// lookupLyrics answers for one spelling of the track, from the cache or LRCLIB.
+// An empty status means another track took over meanwhile.
+func (s *musicState) lookupLyrics(gen int, t musicTrack, title, artist string, upload bool) ([]musicLine, []string, string) {
+	cache := filepath.Join(s.dir, "lyrics", musicLyricsCacheName(title, artist, t.Album, t.Length, upload))
+	if lines, plain, status, ok := musicReadLyricsCache(cache); ok {
+		return lines, plain, status
 	}
 	if !s.current(gen) {
-		return
+		return nil, nil, ""
 	}
-	lines, plain, status, err := s.fetchLyrics(title, artist, t.Album, t.Length)
+	lines, plain, status, err := s.fetchLyricsFrom(musLyricsGetURL, musLyricsSearchURL, title, artist, t.Album, t.Length, upload)
 	if err != nil {
-		s.setLyrics(gen, nil, nil, musError)
-		return
+		return nil, nil, musError
 	}
 	musicWriteLyricsCache(cache, lines, plain, status)
-	s.setLyrics(gen, lines, plain, status)
+	return lines, plain, status
 }
 
 func (s *musicState) setLyrics(gen int, lines []musicLine, plain []string, status string) {
@@ -370,16 +382,13 @@ type lrclibTrack struct {
 	SyncedLyrics string  `json:"syncedLyrics"`
 }
 
-func (s *musicState) fetchLyrics(title, artist, album string, length float64) ([]musicLine, []string, string, error) {
-	return s.fetchLyricsFrom(musLyricsGetURL, musLyricsSearchURL, title, artist, album, length)
-}
-
 // fetchLyricsFrom asks LRCLIB for the exact record first (title, artist, album
 // and duration together), then falls back to the searches, taking the best
 // scoring candidate. A track with no artist still searches on its title, which
 // is how a YouTube video with only a channel name resolves. The endpoints are
-// parameters so the ladder is testable against a stub provider.
-func (s *musicState) fetchLyricsFrom(getURL, searchURL, title, artist, album string, length float64) ([]musicLine, []string, string, error) {
+// parameters so the ladder is testable against a stub provider. An upload's name
+// is a guess, so it takes only a song of exactly that title.
+func (s *musicState) fetchLyricsFrom(getURL, searchURL, title, artist, album string, length float64, upload bool) ([]musicLine, []string, string, error) {
 	var reached bool
 	var best *lrclibTrack
 
@@ -387,6 +396,9 @@ func (s *musicState) fetchLyricsFrom(getURL, searchURL, title, artist, album str
 		for i := range cands {
 			c := cands[i]
 			if !musicLyricsMatch(c, title, artist, length) {
+				continue
+			}
+			if song, _ := musicSearchTerms(musicTrack{Title: c.TrackName, Artist: c.ArtistName}); upload && musicNormalize(song) != musicNormalize(title) {
 				continue
 			}
 			if best == nil || musicLyricsScore(c, length) > musicLyricsScore(*best, length) {
@@ -473,6 +485,10 @@ func musicLyricsMatch(c lrclibTrack, title, artist string, length float64) bool 
 	if !musicTermsOverlap(title, c.TrackName) {
 		return false
 	}
+	// A slowed or sped up upload never follows the original's times.
+	if musicSpeed.MatchString(title) != musicSpeed.MatchString(c.TrackName) {
+		return false
+	}
 	if artist != "" && c.ArtistName != "" && !musicTermsOverlap(artist, c.ArtistName) {
 		return false
 	}
@@ -541,6 +557,7 @@ var (
 	musicSpotifyArt = regexp.MustCompile(`^(https://i\.scdn\.co/image/ab67616d)[0-9a-f]{8}([0-9a-f]+)$`)
 	musicYtImg      = regexp.MustCompile(`^https?://i\d?\.ytimg\.com/vi(?:_webp)?/([A-Za-z0-9_-]{11})/`)
 	musicGoogleArt  = regexp.MustCompile(`^(https://[a-z0-9]+\.googleusercontent\.com/[^=]+)=.*$`)
+	musicSpeed      = regexp.MustCompile(`(?i)\b(slowed|reverb(ed)?|nightcore|daycore|8d|(sped|speed) ?up)\b`)
 	musicTopic      = regexp.MustCompile(`(?i)\s*-\s*topic\s*$`)
 )
 
@@ -576,6 +593,20 @@ func musicSearchTerms(t musicTrack) (string, string) {
 		}
 	}
 	return title, artist
+}
+
+// musicUploadName reads "Artist - Title" on somebody else's channel, which
+// musicSearchTerms leaves alone because a real title can hold a dash too: it is
+// asked for only when the name as given found nothing. A catalogue song has an
+// album, and a Topic channel is the artist's own.
+func musicUploadName(t musicTrack, title string) (string, string, bool) {
+	artist, song, ok := strings.Cut(title, " - ")
+	artist, song = strings.TrimSpace(artist), strings.TrimSpace(song)
+	if !ok || artist == "" || song == "" || strings.TrimSpace(t.Album) != "" ||
+		musicTopic.MatchString(t.Artist) || musicSpeed.MatchString(t.Title) {
+		return "", "", false
+	}
+	return song, artist, true
 }
 
 // musicSourceOf names the service behind a player, from its bus name and the
@@ -943,8 +974,13 @@ func musicTrackKey(t musicTrack) string {
 	}, "\x1f"))
 }
 
-func musicLyricsCacheName(title, artist, album string, length float64) string {
+// musicLyricsCacheName carries a version, raised when the matching changes: an
+// answer found by the old rules never expires. A guessed upload name is matched
+// more strictly, so its miss is not the plain name's.
+func musicLyricsCacheName(title, artist, album string, length float64, upload bool) string {
 	return musicHash(strings.Join([]string{
+		"2",
+		strconv.FormatBool(upload),
 		musicNormalize(title),
 		musicNormalize(artist),
 		musicNormalize(album),

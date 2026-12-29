@@ -74,6 +74,9 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- Lyrics are found for an uploaded video named "Artist - Song (Lyrics)" on
+  somebody else's channel, and a slowed or sped up upload no longer gets the
+  original's times.
 - On Umbriel, windows set to be clear now get the blur and glass that Settings
   asks for. Umbriel skips blur below 40% opacity unless told otherwise, and the
   "Blur fully clear areas", "Blur menus and pop-ups" and "See through to the
