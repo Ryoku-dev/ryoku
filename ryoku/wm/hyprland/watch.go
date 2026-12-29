@@ -8,7 +8,6 @@ import (
 	"net"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -57,6 +56,10 @@ func streamWatch(wants func(wm.FrameKind) bool) error {
 		}
 	}
 
+	var refresh <-chan struct{}
+	if os.Getenv("RYOKU_WM_SESSION_WATCH") == "1" {
+		refresh = keyboardRequests(os.Stdin)
+	}
 	for {
 		ensureLiveSignature()
 		path := eventSocketPath()
@@ -71,19 +74,30 @@ func streamWatch(wants func(wm.FrameKind) bool) error {
 		}
 		// focusedmon only fires on change, so a single-monitor session would
 		// never populate the cache from events alone.
-		consume(conn, emit, wants)
+		consumeWithGeometryPoll(conn, emit, wants, geometryPoll, refresh)
+		if refresh != nil && wants(wm.FrameKeyboard) {
+			emit(wm.Frame{Kind: wm.FrameKeyboard})
+		}
 		_ = conn.Close()
 		time.Sleep(reconnectBackoff)
 	}
 }
 
-func consume(conn net.Conn, emit func(wm.Frame), wants func(wm.FrameKind) bool) {
-	consumeWithGeometryPoll(conn, emit, wants, geometryPoll)
-}
-
-func consumeWithGeometryPoll(conn net.Conn, emit func(wm.Frame), wants func(wm.FrameKind) bool, poll time.Duration) {
+func consumeWithGeometryPoll(conn net.Conn, emit func(wm.Frame), wants func(wm.FrameKind) bool, poll time.Duration, refresh <-chan struct{}) {
 	state := newWatchState(emit, wants)
+	state.session = refresh != nil
 	state.refresh(refreshAll)
+	var retry <-chan time.Time
+	retries := 0
+	scheduleRetry := func() {
+		if state.keyboardPending && retries < 3 {
+			retries++
+			retry = time.After(time.Duration(retries) * 100 * time.Millisecond)
+		} else {
+			retry = nil
+		}
+	}
+	scheduleRetry()
 	emit(wm.Frame{Kind: wm.FrameReady})
 	pending := time.NewTimer(time.Hour)
 	if !pending.Stop() {
@@ -145,6 +159,13 @@ func consumeWithGeometryPoll(conn net.Conn, emit func(wm.Frame), wants func(wm.F
 	geometryDirty := false
 	for {
 		select {
+		case <-refresh:
+			retries = 0
+			state.refresh(refreshKeyboard)
+			scheduleRetry()
+		case <-retry:
+			state.refresh(refreshKeyboard)
+			scheduleRetry()
 		case line, ok := <-lines:
 			if !ok {
 				return
@@ -173,6 +194,12 @@ func consumeWithGeometryPoll(conn net.Conn, emit func(wm.Frame), wants func(wm.F
 		case <-pending.C:
 			armed = false
 			state.refresh(dirty)
+			if dirty&refreshKeyboard != 0 {
+				if retry == nil {
+					retries = 0
+				}
+				scheduleRetry()
+			}
 			if geometryDirty && dirty&refreshWindows == 0 {
 				state.refreshWindowGeometry()
 			}
@@ -549,71 +576,6 @@ func decodeWindows(raw []byte, mons []hyprMonitor) []wm.Window {
 	return list
 }
 
-// BlueZ media controls can take the seat's main flag on hotplug.
-// Hyprland appends a number when several devices share a name.
-var mediaKeyboard = regexp.MustCompile(`(?i)\((avrcp|mcs)\)(-[0-9]+)?$`)
-
-func readKeyboard(previous string) (string, []string, string) {
-	out, err := query("devices")
-	if err != nil {
-		return "", nil, ""
-	}
-	var devs struct {
-		Keyboards []struct {
-			Name         string `json:"name"`
-			ActiveKeymap string `json:"active_keymap"`
-			Layout       string `json:"layout"`
-			Main         bool   `json:"main"`
-		} `json:"keyboards"`
-	}
-	if json.Unmarshal(out, &devs) != nil {
-		return "", nil, ""
-	}
-	main, fallback := -1, -1
-	for i, k := range devs.Keyboards {
-		if k.Main {
-			main = i
-		}
-		if mediaKeyboard.MatchString(k.Name) {
-			continue
-		}
-		// Follow the previous keyboard across a switch affecting all
-		// devices. At startup use the first usable non-media keyboard.
-		if previous != "" && k.Name == previous {
-			fallback = i
-		} else if fallback < 0 && usableKeymap(k.ActiveKeymap) {
-			fallback = i
-		}
-	}
-	if main < 0 {
-		return "", nil, ""
-	}
-	k := devs.Keyboards[main]
-	if mediaKeyboard.MatchString(k.Name) {
-		if fallback < 0 {
-			return "", nil, ""
-		}
-		k = devs.Keyboards[fallback]
-	}
-	if !usableKeymap(k.ActiveKeymap) {
-		return "", nil, ""
-	}
-	var all []string
-	for _, l := range strings.Split(k.Layout, ",") {
-		if l = strings.TrimSpace(l); l != "" {
-			all = append(all, l)
-		}
-	}
-	return k.ActiveKeymap, all, k.Name
-}
-
-// usableKeymap reports whether an active_keymap is a real layout rather than the
-// empty string or Hyprland's transient "ERROR" transition sentinel.
-func usableKeymap(s string) bool {
-	s = strings.TrimSpace(s)
-	return s != "" && !strings.EqualFold(s, "error")
-}
-
 // runState is one snapshot for callers that ask once and exit.
 func runState() error {
 	if !live() {
@@ -623,7 +585,7 @@ func runState() error {
 	if err != nil {
 		return err
 	}
-	active, all, _ := readKeyboard("")
+	active, all, _ := readKeyboard()
 	snap := wm.Snapshot{
 		FocusedOutput:   focusedName(mons),
 		Outputs:         monitorOutputs(mons, true),

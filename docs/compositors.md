@@ -55,6 +55,13 @@ the first call and leaves after 30 s without a request (the client closes its
 stdin), so an idle desktop runs only the `watch` process; the next call starts
 it again at once.
 
+The shell daemon owns the session watch. `wm.Client.WatchSession` sets
+`RYOKU_WM_SESSION_WATCH=1` and writes a `keyboard` line to stdin on lock and
+resume. A provider with per-device layout groups can reconcile matching
+keyboard maps on this stream. Ordinary watches and snapshots remain read-only.
+An empty keyboard frame clears the current label until the provider confirms
+the layout again.
+
 Ordinary workspace frames carry a one-based `index` inside their output. The
 handle in `id` remains the only action argument; `index` is presentation order,
 and consumers preserve frame order when an older provider omits it.

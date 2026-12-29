@@ -1573,6 +1573,7 @@ func readOutputGeneration(path string) string {
 // edge waits out at most one provider call, replaces the token, and cancels
 // every remaining resume retry before any stale output-on can run.
 func (d *daemon) holdAwake(ctx context.Context) {
+	d.refreshKeyboard()
 	var generation string
 	if err := withOutputStateLock(func(path string) error {
 		generation = readOutputGeneration(path)

@@ -120,6 +120,7 @@ func (p *lockRecoveryPolicy) watch(quit <-chan struct{}, poll time.Duration, ski
 }
 
 func (d *daemon) confirmLockRecovery() {
+	d.refreshKeyboard()
 	if d.lockRecovery != nil {
 		d.lockRecovery.confirmed()
 	}

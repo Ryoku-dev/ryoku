@@ -21,18 +21,18 @@ s = socket.socket(socket.AF_UNIX)
 s.bind(path)
 s.listen(8)
 others = []
-c = None
-while c is None:
-    conn, _ = s.accept()
-    conn.settimeout(2)
-    try:
-        first = conn.recv(256)
-    except socket.timeout:
-        first = b""
-    if first.startswith(b"subscribe wm"):
-        c = conn
-    else:
+def subscribe():
+    while True:
+        conn, _ = s.accept()
+        conn.settimeout(2)
+        try:
+            first = conn.recv(256)
+        except socket.timeout:
+            first = b""
+        if first.startswith(b"subscribe wm"):
+            return conn
         others.append(conn)
+c = subscribe()
 def send(o): c.sendall((json.dumps(o) + "\n").encode())
 send({"caps": {"keyboardLayoutSwitch": True}, "keyboardLayout": "English (US)", "versions": {"keyboard": 3}})
 while "keyboard.cycleLayout" not in open(tmp + "/calls").read():
@@ -40,6 +40,10 @@ while "keyboard.cycleLayout" not in open(tmp + "/calls").read():
 send({"caps": {"keyboardLayoutSwitch": True}, "keyboardLayout": "Russian", "versions": {"keyboard": 4}})
 time.sleep(0.4)
 send({"caps": {"keyboardLayoutSwitch": False}, "keyboardLayout": "English (US)", "versions": {"keyboard": 3}})
+time.sleep(0.6)
+c.close()
+c = subscribe()
+send({"caps": {"keyboardLayoutSwitch": True}, "keyboardLayout": "English (US)", "versions": {"keyboard": 1}})
 time.sleep(3)
 PY
 srv=$!
