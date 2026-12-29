@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"sort"
@@ -104,7 +105,7 @@ func (s *store) saveLocked() {
 func (s *store) replaceAll(entries map[string]Entry) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.entries = entries
+	s.entries = maps.Clone(entries) // the scan still reads its own map
 	s.saveLocked()
 }
 

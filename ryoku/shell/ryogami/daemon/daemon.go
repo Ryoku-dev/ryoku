@@ -198,6 +198,7 @@ func runDaemon() error {
 		}
 	})
 	d.optimizer.repoint = d.repointOptimizedWallpaper
+	d.optimizer.scans = &d.scanMu
 
 	// grade.* runs synchronously (no job), so it needs no event sink -- the RPC
 	// returns the written path. upscale.* is a cancellable job like optimize.*:

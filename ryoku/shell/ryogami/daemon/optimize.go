@@ -44,6 +44,7 @@ type Optimizer struct {
 	videoDir string
 	emit     func(event string, data map[string]interface{})
 	repoint  func(oldPath, newPath string)
+	scans    sync.Locker // the daemon's scan lock, held across a swap
 
 	mu   sync.Mutex
 	jobs map[string]*jobState
@@ -349,6 +350,16 @@ func publishFile(tmp, final string) string {
 // optimizeOne re-encodes one image to webp beside the source and moves the
 // original to the trash, as skwd does. Static images go through magick; animated
 // gifs through ffmpeg's libwebp_anim, exactly as the Rust pipeline split.
+// holdScans waits out a running scan: it would store what it read before the
+// swap over what repoint moved, and the favourite goes with it.
+func (o *Optimizer) holdScans() (release func()) {
+	if o.scans == nil {
+		return func() {}
+	}
+	o.scans.Lock()
+	return o.scans.Unlock
+}
+
 func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, res resolution) string {
 	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
 	dir := filepath.Dir(src)
@@ -379,6 +390,7 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 	// The original leaves last. Until the trash takes it, the saved state
 	// already names the webp, and both files are on disk, so an interrupt or a
 	// refused trash never leaves the wallpaper pointing at a missing file.
+	defer o.holdScans()()
 	if outcome := publishFile(tmp, final); outcome != "ok" {
 		return outcome
 	}
@@ -431,6 +443,7 @@ func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, r
 	}
 	// The source is deleted, not trashed, so the state moves onto the new clip
 	// while both files exist, and the claim never lands on a foreign file.
+	defer o.holdScans()()
 	if outcome := publishFile(tmp, final); outcome != "ok" {
 		return outcome
 	}

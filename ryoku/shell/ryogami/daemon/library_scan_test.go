@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
@@ -141,5 +142,48 @@ func TestFolderSwitchScansOnce(t *testing.T) {
 	}
 	if scans != 1 {
 		t.Fatalf("one folder switch ran %d scans, want 1", scans)
+	}
+}
+
+// A scan in flight took its snapshot before the rename: stored afterwards, it
+// takes the favourite with it.
+func TestOptimiseWaitsForARunningScan(t *testing.T) {
+	if !haveMagick() {
+		t.Skip("magick not installed")
+	}
+	d := scanDaemon(t)
+	d.rescan()
+	d.store.mutate("first.png", func(e *Entry) { e.Favourite = 1 })
+	walked, release := make(chan struct{}), make(chan struct{})
+	var held atomic.Bool
+	scanTestHook = func() {
+		if held.CompareAndSwap(false, true) {
+			close(walked)
+			<-release
+		}
+	}
+	defer func() { scanTestHook = nil }()
+	scanned, swapped := make(chan struct{}), make(chan string)
+	go func() { d.rescan(); close(scanned) }()
+	<-walked
+	dir := d.cfg.Paths.Wallpaper
+	o := NewOptimizer(dir, dir, func(string, map[string]interface{}) {})
+	o.repoint, o.scans = d.repointOptimizedWallpaper, &d.scanMu
+	go func() {
+		swapped <- o.optimizeOne(context.Background(), filepath.Join(dir, "first.png"), 90, resolution{maxW: 1920, maxH: 1080})
+	}()
+	var outcome string
+	select {
+	case outcome = <-swapped:
+	case <-time.After(3 * time.Second):
+	}
+	close(release)
+	<-scanned
+	if outcome == "" {
+		outcome = <-swapped
+	}
+	d.rescan()
+	if e, _ := d.store.get("first.webp"); outcome != "ok" || e.Favourite != 1 {
+		t.Fatalf("optimise %q: favourite lost: %+v", outcome, d.store.snapshotEntries())
 	}
 }
