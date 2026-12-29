@@ -181,7 +181,7 @@ stage_arch() {
 make_source_view() {
   local view=$1 entry
   mkdir -p "$view"
-  for entry in CODENAME LICENSE docs release ryoku system void fedora; do
+  for entry in CODENAME LICENSE NOTICE CREDITS.md docs release ryoku system void fedora; do
     ln -s "$root/$entry" "$view/$entry"
   done
 }
@@ -226,7 +226,7 @@ stage_void() {
 
 fedora_root="$work/fedora-root"
 mkdir -p "$fedora_root/fedora/packages/rpm" "$fedora_root/fedora/packages"
-for entry in CODENAME LICENSE docs release ryoku system void; do
+for entry in CODENAME LICENSE NOTICE CREDITS.md docs release ryoku system void; do
   ln -s "$root/$entry" "$fedora_root/$entry"
 done
 ln -s "$root/fedora/system" "$fedora_root/fedora/system"
@@ -394,6 +394,15 @@ for pkg in "${packages[@]}"; do
   if [[ $pkg == ryoku ]]; then
     grep -Fxq 'include=/etc/xbps.d/ryoku-universal.repo' "$work/staged/ryoku-void/usr/share/xbps.d/99-ryoku-universal.conf" \
       || fail "Void host lacks its optional repository include"
+  fi
+
+  if [[ $pkg == ryoku-shell || $pkg == ryoku-desktop ]]; then
+    for edition in arch void fedora fedora-spec; do
+      for notice in LICENSE NOTICE CREDITS.md; do
+        cmp -s "$root/$notice" "$work/staged/$pkg-$edition/usr/share/licenses/$pkg/$notice" \
+          || fail "$pkg $edition package is missing $notice"
+      done
+    done
   fi
 
   if [[ $pkg == ryoku-shell ]]; then

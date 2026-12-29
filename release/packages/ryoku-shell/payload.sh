@@ -41,6 +41,8 @@ install)
 	# ryoget adapts download code from Prism, whose MIT license has to ship with it
 	install -Dm644 "$RYOKU_SRC/ryoku/shell/ryoget/LICENSE.prism" \
 		"$destdir/usr/share/licenses/ryoku-shell/LICENSE.prism"
+	install -Dm644 -t "$destdir/usr/share/licenses/ryoku-shell/" \
+		"$RYOKU_SRC/LICENSE" "$RYOKU_SRC/NOTICE" "$RYOKU_SRC/CREDITS.md"
 	if [ "$init" = systemd ]; then
 		install -Dm644 "$RYOKU_SRC/ryoku/shell/ryoget/packaging/systemd/ryoget.service" \
 			"$destdir/usr/lib/systemd/user/ryoget.service"
