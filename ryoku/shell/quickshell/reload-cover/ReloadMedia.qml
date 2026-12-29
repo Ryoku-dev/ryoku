@@ -173,8 +173,8 @@ Item {
         source: active ? Qt.resolvedUrl("ReloadVideo.qml") : ""
         onLoaded: {
             if (status === Loader.Ready && item) {
-                item.soundEnabled = Qt.binding(() => root.audioOwner && root.descriptor?.audioEnabled === true)
-                item.volumePercent = Qt.binding(() => root.descriptor?.audioVolume)
+                item.audioOwner = Qt.binding(() => root.audioOwner)
+                item.descriptor = Qt.binding(() => root.descriptor)
                 item.path = Qt.binding(() => root.resolvedPath)
                 item.active = Qt.binding(() => root.active && !root.forceDefault)
             }

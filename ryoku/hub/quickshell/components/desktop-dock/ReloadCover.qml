@@ -254,7 +254,12 @@ Slab {
                         to: 100
                         stepSize: 1
                         accessibleName: I18n.tr("Loading animation volume")
-                        value: root.media.audioVolume ?? 70
+                        Binding {
+                            target: volume
+                            property: "value"
+                            value: root.media.audioVolume ?? 70
+                            when: !volume.pressed
+                        }
                         onMoved: root.setAudio({ audioVolume: Math.round(value) })
                     }
                 }
