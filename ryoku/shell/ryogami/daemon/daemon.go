@@ -627,6 +627,21 @@ func folderID(dir string) string {
 	return fmt.Sprintf("%d %s", st.Sys().(*syscall.Stat_t).Ino, dir)
 }
 
+// holdsHome reports a folder that is home or has home inside it: what lands
+// there is the person's own files, not wallpapers, so nothing rewrites them
+// unasked. Links are resolved for this comparison only.
+func holdsHome(dir string) bool {
+	resolved := func(p string) string {
+		p, _ = filepath.Abs(p)
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			return real
+		}
+		return p
+	}
+	rel, err := filepath.Rel(resolved(dir), resolved(home()))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
+}
+
 // scanTestHook lets tests hold a scan between its walk and its store.
 var scanTestHook func()
 
@@ -683,7 +698,7 @@ func (d *daemon) runScan() {
 	d.scanMu.Unlock()
 	// They write to the person's files, so pictures that already lie in a
 	// folder just picked, or just back, are not arrivals.
-	if folder != "" && folder == last {
+	if folder != "" && folder == last && !holdsHome(cfg.wallpaperDir()) && !holdsHome(cfg.videoDir()) {
 		d.runAfterScan(prior, fresh)
 	}
 	d.broadcast("ryogami.wall.cache", map[string]interface{}{"status": "ready", "count": len(fresh)})

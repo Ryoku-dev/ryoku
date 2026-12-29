@@ -347,9 +347,6 @@ func publishFile(tmp, final string) string {
 	return "ok"
 }
 
-// optimizeOne re-encodes one image to webp beside the source and moves the
-// original to the trash, as skwd does. Static images go through magick; animated
-// gifs through ffmpeg's libwebp_anim, exactly as the Rust pipeline split.
 // holdScans waits out a running scan: it would store what it read before the
 // swap over what repoint moved, and the favourite goes with it.
 func (o *Optimizer) holdScans() (release func()) {
@@ -360,6 +357,9 @@ func (o *Optimizer) holdScans() (release func()) {
 	return o.scans.Unlock
 }
 
+// optimizeOne re-encodes one image to webp beside the source and moves the
+// original to the trash, as skwd does. Static images go through magick; animated
+// gifs through ffmpeg's libwebp_anim, exactly as the Rust pipeline split.
 func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, res resolution) string {
 	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
 	dir := filepath.Dir(src)

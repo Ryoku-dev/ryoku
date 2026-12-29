@@ -19,6 +19,11 @@
 - **Picking a folder no longer rewrites what is in it.** With "Auto-optimise
   new images" on, the pictures already in a folder you chose could be re-encoded
   as if they had just arrived. Only pictures added afterwards are now.
+- **Your home folder is never converted on its own.** With your home folder, or
+  one that contains it, picked as the wallpaper folder, "Auto-optimise new
+  images" would have turned every picture you saved anywhere into WebP and moved
+  the original to the trash. Automatic optimising and recolouring now stay off
+  there.
 - **A favourite stays a favourite through Optimise.** Optimising while the
   picker was still reading the folder could drop the heart from a picture.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
