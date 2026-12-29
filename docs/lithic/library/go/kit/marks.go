@@ -20,13 +20,13 @@ type Mark struct {
 func ResourceMarks(disposable, instant, sealed bool) []Mark {
 	marks := make([]Mark, 0, 3)
 	if disposable {
-		marks = append(marks, Mark{Text: "Disposable", Attention: true})
+		marks = append(marks, Mark{Text: word("Disposable"), Attention: true})
 	}
 	if instant {
 		marks = append(marks, Mark{Text: "Instant"})
 	}
 	if sealed {
-		marks = append(marks, Mark{Text: "Sealed"})
+		marks = append(marks, Mark{Text: word("Sealed")})
 	}
 	return marks
 }

@@ -423,9 +423,11 @@ func TestWorkshopPreviewReusesBySignature(t *testing.T) {
 	}
 }
 
-// The startup temp sweep must run before any watcher, restore or rescan can
-// start a generator; running it inside the restore goroutine let watchers
-// create live temps that the sweep then deleted.
+// The startup sweeps must run before any watcher, restore or rescan can start
+// a generator; running the temp sweep inside the restore goroutine let
+// watchers create live temps that the sweep then deleted. The working-file
+// sweep is what clears the hidden files a killed daemon's worker left, and no
+// other path calls it at startup.
 func TestStartupSweepPrecedesGenerators(t *testing.T) {
 	src, err := os.ReadFile("daemon.go")
 	if err != nil {
@@ -447,6 +449,7 @@ func TestStartupSweepPrecedesGenerators(t *testing.T) {
 	}
 	tracked := map[string]bool{
 		"sweepTmpFiles":           true,
+		"sweepWorkingFiles":       true,
 		"rescan":                  true,
 		"restoreActiveWorkspaces": true,
 		"startLibraryWatch":       true,
@@ -475,6 +478,9 @@ func TestStartupSweepPrecedesGenerators(t *testing.T) {
 	sweep, ok := positions["sweepTmpFiles"]
 	if !ok {
 		t.Fatal("runDaemon never sweeps temp files")
+	}
+	if _, ok := positions["sweepWorkingFiles"]; !ok {
+		t.Fatal("runDaemon never sweeps the working files a killed job left")
 	}
 	for _, generator := range []string{"rescan", "restoreActiveWorkspaces", "startLibraryWatch", "watch"} {
 		p, ok := positions[generator]

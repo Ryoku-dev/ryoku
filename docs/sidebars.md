@@ -449,8 +449,11 @@ layer, the field, then Kit itself.
 - **Phone** pairs Ryoku Hub on Android over your local network or Tailscale.
   Scan the QR code with your own phone. On a fresh setup all sharing switches
   start on, including keyboard input and Ryoni approvals. **Access** keeps your
-  choices across connections. Mirror phone, Ryoni workspace and Ryoni approvals
-  apply to the selected phone. The other switches apply to all paired phones.
+  choices across connections. Mirror phone, Ryoni workspace, Ryoni approvals and
+  Ryoni while locked apply to the selected phone. The other switches apply to all
+  paired phones. **Ryoni while locked** lets that phone go on using Ryoni while
+  the screen is locked; it opens nothing else and cannot unlock the computer. It
+  is on for phones you pair from now on and off for phones paired before.
 - **Dev tools** are eleven offline helpers: password and UUID generators, JSON,
   Base64, URL, JWT, Unix time, colours, regular expressions, text diff and chmod.
   Pick one from the list; Tab moves between its panes, Ctrl+Enter runs it,

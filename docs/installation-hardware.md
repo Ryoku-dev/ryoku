@@ -12,6 +12,7 @@ The backend that implements the automatic half lives in
 ## Contents
 
 - [Requirements](#requirements)
+- [Check a download by hand](#check-a-download-by-hand)
 - [Graphics](#graphics)
 - [Intel VMD / RST hides the NVMe](#intel-vmd--rst-hides-the-nvme)
 - [Secure Boot vs unsigned Limine](#secure-boot-vs-unsigned-limine)
@@ -32,9 +33,9 @@ The backend that implements the automatic half lives in
 ## Requirements
 
 Ryoku is `x86_64` only; there is no 32-bit build. Arch and CachyOS sessions
-support Hyprland and niri. The experimental Void edition requires x86_64 glibc
-Void with runit and runs niri only. The experimental Fedora edition requires
-mutable Fedora 44 or 45 with systemd and supports Hyprland or niri on
+support Hyprland, niri and Umbriel. The Void edition requires x86_64
+glibc Void with runit and runs niri or Umbriel. The Fedora edition
+requires mutable Fedora 44 or 45 with systemd and supports all three on
 Workstation, KDE Plasma, Server, and spin installs. The Arch and CachyOS ISOs
 require UEFI; the Void ISO boots on legacy BIOS or UEFI, and a legacy BIOS
 install uses the whole disk (installing alongside another system needs UEFI).
@@ -58,6 +59,18 @@ daily use, and 16 GB is comfortable once the language toolchains are in. The
 package closure is about 13 to 15 GB, and the root filesystem needs 20 GB
 before swap. That leaves room for Btrfs snapshots and, on Arch and CachyOS, AUR
 builds. Use an SSD; package builds and the shell itself both feel a slow disk.
+
+## Check a download by hand
+
+[ryoku.dev/verify](https://ryoku.dev/verify) walks through it. In short, releases are
+signed by `Ryoku Releases <releases@ryoku.dev>`, fingerprint
+`EB6D 3C0F 55A7 B3CA BA6B  2838 847B 274F 025D D6E3`, and the key is in
+[`keys/`](../keys/ryoku-release-key.pub.asc):
+
+```bash
+gpg --import keys/ryoku-release-key.pub.asc
+gpg --verify ryoku-*.iso.sig ryoku-*.iso
+```
 
 ## Graphics
 
@@ -515,24 +528,18 @@ loader already covers it; just select the disk.
 
 ## Ventoy and other loop-mounted media
 
-**Symptom.** "No space left" or squashfs failures during live boot when booted
-from Ventoy.
+Ventoy is supported, in its normal mode.
 
-**Cause.** Ventoy loop-mounts the ISO and injects its own boot shim, which breaks
-archiso's squashfs discovery (the UUID search that finds the airootfs and the
-`cow_spacesize` overlay it sets up).
+**Symptom.** The ISO stops at an initramfs rescue prompt when it is started from
+Ventoy.
 
-**What the installer does.** Nothing can repair a Ventoy boot from inside the
-image. The ISO does raise the copy-on-write overlay to 1 GiB to reduce the
-"no space" class, but Ventoy is unsupported.
+**Cause.** Ventoy shows the ISO to the live system as a virtual disk. On some
+firmware that step fails, and the live system waits for a disk that never comes.
 
-**What the user must do.** Write the ISO raw with `dd` (or Rufus in DD mode on
-Windows) to a dedicated stick, and verify it against the `SHA256SUMS` the build
-writes next to the ISO.
-
-```
-dd if=ryoku-<date>-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
-```
+**What the user must do.** Start the ISO again in Ventoy's GRUB2 mode, from its
+secondary boot menu or with `Ctrl+r`. If that fails too, write the ISO raw with
+`dd` (or Rufus in DD mode on Windows) to a dedicated stick. See
+[installation/iso](../installation/iso/README.md) for how each way boots.
 
 ## Slow or flaky USB media
 

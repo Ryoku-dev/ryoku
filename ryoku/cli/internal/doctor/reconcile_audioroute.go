@@ -56,6 +56,26 @@ func pactlSinks() map[string]string {
 	return got
 }
 
+// pactlLinkGroups maps an index to its node.link-group for `sinks` or
+// `sink-inputs`. The two ends of one filter share the group.
+func pactlLinkGroups(kind string) map[string]string {
+	out, err := exec.Command("pactl", "list", kind).Output()
+	if err != nil {
+		return nil
+	}
+	got := map[string]string{}
+	id := ""
+	for _, line := range strings.Split(string(out), "\n") {
+		if line != "" && line[0] != ' ' && line[0] != '\t' {
+			// "Sink Input #90"; the words are translated, the number is not
+			id = line[strings.LastIndex(line, "#")+1:]
+		} else if v, ok := strings.CutPrefix(strings.TrimSpace(line), "node.link-group = "); ok {
+			got[id] = strings.Trim(v, `"`)
+		}
+	}
+	return got
+}
+
 // pwLinkNodes reads `pw-link -l` once into a node-level graph: an unindented
 // line names a port, the "|->" lines under it name the ports it feeds, and a
 // node is a port name without its channel suffix. Nil when pw-link is absent
@@ -137,12 +157,21 @@ func reconcileAudioRouting(checkOnly bool) recResult {
 	if len(inputs) == 0 {
 		return okRes(i18n.T("nothing playing"))
 	}
+	ownGroup := pactlLinkGroups("sinks")[idx]
+	var groups map[string]string
+	if ownGroup != "" {
+		groups = pactlLinkGroups("sink-inputs")
+	}
 	var stranded []string
 	var links map[string][]string
 	loaded := false
 	for _, in := range inputs {
 		if in.sink == idx {
 			return okRes(i18n.T("playback is on the default sink"))
+		}
+		// the equalizer as the default sink plays to the card through its own output
+		if ownGroup != "" && groups[in.id] == ownGroup {
+			continue
 		}
 		// Effects sinks like Easy Effects take a stream on a virtual sink and
 		// link its audio back into the default sink, possibly through filter
@@ -155,6 +184,9 @@ func reconcileAudioRouting(checkOnly bool) recResult {
 			return okRes(i18n.T("playback is on the default sink"))
 		}
 		stranded = append(stranded, in.id)
+	}
+	if len(stranded) == 0 {
+		return okRes(i18n.T("nothing playing"))
 	}
 
 	if checkOnly {

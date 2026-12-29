@@ -388,6 +388,11 @@ Item {
     readonly property real _sceneDx: slot._scene ? slot._scene.dx : 0
     readonly property real _sceneDy: slot._scene ? slot._scene.dy : 0
     readonly property real _sceneScale: slot._scene ? slot._scene.scale : 1
+    // Every place the scene can put this slot (StageBackend.widgetSceneBoxes).
+    readonly property var sceneBoxes: slot._sceneOn && slot._sceneH > 0
+        ? StageCfg.StageBackend.widgetSceneBoxes(slot.depthV, slot._pivot, slot._gainRaw,
+            slot.stageBox, slot.parent.width, slot._sceneH)
+        : [slot.stageBox]
     // Contact shadow: farther, wider and softer the nearer the tile rides; the
     // flat lift off the stage.
     readonly property real _nearness: Math.max(0, Math.min(1, slot.depthV))

@@ -1,6 +1,31 @@
 # Release / Packaging Changelog
 
 ## Unreleased
+- **Ryotunes, Ryoport, RyoManager and Ryoni install from the Store without Nix.**
+  Their pages had no Install. They now come from Ryoku's own repository on Arch,
+  Fedora and Void; Ryoni is on Arch only for now. The switch for them is "Ryoku
+  apps" in the Store's Settings, and when it is off the search says so and can
+  turn it on.
+- **On Fedora, the Store never removes other packages along with the one you
+  chose.** It did, without a word. Now it looks first, names what still needs the
+  package and removes nothing.
+- **Flathub apps come in your language only.** An install or an update from the
+  Store could fetch every language, hundreds of megabytes for a small app.
+- **The Store finds the cause of a failed install in every language.** On a system
+  that is not in English it could only show the last line.
+- **Installed apps have their Open button in the Store also in sessions that do
+  not name their data folders.** It was missing there.
+- **A source that does not answer is one quiet line in the Store.** It was red and
+  ended in technical words. Those are behind "See why" now.
+- **Long names in the Store's side bar no longer run over the signs beside them.**
+  What does not fit ends in dots and shows whole under the pointer.
+- **The Store is in Portuguese for every Portuguese system.** Only Brazilian ones
+  had it; the others got English.
+- **Fedora package fetches survive a dropped connection.** A fetch hook that fails
+  is run again, three tries in all with 15 and 30 second waits, so one lost git
+  clone no longer ends a publish that has already run for an hour.
+- **Installing the fonts and tools on Fedora no longer fails when a server
+  refuses once.** Ryoku asks up to five times, and waits a little longer each time.
 - **The Store says in plain words why an install failed.** It names the cause
   when the package manager's own output proves it: no connection, a closed
   password window, a file in the way, another install still running. Otherwise it

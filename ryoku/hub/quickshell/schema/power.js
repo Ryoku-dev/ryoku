@@ -18,12 +18,15 @@ var related = ["graphics", "performance", "sounds", "displays"];
 
 function s(key, fallback) { return { store: "settings", key: key, fallback: fallback }; }
 function perf(key) { return { store: "performance", key: key }; }
+function power(key) { return { store: "power", key: key }; }
 
 var modeOptions = [
     { value: "power-saver", label: "Power saver" },
     { value: "balanced", label: "Balanced" },
     { value: "performance", label: "Performance" }
 ];
+
+var idleOn = { bind: power("idle.enabled"), is: [true] };
 
 // rows marked cpu, battery, idle or lid take their options and limits from what this
 // machine reports; the page drops the ones it does not offer
@@ -114,34 +117,43 @@ var rows = [
     { id: "idle-on", section: "idle", idle: "enabled", label: "Act when idle",
       detail: "Dim, lock, turn off the screen and sleep after the times below",
       keywords: ["idle", "timeout", "hypridle", "screen saver", "auto lock", "auto sleep", "suspend"],
-      control: "toggle" },
+      control: "toggle", bind: power("idle.enabled") },
     { id: "idle-desktops", section: "idle", idle: "onDesktops", noBattery: true, label: "Use on a computer without a battery",
       detail: "Without this, the idle times only apply to laptops",
-      keywords: ["desktop computer", "tower", "pc"], control: "toggle" },
+      keywords: ["desktop computer", "tower", "pc"], control: "toggle", bind: power("idle.onDesktops") },
 
-    { id: "idle-battery-dim", section: "idle-battery", idle: "battery.dimSec", label: "Dim the screen after",
-      detail: "0 means never", keywords: ["dim", "battery"], control: "stepper", unit: "min" },
-    { id: "idle-battery-lock", section: "idle-battery", idle: "battery.lockSec", label: "Lock after",
-      detail: "0 means never", keywords: ["lock", "battery", "auto lock"], control: "stepper", unit: "min" },
-    { id: "idle-battery-screen", section: "idle-battery", idle: "battery.screenOffSec", label: "Turn the screen off after",
-      detail: "0 means never", keywords: ["screen off", "blank", "dpms", "battery"], control: "stepper", unit: "min" },
-    { id: "idle-battery-sleep", section: "idle-battery", idle: "battery.suspendSec", label: "Sleep after",
-      detail: "0 means never", keywords: ["sleep", "suspend", "battery"], control: "stepper", unit: "min" },
+    { id: "idle-battery-dim", section: "idle-battery", idle: "battery.dimSec", label: "Dim the screen after", changeLabel: "Dim time on battery",
+      detail: "0 means never", keywords: ["dim", "battery"], control: "stepper", unit: "min", max: 60, zero: "Never",
+      bind: power("idle.battery.dimSec"), when: idleOn },
+    { id: "idle-battery-lock", section: "idle-battery", idle: "battery.lockSec", label: "Lock after", changeLabel: "Lock time on battery",
+      detail: "0 means never", keywords: ["lock", "battery", "auto lock"], control: "stepper", unit: "min", max: 120, zero: "Never",
+      bind: power("idle.battery.lockSec"), when: idleOn },
+    { id: "idle-battery-screen", section: "idle-battery", idle: "battery.screenOffSec", label: "Turn the screen off after", changeLabel: "Screen off time on battery",
+      detail: "0 means never", keywords: ["screen off", "blank", "dpms", "battery"], control: "stepper", unit: "min", max: 120, zero: "Never",
+      bind: power("idle.battery.screenOffSec"), when: idleOn },
+    { id: "idle-battery-sleep", section: "idle-battery", idle: "battery.suspendSec", label: "Sleep after", changeLabel: "Sleep time on battery",
+      detail: "0 means never", keywords: ["sleep", "suspend", "battery"], control: "stepper", unit: "min", max: 240, zero: "Never",
+      bind: power("idle.battery.suspendSec"), when: idleOn },
 
-    { id: "idle-ac-dim", section: "idle-ac", idle: "ac.dimSec", label: "Dim the screen after",
-      detail: "0 means never", keywords: ["dim", "plugged in", "ac"], control: "stepper", unit: "min" },
-    { id: "idle-ac-lock", section: "idle-ac", idle: "ac.lockSec", label: "Lock after",
-      detail: "0 means never", keywords: ["lock", "plugged in", "ac", "auto lock"], control: "stepper", unit: "min" },
-    { id: "idle-ac-screen", section: "idle-ac", idle: "ac.screenOffSec", label: "Turn the screen off after",
-      detail: "0 means never", keywords: ["screen off", "blank", "dpms", "plugged in", "ac"], control: "stepper", unit: "min" },
-    { id: "idle-ac-sleep", section: "idle-ac", idle: "ac.suspendSec", label: "Sleep after",
-      detail: "0 means never", keywords: ["sleep", "suspend", "plugged in", "ac"], control: "stepper", unit: "min" },
+    { id: "idle-ac-dim", section: "idle-ac", idle: "ac.dimSec", label: "Dim the screen after", changeLabel: "Dim time when plugged in",
+      detail: "0 means never", keywords: ["dim", "plugged in", "ac"], control: "stepper", unit: "min", max: 60, zero: "Never",
+      bind: power("idle.ac.dimSec"), when: idleOn },
+    { id: "idle-ac-lock", section: "idle-ac", idle: "ac.lockSec", label: "Lock after", changeLabel: "Lock time when plugged in",
+      detail: "0 means never", keywords: ["lock", "plugged in", "ac", "auto lock"], control: "stepper", unit: "min", max: 120, zero: "Never",
+      bind: power("idle.ac.lockSec"), when: idleOn },
+    { id: "idle-ac-screen", section: "idle-ac", idle: "ac.screenOffSec", label: "Turn the screen off after", changeLabel: "Screen off time when plugged in",
+      detail: "0 means never", keywords: ["screen off", "blank", "dpms", "plugged in", "ac"], control: "stepper", unit: "min", max: 120, zero: "Never",
+      bind: power("idle.ac.screenOffSec"), when: idleOn },
+    { id: "idle-ac-sleep", section: "idle-ac", idle: "ac.suspendSec", label: "Sleep after", changeLabel: "Sleep time when plugged in",
+      detail: "0 means never", keywords: ["sleep", "suspend", "plugged in", "ac"], control: "stepper", unit: "min", max: 240, zero: "Never",
+      bind: power("idle.ac.suspendSec"), when: idleOn },
 
     { id: "lid-keep-running", section: "lid", lid: "keepRunningOnAc", label: "Keep running with the lid closed",
       detail: "Closing the lid locks the computer and turns the built-in screen off instead of sleeping. More options controls whether this also works on battery",
       keywords: ["lid", "clamshell", "closed lid", "lid switch", "keep awake", "plugged in", "ac", "suspend"],
-      control: "toggle" },
+      control: "toggle", bind: power("lid.keepRunningOnAc") },
     { id: "lid-only-when-plugged-in", section: "lid", more: true, lid: "onlyWhenPluggedIn", label: "Only when plugged in",
       detail: "Turned off, a shut laptop also keeps running on battery. It drains the battery and can overheat in a bag, so leave this on unless you need it",
-      keywords: ["lid", "charger", "plugged in", "ac only", "battery", "sleep"], control: "toggle" }
+      keywords: ["lid", "charger", "plugged in", "ac only", "battery", "sleep"], control: "toggle",
+      bind: power("lid.onlyWhenPluggedIn"), when: { bind: power("lid.keepRunningOnAc"), is: [true] } }
 ];

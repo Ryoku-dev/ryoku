@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -292,7 +291,7 @@ func TestEnhanceVideoBranches(t *testing.T) {
 	u := mockUpscaler(t, map[string]bool{}, func(name string, args ...string) (string, error) {
 		return "", fmt.Errorf("unexpected %s", name)
 	})
-	if v := u.enhanceVideo(ctx, "clip.mp4", 2); v["result"] != "error" || v["why"] != "tools" {
+	if v := u.enhanceVideo(ctx, "clip.mp4", 2, ""); v["result"] != "error" || v["why"] != "tools" {
 		t.Fatalf("tools: %v", v)
 	}
 
@@ -300,7 +299,7 @@ func TestEnhanceVideoBranches(t *testing.T) {
 	u = mockUpscaler(t, map[string]bool{"ffmpeg": true}, func(name string, args ...string) (string, error) {
 		return "", fmt.Errorf("unexpected %s", name)
 	})
-	if v := u.enhanceVideo(ctx, "clip.mp4", 2); v["result"] != "unsupported" {
+	if v := u.enhanceVideo(ctx, "clip.mp4", 2, ""); v["result"] != "unsupported" {
 		t.Fatalf("unsupported: %v", v)
 	}
 
@@ -317,7 +316,7 @@ func TestEnhanceVideoBranches(t *testing.T) {
 		}
 		return "", fmt.Errorf("unexpected %s", name)
 	})
-	v := u.enhanceVideo(ctx, "clip.mp4", 2)
+	v := u.enhanceVideo(ctx, "clip.mp4", 2, "")
 	if v["result"] != "sharp" || v["px"] != 3000 || v["cap"] != 1920 {
 		t.Fatalf("sharp: %v", v)
 	}
@@ -404,7 +403,7 @@ func runVideo(t *testing.T, src string) map[string]interface{} {
 	fakeTools(t)
 	seedOutputs(t, nil)
 	u := mockUpscaler(t, map[string]bool{"ffmpeg": true, "waifu2x-ncnn-vulkan": true}, clipProbes)
-	return u.enhanceVideo(context.Background(), src, 2)
+	return u.enhanceVideo(context.Background(), src, 2, "")
 }
 
 func writeFilm(t *testing.T, path, body string) {
@@ -669,85 +668,31 @@ func TestPublishClipTakenNamesCostNoCopy(t *testing.T) {
 	}
 }
 
-// A disk that refuses the claim must end the count at once: re-copying a
-// gigabyte film onto the same full disk fifty times fixes nothing. The child
-// holds fresh user and mount namespaces, where an unprivileged user can mount
-// a tmpfs with room for exactly the root, the source and the hidden temp, so
-// the claim asks for a fourth file slot and the kernel answers ENOSPC.
+// a full disk has to end it on the first try, not after fifty copies of a big film
 func TestPublishClipFailureStopsAtOnce(t *testing.T) {
-	if os.Getenv("RYOGAMI_FULLDISK_CHILD") == "1" {
-		fullDiskDrive(t)
-		return
+	old := renameNoreplace
+	calls := 0
+	renameNoreplace = func(string, string) error {
+		calls++
+		return syscall.ENOSPC
 	}
-	self, err := os.Executable()
-	if err != nil {
-		t.Skipf("cannot find the test binary: %v", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, self, "-test.run", "^TestPublishClipFailureStopsAtOnce$", "-test.v")
-	cmd.Env = append(os.Environ(), "RYOGAMI_FULLDISK_CHILD=1")
-	cmd.SysProcAttr = &syscall.SysProcAttr{
-		Cloneflags: syscall.CLONE_NEWUSER | syscall.CLONE_NEWNS,
-		UidMappings: []syscall.SysProcIDMap{
-			{ContainerID: 0, HostID: os.Getuid(), Size: 1},
-		},
-		GidMappings: []syscall.SysProcIDMap{
-			{ContainerID: 0, HostID: os.Getgid(), Size: 1},
-		},
-	}
-	out, err := cmd.CombinedOutput()
-	if errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EACCES) {
-		t.Skipf("the runner refuses a private namespace: %v", err)
-	}
-	if line := firstLineWith(string(out), "--- SKIP"); line != "" {
-		t.Skip(strings.TrimSpace(line))
-	}
-	if ctx.Err() == context.DeadlineExceeded {
-		t.Fatalf("the child kept re-copying onto the full disk past its limit:\n%s", out)
-	}
-	if err != nil {
-		t.Fatalf("full-disk child failed: %v\n%s", err, out)
-	}
-	if firstLineWith(string(out), "--- PASS") == "" {
-		t.Fatalf("the child body never ran: %s", out)
-	}
-}
-
-// fullDiskDrive (child process): the copy lands, the claim is refused. The film
-// is a pipe with two writers, so a run that copies a second time blocks on the
-// pipe after the writers run out and the child never reports -- the parent's
-// timeout is what fails it. Only the first copy can finish inside the limit.
-func fullDiskDrive(t *testing.T) {
+	defer func() { renameNoreplace = old }()
 	root := isolateRyogami(t)
-	mp := filepath.Join(root, "full")
-	if err := os.MkdirAll(mp, 0o755); err != nil {
+	dir := filepath.Join(root, "pics")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.Mount("tmpfs", mp, "tmpfs", 0, "nr_inodes=3"); err != nil {
-		t.Skipf("the kernel refuses the tmpfs mount: %v", err)
-	}
-	t.Cleanup(func() { _ = syscall.Unmount(mp, 0) })
-	src := filepath.Join(mp, "clip.mkv")
+	src := filepath.Join(dir, "clip.mkv")
 	writeFilm(t, src, "PERSON")
 	film := filepath.Join(root, "final.mp4")
-	if err := syscall.Mkfifo(film, 0o600); err != nil {
-		t.Skipf("no fifos here: %v", err)
-	}
-	go func() {
-		for n := 0; n < 2; n++ {
-			w, err := os.OpenFile(film, os.O_WRONLY, 0)
-			if err != nil {
-				return
-			}
-			_, _ = w.WriteString("FILM")
-			_ = w.Close()
-		}
-	}()
+	writeFilm(t, film, "FILM")
 	if got := publishClip(film, src); got != "" {
 		t.Fatalf("a refusing disk published to %q", got)
 	}
-	if got := folderLists(t, mp); got != "clip.mkv" {
+	if calls != 1 {
+		t.Fatalf("a refusing disk was tried %d times, want the count stopped at once", calls)
+	}
+	if got := folderLists(t, dir); got != "clip.mkv" {
 		t.Fatalf("left behind: %s", got)
 	}
 }
@@ -852,5 +797,130 @@ func TestParseFrameRate(t *testing.T) {
 		if got := parseFrameRate(in); got != want {
 			t.Fatalf("parseFrameRate(%q)=%v want %v", in, got, want)
 		}
+	}
+}
+
+// The hidden temp file used to be named "." + source name + ".ryogami.png": a
+// person's file or link under that name was emptied, removed or written
+// through, and a long source name made the temp unnameable so the job failed.
+// The cure is a random short name of our own (ryogamiTemp).
+func TestEnhanceImageKeepsPersonFilesOnTheOldTempName(t *testing.T) {
+	for _, mode := range []string{"link", "file"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			keep := filepath.Join(dir, "keep")
+			writeFilm(t, keep, "KEEP")
+			f := filepath.Join(dir, "art.png")
+			writeFilm(t, f, "PERSON")
+			old := filepath.Join(dir, ".art.png.ryogami.png")
+			if mode == "link" {
+				if err := os.Symlink(keep, old); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				writeFilm(t, old, "OTHER")
+			}
+			fakeTools(t)
+			u := mockUpscaler(t, map[string]bool{"waifu2x-ncnn-vulkan": true}, clipProbes)
+			v := u.enhanceImage(context.Background(), f, 2)
+			if v["result"] != "done" {
+				t.Fatalf("verdict: %v", v)
+			}
+			if got := filmBytes(t, keep); got != "KEEP" {
+				t.Fatalf("the person's keep file now holds %q", got)
+			}
+			if mode == "link" {
+				if fi, err := os.Lstat(old); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+					t.Fatalf("the person's link was removed: %v, %v", fi, err)
+				}
+			} else if got := filmBytes(t, old); got != "OTHER" {
+				t.Fatalf("the person's file on the old name now holds %q", got)
+			}
+			if got := filmBytes(t, f); got != "SHARP" {
+				t.Fatalf("the picture now holds %q", got)
+			}
+			if got := folderLists(t, dir); got != ".art.png.ryogami.png art.png keep" {
+				t.Fatalf("left behind: %s", got)
+			}
+		})
+	}
+}
+
+func TestEnhanceImageWorksOnANameNearTheLimit(t *testing.T) {
+	dir := t.TempDir()
+	name := strings.Repeat("a", 246) + ".png" // 250 bytes; the old hidden name was 264
+	f := filepath.Join(dir, name)
+	writeFilm(t, f, "PERSON")
+	fakeTools(t)
+	u := mockUpscaler(t, map[string]bool{"waifu2x-ncnn-vulkan": true}, clipProbes)
+	v := u.enhanceImage(context.Background(), f, 2)
+	if v["result"] != "done" {
+		t.Fatalf("verdict: %v", v)
+	}
+	if got := filmBytes(t, f); got != "SHARP" {
+		t.Fatalf("the picture now holds %q", got)
+	}
+	if got := folderLists(t, dir); got != name {
+		t.Fatalf("left behind: %s", got)
+	}
+}
+
+func TestEnhanceImageFailureHidesNothingAndKeepsThePerson(t *testing.T) {
+	dir := t.TempDir()
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "waifu2x-ncnn-vulkan"), []byte("#!/bin/sh\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	f := filepath.Join(dir, "art.png")
+	writeFilm(t, f, "PERSON")
+	old := filepath.Join(dir, ".art.png.ryogami.png")
+	writeFilm(t, old, "OTHER")
+	u := mockUpscaler(t, map[string]bool{"waifu2x-ncnn-vulkan": true}, clipProbes)
+	v := u.enhanceImage(context.Background(), f, 2)
+	if v["result"] != "error" || v["why"] != "gpu" {
+		t.Fatalf("verdict: %v", v)
+	}
+	if got := filmBytes(t, old); got != "OTHER" {
+		t.Fatalf("the person's file on the old name is gone: %q", got)
+	}
+	if got := filmBytes(t, f); got != "PERSON" {
+		t.Fatalf("the picture changed on a failed run: %q", got)
+	}
+	if got := folderLists(t, dir); got != ".art.png.ryogami.png art.png" {
+		t.Fatalf("left behind: %s", got)
+	}
+}
+
+// A GPU that dies after writing a whole picture must not have it accepted as
+// the next GPU's result: the temp is emptied between attempts, not renamed in
+// from a dead run.
+func TestEnhanceImageNeverTakesOneGPUsPictureForTheNext(t *testing.T) {
+	dir := t.TempDir()
+	bin := t.TempDir()
+	mark := filepath.Join(bin, "first-call-seen")
+	script := "#!/bin/sh\n" +
+		"out=\nprev=\nfor a in \"$@\"; do\n" +
+		"\tif [ \"$prev\" = -o ]; then out=\"$a\"; fi\n" +
+		"\tprev=\"$a\"\n" +
+		"done\n" +
+		"if [ ! -e " + mark + " ]; then : > " + mark + "; printf SHARP > \"$out\"; exit 1; fi\n" +
+		"exit 0\n"
+	if err := os.WriteFile(filepath.Join(bin, "waifu2x-ncnn-vulkan"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	f := filepath.Join(dir, "art.png")
+	writeFilm(t, f, "PERSON")
+	u := mockUpscaler(t, map[string]bool{"waifu2x-ncnn-vulkan": true}, clipProbes)
+	v := u.enhanceImage(context.Background(), f, 2)
+	if v["result"] != "error" {
+		t.Fatalf("the dead GPU's picture was taken for the next one's: %v", v)
+	}
+	if got := filmBytes(t, f); got != "PERSON" {
+		t.Fatalf("the picture now holds %q", got)
+	}
+	if got := folderLists(t, dir); got != "art.png" {
+		t.Fatalf("left behind: %s", got)
 	}
 }

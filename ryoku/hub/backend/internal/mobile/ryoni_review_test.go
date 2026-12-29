@@ -24,6 +24,7 @@ const reviewFixture = `{
 		{"id":"native-d","action":"read","target":"private","origin":{"id":"hidden-a","kind":"project","title":"Hidden"}},
 		{"id":"native-e","action":"future","target":"private","origin":{"id":"work-a","kind":"bot","title":"Worker"}}],
 	"ompChats":[{"id":"chat-a","cwd":"/workspace","title":"Release"},{"id":"hidden-a","cwd":"/hidden","title":"Hidden"}],
+	"ompChatActivity":{"chat-a":{"working":true},"hidden-a":{"working":true}},
 	"ompChat":{"dialogs":[
 		{"id":"dialog-a","kind":"select","approval":true,"title":"Run command?","text":"go test","options":["Approve Once","Deny"],"descriptions":["This time only",null]},
 		{"id":"dialog-b","kind":"ask","title":"Pick builds","questions":[{"id":"native-q","question":"Platforms?","multi":true,"options":[{"label":"Android","description":"APK"},{"label":"iOS"}]}]},
@@ -193,4 +194,32 @@ func TestRyoniReviewDecision(t *testing.T) {
 	f.command("allow", "ryoni", "off", id)
 	f.command("allow", "ryoni", "on", id)
 	post(403, home[0], `{"allow":true}`)
+}
+
+// Oh My Pi puts the whole request in the title and sends no message. A phone can answer that;
+// only a request that names nothing, or one Oh My Pi shortened, stays on the computer.
+func TestRyoniReviewTitleOnlyApproval(t *testing.T) {
+	card := func(title string) mobileReview {
+		var detail nativeDetail
+		raw, _ := json.Marshal(map[string]any{"dialogs": []map[string]any{{"id": "ask", "kind": "select", "approval": true,
+			"title": title, "options": []string{"Approve", "Deny"}}}})
+		if err := json.Unmarshal(raw, &detail); err != nil {
+			t.Fatal(err)
+		}
+		return detail.reviews("phone", nativeThread{ID: "chat-a", Title: "Release"})[0]
+	}
+	whole := "Allow tool: bash\nCommand: rm -r build"
+	if got := card(whole); got.Kind != "select" || got.Title != whole || len(got.Options) != 2 {
+		t.Fatalf("a whole request in the title: %+v", got)
+	}
+	for _, title := range []string{
+		"Allow tool: bash",
+		"Allow tool: bash\n \n",
+		"Allow tool: bash\nCommand: " + strings.Repeat("x", 2000),
+		"Allow tool: write\nContent: start[…40ch elided…]",
+	} {
+		if got := card(title); got.Kind != "desktop" {
+			t.Errorf("offered to the phone: %.40q %+v", title, got.Kind)
+		}
+	}
 }

@@ -51,7 +51,7 @@ for dep in "${!wanted[@]}"; do
 		|| { printf 'Invalid UniversalRepository result for %s: %s\n' "$dep" "$version" >&2; exit 1; }
 	file=$version.$arch.xbps
 	for suffix in '' .sig2; do
-		curl -fsSL --proto '=https' --retry 3 --connect-timeout 10 --max-time 90 \
+		curl -fsSL --proto '=https' --retry 3 --retry-all-errors --connect-timeout 10 --max-time 90 \
 			-o "$work/$file$suffix" "$url/$file$suffix"
 	done
 	openssl dgst -sha256 -verify "$dir/universal.pub" -signature "$work/$file.sig2" "$work/$file" || {

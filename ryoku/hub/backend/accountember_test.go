@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +21,9 @@ import (
 // emberTestServer keeps device keys the way the account server does: a new key takes the
 // place of the active one with the same name.
 type emberTestServer struct {
+	// what GET /v1/ember says, and the mark each one carried
+	status map[string]any
+	marks  []string
 	*httptest.Server
 	sync.Mutex
 	active  map[string]string // key to the name it was made with
@@ -66,7 +71,16 @@ func startEmberTestServer(t *testing.T) *emberTestServer {
 			s.active[made] = body.Name
 			json.NewEncoder(w).Encode(map[string]string{"key": made})
 		case route == "GET /v1/ember" && valid:
-			json.NewEncoder(w).Encode(map[string]any{"active": true, "model": "ember"})
+			say := map[string]any{"active": true, "model": "ember"}
+			if s.status != nil {
+				say = maps.Clone(s.status)
+			}
+			mark := r.Header.Get("X-Ember-Computer-Key")
+			s.marks = append(s.marks, mark)
+			if mark != "" {
+				say["marked"] = true
+			}
+			json.NewEncoder(w).Encode(say)
 		case route == "DELETE /v1/ember/device" && s.revokes && valid:
 			delete(s.active, key)
 			json.NewEncoder(w).Encode(map[string]bool{"revoked": true})
@@ -140,6 +154,75 @@ const (
 	machineTwo = "fedcba9876543210fedcba9876543210"
 )
 
+// Nothing of free asks happens until the server says it counts them, and only for a person without the plan.
+func TestAccountEmberCounts(t *testing.T) {
+	s := startEmberTestServer(t)
+	ctx, _ := useEmberComputer(t, s, machineOne)
+	const mark = "d57ef2747c4d15ae58b31c33b68f578552f563cc949825ba63b0fadc7964c736"
+	status := func(say map[string]any) (map[string]any, []string) {
+		t.Helper()
+		s.Lock()
+		s.status, s.marks = say, nil
+		s.Unlock()
+		out, err := accountEmber(ctx, []string{"status"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.Lock()
+		defer s.Unlock()
+		return out.(map[string]any), s.marks
+	}
+	handed := func() string {
+		t.Helper()
+		out, err := accountEmber(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out.(map[string]string)["computer"]
+	}
+	free := map[string]any{"active": false, "plan": nil, "reason": "not_entitled", "counts": true}
+	for _, quiet := range []map[string]any{
+		{"active": false, "plan": nil, "reason": "not_entitled"},
+		{"active": false, "plan": nil, "reason": "not_entitled", "counts": false},
+		{"active": true, "plan": "ember", "reason": nil, "counts": true},
+		{"active": true, "plan": "ember", "reason": "limit_reached", "counts": true},
+		// a payer, though the plan is null
+		{"active": false, "plan": nil, "reason": "consent_required", "counts": true},
+		{"active": false, "plan": nil, "reason": "account_on_hold", "counts": true},
+		{"active": false, "plan": nil, "reason": "unsupported_country", "counts": true},
+	} {
+		if _, marks := status(quiet); !slices.Equal(marks, []string{""}) || handed() != "" {
+			t.Errorf("%v: sent %q, hands out %q", quiet, marks, handed())
+		}
+	}
+	got, marks := status(free)
+	if !slices.Equal(marks, []string{"", mark}) || got["marked"] != true || got["connected"] != true || handed() != mark {
+		t.Errorf("free: sent %q, got %v, hands out %q", marks, got, handed())
+	}
+	// an answer that did not arrive says nothing
+	s.Lock()
+	s.down = true
+	s.Unlock()
+	if _, err := accountEmber(ctx, []string{"status"}); err == nil || handed() != mark {
+		t.Errorf("down: %v, hands out %q", err, handed())
+	}
+	s.Lock()
+	s.down = false
+	s.Unlock()
+	// another server does not inherit it
+	if accountEmberCounts("https://other.example") {
+		t.Error("another server counts too")
+	}
+	status(map[string]any{"active": false, "plan": nil, "reason": "not_entitled"})
+	if handed() != "" {
+		t.Errorf("counts gone, still hands out %q", handed())
+	}
+	status(free)
+	if _, err := accountEmber(ctx, []string{"forget"}); err != nil || accountEmberCounts(s.URL) {
+		t.Errorf("signed out: %v, stamp stands", err)
+	}
+}
+
 // The mark's test value is the account server's own (contract of the free asks).
 func TestAccountEmberMark(t *testing.T) {
 	id := filepath.Join(t.TempDir(), "machine-id")
@@ -152,27 +235,25 @@ func TestAccountEmberMark(t *testing.T) {
 		fmt.Fprint(w, `{"active":true,"plan":"free","asks":{"limit":20,"left":13}}`)
 	}))
 	defer server.Close()
-	for _, c := range []struct{ on, machine, want string }{
-		{"1", machineOne, "d57ef2747c4d15ae58b31c33b68f578552f563cc949825ba63b0fadc7964c736"},
-		{"", machineOne, ""}, {"1", "", ""}, {"1", machineOne[:30], ""},
+	for _, c := range []struct{ machine, want string }{
+		{machineOne, "d57ef2747c4d15ae58b31c33b68f578552f563cc949825ba63b0fadc7964c736"},
+		{"", ""}, {machineOne[:30], ""},
 	} {
-		t.Setenv("RYONI_EMBER_JOB_HEADERS", c.on)
 		if err := os.WriteFile(id, []byte(c.machine+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		var status map[string]any
-		if _, err := accountEmberAsk(t.Context(), server.URL, accountEmberKey{Key: "emb_x"}, &status); err != nil {
+		if _, err := accountEmberAsk(t.Context(), server.URL, accountEmberKey{Key: "emb_x"}, accountEmberMark(), &status); err != nil {
 			t.Fatal(err)
 		}
 		if got := sent[len(sent)-1]; got != c.want {
-			t.Errorf("switch %q, id %q: sent %q", c.on, c.machine, got)
+			t.Errorf("id %q: sent %q", c.machine, got)
 		}
 		if asks, _ := status["asks"].(map[string]any); asks["left"] != 13.0 {
 			t.Errorf("status lost the asks: %v", status)
 		}
 	}
 	// no other call to the account server carries it
-	t.Setenv("RYONI_EMBER_JOB_HEADERS", "1")
 	if _, err := cardAccountRequest(t.Context(), "GET", server.URL+"/v1/account", "x", "", nil, nil); err != nil || sent[len(sent)-1] != "" {
 		t.Errorf("another call: %v, sent %q", err, sent[len(sent)-1])
 	}

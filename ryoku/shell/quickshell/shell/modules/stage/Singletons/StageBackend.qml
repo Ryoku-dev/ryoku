@@ -390,6 +390,18 @@ Singleton {
         };
     }
 
+    // Where widgetSceneAt puts `box` with the pointer at rest and in each corner of
+    // the screen, in that order; it never goes further.
+    function widgetSceneBoxes(v, R, gain, box, W, H) {
+        return [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(at => {
+            const s = root.widgetSceneAt(v, R, at[0], at[1], gain,
+                box.x + box.width / 2, box.y + box.height / 2, box.width, box.height, W, H);
+            return Qt.rect(box.x + s.dx + box.width * (1 - s.scale) / 2,
+                box.y + s.dy + box.height * (1 - s.scale) / 2,
+                box.width * s.scale, box.height * s.scale);
+        });
+    }
+
     // Per-wall lookups (each monitor reads its own wallpaper path).
     function wallOf(path) { return (path && root.frame.walls) ? (root.frame.walls[path] || null) : null; }
     function jobFor(path) {

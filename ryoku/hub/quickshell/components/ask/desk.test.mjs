@@ -165,6 +165,8 @@ for (const [, file, name] of source("../../schema/index.js").matchAll(/^\.import
     files[name] = file;
 const synonyms = vm.runInContext(source("../../Hub.qml").match(/readonly property var synonyms: (\(\{[\s\S]*?\}\))/)[1], vm.createContext({}));
 
+const layouts = [{ code: "us", name: "English (US)" }, { code: "de", name: "German" }, { code: "fr", name: "French" }];
+
 function everything(manager) {
     registry.useManager(manager);
     const out = [];
@@ -184,7 +186,7 @@ function everything(manager) {
         const make = pageId === "bar" ? bar.screenRow : pageId === "desktop-dock" ? widgets.screenRow : null;
         const added = make ? screens.map(s => ({ ...make(s, tr), keywords: [desk.screenWords(s)] })) : [];
         const rows = (schema.rows || []).filter(r => !(make && (r.id === "show-bar" || r.id === "show-widgets"))).concat(added);
-        for (const row of rows)
+        for (const row of rows.map(r => desk.choosable(r, pageId + "/" + r.id, layouts, false)))
             out.push(desk.entry(pageId, page, row, sections[row.section], tr));
     }
     return desk.distinct(out);
@@ -217,6 +219,44 @@ test("sign-in, agent access and switches that cut you off are shown only", () =>
     // reading aloud sends the words away unless the voice is the one on this computer
     const speak = (voice, to = true) => desk.warning("voice-typing/vt-speak", to, !to, undefined, id => id === "voice-typing/vt-tts" ? voice : undefined);
     assert.deepEqual([speak("openai"), speak("piper"), speak(undefined), speak("openai", false)], ["online", "", "online", ""]);
+});
+
+test("idle times, the lid, the keyboard layout and the style are changed by a plan", () => {
+    const at = id => real.find(e => e.id === id);
+    const times = real.filter(e => e.row && e.row.idle && e.row.control !== "toggle");
+    assert.equal(times.length, 8);
+    for (const e of times) {
+        assert.equal(e.change, true, e.id);
+        assert.match(e.row.changeLabel, / on battery$| when plugged in$/, e.id);
+        for (const word of ["never", "Never", "0"])
+            assert.equal(desk.readValue(e.row, word, tr).value, 0, `${e.id} ${word}`);
+        assert.equal(desk.readValue(e.row, "10 min", tr).value, 10, e.id);
+        assert.equal(desk.shown(e.row, 0, tr), "Never");
+        assert.ok(desk.readValue(e.row, 9999, tr).error, e.id);
+    }
+    const layout = at("keyboard/layout").row, second = at("keyboard/second-layout").row;
+    assert.equal(desk.readValue(layout, "German", tr).value, "de");
+    assert.equal(desk.readValue(layout, "fr", tr).value, "fr");
+    assert.ok(desk.readValue(layout, "Klingon", tr).error);
+    assert.equal(desk.readValue(second, "None", tr).value, "");
+    assert.ok(desk.takes(layout, tr).length < 80);
+    assert.equal(desk.readValue(at("style/design").row, "Material", tr).value, "material");
+    // a layout with a style, or before the list is read, stays shown only
+    const raw = load("../../schema/keyboard.js").rows.find(r => r.id === "layout");
+    assert.equal(desk.changeable(desk.choosable(raw, "keyboard/layout", layouts, true), "keyboard/layout"), false);
+    assert.equal(desk.changeable(desk.choosable(raw, "keyboard/layout", [], false), "keyboard/layout"), false);
+    assert.equal(desk.warning("power/lid-only-when-plugged-in", false, true), "lid");
+    assert.equal(desk.warning("power/lid-only-when-plugged-in", true, false), "");
+    const keep = plugged => desk.warning("power/lid-keep-running", true, false, undefined, () => plugged);
+    assert.deepEqual([keep(true), keep(false), keep(undefined)], ["", "lid", "lid"]);
+    assert.equal(desk.warning("keyboard/layout", "ru", "us"), "layout");
+
+    const styled = source("AskDesk.qml").match(/^    function styled\(id\) \{[^]*?^    \}/m)[0];
+    const kept = (id, kbLayout, kbVariant) => vm.runInNewContext(`(${styled})(${JSON.stringify(id)})`,
+        { Changes: { value: b => ({ "input.kbLayout": kbLayout, "input.kbVariant": kbVariant })[b.key] } });
+    assert.deepEqual([kept("keyboard/layout", "us", ""), kept("keyboard/layout", "us,ru", ","), kept("keyboard/layout", "us", "intl")], [false, true, true]);
+    assert.deepEqual([kept("keyboard/second-layout", "us,ru", ","), kept("keyboard/second-layout", "us,ru,de", ",,")], [false, true]);
+    assert.equal(kept("style/design", "us,ru", "intl"), false);
 });
 
 test("a row that opens the computer up, sends words away or deletes a way back is warned about", () => {
@@ -461,4 +501,56 @@ test("a setting or page is found by the name a model read, whatever its case", (
     assert.ok(desk.called(" dim the Keyboard light", ["Dim the keyboard light"]));
     assert.ok(!desk.called("", [""]));
     assert.ok(!desk.called("Dim", ["Dim the keyboard light"]));
+});
+
+test("the search offers to ask with the typed words, and a sentence goes there by itself", () => {
+    const pick = source("../SearchResults.qml").match(/^    function pickCursor\(\) \{[^]*?^    \}/m)[0];
+    const search = (query, results, askThere) => {
+        const root = { query, results, hits: results.concat([{ kind: "ask", display: "Ask Settings" }]), cursor: 0, hub: { askThere } };
+        vm.runInNewContext(`(${pick})()`, { root });
+        return root;
+    };
+    const chosen = (query, results) => {
+        const root = search(query, results, true);
+        return root.hits[root.cursor].display;
+    };
+    const gaps = { display: "Between windows", kw: "gaps in, inner gaps", desc: "", crumb: "Windows › Gaps" };
+    const apps = { display: "Installed apps", isPage: true, groupKey: "apps", kw: "", desc: "" };
+    assert.equal(chosen("gaps", [apps, gaps]), "Installed apps");
+    assert.equal(chosen("inner gaps windows", [gaps]), "Between windows");
+    assert.equal(chosen("why is everything so tiny", [apps, gaps]), "Ask Settings");
+    assert.equal(chosen("settings", [apps]), "Installed apps");
+    // a setting's name is not a wish: found by a synonym, typed without its accents, with a comma
+    const size = { display: "Pointer size", kw: "cursor", desc: "" }, sleep = { display: "Écran éteint après, sur batterie", kw: "", desc: "" };
+    assert.equal(chosen("mouse cursor size", [size]), "Pointer size");
+    assert.equal(chosen("show battery percentage", [size]), "Pointer size");
+    assert.equal(chosen("ecran eteint apres sur batterie", [sleep]), sleep.display);
+    assert.equal(chosen("écran, éteint après sur batterie", [sleep]), sleep.display);
+    assert.equal(chosen("pourquoi tout est-il si petit ?", [sleep]), "Ask Settings");
+    assert.equal(chosen("xyzzy", []), "Ask Settings");
+
+    // who has no Oni Helper gets the best hit on Enter, or nothing, and the arrows stop above Ask
+    const body = name => source("../SearchResults.qml").match(new RegExp(`^    function ${name}\\([^]*?^    \\}`, "m"))[0];
+    const keys = (askThere, query, results, steps = 0) => {
+        const root = search(query, results, askThere);
+        let opened = "nothing";
+        root.lines = [];
+        root.chosen = entry => opened = entry.display;
+        for (let i = 0; i < steps; i++)
+            vm.runInNewContext(`(${body("move")})(1)`, { root, Math });
+        vm.runInNewContext(`(${body("activate")})()`, { root });
+        return opened;
+    };
+    assert.equal(keys(false, "why is everything so tiny", [apps, gaps]), "Installed apps");
+    assert.equal(keys(false, "why is everything so tiny", [apps, gaps], 5), "Between windows");
+    assert.equal(keys(false, "xyzzy", []), "nothing");
+    assert.equal(keys(false, "xyzzy", [], 2), "nothing");
+    assert.equal(keys(true, "xyzzy", []), "Ask Settings");
+    assert.equal(keys(true, "gaps", [apps, gaps], 5), "Ask Settings");
+
+    const button = { context: () => ({ where: "Home", question: "" }), script: "", hub: {} };
+    let sent;
+    const open = source("AskButton.qml").match(/^    function open\(question\) \{[^]*?^    \}/m)[0];
+    vm.runInNewContext(`(${open})("make it bigger")`, { button, JSON, Object, Changes: { run: (argv, done, more) => sent = JSON.parse(more.env.RYOKU_ASK) } });
+    assert.deepEqual(plain(sent), { where: "Home", question: "make it bigger" });
 });

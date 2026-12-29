@@ -6,6 +6,7 @@ import Quickshell.Io
 import Lithic
 import Ryoku.Ui.Singletons
 import "../../Singletons"
+import "../editor/Studio.js" as Studio
 
 // the studio's designs: each one a project ryoku-hub keeps under card-studio/projects. Opens the
 // last one edited when the studio starts; with none yet it stays open on the ready-made ones
@@ -34,8 +35,7 @@ Dialog {
     actions: [{ text: I18n.tr("Close"), kind: "quiet" }]
     onAboutToShow: {
         root.renaming = "";
-        root.keepThumbnail();
-        root.refresh();
+        root.keepThumbnail(() => root.refresh());
         root.showTemplates();
     }
 
@@ -58,11 +58,11 @@ Dialog {
             var answer = root.parsed(ok, out, err);
             if (answer && done)
                 done(answer);
-        }, { timeout: 30000 });
+        }, { timeout: args.includes("--picture") ? 120000 : 30000 });
     }
     function refresh(then) {
         root.studio(["list"], function (list) {
-            root.projects = Array.isArray(list) ? list : [];
+            root.projects = (Array.isArray(list) ? list : []).map(p => p.name ? p : Object.assign(p, { name: I18n.tr("My card") }));
             if (then)
                 then();
         });
@@ -73,11 +73,11 @@ Dialog {
         root.refresh(function () {
             var last = root.wanted || state.lastProject;
             root.wanted = "";
-            var known = root.projects.some(p => p.id === last);
-            if (known)
+            var whole = root.projects.filter(p => !p.damaged);
+            if (whole.some(p => p.id === last))
                 root.openProject(last);
-            else if (root.projects.length > 0)
-                root.openProject(root.projects[0].id);
+            else if (whole.length > 0)
+                root.openProject(whole[0].id);
             else
                 root.create([], () => root.open());
         });
@@ -90,6 +90,11 @@ Dialog {
         }, { timeout: 15000 });
     }
     function openProject(id) {
+        var damaged = root.projects.find(p => p.id === id && p.damaged);
+        if (damaged) {
+            root.error = I18n.tr("This design cannot open, because its project file is damaged. What is left of it is in %1").replace("%1", damaged.dir);
+            return;
+        }
         root.switchTo(id, () => root.close());
     }
     // the open design is on disk before another one opens; then() runs once it has
@@ -101,9 +106,9 @@ Dialog {
                 then();
             return;
         }
-        root.keepThumbnail();
         root.switching = true;
-        root.project.flush(function (ok) {
+        // drawn before the next design is on the canvas, or this tile would show that one
+        root.keepThumbnail(() => root.project.flush(function (ok) {
             if (!ok) {
                 root.switching = false;
                 root.error = root.project.error;
@@ -113,6 +118,8 @@ Dialog {
                 root.switching = false;
                 if (!loaded) {
                     root.error = root.project.error;
+                    if (/unknown (picture|QML file) "/.test(root.error))
+                        root.offerCopy(id);
                     return;
                 }
                 state.lastProject = id;
@@ -120,18 +127,31 @@ Dialog {
                 if (then)
                     then();
             });
-        });
+        }));
     }
-    // args: [] for a blank design, ["--from-worn"], or ["--template", id]
+    // a design that lost a file never opens again as it is, but the rest of it is still there
+    function offerCopy(id) {
+        root.host.confirm({
+            title: I18n.tr("A file of this design is missing"),
+            text: I18n.tr("The design cannot open as it is. A copy opens with everything that is left, and the old one stays in Designs."),
+            actionText: I18n.tr("Open a copy in Design"),
+            destructive: false
+        }, () => root.refresh(() => {
+            var lost = root.projects.find(p => p.id === id);
+            var name = Studio.freshName(lost ? lost.name : I18n.tr("My card"), root.projects.map(p => p.name));
+            root.studio(["rescue", id, name], made => root.openProject(made.id));
+        }));
+    }
+    // args: [] for a blank design, ["--from-worn"], ["--template", id] or ["--picture", file]
     function create(args, then, name) {
-        root.studio(["create", "--name", name || I18n.tr("My card")].concat(args), function (made) {
+        root.refresh(() => root.studio(["create", "--name", Studio.freshName(name || I18n.tr("My card"), root.projects.map(p => p.name))].concat(args), function (made) {
             root.refresh();
             root.switchTo(made.id, function () {
                 root.close();
                 if (then)
-                    then();
+                    then(made);
             });
-        });
+        }));
     }
     // the open design is named through the editor, so an autosave never writes the old name back
     function rename(id, name) {
@@ -153,7 +173,7 @@ Dialog {
     function remove(entry) {
         root.host.confirm({
             title: I18n.tr("Delete %1?").replace("%1", entry.name),
-            text: I18n.tr("The design and the pictures you added to it are deleted from this computer. A design you wear stays as it is."),
+            text: I18n.tr("The design and the pictures you added to it go to the Trash, and you can take them back from there. A design you wear stays as it is."),
             actionText: I18n.tr("Delete")
         }, function () {
             var gone = () => root.studio(["delete", entry.id], function () { root.refresh(); });
@@ -161,17 +181,40 @@ Dialog {
                 gone();
                 return;
             }
-            var other = root.projects.find(p => p.id !== entry.id);
+            var other = root.projects.find(p => p.id !== entry.id && !p.damaged);
             if (other)
                 root.switchTo(other.id, gone);
             else
                 root.create([], gone);
         });
     }
-    // the open design's tile shows it as it is now
-    function keepThumbnail() {
-        if (root.project.projectId !== "" && root.canvas)
-            root.canvas.thumbnail(root.studioDir + "/projects/" + root.project.projectId + "/thumb.png");
+    // the open design's tile shows it as it is now; then() runs once the picture is on disk. Off
+    // view the canvas has none of its pictures, so the tile keeps the one from the last save. A
+    // window nobody sees draws no frame, so nothing waits on it for longer than a second
+    property var waiting: []
+    function keepThumbnail(then) {
+        var once = () => {
+            var next = then;
+            then = null;
+            if (next)
+                next();
+        };
+        if (root.project.projectId === "" || !root.canvas || !root.canvas.visible) {
+            once();
+            return;
+        }
+        root.waiting = root.waiting.concat([once]);
+        overdue.restart();
+        root.canvas.thumbnail(root.studioDir + "/projects/" + root.project.projectId + "/thumb.png", once);
+    }
+    Timer {
+        id: overdue
+        interval: 1000
+        onTriggered: {
+            var late = root.waiting;
+            root.waiting = [];
+            late.forEach(once => once());
+        }
     }
 
     FileView {
@@ -236,25 +279,6 @@ Dialog {
                     id: shelves
                     width: shelf.width - LithicTokens.space.s4
                     spacing: LithicTokens.space.s4
-                    Label {
-                        visible: root.templates.length > 0
-                        text: I18n.tr("Ready-made, yours to change")
-                        typeRole: "group"
-                        inkRole: "fg2"
-                    }
-                    Flow {
-                        width: parent.width
-                        spacing: LithicTokens.space.s3
-                        Repeater {
-                            model: root.templates
-                            delegate: TemplateTile {
-                                required property var modelData
-                                template: modelData
-                                enabled: root.working === ""
-                                onPicked: root.create(["--template", modelData.id], null, I18n.tr(modelData.name))
-                            }
-                        }
-                    }
                     Label {
                         visible: root.projects.length > 0
                         text: I18n.tr("Yours")
@@ -346,10 +370,11 @@ Dialog {
                                 }
                                 Label {
                                     width: tile.width
-                                    text: new Date(tile.modelData.updated * 1000).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
+                                    text: tile.modelData.damaged ? I18n.tr("Its project file is damaged") : new Date(tile.modelData.updated * 1000).toLocaleDateString(Qt.locale(), Locale.ShortFormat)
                                     typeRole: "caption"
-                                    inkRole: "fg3"
-                                    elide: Text.ElideRight
+                                    inkRole: tile.modelData.damaged ? "fg1" : "fg3"
+                                    wrapMode: tile.modelData.damaged ? Text.Wrap : Text.NoWrap
+                                    elide: tile.modelData.damaged ? Text.ElideNone : Text.ElideRight
                                 }
                                 Row {
                                     spacing: LithicTokens.space.s1
@@ -358,7 +383,7 @@ Dialog {
                                         kind: "quiet"
                                         glyph: "edit"
                                         accessibleName: I18n.tr("Rename")
-                                        enabled: root.working === ""
+                                        enabled: root.working === "" && !tile.modelData.damaged
                                         onClicked: root.renaming = tile.modelData.id
                                     }
                                     IconPlaque {
@@ -366,7 +391,7 @@ Dialog {
                                         kind: "quiet"
                                         glyph: "content_copy"
                                         accessibleName: I18n.tr("Duplicate")
-                                        enabled: root.working === ""
+                                        enabled: root.working === "" && !tile.modelData.damaged
                                         onClicked: root.duplicate(tile.modelData.id)
                                     }
                                     IconPlaque {
@@ -378,6 +403,25 @@ Dialog {
                                         onClicked: root.remove(tile.modelData)
                                     }
                                 }
+                            }
+                        }
+                    }
+                    Label {
+                        visible: root.templates.length > 0
+                        text: I18n.tr("Ready-made, yours to change")
+                        typeRole: "group"
+                        inkRole: "fg2"
+                    }
+                    Flow {
+                        width: parent.width
+                        spacing: LithicTokens.space.s3
+                        Repeater {
+                            model: root.templates
+                            delegate: TemplateTile {
+                                required property var modelData
+                                template: modelData
+                                enabled: root.working === ""
+                                onPicked: root.create(["--template", modelData.id], null, I18n.tr(modelData.name))
                             }
                         }
                     }

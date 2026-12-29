@@ -54,7 +54,7 @@ func (c *Confirm) Layout(gtx layout.Context, th *theme.Theme, title, body, actio
 			children = append(children,
 				layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.DialogConfirmFieldGap)}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					c.field.Label = "Type " + typeToConfirm + " to confirm"
+					c.field.Label = wordf("Type %s to confirm", typeToConfirm)
 					c.field.Placeholder = typeToConfirm
 					c.field.Preview = c.Preview
 					return c.field.Layout(gtx, th)
@@ -67,7 +67,7 @@ func (c *Confirm) Layout(gtx layout.Context, th *theme.Theme, title, body, actio
 		c.cancel.Kind = PlaqueQuiet
 		c.cancel.Label = c.CancelText
 		if c.cancel.Label == "" {
-			c.cancel.Label = "Cancel"
+			c.cancel.Label = word("Cancel")
 		}
 		c.cancel.Preview = c.Preview
 		return c.cancel.Layout(gtx, th)

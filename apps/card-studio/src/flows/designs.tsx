@@ -103,11 +103,11 @@ function Designs({ close }: { close(): void }) {
   }
   function remove(entry: ProjectEntry) {
     void act(async () => {
-      const answer = await ask({ title: tr("Delete %1?", entry.name), body: tr("The design and the pictures you added to it are deleted from this computer. A design you wear stays as it is."), actions: [tr("Delete"), tr("Cancel")] });
+      const answer = await ask({ title: tr("Delete %1?", entry.name), body: tr("The design and the pictures you added to it go to the Trash, and you can take them back from there. A design you wear stays as it is."), actions: [tr("Delete"), tr("Cancel")] });
       if (answer !== 0) return;
       await flush();
       if (store.id === entry.id) {
-        const other = projects.find(p => p.id !== entry.id);
+        const other = projects.find(p => p.id !== entry.id && !p.damaged);
         if (other) await openDesign(other.id);
         else await makeDesign();
       }
@@ -126,17 +126,17 @@ function Designs({ close }: { close(): void }) {
     {projects.length > 0 && <><h3>{tr("Yours")}</h3>
       <div className="flow-projects">{projects.map(entry => <article key={entry.id}>
         <button type="button" className="flow-tile" aria-label={tr("Open %1", entry.name)} aria-current={entry.id === open || undefined}
-          disabled={busy} onClick={() => void act(async () => { await openDesign(entry.id); close(); }, false)}>
+          disabled={busy || entry.damaged} onClick={() => void act(async () => { await openDesign(entry.id); close(); }, false)}>
           <Thumb entry={entry} current={entry.id === open} />
         </button>
         {rename === entry.id ? <form onSubmit={event => change(event, entry.id)}>
           <input aria-label={tr("Design name")} value={name} maxLength={24} disabled={busy} onFocus={event => event.target.select()}
             autoFocus onChange={event => setName(event.target.value)} onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setRename(null); } }} />
         </form> : <h3>{entry.name}</h3>}
-        <time>{new Date(entry.updated * 1000).toLocaleDateString()}</time>
+        {entry.damaged ? <p>{tr("Its project file is damaged")}</p> : <time>{new Date(entry.updated * 1000).toLocaleDateString()}</time>}
         <div className="flow-actions">
-          <IconButton icon={PencilSimpleIcon} label={tr("Rename")} disabled={busy || !!readOnly} onClick={() => { setName(entry.name); setRename(entry.id); }} />
-          <IconButton icon={CopyIcon} label={tr("Duplicate")} disabled={busy || !!readOnly} onClick={() => void act(async () => { await flush(); await core.duplicate(entry.id); await refresh(); })} />
+          <IconButton icon={PencilSimpleIcon} label={tr("Rename")} disabled={busy || !!readOnly || entry.damaged} onClick={() => { setName(entry.name); setRename(entry.id); }} />
+          <IconButton icon={CopyIcon} label={tr("Duplicate")} disabled={busy || !!readOnly || entry.damaged} onClick={() => void act(async () => { await flush(); await core.duplicate(entry.id); await refresh(); })} />
           <IconButton icon={TrashIcon} label={tr("Delete")} disabled={busy || !!readOnly} onClick={() => remove(entry)} />
         </div>
       </article>)}</div></>}

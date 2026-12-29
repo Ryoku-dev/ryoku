@@ -22,6 +22,8 @@ cp -a "$repo/ryoku/umbriel/." "$stage/"
 for gen in settings.toml rebinds.toml; do
 	[[ -f $stage/$gen ]] || : > "$stage/$gen"
 done
+# the example a person uncomments has to be one Umbriel takes
+sed -i 's/^#   //' "$stage/user.toml"
 
 rc=0
 out="$(umbriel config validate -c "$stage/config.toml" 2>&1)" || rc=$?

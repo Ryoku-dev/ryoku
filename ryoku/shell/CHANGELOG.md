@@ -13,6 +13,18 @@
   asked ffmpeg for an option ffmpeg 9 no longer takes, so sharpening ended in
   an error before a frame was read. It now asks in the wording every ffmpeg
   since 5.1 answers to, and every frame still comes out exactly once.
+- **Ryogami's hidden working files take names of their own.** The hidden file
+  beside your picture or clip had a name anyone could guess, so a file or link
+  of yours under that name could be emptied, removed or written through, and a
+  very long file name stopped the job. Each one is now made under a name only
+  Ryogami holds, and a long name still fits.
+- **Closing Ryogami right when a picture is saved no longer leaves an empty file.**
+  Ryogami skipped that picture forever before, now it converts it next time.
+- **Stopping a video while it is being sharpened clears up after itself.**
+  The loose frames stayed on the disk when you stopped a video: about 1800
+  pictures and 700 MB for a one-minute video in our measurement. They now go
+  once the job has stopped. A video that was finished was sometimes reported
+  as an error, even though the new file was there; that no longer happens.
 - **A converted video stays your wallpaper.** Converting deleted the old file
   while the desktop still looked for it: the next login began grey, then another
   picture took its place, and the video was gone from your favourites.
@@ -145,6 +157,22 @@
 - **The welcome tour's colour choice lasts.** The next wallpaper put it back.
 - **The dock's first apps include a file manager.** It looked for an app name
   that does not exist, so a new dock had only a terminal and a browser.
+- **The visualizer no longer makes the whole screen redraw.** It was painted
+  inside the desktop's full-screen window, so each of its frames redrew the
+  monitor and re-blurred every glass window on it. It now has a small window over
+  just its own strip, attached to the desktop so it stays behind your apps and
+  above the wallpaper, and it looks the same. It goes back to the desktop while a
+  widget or an icon sits over it, while you edit the desktop, while niri's or
+  Umbriel's overview is open, and while windows use cached blur (xray, or
+  translucent tiles with blur on).
+- **The all-in-one widget no longer makes the whole screen redraw while music
+  plays.** Its bars glide at the monitor's refresh rate inside the desktop's
+  full-screen window, so every step redrew the monitor and re-blurred the glass
+  over it. The widget now shows in a small window of its own, like the visualizer.
+  It looks and moves the same, and comes back to the desktop while you drag or
+  resize it, edit the desktop, put something over it or open niri's or Umbriel's
+  overview, and while windows use cached blur. The Music widget still draws on
+  the desktop.
 - **The calendar widget's month no longer runs under its arrows.**
 - **The media keys, the bar and the headset follow one player.** A `media` IPC
   target runs play, pause, next and previous on the player the bar shows. A

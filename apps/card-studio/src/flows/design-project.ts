@@ -1,3 +1,4 @@
+import * as Studio from "@hub/studio/editor/Studio.js";
 import * as editor from "../editor/api.ts";
 import { addLayer, addPasted, addPicture, bare, setCard } from "../editor/edits.ts";
 import { DEFAULTS, update } from "../editor/session.ts";
@@ -6,6 +7,7 @@ import * as core from "../shared/api/core.ts";
 import * as api from "../shared/api/flows.ts";
 import { tr } from "../shared/i18n.ts";
 import type { ProjectStore } from "../shared/store.ts";
+import { ask } from "../shell/ask.ts";
 import { navigate } from "../shell/router.ts";
 import { store } from "../store/index.ts";
 
@@ -20,22 +22,35 @@ export async function savedDesign(s: ProjectStore, id: string) {
   return s.md5;
 }
 
+// a design that lost a file never opens again as it is, but the rest of it is still there
+async function rescued(id: string): Promise<string | null> {
+  const answer = await ask({
+    title: tr("A file of this design is missing"),
+    body: tr("The design cannot open as it is. A copy opens with everything that is left, and the old one stays in Designs."),
+    actions: [tr("Open a copy in Design"), tr("Cancel")],
+  });
+  if (answer !== 0) return null;
+  const designs = await core.projects();
+  const lost = designs.find(design => design.id === id)?.name ?? tr("My card");
+  return (await core.rescue(id, Studio.freshName(lost, designs.map(design => design.name)))).id;
+}
+
 export async function openDesign(id: string, playing = false) {
-  if (store.id !== id) { await flush(); await store.open(id); }
+  if (store.id !== id) {
+    await flush();
+    try { await store.open(id); } catch (error) {
+      if (!/unknown (picture|QML file) "/.test((error as Error).message)) throw error;
+      const copy = await rescued(id);
+      if (!copy) return;
+      await store.open(id = copy);
+    }
+  }
   navigate("design");
   // Workspace resets its own session on mount or on a change of project. Start the requested
   // preview after that reset, rather than carrying a previous design's clock into this one.
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (store.id === id) update({ ...DEFAULTS, playing, tab: bare(store.project) ? "add" : "edit" });
   }));
-}
-
-/** A name nothing on the shelf has yet: "My card", then "My card 2". ryoku-hub takes 24 characters. */
-export function freshName(wanted: string, taken: readonly string[]): string {
-  const base = [...wanted].slice(0, 24).join("").trim();
-  let name = base;
-  for (let n = 2; taken.includes(name); n++) name = `${[...base].slice(0, 23 - `${n}`.length).join("").trim()} ${n}`;
-  return name;
 }
 
 export async function makeDesign(options: { template?: api.Template; fromWorn?: boolean; picture?: string; media?: string; playing?: boolean } = {}) {
@@ -45,7 +60,7 @@ export async function makeDesign(options: { template?: api.Template; fromWorn?: 
   const file = (picture ?? media)?.split("/").pop()?.replace(/\.[^.]+$/, "") ?? "";
   // named after the file it starts from; a pasted one has no name of its own
   const wanted = template ? tr(template.name) : /^[0-9a-f-]{36}$/.test(file) ? tr("My artwork") : file.trim() || tr("My card");
-  const name = freshName(wanted, (await core.projects()).map(design => design.name));
+  const name = Studio.freshName(wanted, (await core.projects()).map(design => design.name));
   const { id } = await core.create({ name, template: template?.id, fromWorn });
   // the picture is read before the design opens, so one that cannot be added leaves no blank design behind
   const answer = picture ? await editor.importFile(id, picture, "background").catch(async error => {
@@ -67,13 +82,15 @@ export async function makeDesign(options: { template?: api.Template; fromWorn?: 
       align: "left", color: "#ffffff", shadow: { color: "#000000", x: 0, y: .04, blur: .5, strength: .8 } })?.project ?? p);
   }
   await flush();
+  if (store.id === id) store.forgetHistory();
   await openDesign(id, playing);
 }
 
 export async function startDesign() {
   if (store.id) return;
-  const [{ lastProject }, designs] = await Promise.all([api.state(), core.projects()]);
+  const [{ lastProject }, all] = await Promise.all([api.state(), core.projects()]);
   if (store.id) return;
+  const designs = all.filter(design => !design.damaged);
   const id = designs.find(d => d.id === lastProject)?.id ?? designs[0]?.id;
   if (id) await openDesign(id);
   else await makeDesign();

@@ -4,7 +4,7 @@ import Ryoku.Ui.Singletons
 import "../../components"
 
 // what went wrong, over the top of the canvas: the project's last error, or QML of the reader's
-// own that does not load, in Qt's own words
+// own that does not load, in Qt's own words. Also that a picture is still on its way
 CutRect {
     id: root
     property var project: null
@@ -12,8 +12,10 @@ CutRect {
     readonly property var broken: root.canvas && root.canvas.problems.length > 0 ? root.canvas.problems[0] : null
     readonly property var culprit: root.broken && root.broken.layer !== "" && root.project ? root.project.layer(root.broken.layer) : null
     readonly property bool conflict: !!root.project && root.project.conflict
+    readonly property bool arriving: !!root.project && root.project.error === "" && !root.conflict && root.project.arriving > 0
     readonly property string text: root.project && root.project.error !== "" ? root.project.error
         : root.conflict ? I18n.tr("This design changed elsewhere. Save a copy or reload their version.")
+        : root.arriving ? I18n.tr("Preparing picture…")
         : !root.broken ? "" : (root.culprit ? I18n.tr("%1 does not load:").replace("%1", root.culprit.name) : I18n.tr("The card's own QML does not load, so Ryoku draws it:"))
             + " " + root.broken.problem
 
@@ -21,7 +23,7 @@ CutRect {
     part: "menu"
     shadow: "menu"
     fill: Lithic.paint("menu")
-    strokeColor: Lithic.jasper
+    strokeColor: root.arriving ? Lithic.paint("menuStroke") : Lithic.jasper
     strokeWidth: Lithic.style.size.hairline
     MouseArea { anchors.fill: parent }
     Label {

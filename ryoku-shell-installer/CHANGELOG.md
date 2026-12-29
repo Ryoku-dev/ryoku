@@ -1,6 +1,8 @@
 # Changelog: ryoku-shell-installer
 
 ## Unreleased
+- **Void and Fedora are stable editions.** The plan no longer calls them
+  experimental.
 - **The installer no longer moves a working NetworkManager to iwd.** On a box
   that already runs NetworkManager, the Wi-Fi backend stays as it is. The
   NetworkManager switch now shows in the plan whenever it changes anything, and
@@ -18,6 +20,15 @@
   Hyprland and niri. Void also offers niri. Wayfire has been retired.
 
 ### Fixed
+- **Your own files come back after an uninstall.** The installer wrote over your
+  GTK, btop, Ghostty, Starship, pip, bash and zsh settings, your Chromium flags
+  and some more without keeping a copy. They are in the backup now, and
+  `restore.sh` puts them back. On Void your own waybar service is kept too.
+  It deletes nothing: files you made after the install move to a `replaced-`
+  folder beside the backup, and it says where.
+- **A dotfiles repo behind a link stays as it is.** Where a config is a link, the
+  installer puts a copy in its place and writes there. An undo brings the link back.
+- **An undo knows both runs when an install failed and you resumed it.**
 - **Changing your default browser after installing now works in the launcher.**
   The installer sets the selected browser through XDG without pinning a separate
   launcher command. Any browser command you set yourself is left alone.

@@ -185,12 +185,12 @@ func (s *Stepper) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 	s.minus.Small = true
 	s.minus.Kind = PlaqueQuiet
 	s.minus.Icon = iconStepRemove
-	s.minus.Description = "Decrease"
+	s.minus.Description = word("Decrease")
 	s.minus.Preview = StateRest
 	s.plus.Small = true
 	s.plus.Kind = PlaqueQuiet
 	s.plus.Icon = iconStepAdd
-	s.plus.Description = "Increase"
+	s.plus.Description = word("Increase")
 	s.plus.Preview = StateRest
 	if !s.Editable {
 		if s.Value < s.Max {

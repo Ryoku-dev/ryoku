@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func writeJPEG(t *testing.T, path string, c color.Color) {
@@ -503,6 +504,169 @@ func TestPublishFileRefusesExisting(t *testing.T) {
 	}
 }
 
+// a fresh name has to stay empty until the whole file is there, on each of the three ways
+func TestPublishFileEachWay(t *testing.T) {
+	ways := []struct {
+		name    string
+		rename  func(string, string) error
+		link    func(string, string) error
+		wantUse string // the step this way must have landed with
+	}{
+		{"renameat2", nil, nil, "rename"},
+		{"link", func(string, string) error { return syscall.EINVAL }, nil, "link"},
+		{"claim", func(string, string) error { return syscall.ENOSYS }, func(string, string) error { return syscall.EPERM }, "claim"},
+	}
+	for _, w := range ways {
+		t.Run(w.name, func(t *testing.T) {
+			oldRename, oldLink := renameNoreplace, linkPath
+			t.Cleanup(func() { renameNoreplace, linkPath = oldRename, oldLink })
+			var calls []string
+			var strictName string // set while a fresh name lands; steps must find it empty
+			failed := map[string]bool{}
+			renameStep, linkStep := oldRename, os.Link
+			if w.rename != nil {
+				renameStep = w.rename
+			}
+			if w.link != nil {
+				linkStep = w.link
+			}
+			watch := func(step string, inner func(string, string) error) func(string, string) error {
+				return func(old, new string) error {
+					calls = append(calls, step)
+					if new == strictName {
+						if _, err := os.Lstat(new); !errors.Is(err, os.ErrNotExist) {
+							t.Errorf("%s step called while something already stood at final (lstat err %v)", step, err)
+						}
+					}
+					if b, err := os.ReadFile(old); err != nil || string(b) != "OURS" {
+						t.Errorf("%s step called but tmp was not whole: %q (err %v)", step, b, err)
+					}
+					err := inner(old, new)
+					failed[step] = err != nil
+					if err == nil {
+						if b, err := os.ReadFile(new); err != nil || string(b) != "OURS" {
+							t.Errorf("%s step returned nil but final does not hold the whole content: %q (err %v)", step, b, err)
+						}
+					}
+					return err
+				}
+			}
+			renameNoreplace = watch("rename", renameStep)
+			linkPath = watch("link", linkStep)
+			for _, held := range []string{"file", "link", "dir"} {
+				t.Run("taken-"+held, func(t *testing.T) {
+					root := isolateRyogami(t)
+					tmp := filepath.Join(root, ".new.ryogami.webp")
+					final := filepath.Join(root, "keep.webp")
+					elsewhere := filepath.Join(root, "elsewhere.bin")
+					switch held {
+					case "file":
+						if err := os.WriteFile(final, []byte("PERSON"), 0o644); err != nil {
+							t.Fatal(err)
+						}
+					case "link":
+						if err := os.WriteFile(elsewhere, []byte("TARGET"), 0o644); err != nil {
+							t.Fatal(err)
+						}
+						if err := os.Symlink("elsewhere.bin", final); err != nil {
+							t.Fatal(err)
+						}
+					case "dir":
+						if err := os.Mkdir(final, 0o755); err != nil {
+							t.Fatal(err)
+						}
+						if err := os.WriteFile(filepath.Join(final, "inner"), []byte("IN"), 0o644); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if err := os.WriteFile(tmp, []byte("OURS"), 0o644); err != nil {
+						t.Fatal(err)
+					}
+					if got := publishFile(tmp, final); got != "skip" {
+						t.Fatalf("taken %s: want skip, got %q", held, got)
+					}
+					if fileExists(tmp) {
+						t.Fatalf("taken %s: tmp survived the refusal", held)
+					}
+					switch held {
+					case "file":
+						if b, err := os.ReadFile(final); err != nil || string(b) != "PERSON" {
+							t.Fatalf("the person's file changed: %q, %v", b, err)
+						}
+					case "link":
+						if tgt, err := os.Readlink(final); err != nil || tgt != "elsewhere.bin" {
+							t.Fatalf("the link now points at %q (err %v)", tgt, err)
+						}
+						if b, err := os.ReadFile(elsewhere); err != nil || string(b) != "TARGET" {
+							t.Fatalf("the file behind the link was written through: %q, %v", b, err)
+						}
+					case "dir":
+						if fi, err := os.Lstat(final); err != nil || !fi.IsDir() {
+							t.Fatalf("the folder is gone (err %v)", err)
+						}
+						if b, err := os.ReadFile(filepath.Join(final, "inner")); err != nil || string(b) != "IN" {
+							t.Fatalf("the folder's own file changed: %q, %v", b, err)
+						}
+					}
+				})
+			}
+			t.Run("fresh", func(t *testing.T) {
+				root := isolateRyogami(t)
+				tmp := filepath.Join(root, ".new.ryogami.webp")
+				fresh := filepath.Join(root, "fresh.webp")
+				strictName = fresh
+				calls = nil
+				defer func() { strictName = "" }()
+				if err := os.WriteFile(tmp, []byte("OURS"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if got := publishFile(tmp, fresh); got != "ok" {
+					t.Fatalf("fresh name: want ok, got %q", got)
+				}
+				if b, err := os.ReadFile(fresh); err != nil || string(b) != "OURS" {
+					t.Fatalf("the bytes did not land: %q, %v", b, err)
+				}
+				if fileExists(tmp) {
+					t.Fatal("tmp survived the landing")
+				}
+				want := []string{"rename"}
+				if w.wantUse != "rename" {
+					want = append(want, "link")
+				}
+				if strings.Join(calls, " ") != strings.Join(want, " ") {
+					t.Fatalf("used steps %v, want %v", calls, want)
+				}
+				if failed[w.wantUse] {
+					t.Fatalf("the %s step failed, yet the name landed", w.wantUse)
+				}
+			})
+		})
+	}
+}
+
+// giving up here would throw the finished film away
+func TestPublishFileAsksAgainWhenInterrupted(t *testing.T) {
+	calls := 0
+	renameNoreplace = func(old, new string) error {
+		if calls++; calls < 3 {
+			return syscall.EINTR
+		}
+		return renameat2Noreplace(old, new)
+	}
+	t.Cleanup(func() { renameNoreplace = renameat2Noreplace })
+	root := t.TempDir()
+	tmp, final := filepath.Join(root, ".new.webp"), filepath.Join(root, "done.webp")
+	if err := os.WriteFile(tmp, []byte("OURS"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := publishFile(tmp, final); got != "ok" || calls != 3 {
+		t.Fatalf("want ok on the third ask, got %q after %d", got, calls)
+	}
+	if b, err := os.ReadFile(final); err != nil || string(b) != "OURS" {
+		t.Fatalf("the film did not land: %q, %v", b, err)
+	}
+}
+
 // The scene.webp vs Scene.webp pair on a casefolded folder. The body runs in a
 // child holding fresh user and mount namespaces, where an unprivileged user can
 // mount a tmpfs the kernel casefolds; no root is needed.
@@ -825,5 +989,229 @@ func TestConvertKeepsTakenName(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(filepath.Join(videos, ".clip_*")); len(left) != 0 {
 		t.Fatalf("part file left behind: %v", left)
+	}
+}
+
+// fakeOptimizeTools stands in for magick, ffmpeg and ffprobe: the converters
+// write their bytes into the last argument, ffprobe answers an h264 1080p clip.
+// With fail set, that one tool only ever exits 1. No real tool runs.
+func fakeOptimizeTools(t *testing.T, fail string) {
+	t.Helper()
+	bin := t.TempDir()
+	scripts := map[string]string{
+		"magick":  "#!/bin/sh\nlast=\nfor a in \"$@\"; do last=\"$a\"; done\nprintf WEBP > \"$last\"\n",
+		"ffmpeg":  "#!/bin/sh\nlast=\nfor a in \"$@\"; do last=\"$a\"; done\nprintf HEVC > \"$last\"\n",
+		"ffprobe": "#!/bin/sh\nprintf 'h264,1920,1080\\n'\n",
+	}
+	if fail != "" {
+		scripts[fail] = "#!/bin/sh\nexit 1\n"
+	}
+	for name, body := range scripts {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+}
+
+// The webp temp used to be "." + source name + ".ryogami.webp": a person's
+// file or link under that name was emptied, removed or written through, and a
+// long source name made the temp unnameable so the job failed.
+func TestOptimizeKeepsPersonFilesOnTheOldTempName(t *testing.T) {
+	for _, mode := range []string{"link", "file", "fail"} {
+		t.Run(mode, func(t *testing.T) {
+			root := isolateRyogami(t)
+			wall := filepath.Join(root, "wall")
+			if err := os.MkdirAll(wall, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			src := filepath.Join(wall, "scene.png")
+			writeFilm(t, src, "PERSONSRC")
+			keep := filepath.Join(wall, "keep")
+			writeFilm(t, keep, "KEEP")
+			old := filepath.Join(wall, ".scene.png.ryogami.webp")
+			if mode == "link" {
+				if err := os.Symlink(keep, old); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				writeFilm(t, old, "OTHER")
+			}
+			fakeOptimizeTools(t, map[string]string{"fail": "magick"}[mode])
+			o := NewOptimizer(wall, filepath.Join(root, "videos"), nil)
+			got := o.optimizeOne(context.Background(), src, 88, resolutions["1080p"])
+			if mode == "fail" {
+				if got != "fail" {
+					t.Fatalf("outcome: %q", got)
+				}
+				if _, err := os.Stat(src); err != nil {
+					t.Fatalf("the source left on a failed run: %v", err)
+				}
+			} else if got != "ok" {
+				t.Fatalf("outcome: %q", got)
+			}
+			if b, err := os.ReadFile(keep); err != nil || string(b) != "KEEP" {
+				t.Fatalf("the person's keep file was written through: %q, %v", b, err)
+			}
+			if mode == "link" {
+				if fi, err := os.Lstat(old); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+					t.Fatalf("the person's link was removed: %v, %v", fi, err)
+				}
+			} else if b, err := os.ReadFile(old); err != nil || string(b) != "OTHER" {
+				t.Fatalf("the person's file on the old name was touched: %q, %v", b, err)
+			}
+			if mode != "fail" {
+				if b, err := os.ReadFile(filepath.Join(wall, "scene.webp")); err != nil || string(b) != "WEBP" {
+					t.Fatalf("the webp: %q, %v", b, err)
+				}
+				if _, err := os.Stat(src); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("the source still names the picture: %v", err)
+				}
+			}
+			left := folderLists(t, wall)
+			want := ".scene.png.ryogami.webp keep"
+			if mode == "fail" {
+				want += " scene.png"
+			} else {
+				want += " scene.webp"
+			}
+			if left != want {
+				t.Fatalf("left behind: %s", left)
+			}
+		})
+	}
+}
+
+func TestOptimizeWorksOnANameNearTheLimit(t *testing.T) {
+	root := isolateRyogami(t)
+	wall := filepath.Join(root, "wall")
+	if err := os.MkdirAll(wall, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stem := strings.Repeat("a", 246) // a 250-byte picture name; the old temp was 263
+	src := filepath.Join(wall, stem+".png")
+	writeFilm(t, src, "PERSONSRC")
+	fakeOptimizeTools(t, "")
+	o := NewOptimizer(wall, filepath.Join(root, "videos"), nil)
+	if got := o.optimizeOne(context.Background(), src, 88, resolutions["1080p"]); got != "ok" {
+		t.Fatalf("outcome: %q", got)
+	}
+	if got := folderLists(t, wall); got != stem+".webp" {
+		t.Fatalf("left behind: %s", got)
+	}
+}
+
+// The convert part file used to be "." + landing name + ".part.mp4", same
+// trouble: a person's link or file under that name lost out, and the name
+// limit stopped long jobs.
+func TestConvertKeepsPersonFilesOnTheOldPartName(t *testing.T) {
+	for _, mode := range []string{"link", "file", "fail"} {
+		t.Run(mode, func(t *testing.T) {
+			root := isolateRyogami(t)
+			videos := filepath.Join(root, "videos")
+			if err := os.MkdirAll(videos, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			src := filepath.Join(videos, "clip.mkv")
+			writeFilm(t, src, "PERSONSRC")
+			keep := filepath.Join(videos, "keep")
+			writeFilm(t, keep, "KEEP")
+			land := "clip_" + hashPrefix(src) + ".mp4"
+			old := filepath.Join(videos, "."+land+".part.mp4")
+			if mode == "link" {
+				if err := os.Symlink(keep, old); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				writeFilm(t, old, "OTHER")
+			}
+			fakeOptimizeTools(t, map[string]string{"fail": "ffmpeg"}[mode])
+			o := NewOptimizer(filepath.Join(root, "wall"), videos, nil)
+			got := o.convertOne(context.Background(), src, videoPresets["balanced"], resolutions["1080p"])
+			if mode == "fail" {
+				if got != "fail" {
+					t.Fatalf("outcome: %q", got)
+				}
+				if _, err := os.Stat(src); err != nil {
+					t.Fatalf("the source left on a failed run: %v", err)
+				}
+			} else if got != "ok" {
+				t.Fatalf("outcome: %q", got)
+			}
+			if b, err := os.ReadFile(keep); err != nil || string(b) != "KEEP" {
+				t.Fatalf("the person's keep file was written through: %q, %v", b, err)
+			}
+			if mode == "link" {
+				if fi, err := os.Lstat(old); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+					t.Fatalf("the person's link was removed: %v, %v", fi, err)
+				}
+			} else if b, err := os.ReadFile(old); err != nil || string(b) != "OTHER" {
+				t.Fatalf("the person's file on the old name was touched: %q, %v", b, err)
+			}
+			if mode != "fail" {
+				if b, err := os.ReadFile(filepath.Join(videos, land)); err != nil || string(b) != "HEVC" {
+					t.Fatalf("the landing clip: %q, %v", b, err)
+				}
+				if _, err := os.Stat(src); !errors.Is(err, os.ErrNotExist) {
+					t.Fatalf("the source still names the clip: %v", err)
+				}
+			}
+			left := folderLists(t, videos)
+			want := "." + land + ".part.mp4"
+			if mode == "fail" {
+				want += " clip.mkv keep"
+			} else {
+				want += " " + land + " keep"
+			}
+			if left != want {
+				t.Fatalf("left behind: %s", left)
+			}
+		})
+	}
+}
+
+func TestConvertWorksOnANameNearTheLimit(t *testing.T) {
+	root := isolateRyogami(t)
+	videos := filepath.Join(root, "videos")
+	if err := os.MkdirAll(videos, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stem := strings.Repeat("b", 246) // a 250-byte clip name
+	src := filepath.Join(videos, stem+".mkv")
+	writeFilm(t, src, "PERSONSRC")
+	fakeOptimizeTools(t, "")
+	o := NewOptimizer(filepath.Join(root, "wall"), videos, nil)
+	if got := o.convertOne(context.Background(), src, videoPresets["balanced"], resolutions["1080p"]); got != "ok" {
+		t.Fatalf("outcome: %q", got)
+	}
+	want := stem[:242] + "_" + hashPrefix(src) + ".mp4"
+	if got := folderLists(t, videos); got != want {
+		t.Fatalf("left behind: %s want %s", got, want)
+	}
+}
+
+// The cut at 242 bytes splits the 82nd three-byte letter; FAT and exFAT
+// refuse such a name, so the landing name must end between letters. Two-byte
+// letters like ü or ж would land on the even 242 boundary and prove nothing.
+func TestConvertCutsAUnicodeNameBetweenLetters(t *testing.T) {
+	root := isolateRyogami(t)
+	videos := filepath.Join(root, "videos")
+	if err := os.MkdirAll(videos, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	stem := strings.Repeat("\u0e01", 82) // 246-byte stem, 250-byte name
+	src := filepath.Join(videos, stem+".mkv")
+	writeFilm(t, src, "PERSONSRC")
+	fakeOptimizeTools(t, "")
+	o := NewOptimizer(filepath.Join(root, "wall"), videos, nil)
+	if got := o.convertOne(context.Background(), src, videoPresets["balanced"], resolutions["1080p"]); got != "ok" {
+		t.Fatalf("outcome: %q", got)
+	}
+	want := strings.Repeat("\u0e01", 80) + "_" + hashPrefix(src) + ".mp4" // 242 bytes is 80 whole letters
+	if !utf8.ValidString(want) {
+		t.Fatalf("expected name itself invalid: %q", want)
+	}
+	if got := folderLists(t, videos); got != want {
+		t.Fatalf("left behind: %s want %s", got, want)
 	}
 }

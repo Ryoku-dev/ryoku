@@ -1,6 +1,51 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Card Studio: a deleted design goes to the Trash, also from another disk, and can
+  be restored from there.
+- Card Studio: Designs shows your own designs first, each with its own picture, and
+  a new one gets a name of its own. A design whose project file is damaged is
+  listed too, and says where the rest of it is.
+- Fixed: Card Studio opens what is left of a design that lost a picture, as a copy.
+- Fixed: Undo on a new Card Studio design no longer takes the design itself apart.
+- Fixed: Card Studio takes BMP and AVIF pictures, links to a picture, and names with
+  a % in them. Adding a picture is several times faster and says that it is on its
+  way.
+- Fixed: a picture that cannot be read no longer leaves an empty design behind, and
+  the start page of Card Studio keeps the reason.
+- Fixed: playing a friend's card keeps its window open on systems with Weston 16.
+- Fixed: the page of a friend's playable card says how to know its window on desktops
+  that draw no title bar.
+- Card Studio's Electron window lists the installed fonts and names the one a
+  design uses.
+- **About > Credits says who makes Ryoku, at the top.** neur0map is the creator,
+  owner and lead developer, aethctl and feelyourwarmth maintain the NixOS port,
+  and dodo986 is the top contributor to the Ryostore. The Keepsake page says
+  the same of aethctl and feelyourwarmth.
+- About > Credits names Omarchy for the base of the boot splash and for the
+  Nomarchy style, no longer for the alpha versions.
+- **A phone's Home page is told when a task failed**, so it need not show it as
+  paused.
+- **Undoing a Ryoni turn from a phone says which files it changes.** With a
+  current Ryoni, files changed again since the turn stay as they are, and the
+  phone is told how many.
+- **A phone can answer the approvals of an Oh My Pi thread.** They only said to
+  continue on the computer. A request too long to show in full still does.
+- **Ryoni on a paired phone goes on while this computer is locked.** Super+K >
+  Phone > Access has a switch for each phone, Ryoni while locked. It is on for
+  phones paired from now on and off for the ones paired before.
+- **A phone can start a Ryoni thread with its own model, thinking level and
+  access.** It can also try a turn again, shorten, snooze, delete or restore a
+  thread, and see which ones still work.
+- **A message sent to Ryoni over a bad connection arrives once.** The phone gives
+  each action an id, and a repeat gets the first answer instead of a second run.
+- **A paired phone is told what really happened in Ryoni.** A step you refused no
+  longer counts as done, a stopped answer and a turn that broke are marked, a run
+  that could not start is not put as a question, and a title with a word such as
+  /events keeps its name. The words of a turn that still runs are on its page.
+- **A phone can see what a Ryoni thread changed, and commit, push, undo or redo
+  it.** Files that look like keys or passwords keep their contents on the
+  computer. A locked screen or a phone you removed stops the action.
 - **Keeping a subshell's own look is a tile beside the four styles.** On the
   Style page, Subshell design used to be a small switch further down. Turn the
   tile on and every bar, dock, launcher and subshell keeps the shapes and fonts

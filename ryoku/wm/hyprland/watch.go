@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -548,44 +549,62 @@ func decodeWindows(raw []byte, mons []hyprMonitor) []wm.Window {
 	return list
 }
 
-// readKeyboard returns the active layout and the loaded set. The main keyboard
-// is the first with a usable active keymap; per-device layouts are not surfaced
-// because the bar shows one indicator.
-//
-// Hyprland reports the transient sentinel "ERROR" as a keyboard's active_keymap
-// while its xkb state is mid-transition (a virtual device coming and going, as
-// dictation does), and no further activelayout event follows once it settles, so
-// publishing it latches the bar on "ERROR" forever. Treat it like an empty
-// keymap: skip that device, and if none resolves, return "" so the caller keeps
-// the last-good layout instead of a value the compositor never confirmed.
-func readKeyboard() (string, []string) {
+// BlueZ media controls can take the seat's main flag on hotplug.
+// Hyprland appends a number when several devices share a name.
+var mediaKeyboard = regexp.MustCompile(`(?i)\((avrcp|mcs)\)(-[0-9]+)?$`)
+
+func readKeyboard(previous string) (string, []string, string) {
 	out, err := query("devices")
 	if err != nil {
-		return "", nil
+		return "", nil, ""
 	}
 	var devs struct {
 		Keyboards []struct {
+			Name         string `json:"name"`
 			ActiveKeymap string `json:"active_keymap"`
 			Layout       string `json:"layout"`
 			Main         bool   `json:"main"`
 		} `json:"keyboards"`
 	}
 	if json.Unmarshal(out, &devs) != nil {
-		return "", nil
+		return "", nil, ""
 	}
-	for _, k := range devs.Keyboards {
-		if !k.Main || !usableKeymap(k.ActiveKeymap) {
+	main, fallback := -1, -1
+	for i, k := range devs.Keyboards {
+		if k.Main {
+			main = i
+		}
+		if mediaKeyboard.MatchString(k.Name) {
 			continue
 		}
-		var all []string
-		for _, l := range strings.Split(k.Layout, ",") {
-			if l = strings.TrimSpace(l); l != "" {
-				all = append(all, l)
-			}
+		// Follow the previous keyboard across a switch affecting all
+		// devices. At startup use the first usable non-media keyboard.
+		if previous != "" && k.Name == previous {
+			fallback = i
+		} else if fallback < 0 && usableKeymap(k.ActiveKeymap) {
+			fallback = i
 		}
-		return k.ActiveKeymap, all
 	}
-	return "", nil
+	if main < 0 {
+		return "", nil, ""
+	}
+	k := devs.Keyboards[main]
+	if mediaKeyboard.MatchString(k.Name) {
+		if fallback < 0 {
+			return "", nil, ""
+		}
+		k = devs.Keyboards[fallback]
+	}
+	if !usableKeymap(k.ActiveKeymap) {
+		return "", nil, ""
+	}
+	var all []string
+	for _, l := range strings.Split(k.Layout, ",") {
+		if l = strings.TrimSpace(l); l != "" {
+			all = append(all, l)
+		}
+	}
+	return k.ActiveKeymap, all, k.Name
 }
 
 // usableKeymap reports whether an active_keymap is a real layout rather than the
@@ -604,7 +623,7 @@ func runState() error {
 	if err != nil {
 		return err
 	}
-	active, all := readKeyboard()
+	active, all, _ := readKeyboard("")
 	snap := wm.Snapshot{
 		FocusedOutput:   focusedName(mons),
 		Outputs:         monitorOutputs(mons, true),

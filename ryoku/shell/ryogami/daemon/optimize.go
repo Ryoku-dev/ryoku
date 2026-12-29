@@ -7,11 +7,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
+	"unsafe"
 )
 
 func init() {
@@ -244,11 +247,44 @@ func (o *Optimizer) finish(kind string) {
 	o.mu.Unlock()
 }
 
-// publishFile lands the finished tmp at final without ever replacing a file it
-// did not make: sync tmp to disk, claim the name with O_EXCL (the kernel also
-// refuses one that differs only in case on a casefolded folder), then rename
-// over our own empty file. Returns "ok", "skip" when the name was taken, or
-// "fail"; tmp never survives the call.
+// variables so a test can act like a drive that knows neither
+var (
+	renameNoreplace = renameat2Noreplace
+	linkPath        = os.Link
+)
+
+// fails with EEXIST when new is taken, old kernels say ENOSYS and most FUSE or NFS drives EINVAL
+func renameat2Noreplace(old, new string) error {
+	var nr uintptr
+	switch runtime.GOARCH {
+	case "amd64":
+		nr = 316
+	case "arm64":
+		nr = 276
+	default:
+		return syscall.ENOSYS
+	}
+	o, err := syscall.BytePtrFromString(old)
+	if err != nil {
+		return err
+	}
+	n, err := syscall.BytePtrFromString(new)
+	if err != nil {
+		return err
+	}
+	const renameNoreplaceFlag = 1
+	// ^99 is AT_FDCWD (-100), syscall does not export it
+	const atFDCWD = ^uintptr(99)
+	_, _, errno := syscall.Syscall6(nr, atFDCWD, uintptr(unsafe.Pointer(o)),
+		atFDCWD, uintptr(unsafe.Pointer(n)), renameNoreplaceFlag, 0)
+	if errno != 0 {
+		return errno
+	}
+	return nil
+}
+
+// publishFile never replaces a file it did not make. The claim at the end can still leave an
+// empty file when a kill hits right there, but some network drives know nothing better.
 func publishFile(tmp, final string) string {
 	if f, err := os.Open(tmp); err == nil {
 		err = f.Sync()
@@ -257,6 +293,32 @@ func publishFile(tmp, final string) string {
 			os.Remove(tmp)
 			return "fail"
 		}
+	}
+	err := renameNoreplace(tmp, final)
+	for errors.Is(err, syscall.EINTR) { // os.Rename does this on its own
+		err = renameNoreplace(tmp, final)
+	}
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.Is(err, syscall.EEXIST):
+		os.Remove(tmp)
+		return "skip"
+	case errors.Is(err, syscall.EINVAL), errors.Is(err, syscall.ENOSYS), errors.Is(err, syscall.EOPNOTSUPP):
+		// this drive does not know it, try a link
+	default:
+		os.Remove(tmp)
+		return "fail"
+	}
+	switch err := linkPath(tmp, final); {
+	case err == nil:
+		os.Remove(tmp)
+		return "ok"
+	case errors.Is(err, syscall.EEXIST):
+		os.Remove(tmp)
+		return "skip"
+	default:
+		// network drives refuse links with all kinds of errors, so still try the claim
 	}
 	claim, err := os.OpenFile(final, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -286,12 +348,15 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 	if _, err := os.Lstat(final); err == nil {
 		return "skip"
 	}
-	// Hidden, so the scanners skip it, and carrying the whole source name, so
-	// scene.jpg and scene.png never share one temp file.
-	tmp := filepath.Join(dir, "."+filepath.Base(src)+".ryogami.webp")
+	// Hidden, so the scanners skip it, and named by luck rather than by the
+	// source, so nothing the person made can ever stand in its place.
+	tmp, release, err := ryogamiTemp(dir, "webp")
+	if err != nil {
+		return "fail"
+	}
+	defer release()
 
 	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(src), "."))
-	var err error
 	if ext == "gif" {
 		err = runCmd(ctx, gifCmdTimeout, "ffmpeg", buildGifArgs(src, tmp, quality, res)...)
 	} else {
@@ -324,6 +389,11 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, res resolution) string {
 	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
 	dir := filepath.Dir(src)
+	if len(stem) > 242 {
+		// the hash-suffixed landing name has to fit the limit too; cut between
+		// letters, because FAT and exFAT refuse a name split inside one
+		stem = strings.ToValidUTF8(stem[:242], "")
+	}
 	destName := fmt.Sprintf("%s_%s.mp4", stem, hashPrefix(src))
 	final := filepath.Join(dir, destName)
 	// A clip already holding the landing name is left alone, probe and all.
@@ -338,8 +408,13 @@ func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, r
 		return "skip"
 	}
 
-	tmp := filepath.Join(dir, "."+destName+".part.mp4")
-	os.Remove(tmp)
+	// The part file is ours alone: a random hidden name, and ffmpeg's -y writes
+	// into the file that already exists.
+	tmp, release, err := ryogamiTemp(dir, "mp4")
+	if err != nil {
+		return "fail"
+	}
+	defer release()
 
 	if err := runCmd(ctx, videoCmdTimeout, "ffmpeg", buildConvertArgs(src, tmp, p, res)...); err != nil {
 		os.Remove(tmp)

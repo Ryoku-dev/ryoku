@@ -51,6 +51,18 @@ func TestMain(m *testing.M) {
 		os.Unsetenv(k)
 	}
 	wmClient = wm.Open()
+	// The video-job tests spawn the real worker as this same test binary (the
+	// daemon re-execs itself for workers); send those children down the worker
+	// entry instead of running the suite again.
+	if len(os.Args) > 1 && os.Args[1] == "upscale-worker" {
+		err := runUpscaleWorker(os.Args[2:])
+		os.RemoveAll(root)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "ryogami:", err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	code := m.Run()
 	os.RemoveAll(root)
 	os.Exit(code)

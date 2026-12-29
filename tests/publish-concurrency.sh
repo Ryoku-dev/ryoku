@@ -78,4 +78,13 @@ done
 grep -q 'curl .* -o "$RUNNER_TEMP/version" "$raw/' "$root/.github/workflows/nixos-pin.yml" \
   || { echo "FAIL: nixos-pin.yml joins a cut version and its retry" >&2; exit 1; }
 
+# A checkout whose download stops midway sat for an hour and its retry took a
+# minute, while the pull request gate gives up at 50 (Dec 28). Git ends such a
+# download itself when told how slow is too slow.
+for wf in $(grep -l 'uses: actions/checkout@' "$root"/.github/workflows/*.yml | xargs grep -lE '^  pull_request(_target)?:|^on:.*pull_request'); do
+  sed '/^jobs:/q' "$wf" | grep -A2 '^env:$' | paste -sd' ' \
+    | grep -qx 'env:   GIT_HTTP_LOW_SPEED_LIMIT: 1000   GIT_HTTP_LOW_SPEED_TIME: 60' \
+    || { echo "FAIL: ${wf##*/} lets a stalled checkout hang" >&2; exit 1; }
+done
+
 echo "PASS: every publish runs to the end, and no refresh cancels one waiting"

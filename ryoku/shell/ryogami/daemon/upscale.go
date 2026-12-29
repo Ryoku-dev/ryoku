@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -52,6 +53,7 @@ type upscaleJob struct {
 	total    int
 	file     string
 	kind     string
+	work     string // frame folder the daemon made for this video job
 	verdict  map[string]interface{}
 	cancel   context.CancelFunc
 }
@@ -170,13 +172,35 @@ const upscaleWorkerCap = 8 * time.Hour
 // kills the worker, never the daemon.
 func (u *Upscaler) supervise(ctx context.Context, spec upscaleSpec) {
 	defer u.finish(spec.Kind)
+	// The daemon, not the worker, makes the frame folder: a SIGKILLed worker
+	// never runs its own cleanup, and the folder is the job's largest footprint.
+	var wd *workDir
+	if spec.Kind == upscaleKindVideo {
+		var err error
+		wd, err = newWorkDir()
+		if err != nil {
+			u.mu.Lock()
+			u.job.verdict = upscaleVerdict("error", spec.Kind, 0, 0, "", "io")
+			u.mu.Unlock()
+			return
+		}
+		spec.Work = wd.path
+		u.mu.Lock()
+		u.job.work = wd.path
+		u.mu.Unlock()
+	}
 	wp, err := u.spawnWorker(spec)
 	if err != nil {
+		if wd != nil {
+			wd.remove()
+		}
 		u.mu.Lock()
 		u.job.verdict = upscaleVerdict("error", spec.Kind, 0, 0, "", "spawn")
 		u.mu.Unlock()
 		return
 	}
+	// One retire covers every exit path, the kills below included.
+	retireWorker(wp, wd)
 
 	// one relay owns the worker's stdout for its whole life: progress lines
 	// become the usual events, the verdict lands on the job directly. Draining
@@ -238,6 +262,91 @@ func (u *Upscaler) fail(kind, why string, kill func()) {
 	kill()
 }
 
+// workDir is the frame folder the daemon made for one video job: its path
+// plus the identity it was born with, so cleanup can tell its own folder from
+// anything that later took the path's place.
+type workDir struct {
+	path     string
+	dev, ino uint64
+}
+
+// workDirWait caps the wait for a dead worker's process group to empty; a
+// tool that outlives it is worth more than the disk the folder holds.
+var workDirWait = 30 * time.Second
+
+func newWorkDir() (*workDir, error) {
+	path, err := os.MkdirTemp("", "ryogami-upscale-")
+	if err != nil {
+		return nil, err
+	}
+	fi, err := os.Lstat(path)
+	if err != nil {
+		os.RemoveAll(path)
+		return nil, err
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return nil, errors.New("frame folder has no identity")
+	}
+	return &workDir{path: path, dev: st.Dev, ino: st.Ino}, nil
+}
+
+// remove deletes the frame folder only when the target is surely ours: the
+// path is still a directory, and it is the one we made. Anything else stays.
+// The caller waits for the job's process group first: a live ffmpeg would
+// otherwise have frames pulled out from under it.
+func (w *workDir) remove() {
+	fi, err := os.Lstat(w.path)
+	if err != nil {
+		return // the worker already took it with it
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !fi.IsDir() || !ok || st.Dev != w.dev || st.Ino != w.ino {
+		fmt.Fprintln(os.Stderr, "ryogami: the frame folder's path was replaced, leaving it:", w.path)
+		return
+	}
+	_ = os.RemoveAll(w.path)
+}
+
+// groupGone reports that no process of the worker's group remains. A reaped
+// worker can leave a child running for a moment, so this waits up to
+// workDirWait before giving an answer of "no".
+func groupGone(pid int) bool {
+	if pid <= 0 {
+		return true
+	}
+	deadline := time.Now().Add(workDirWait)
+	for {
+		if err := syscall.Kill(-pid, 0); err == syscall.ESRCH {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// retireWorker cleans up after one worker ends, however it ended: SIGKILL
+// skips the worker's own cleanup, so the daemon takes back the hidden files
+// it claimed and the frame folder. A reaped worker can leave a tool of the
+// same group running, and that tool may be about to write, so the group goes
+// first and the sweep follows it. A group that never ends keeps everything:
+// a live ffmpeg is worth more than the files it may yet leave behind.
+func retireWorker(wp workerProcess, wd *workDir) {
+	go func() {
+		<-wp.done
+		if !groupGone(wp.pid) {
+			fmt.Fprintln(os.Stderr, "ryogami: a job process is still alive, leaving its working files alone")
+			return
+		}
+		sweepWorkingFiles()
+		if wd != nil {
+			wd.remove()
+		}
+	}()
+}
+
 // settle records the terminal verdict for a worker that exited on its own:
 // whatever it reported, else cancelled (the run's context was done) or a bare
 // worker death.
@@ -291,17 +400,22 @@ func (u *Upscaler) enhanceImage(ctx context.Context, f string, scale int) map[st
 	if ext == "jpeg" {
 		ext = "jpg"
 	}
-	// Hidden, so the scanners skip it, and carrying the whole source name, so a
-	// person's own file beside the picture is never the temp file.
-	tmp := filepath.Join(filepath.Dir(f), "."+filepath.Base(f)+".ryogami."+ext)
+	// Hidden under a random name of ours, so no file or link the person made can
+	// ever be the tool's target, and a long source name costs no job.
+	tmp, release, err := ryogamiTemp(filepath.Dir(f), ext)
+	if err != nil {
+		return upscaleVerdict("error", upscaleKindImage, 0, 0, "", "io")
+	}
+	defer release()
 	for _, gpu := range u.waifu2xOrder(ctx) {
-		os.Remove(tmp)
+		// Emptied, not removed: waifu2x must write into a file that exists, and a
+		// dead GPU's leftover picture must never pass as the next GPU's.
+		os.Truncate(tmp, 0)
 		if err := runCmd(ctx, upscaleImageTimeout, "waifu2x-ncnn-vulkan", buildWaifu2xArgs(f, tmp, scale, gpu)...); err != nil {
 			continue
 		}
 		if fileNonEmpty(tmp) && u.saneImage(ctx, tmp) {
 			if err := os.Rename(tmp, f); err != nil {
-				os.Remove(tmp)
 				continue
 			}
 			u.rememberGPU(gpu)
@@ -317,7 +431,7 @@ func (u *Upscaler) enhanceImage(ctx context.Context, f string, scale int) map[st
 // waifu2x doubles the batch, ffmpeg reassembles at the source rate (audio copied
 // when present). It publishes the film under the first free .mp4 name beside the
 // source and never writes over a file it did not make in this run.
-func (u *Upscaler) enhanceVideo(ctx context.Context, f string, scale int) map[string]interface{} {
+func (u *Upscaler) enhanceVideo(ctx context.Context, f string, scale int, work string) map[string]interface{} {
 	if _, err := u.lookPath("ffmpeg"); err != nil {
 		return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "tools")
 	}
@@ -336,19 +450,43 @@ func (u *Upscaler) enhanceVideo(ctx context.Context, f string, scale int) map[st
 	fps := u.videoFPS(ctx, f)
 	est := u.videoFrameEstimate(ctx, f, fps)
 
-	work, err := os.MkdirTemp("", "ryogami-upscale-")
-	if err != nil {
+	// A folder made here goes whole when the job ends. One that was handed over
+	// is not the worker's to empty: it clears the in and out it made there, then
+	// the folder itself, which os.Remove refuses while anything else is left.
+	// Mkdir, not MkdirAll, so a name already taken ends the job untouched. A
+	// SIGKILL skips this; the daemon's own cleanup is the backstop.
+	own := work == ""
+	var made []string
+	defer func() {
+		if own {
+			_ = os.RemoveAll(work)
+			return
+		}
+		for _, p := range made {
+			_ = os.RemoveAll(p)
+		}
+		_ = os.Remove(work)
+	}()
+	if own {
+		d, err := os.MkdirTemp("", "ryogami-upscale-")
+		if err != nil {
+			return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "io")
+		}
+		work = d
+	} else if err := os.Mkdir(work, 0o755); err != nil && !os.IsExist(err) {
+		// Absent, make it; a file (or worse) in its place ends the job.
 		return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "io")
 	}
-	defer os.RemoveAll(work)
 	inDir := filepath.Join(work, "in")
 	outDir := filepath.Join(work, "out")
-	if err := os.MkdirAll(inDir, 0o755); err != nil {
+	if err := os.Mkdir(inDir, 0o755); err != nil {
 		return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "io")
 	}
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
+	made = append(made, inDir)
+	if err := os.Mkdir(outDir, 0o755); err != nil {
 		return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "io")
 	}
+	made = append(made, outDir)
 
 	u.setProgress("extract", 0, est)
 	if err := u.runProcPoll(ctx, upscaleExtractTimeout, inDir, "ffmpeg", buildExtractArgs(f, filepath.Join(inDir, "%08d.png"))...); err != nil {
@@ -362,7 +500,7 @@ func (u *Upscaler) enhanceVideo(ctx context.Context, f string, scale int) map[st
 	okGPU := -1
 	for _, gpu := range u.waifu2xOrder(ctx) {
 		os.RemoveAll(outDir)
-		if err := os.MkdirAll(outDir, 0o755); err != nil {
+		if err := os.Mkdir(outDir, 0o755); err != nil {
 			return upscaleVerdict("error", upscaleKindVideo, 0, 0, "", "io")
 		}
 		u.setProgress("enhance", 0, total)
@@ -381,7 +519,7 @@ func (u *Upscaler) enhanceVideo(ctx context.Context, f string, scale int) map[st
 	u.rememberGPU(okGPU)
 
 	u.setProgress("assemble", total, total)
-	final := filepath.Join(work, "final.mp4")
+	final := filepath.Join(outDir, "final.mp4") // in a folder this job made, so it writes over nothing
 	assemble, err := buildAssembleArgs(ffmpegCodecs().encoders,
 		filepath.Join(outDir, "%08d.png"), f, final, fps, w*scale)
 	if err != nil {
@@ -811,18 +949,18 @@ func publishClip(film, src string) string {
 		if _, err := os.Lstat(target); err == nil {
 			continue
 		}
-		own, err := os.CreateTemp(dir, ".ryogami-*.mp4")
+		tmp, release, err := ryogamiTemp(dir, "mp4")
 		if err != nil {
 			return ""
 		}
-		tmp := own.Name()
-		own.Chmod(0o644)
-		own.Close()
 		if err := copyFile(film, tmp); err != nil {
 			os.Remove(tmp)
+			release()
 			return ""
 		}
-		switch publishFile(tmp, target) {
+		outcome := publishFile(tmp, target)
+		release()
+		switch outcome {
 		case "ok":
 			return target
 		case "skip":

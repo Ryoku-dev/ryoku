@@ -29,6 +29,36 @@ ARCH_DIR=$OUT/$ARCH
 log() { printf '\033[1;35m::\033[0m %s\n' "$*"; }
 die() { printf 'build-repo.sh: error: %s\n' "$*" >&2; exit 1; }
 
+# one lost connection used to end the whole publish
+retry_download() {
+	"$@" && return
+	sleep 10
+	"$@" && return
+	sleep 20
+	"$@"
+}
+
+# xbps-src asks for a source only once, and pkg skips what is already built
+build_package() {
+	local pkg=$1 output=$WORK/build-$1.log rc wait
+	for wait in 10 20 0; do
+		rc=0
+		(
+			cd "$VP"
+			if [[ $pkg == ryoku-desktop ]]; then
+				./xbps-src -f pkg "$pkg"
+			else
+				./xbps-src pkg "$pkg"
+			fi
+		) 2>&1 | tee "$output" || rc=${PIPESTATUS[0]}
+		((rc)) || return 0
+		((wait)) && grep -qE 'failed to (fetch|download)' "$output" && ! grep -qF 'SHA256 mismatch' "$output" \
+			|| return "$rc"
+		log "Building $pkg again in ${wait}s, a download failed"
+		sleep "$wait"
+	done
+}
+
 [[ $EUID -ne 0 ]] || die "xbps-src builds must run as a non-root user"
 for command in cmp git tar zstd sha256sum xbps-rindex; do
 	command -v "$command" >/dev/null 2>&1 || die "required command not found: $command"
@@ -180,7 +210,7 @@ mkdir -p "$WORK/source"
 log "Cloning void-packages at $VOID_PACKAGES_REF"
 git init -q "$VP"
 git -C "$VP" remote add origin "$VOID_PACKAGES_URL"
-git -C "$VP" fetch -q --depth=1 origin "$VOID_PACKAGES_REF"
+retry_download git -C "$VP" fetch -q --depth=1 origin "$VOID_PACKAGES_REF"
 # A template forces xbps-src to match its exact version, even if Void ships
 # a newer binary. Keep the chroot and trigger files and build only our overlay.
 git -C "$VP" sparse-checkout set --no-cone '/*' '!/srcpkgs/*' \
@@ -326,7 +356,7 @@ grep -qxF 'ryoku-desktop-compositor ryoku-desktop-niri' "$VP/etc/virtual" \
 log "Bootstrapping the pinned xbps-src masterdir"
 (
 	cd "$VP"
-	./xbps-src binary-bootstrap
+	retry_download ./xbps-src binary-bootstrap
 )
 
 # Reuse exact package versions except the desktop package, whose release
@@ -347,14 +377,7 @@ while ((${#built[@]} < selected_count)); do
 		done
 		((ready)) || continue
 		log "Building $pkg"
-		(
-			cd "$VP"
-			if [[ $pkg == ryoku-desktop ]]; then
-				./xbps-src -f pkg "$pkg"
-			else
-				./xbps-src pkg "$pkg"
-			fi
-		)
+		build_package "$pkg"
 		built[$pkg]=1
 		progress=1
 	done

@@ -141,7 +141,8 @@ fi
 
 # The official image needs bash installed before the build script takes over.
 inner='
-	xbps-install -y sudo git openssh openssl zstd go curl
+	try() { "$@" || { sleep 10; "$@"; } || { sleep 20; "$@"; }; }
+	try xbps-install -y sudo git openssh openssl zstd go curl
 	getent group xbuilder >/dev/null || groupadd xbuilder
 	id builder >/dev/null 2>&1 || useradd -m -G xbuilder builder
 	chown -R builder:builder /work /out
@@ -192,9 +193,10 @@ inner='
 		/ryoku/void/packages/repo/build-repo.sh
 '
 run+=("$IMAGE" sh -c 'set -e
-	xbps-install -Syu xbps || xbps-install -yu xbps
-	xbps-install -Syu
-	xbps-install -y bash
+	try() { "$@" || { sleep 10; "$@"; } || { sleep 20; "$@"; }; }
+	try xbps-install -Syu xbps || xbps-install -yu xbps
+	try xbps-install -Syu
+	try xbps-install -y bash
 	exec bash -euo pipefail -c "$1"' ryoku-runner "$inner")
 
 "${run[@]}"

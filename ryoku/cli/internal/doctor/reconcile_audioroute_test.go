@@ -178,3 +178,57 @@ func TestAudioRoutingLinkCycleDoesNotHang(t *testing.T) {
 		t.Errorf("stream not moved onto the default sink, log: %q", m)
 	}
 }
+
+// fakePactlGroups answers the long lists too, the only ones that carry the
+// group a filter's two ends share. Words before the # are in the user's language.
+func fakePactlGroups(t *testing.T, log, sinks, sinkInputs string) {
+	t.Helper()
+	path := filepath.Join(filepath.Dir(log), "pactl")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := "'list sinks') printf '%s' '" + sinks + "' ;;\n'list sink-inputs') printf '%s' '" + sinkInputs + "' ;;\n"
+	script := strings.Replace(string(b), "'list short')", long+"'list short')", 1)
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const eqSinks = "58\tryoku_equalizer\tPipeWire\tfloat32le 2ch 48000Hz\tRUNNING\n" +
+	"60\talsa_output.analog\tPipeWire\ts32le 2ch 48000Hz\tRUNNING\n"
+
+const eqSinksLong = "Ziel #58\n\tName: ryoku_equalizer\n\t\tnode.link-group = \"filter-chain-7-1\"\n\n" +
+	"Ziel #60\n\tName: alsa_output.analog\n"
+
+const eqInputsLong = "Ziel-Eingabe #90\n\t\tnode.name = \"ryoku_equalizer_out\"\n\t\tnode.link-group = \"filter-chain-7-1\"\n\n" +
+	"Ziel-Eingabe #91\n\t\tnode.name = \"mpv\"\n"
+
+// With the equalizer as the default sink, its own output is a stream on the
+// real card (#1330). That is the way out of the default, not a stray stream.
+func TestAudioRoutingIgnoresTheDefaultSinksOwnOutput(t *testing.T) {
+	log := fakePactl(t, "ryoku_equalizer", eqSinks, "90\t60\t89\tPipeWire\n")
+	fakePactlGroups(t, log, eqSinksLong, eqInputsLong)
+	fakePwLink(t, "")
+	for _, checkOnly := range []bool{true, false} {
+		if got := reconcileAudioRouting(checkOnly); got.status != recOK {
+			t.Fatalf("the equalizer's own output should be ok, got %v (%s)", got.status, got.detail)
+		}
+	}
+	if m := readLog(t, log); m != "" {
+		t.Errorf("the equalizer must not be moved onto itself, moved: %q", m)
+	}
+}
+
+// A real stray stream beside it is still found, and only that one moves.
+func TestAudioRoutingMovesOnlyTheStreamBesideAFilter(t *testing.T) {
+	log := fakePactl(t, "ryoku_equalizer", eqSinks, "90\t60\t89\tPipeWire\n91\t60\t92\tPipeWire\n")
+	fakePactlGroups(t, log, eqSinksLong, eqInputsLong)
+	fakePwLink(t, "")
+	if got := reconcileAudioRouting(false); got.status != recFixed {
+		t.Fatalf("the stray stream should be fixed, got %v (%s)", got.status, got.detail)
+	}
+	if m := readLog(t, log); m != "91->ryoku_equalizer\n" {
+		t.Errorf("only the stray stream moves, moved: %q", m)
+	}
+}

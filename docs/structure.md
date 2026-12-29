@@ -380,7 +380,7 @@ built from `ryoku/cli/cmd/ryoku-host` with the backends in
 ## `fedora/` the Fedora port
 
 The mutable Fedora 44 and 45 `x86_64` editions, with DNF package translation,
-systemd, and either Hyprland or niri. Workstation, KDE Plasma, Server, and spins
+systemd, and Hyprland, niri or Umbriel. Workstation, KDE Plasma, Server, and spins
 are supported; Atomic and other rpm-ostree systems are refused.
 `fedora/README.md` is the index.
 

@@ -81,6 +81,17 @@ func TestCapsManifestHonoursClaims(t *testing.T) {
 	}
 }
 
+// Umbriel's shipped rules blur behind every window from a kept copy, so the
+// shell has to keep the visualizer on the desktop until blur is off.
+func TestClaimsKeptPictureBlurOnEveryWindow(t *testing.T) {
+	c := wm.Caps{Supports: capsManifest}
+	for _, capability := range []wm.Capability{wm.CapCachedWindowBlur, wm.CapBlursEveryWindow} {
+		if !c.Has(capability) {
+			t.Errorf("capsManifest missing %q", capability)
+		}
+	}
+}
+
 // Umbriel 1.1 moves a floating window by id, but sizes only the focused one and
 // by a fraction of the output, so window.place cannot be
 // honoured honestly. Claiming windowFloat without windowPlace is what keeps

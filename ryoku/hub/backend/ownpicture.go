@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/jpeg"
 	"os"
+	"path/filepath"
 )
 
 // A picture a person picks from their own disk may be larger than a card takes: it is scaled
@@ -32,6 +33,10 @@ func validOwnPictureSize(w, h int) bool {
 
 // readOwnPicture reads the picture at path, smaller when it is over a card's limits
 func readOwnPicture(path string) ([]byte, error) {
+	// a link in the person's own folder stands for the picture it leads to
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		path = real
+	}
 	raw, err := readChosenFile(path, maxOwnPictureBytes, "a picture")
 	if err != nil {
 		return nil, err

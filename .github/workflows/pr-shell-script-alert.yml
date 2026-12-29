@@ -12,6 +12,10 @@ permissions:
   contents: read
   pull-requests: read
 
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
 jobs:
   shell-script-alert:
     name: Shell script security alert

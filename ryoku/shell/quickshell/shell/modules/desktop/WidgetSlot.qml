@@ -299,6 +299,19 @@ Item {
     // tiles do; the clock never exposes it, so it stays input-passive.
     readonly property bool editing: slot.visible && !!(slot.item && slot.item.editing)
     readonly property bool contentManagesOwnEffects: slot.item?.managesOwnEffects === true
+    // Set while the content shows in a small window of its own (WidgetSeat).
+    property bool contentAway: false
+    // What its content draws at each of `sceneBoxes`, when that is known (WidgetSeat).
+    property var drawnBoxes: []
+    // No gesture is moving or scaling the widget, so its content may leave.
+    readonly property bool atRest: slot.visible && slot.item !== null && !slot.holding
+        && !slot.composing && !slot.editing && slot.previewFactor === 1
+    readonly property bool contentLayered: !slot.contentManagesOwnEffects
+        && (slot.inkMaskOn || (!Performance.shadowsDisabled && slot.bg === "none"))
+    readonly property Component contentEffect: slot.inkMaskOn ? recolorFx : shadowFx
+    // How far that effect falls outside the content, before the scene scales it:
+    // its padding and its offset.
+    readonly property int contentReach: 32
 
     // custom ink: a bg:none widget can wear a pinned colour or an A->B sweep in
     // place of its adaptive ink. The solid colour is pushed into the widget so it
@@ -475,9 +488,14 @@ Item {
             slot.x + slot.width / 2, slot.y + slot.height / 2,
             slot.width, slot.height, slot.parent.width, slot._sceneH)
         : null
-    readonly property real _sceneDx: slot._scene ? slot._scene.dx : 0
-    readonly property real _sceneDy: slot._scene ? slot._scene.dy : 0
-    readonly property real _sceneScale: slot._scene ? slot._scene.scale : 1
+    readonly property real sceneDx: slot._scene ? slot._scene.dx : 0
+    readonly property real sceneDy: slot._scene ? slot._scene.dy : 0
+    readonly property real sceneScale: slot._scene ? slot._scene.scale : 1
+    // Every place the scene can put this slot (StageBackend.widgetSceneBoxes).
+    readonly property var sceneBoxes: slot._sceneOn && slot._sceneH > 0
+        ? StageCfg.StageBackend.widgetSceneBoxes(slot.depthV, slot._pivot, slot._gainRaw,
+            slot.stageBox, slot.parent.width, slot._sceneH)
+        : [slot.stageBox]
     readonly property real _nearness: Math.max(0, Math.min(1, slot.depthV))
     readonly property real _shadowAngle: StageCfg.Config.shadowAngle("spatial") * Math.PI / 180
     readonly property real _shadowSpan: slot._sceneOn ? 4 + 16 * slot._nearness : 6
@@ -485,12 +503,12 @@ Item {
         Scale {
             origin.x: slot.width / 2
             origin.y: slot.height / 2
-            xScale: slot._sceneScale
-            yScale: slot._sceneScale
+            xScale: slot.sceneScale
+            yScale: slot.sceneScale
         },
         Translate {
-            x: slot._sceneDx
-            y: slot._sceneDy
+            x: slot.sceneDx
+            y: slot.sceneDy
         }
     ]
 
@@ -590,10 +608,10 @@ Item {
             y: slot.pad
             width: slot.cw
             height: slot.ch
-            layer.enabled: !slot.contentManagesOwnEffects
-                && (slot.inkMaskOn || (!Performance.shadowsDisabled && slot.bg === "none"))
+            visible: !slot.contentAway
+            layer.enabled: slot.contentLayered
             layer.smooth: true
-            layer.effect: slot.inkMaskOn ? recolorFx : shadowFx
+            layer.effect: slot.contentEffect
         }
     }
 

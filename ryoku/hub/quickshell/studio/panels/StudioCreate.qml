@@ -16,6 +16,7 @@ Item {
     signal openProjects()
     signal importRequested()
 
+    property bool preparing: false
     property int category: 0
     property string picked: ""
     readonly property var collections: [
@@ -163,7 +164,7 @@ Item {
                 elide: Text.ElideNone
                 typeRole: "body"
                 ink: root.projects.error ? Lithic.jasper : Lithic.fg2
-                text: root.projects.error || (root.choice ? root.hint : I18n.tr("You can also start with a picture or a blank canvas."))
+                text: root.projects.error || (root.preparing ? I18n.tr("Preparing picture…") : root.choice ? root.hint : I18n.tr("You can also start with a picture or a blank canvas."))
             }
             Row {
                 spacing: LithicTokens.space.s2

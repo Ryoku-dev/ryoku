@@ -84,10 +84,11 @@ QtObject {
         rest.restart();
     }
 
+    // one at a time: each write reads the settings file, changes one value and saves it
     function flush() {
-        for (var key in store.queued)
-            if (!store.busy[key])
-                store.send(key);
+        var next = Object.keys(store.queued)[0];
+        if (next && Object.keys(store.busy).length === 0)
+            store.send(next);
     }
 
     function send(key) {
@@ -101,6 +102,7 @@ QtObject {
         if (!t) {
             for (var j = 0; j < job.done.length; j++)
                 job.done[j](false, I18n.tr("This computer no longer offers that setting."));
+            store.flush();
             return;
         }
         var parts = String(key).split(".");
@@ -115,8 +117,8 @@ QtObject {
                 store.patch(mode, t.id, job.before);
             for (var i = 0; i < job.done.length; i++)
                 job.done[i](ok, ok ? "" : store.failure(err, code, late));
-            if (store.queued[key])
-                store.send(key);
+            if (Object.keys(store.queued).length > 0)
+                store.flush();
             else
                 store.load(mode || store.active);
         }, 30000);

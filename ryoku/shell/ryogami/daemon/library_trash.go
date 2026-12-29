@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -67,7 +68,13 @@ func trashOriginal(src string) error {
 		return err
 	}
 	name := filepath.Base(src)
-	stored := filepath.Join(ryogamiTrashDir(), fmt.Sprintf("%d-%s", time.Now().UnixNano(), name))
+	tail := name
+	if len(tail) > 235 {
+		// the 19-digit stamp plus "-" must leave the name under 255 bytes; cut
+		// between letters, because FAT and exFAT refuse a name split inside one
+		tail = strings.ToValidUTF8(tail[:235], "")
+	}
+	stored := filepath.Join(ryogamiTrashDir(), fmt.Sprintf("%d-%s", time.Now().UnixNano(), tail))
 	if err := trashMoveFile(src, stored); err != nil {
 		return err
 	}

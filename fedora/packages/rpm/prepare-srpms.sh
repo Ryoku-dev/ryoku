@@ -395,7 +395,7 @@ for source_spec in "${specs[@]}"; do
 
   if [[ -e $hook ]]; then
     [[ -x $hook ]] || die "$hook is not executable"
-    RYOKU_CHANNEL="$channel" RYOKU_FETCH_TREE="$tree" RYOKU_FETCH_SOURCES="$source_dir" "$hook" \
+    run_fetch_hook "$package" "$hook" "$channel" "$tree" "$source_dir" \
       || die "$package: fetch hook failed: $hook"
   fi
 

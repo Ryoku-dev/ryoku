@@ -5,7 +5,7 @@ import { tr } from "./i18n.mts";
 interface Kind { name: () => string; extensions: string[]; folder?: "music" | "videos" }
 // as the QML choosers (parity.md G22); Go's inspect verbs still judge every file
 const FILES = {
-  picture: { name: () => tr("Pictures"), extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ase", "aseprite"] },
+  picture: { name: () => tr("Pictures"), extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ase", "aseprite"] },
   qml: { name: () => "QML", extensions: ["qml"] },
   project: { name: () => tr("Card Studio designs"), extensions: ["ryokuproject"] },
   cloud: { name: () => tr("Point clouds"), extensions: ["ply"] },

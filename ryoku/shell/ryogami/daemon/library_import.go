@@ -85,6 +85,7 @@ func (d *daemon) importToLibrary(src string) (string, error) {
 var (
 	linkFile   = os.Link
 	renameFile = os.Rename
+	chmodFile  = (*os.File).Chmod
 )
 
 // errNameClaimed means another import, or one that died, holds the name's
@@ -213,10 +214,7 @@ func copyNew(src, dest string) error {
 		return err
 	}
 	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(0o644); err != nil {
-		tmp.Close()
-		return err
-	}
+	_ = chmodFile(tmp, 0o644) // some FAT, exFAT and network drives refuse it
 	if err := copyInto(tmp, src); err != nil {
 		return err
 	}

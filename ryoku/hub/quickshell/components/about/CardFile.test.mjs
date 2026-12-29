@@ -67,6 +67,16 @@ test("a received card has no Edit or Wear, and only points a traded design at th
     assert.match(detail, /Plaque \{ visible: root\.selected\.usable === true; [^}]*text: I18n\.tr\("Use the design"\)/);
 });
 
+test("the page names a played card's window as it is, in every language, and promises no title bar", () => {
+    const said = read("Binder.qml").match(/I18n\.tr\("(Playing opens the card[^"]+)"\)/)[1];
+    const box = fs.readFileSync(path.join(root, "../backend/cardbox.go"), "utf8");
+    const name = box.match(/cardboxWestonTitle = "WL ([^"]+)"/)[1];
+    assert.doesNotMatch(said, /title bar/i);
+    const dir = path.join(root, "../../i18n/catalog");
+    for (const file of fs.readdirSync(dir).filter(f => f.endsWith(".json")))
+        assert.ok(JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"))[said]?.includes(name), file);
+});
+
 test("the QR text never goes into argv", () => {
     for (const file of ["CardFileOpen.qml", "CardFileMake.qml"]) {
         const text = read(file);

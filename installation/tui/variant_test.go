@@ -84,7 +84,6 @@ func TestVoidNoticeFollowsWelcome(t *testing.T) {
 	notice := stepByKey(t, voidFlow, "void-notice")
 	text := strings.Join(notice.desc, "\n")
 	for _, want := range []string{
-		"This Void edition is experimental.",
 		"Available window managers: niri, umbriel.",
 		"Use ryoku update --system for base-system updates.",
 		"XBPS has no update hooks; this keeps updates snapshotted.",
@@ -93,6 +92,9 @@ func TestVoidNoticeFollowsWelcome(t *testing.T) {
 			t.Fatalf("Void notice text does not contain %q: %v", want, notice.desc)
 		}
 	}
+	if strings.Contains(strings.ToLower(text), "experimental") {
+		t.Fatalf("Void is stable, but its notice says: %v", notice.desc)
+	}
 	for _, shipped := range []string{"gpk", "oh-my-zsh", "dualsensectl", "ryotunes"} {
 		if strings.Contains(strings.ToLower(text), shipped) {
 			t.Fatalf("Void notice still lists shipped package %q as unavailable: %v", shipped, notice.desc)
@@ -100,7 +102,7 @@ func TestVoidNoticeFollowsWelcome(t *testing.T) {
 	}
 	m := model{variant: variantVoid, flow: voidFlow, w: 112, h: 42, state: "wizard", enterPos: 1}
 	rendered := strings.ToLower(stripSGR(m.viewWizard()))
-	for _, want := range []string{"experimental", "niri", "ryoku update --system", "snapshotted", "xbps has no update hooks"} {
+	for _, want := range []string{"niri", "ryoku update --system", "snapshotted", "xbps has no update hooks"} {
 		if !strings.Contains(rendered, want) {
 			t.Fatalf("Void notice is missing %q:\n%s", want, rendered)
 		}

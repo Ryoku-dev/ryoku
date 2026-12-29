@@ -21,9 +21,10 @@ type chatModel struct {
 	OverContext   bool     `json:"overContext,omitempty"`
 }
 type chatTool struct {
-	Kind  string `json:"kind"`
-	Name  string `json:"name"`
-	State string `json:"state"`
+	Kind   string `json:"kind"`
+	Name   string `json:"name"`
+	State  string `json:"state"`
+	Denied bool   `json:"denied,omitempty"`
 }
 type chatImage struct {
 	Name string `json:"name"`
@@ -55,8 +56,10 @@ type chatProgress struct {
 	Error  string
 }
 type composerRequest struct {
-	Action, Text, Model, Queue string
-	Images                     []chatImage
+	Action, Text, Model, Queue, Permission string
+	Images                                 []chatImage
+	Request                                string
+	Until                                  int64
 }
 
 func toolsForPhone(tools []chatTool) []chatTool {
@@ -67,6 +70,10 @@ func toolsForPhone(tools []chatTool) []chatTool {
 		}
 		tool.Name = musicLabel(tool.Name, "Tool")
 		tool.State = musicLabel(tool.State, "")
+		// A step the person refused did not run. An older engine calls it complete and only flags it.
+		if tool.Denied {
+			tool.State, tool.Denied = "denied", false
+		}
 		rows = append(rows, tool)
 	}
 	return rows
@@ -83,7 +90,7 @@ func (d nativeDetail) progress() map[string]any {
 	}
 	tools := toolsForPhone(d.StreamActivity)
 	for _, agent := range d.Agents[:min(10, len(d.Agents))] {
-		tools = append(tools, chatTool{"subagent", musicLabel(agent.Name, "Agent"), musicLabel(agent.Status, "")})
+		tools = append(tools, chatTool{Kind: "subagent", Name: musicLabel(agent.Name, "Agent"), State: musicLabel(agent.Status, "")})
 	}
 	var cmds []chatCommand
 	for _, cmd := range d.Commands[:min(80, len(d.Commands))] {
@@ -120,7 +127,7 @@ func modelRows(ctx context.Context, owner, thread string) ([]chatModel, error) {
 func (s Service) ryoniModels(w http.ResponseWriter, r *http.Request, st state, id string) {
 	index, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	owner := st.Keys[id]
@@ -131,56 +138,70 @@ func (s Service) ryoniModels(w http.ResponseWriter, r *http.Request, st state, i
 	}
 	rows, err := modelRows(r.Context(), owner, t.ID)
 	if err != nil {
-		fail(w, 503, "Couldn’t load models from Ryoni.")
+		ryoniOffline(w, "Couldn’t load models from Ryoni.")
 		return
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"models": rows})
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"models": rows})
 }
 
-func (c composerRequest) apply(ctx context.Context, owner, thread string, op map[string]any) bool {
+// staleOption is the answer when the phone asked for something the thread no longer
+// offers. apply returns "" once the op is ready to send.
+const staleOption = "That option is no longer available. Refresh the thread."
+
+func (c composerRequest) apply(ctx context.Context, owner, thread string, op map[string]any) string {
 	switch c.Action {
 	case "model":
 		models, err := modelRows(ctx, owner, thread)
 		if err != nil {
-			return false
+			return staleOption
 		}
 		for _, model := range models {
 			if model.ID == c.Model {
 				op["op"] = "omp-chat-model"
 				op["model"] = map[string]string{"id": model.nativeID, "provider": model.Provider}
-				return true
+				return ""
 			}
 		}
 	case "effort":
 		if c.Text == "" || len(c.Text) > 40 {
-			return false
+			return staleOption
 		}
 		data, err := ryoniRPC(ctx, map[string]any{"op": "omp-chat", "chatId": thread})
 		if err != nil || data.OmpChat == nil || !slices.Contains(data.OmpChat.Levels, c.Text) {
-			return false
+			return staleOption
 		}
 		op["op"], op["level"] = "omp-chat-thinking", c.Text
-		return true
+		return ""
 	case "remove":
 		if c.Queue != "steering" && c.Queue != "followUp" || c.Text == "" {
-			return false
+			return staleOption
 		}
 		op["op"], op["action"], op["queue"], op["text"] = "omp-chat-queue", "remove", c.Queue, c.Text
-		return true
+		return ""
 	case "rename":
 		if c.Text == "" || len(utf16.Encode([]rune(c.Text))) > 120 {
-			return false
+			return staleOption
 		}
 		op["op"], op["action"], op["value"] = "omp-chat-action", "rename", c.Text
-		return true
+		return ""
 	case "settle", "reopen", "snooze", "wake", "keep-active", "auto-settle":
 		op["op"], op["action"] = "omp-chat-organize", c.Action
 		if c.Action == "snooze" {
-			op["until"] = time.Now().Add(time.Hour).UnixMilli()
+			until := time.Now().Add(time.Hour)
+			// A phone that picked its own time may not sleep a thread into the past
+			// or past a year.
+			if c.Until > 0 {
+				now := time.Now()
+				if c.Until <= now.UnixMilli() || c.Until > now.Add(366*24*time.Hour).UnixMilli() {
+					return "Choose a time in the future, up to a year ahead."
+				}
+				until = time.UnixMilli(c.Until)
+			}
+			op["until"] = until.UnixMilli()
 		}
-		return true
+		return ""
 	}
-	return false
+	return staleOption
 }
 
 func (c composerRequest) validImages() bool {

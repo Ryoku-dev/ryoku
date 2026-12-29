@@ -63,11 +63,12 @@ Four things stand in front of it:
 
 The binder shows only the pictures the box drew, re-encoded by `ryoku-hub`.
 **Play** opens the live card in the box's own window. The card owns everything
-inside that window and could draw a false Ryoku screen there. Weston draws the title
-bar above it, "Weston Compositor - WL Untrusted card", out of the card's reach. The
-binder tells the reader not to type a password there. Card Studio plays a card with code
-of its maker's own the same way and never draws it in its own window. A kernel or Weston flaw could still break the box, which is why
-the warning says it lowers the risk and does not remove it.
+inside that window and could draw a false Ryoku screen there. The window's name is
+"Weston Compositor - WL Untrusted card", out of the card's reach. Many desktops draw no
+title bar, so the name may show only in a window list. The binder tells the reader not
+to type a password there. Card Studio plays a card with code of its maker's own the same
+way and never draws it in its own window. A kernel or Weston flaw could still break the
+box, which is why the warning says it lowers the risk and does not remove it.
 
 Nothing about a card file goes to a server, and a card is never updated on its own.
 

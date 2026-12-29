@@ -13,6 +13,7 @@ packages=(
   ryoku-desktop
   ryoku-desktop-niri
   ryoku-desktop-hyprland
+  ryoku-desktop-umbriel
   ryoku-blobs
   ryogami
   ryoku-keysounds-profiles
@@ -85,6 +86,9 @@ prepare_prebuilt() {
       ;;
     ryoku-desktop-niri)
       fake_binary "$dir/ryoku-wm-niri"
+      ;;
+    ryoku-desktop-umbriel)
+      fake_binary "$dir/ryoku-wm-umbriel"
       ;;
     ryoku-desktop-hyprland)
       fake_binary "$dir/ryoku-wm-hyprland"
@@ -181,7 +185,7 @@ stage_arch() {
 make_source_view() {
   local view=$1 entry
   mkdir -p "$view"
-  for entry in CODENAME LICENSE docs release ryoku system void fedora; do
+  for entry in CODENAME LICENSE NOTICE CREDITS.md docs release ryoku system void fedora; do
     ln -s "$root/$entry" "$view/$entry"
   done
 }
@@ -226,7 +230,7 @@ stage_void() {
 
 fedora_root="$work/fedora-root"
 mkdir -p "$fedora_root/fedora/packages/rpm" "$fedora_root/fedora/packages"
-for entry in CODENAME LICENSE docs release ryoku system void; do
+for entry in CODENAME LICENSE NOTICE CREDITS.md docs release ryoku system void; do
   ln -s "$root/$entry" "$fedora_root/$entry"
 done
 ln -s "$root/fedora/system" "$fedora_root/fedora/system"
@@ -335,6 +339,9 @@ adapter_entry() {
       [[ $package == ryoku-desktop-hyprland ]] || return 1
       normalized_filter=fedora-picker
       ;;
+    void:usr/share/ryoku/config/umbriel/autostart.toml)
+      normalized_filter=void-autostart # no systemd user target to start the session
+      ;;
   esac
 }
 
@@ -349,6 +356,8 @@ normalized_manifest() {
       digest=$(sed \
         's/custom_picker_binary = hyprland-share-picker/custom_picker_binary = hyprland-preview-share-picker/' \
         "$full" | sha256sum | cut -d' ' -f1)
+    elif [[ $normalized_filter == void-autostart ]]; then
+      digest=$(grep -vxF '  "ryoku-host session start",' "$full" | sha256sum | cut -d' ' -f1)
     elif [[ -L $full ]]; then
       target=$(readlink "$full")
       if [[ $edition == fedora && $target == /usr/lib64/qt6/* ]]; then
@@ -394,6 +403,15 @@ for pkg in "${packages[@]}"; do
   if [[ $pkg == ryoku ]]; then
     grep -Fxq 'include=/etc/xbps.d/ryoku-universal.repo' "$work/staged/ryoku-void/usr/share/xbps.d/99-ryoku-universal.conf" \
       || fail "Void host lacks its optional repository include"
+  fi
+
+  if [[ $pkg == ryoku-shell || $pkg == ryoku-desktop ]]; then
+    for edition in arch void fedora fedora-spec; do
+      for notice in LICENSE NOTICE CREDITS.md; do
+        cmp -s "$root/$notice" "$work/staged/$pkg-$edition/usr/share/licenses/$pkg/$notice" \
+          || fail "$pkg $edition package is missing $notice"
+      done
+    done
   fi
 
   if [[ $pkg == ryoku-shell ]]; then
@@ -478,6 +496,15 @@ for pkg in "${packages[@]}"; do
     "$pkg differs between Arch and Fedora outside the adapter allow-list"
   printf 'payload-parity: %s passed\n' "$pkg"
 done
+
+# What the one-line installer lays over a person's own files, it has to give back.
+for base in "$work"/staged/*/usr/share/ryoku/config; do
+  mkdir -p "$work/config-base"
+  cp -a "$base/." "$work/config-base/"
+done
+(cd "$root/ryoku-shell-installer" && RYOKU_TEST_BASE="$work/config-base" \
+  go test -count=1 -run '^TestRestoreGivesBackEveryFile$' .) \
+  || fail "restore.sh does not give back every file the installer writes"
 
 # A source checkout installs through deploy.sh, not the payloads above. Without
 # this helper the Hyprland group tabs silently lose their colours there.

@@ -12,6 +12,8 @@ for finer detail.
 - Void installs the Qt 6 build of the code highlighter. It had the Qt 5 one, which left code blocks and the AI chats of some Store subshells blank.
 
 ### Changed
+- The README is shorter and up to date, and it says who makes Ryoku. How to check
+  a download by hand moved to `docs/installation-hardware.md`.
 - The README badges are restyled into two compact dark rows (#1136).
 - The Game Bar is drawn in the desktop's design language: its strip, cards,
   controls and charts take the style and colours chosen in Settings > Appearance
@@ -54,6 +56,9 @@ for finer detail.
   filters by screen. Accessible via `shell.json` (`qsbar.isolateMonitors`),
   `ryoku-shell bar set workspaces isolateMonitors on/off`, and QS Bar Settings >
   Identity > Workspaces (#767).
+- Ryoni on a paired phone keeps working while the computer is locked, when
+  Super+K > Phone > Access > Ryoni while locked is on. It is on for phones paired
+  from now on and off for phones already paired.
 
 ### Removed
 - Wayfire support is removed from the compositor choices, desktop packages,
@@ -69,6 +74,9 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- Lyrics are found for an uploaded video named "Artist - Song (Lyrics)" on
+  somebody else's channel, and a slowed or sped up upload no longer gets the
+  original's times.
 - On Umbriel, windows set to be clear now get the blur and glass that Settings
   asks for. Umbriel skips blur below 40% opacity unless told otherwise, and the
   "Blur fully clear areas", "Blur menus and pop-ups" and "See through to the

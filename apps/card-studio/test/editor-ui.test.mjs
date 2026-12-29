@@ -175,6 +175,16 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await view.click(button("Add text"));
   const text = await until(async () => (await hub("load", a)).layers.find(l => l.kind === "text" && l.text === "Your words"), "the text on disk");
 
+  // any installed font, by its name; one that is not here stays named (once all but three read "Display")
+  const FONT = `[...document.querySelectorAll(".ed-choice")].find(c => c.textContent.startsWith("Font"))?.querySelector("select")`;
+  const family = await until(() => view.evaluate(`[...${FONT}?.options ?? []].find(o => o.value.startsWith("="))?.textContent`), "the installed fonts");
+  const pickFont = value => view.evaluate(`(() => { const s = ${FONT}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await pickFont(`=${family}`);
+  await until(async () => (await layer(a, text.id)).family === family, "the font on disk");
+  await until(() => view.evaluate(`${FONT}.selectedOptions[0].textContent === ${JSON.stringify(family)}`), "the font's name shown");
+  await pickFont("display");
+  await until(async () => !(await layer(a, text.id)).family, "the card's lettering again");
+
   // a switch draws its knob inside its track in every style: at the start when off, the end when on
   // (the knob once had no size under a look, an empty track)
   const KNOB = `(() => {

@@ -75,6 +75,8 @@ QtObject {
     readonly property string dir: root.projectId === "" ? "" : root.projectsDir + "/" + root.projectId
 
     property int jobs: 0
+    // pictures on their way in: a big photo takes some seconds
+    property int arriving: 0
     property var undoStack: []
     property var redoStack: []
     // a drag sends many updates with one key; they make one undo step while they keep coming
@@ -422,6 +424,13 @@ QtObject {
         root.redoStack = root.redoStack.slice(0, -1);
         root.undoStack = root.undoStack.concat([root.data]);
         root.restore(next);
+    }
+
+    // a new design starts with nothing to undo: what the studio did to make it is not the person's
+    function forgetHistory() {
+        root.undoStack = [];
+        root.redoStack = [];
+        root.lastKey = "";
     }
 
     function select(ids) {
@@ -805,8 +814,11 @@ QtObject {
             return;
         }
         var args = ["ryoku-hub", "studio", "import", id, file];
-        if (!/\.qml$/i.test(file))
+        const picture = !/\.qml$/i.test(file);
+        if (picture) {
             args.push("--file-only");
+            root.arriving++;
+        }
         Changes.run(args, function (ok, out, err) {
             var res = null;
             if (ok) {
@@ -818,6 +830,8 @@ QtObject {
             }
             if (res && res.qml && id === root.projectId)
                 root.ownWrite(res.base, res.md5);
+            if (picture)
+                root.arriving--;
             root.jobDone();
             if (!res || !res.asset && !res.qml) {
                 root.error = root.explain(I18n.tr("That file could not be added."), out, err);
@@ -828,15 +842,19 @@ QtObject {
                 done(null);
                 return;
             }
-            var withFile = res.qml ? root.withQml(res) : root.withPicture(res);
-            var base = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
-            const layout = cover && res.asset ? Studio.framePicture(at.plane, res, true) : {};
-            var made = root.makeLayer(Object.assign({ plane: root.homePlane(), name: base }, at || {}, layout,
-                res.qml ? { kind: "qml", src: res.qml } : { kind: "image", src: res.asset }), withFile);
-            root.commit(root.withFields(withFile, { layers: withFile.layers.concat([made]) }), "");
-            root.selected = [made.id];
+            root.place(res, file, at, cover);
             done(res);
         }, { timeout: 120000 });
+    }
+    // the layer for a file the design already holds; res is the backend's answer for it
+    function place(res, file, at, cover) {
+        var withFile = res.qml ? root.withQml(res) : root.withPicture(res);
+        var base = file.replace(/^.*\//, "").replace(/\.[^.]*$/, "");
+        const layout = cover && res.asset ? Studio.framePicture(at.plane, res, true) : {};
+        var made = root.makeLayer(Object.assign({ plane: root.homePlane(), name: base }, at || {}, layout,
+            res.qml ? { kind: "qml", src: res.qml } : { kind: "image", src: res.asset }), withFile);
+        root.commit(root.withFields(withFile, { layers: withFile.layers.concat([made]) }), "");
+        root.selected = [made.id];
     }
     function withPicture(res) {
         var assets = Object.assign({}, root.data.assets || {});

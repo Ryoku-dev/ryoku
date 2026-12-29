@@ -26,6 +26,7 @@ var STORES = {
     "outputtiling": "window-behaviour/OutputTilingStore.qml",
     "performance": "performance/PerformanceStore.qml",
     "phone": "phone/PhoneStore.qml",
+    "power": "power/PowerStore.qml",
     "powermode": "power/PowerModeStore.qml",
     "quicksettings": "quick-settings/QuickSettingsStore.qml",
     "recording": "screen-capture/RecordingStore.qml",
@@ -84,7 +85,11 @@ var WARNINGS = {
     "updates/snapshots-kept": { warn: "snapshots", lower: true },
     "phone/clipboard": { warn: "copied", to: true },
     "phone/wireless": { warn: "wireless", to: true },
-    "phone/auto-unlock": { warn: "unlock", to: true }
+    "phone/auto-unlock": { warn: "unlock", to: true },
+    "keyboard/layout": { warn: "layout" },
+    "keyboard/second-layout": { warn: "keys" },
+    "power/lid-keep-running": { warn: "lid", to: true, unless: { id: "power/lid-only-when-plugged-in", is: true } },
+    "power/lid-only-when-plugged-in": { warn: "lid", to: false }
 };
 
 var MANAGER_WARNINGS = {
@@ -114,6 +119,19 @@ function warning(id, to, from, row, value) {
             || (w.unless && value && value(w.unless.id) === w.unless.is))
         return "";
     return w.warn;
+}
+
+// rows their page draws itself, as a plain choice a plan can make. layouts: [{code, name}] of this
+// machine, empty while they are not read. A style of a layout would be lost on the way back, so
+// a layout that has one is changed on its page
+function choosable(row, id, layouts, styled) {
+    if (id === "style/design" || id === "style/subshell-design")
+        return Object.assign({}, row, { control: "picker", template: false });
+    if ((id === "keyboard/layout" || id === "keyboard/second-layout") && layouts.length > 0 && !styled)
+        return Object.assign({}, row, { control: "picker", takes: "a layout's name or code, such as German or de",
+            options: (id === "keyboard/layout" ? [] : [{ value: "", label: "None" }])
+                .concat(layouts.map(function (l) { return { value: l.code, label: l.name }; })) });
+    return row;
 }
 
 // whether a plan may change this row; a choice needs its options in the schema
@@ -313,6 +331,8 @@ function number(row, v, tr) {
     if (row.pct)
         return Math.round(Number(v) * 100) + "%";
     var n = Number(v);
+    if (row.zero && n === 0)
+        return tr(row.zero);
     // minutes since midnight
     if (row.clock)
         return ("0" + Math.floor(n / 60)).slice(-2) + ":" + ("0" + n % 60).slice(-2);
@@ -350,6 +370,8 @@ function marked(text) {
 }
 
 function takes(row, tr) {
+    if (row.takes)
+        return row.takes;
     switch (KINDS[row.control]) {
     case "bool":
         return tr("On") + ", " + tr("Off");
@@ -394,6 +416,8 @@ function readValue(row, raw, tr) {
                 return bad;
             raw = (t[3] ? +t[1] % 12 + (t[3].toLowerCase() === "p" ? 12 : 0) : +t[1]) * 60 + +(t[2] || 0);
         }
+        if (row.zero && (norm(raw) === norm(row.zero) || norm(raw) === norm(tr(row.zero))))
+            return { value: 0 };
         var m = /^\s*(-?\d+(?:[.,]\d+)?)\s*(\D*?)\s*$/.exec(String(raw));
         if (!m || (m[2] !== "" && m[2] !== "%" && norm(m[2]) !== norm(row.unit || "")))
             return bad;

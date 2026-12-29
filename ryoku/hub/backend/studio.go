@@ -22,6 +22,7 @@ import (
 	"image/png"
 	"io"
 	"math"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +30,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
+	"time"
 	"unicode/utf8"
 )
 
@@ -215,6 +218,8 @@ type studioListed struct {
 	Updated int64  `json:"updated"`
 	Dir     string `json:"dir"`
 	Thumb   string `json:"thumb"`
+	// Damaged is a design whose project.json does not read: shown, so nobody thinks it is gone
+	Damaged bool `json:"damaged,omitempty"`
 }
 
 func (p *studioPlanes) art() []*studioArtPlane {
@@ -618,6 +623,9 @@ func studioWriteDigest(dir string, p studioProject) (string, error) {
 	return fmt.Sprintf("%x", md5.Sum(raw)), nil
 }
 
+// the first name in a project.json, as the design's own is
+var studioNamePattern = regexp.MustCompile(`"name"\s*:\s*("(?:[^"\\]|\\.)*")`)
+
 func studioList() ([]studioListed, error) {
 	out := []studioListed{}
 	entries, err := os.ReadDir(studioRoot())
@@ -634,26 +642,30 @@ func studioList() ([]studioListed, error) {
 		dir := filepath.Join(studioRoot(), entry.Name())
 		path := filepath.Join(dir, "project.json")
 		st, err := os.Lstat(path)
-		if err != nil || !st.Mode().IsRegular() {
-			continue
-		}
-		raw, err := readBoundedFile(path, studioProjectLimit)
 		if err != nil {
 			continue
 		}
+		raw, err := readBoundedFile(path, studioProjectLimit)
 		var head struct {
 			Name string `json:"name"`
 		}
-		if json.Unmarshal(raw, &head) != nil {
-			continue
+		damaged := err != nil || json.Unmarshal(raw, &head) != nil
+		if damaged {
+			// the name stands near the start of the file, so a cut one mostly still has it
+			if m := studioNamePattern.FindSubmatch(raw); m != nil {
+				_ = json.Unmarshal(m[1], &head.Name)
+			}
 		}
-		item := studioListed{ID: entry.Name(), Name: head.Name, Updated: st.ModTime().Unix(), Dir: dir}
+		item := studioListed{ID: entry.Name(), Name: head.Name, Updated: st.ModTime().Unix(), Dir: dir, Damaged: damaged}
 		if thumb := filepath.Join(dir, "thumb.png"); studioRegular(thumb) {
 			item.Thumb = thumb
 		}
 		out = append(out, item)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Damaged != out[j].Damaged {
+			return out[j].Damaged
+		}
 		if out[i].Updated != out[j].Updated {
 			return out[i].Updated > out[j].Updated
 		}
@@ -718,11 +730,18 @@ func studioInstall(build func(tmp string) error) (string, string, error) {
 }
 
 func studioCreate(name, template string, fromWorn bool) (string, string, error) {
+	id, dir, _, err := studioCreateFrom(name, template, fromWorn, "")
+	return id, dir, err
+}
+
+// studioCreateFrom takes the picture in before the design exists, so a file that cannot be read
+// leaves none behind. A drawing is only tried: it goes in as a paste, like every SVG
+func studioCreateFrom(name, template string, fromWorn bool, picture string) (string, string, *studioImported, error) {
 	p := studioNewProject("Untitled")
 	if template != "" {
 		made, err := studioReadTemplate(template)
 		if err != nil {
-			return "", "", err
+			return "", "", nil, err
 		}
 		p = made
 	}
@@ -734,7 +753,24 @@ func studioCreate(name, template string, fromWorn bool) (string, string, error) 
 	} else if p.Card.Words == (designWords{}) {
 		studioSeedWords(&p)
 	}
-	return studioInstall(func(tmp string) error { return studioWrite(tmp, p) })
+	var got *studioImported
+	id, dir, err := studioInstall(func(tmp string) error {
+		if err := studioWrite(tmp, p); err != nil || picture == "" {
+			return err
+		}
+		if strings.EqualFold(filepath.Ext(picture), ".svg") {
+			raw, err := readBoundedFile(picture, studioPasteLimit)
+			if err == nil {
+				out := studioPasteResult{Assets: map[string]studioAsset{}}
+				err = studioPasteInto(&out, tmp, studioPasteBoxFor("background"), "background", "picture", string(raw))
+			}
+			return err
+		}
+		in, err := studioImportInto(tmp, picture)
+		got = &in
+		return err
+	})
+	return id, dir, got, err
 }
 
 // studioSeed starts a project from the card as it is worn: the worn design's palette, effects,
@@ -886,6 +922,64 @@ func studioDiscard(path string) error {
 	return os.Rename(path, filepath.Join(trash, filepath.Base(path)))
 }
 
+// studioTrash moves a design to the desktop's Trash, named after the design. Restored there, it
+// lands at its own path again and is back in the list.
+func studioTrash(dir string) error {
+	var head struct {
+		Name string `json:"name"`
+	}
+	if raw, err := readBoundedFile(filepath.Join(dir, "project.json"), studioProjectLimit); err == nil {
+		_ = json.Unmarshal(raw, &head)
+	}
+	base := strings.TrimLeft(strings.TrimSpace(strings.ReplaceAll(head.Name, "/", "_")), ".")
+	if base == "" {
+		base = filepath.Base(dir)
+	}
+	root := filepath.Join(dataHome(), "Trash")
+	for _, sub := range []string{"info", "files"} {
+		if err := os.MkdirAll(filepath.Join(root, sub), 0o700); err != nil {
+			return err
+		}
+	}
+	text := fmt.Sprintf("[Trash Info]\nPath=%s\nDeletionDate=%s\n", (&url.URL{Path: dir}).EscapedPath(), time.Now().Format("2006-01-02T15:04:05"))
+	for n := 1; n <= 10000; n++ {
+		name := base
+		if n > 1 {
+			name = fmt.Sprintf("%s %d", base, n)
+		}
+		info, file := filepath.Join(root, "info", name+".trashinfo"), filepath.Join(root, "files", name)
+		if _, err := os.Lstat(file); err == nil {
+			continue
+		}
+		f, err := os.OpenFile(info, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		_, err = f.WriteString(text)
+		if closed := f.Close(); err == nil {
+			err = closed
+		}
+		if err == nil {
+			err = os.Rename(dir, file)
+		}
+		// designs kept on another disk than the Trash: copied whole first, removed only then
+		if errors.Is(err, syscall.EXDEV) {
+			if err = os.CopyFS(file, os.DirFS(dir)); err == nil {
+				return os.RemoveAll(dir)
+			}
+			os.RemoveAll(file)
+		}
+		if err != nil {
+			os.Remove(info)
+		}
+		return err
+	}
+	return errors.New("the Trash has no free name for this design")
+}
+
 func studioDelete(id string) error {
 	dir, err := studioDir(id)
 	if err != nil {
@@ -903,7 +997,7 @@ func studioDelete(id string) error {
 		return err
 	}
 	defer lock.Close()
-	return studioDiscard(dir)
+	return studioTrash(dir)
 }
 
 var errStudioNotPicture = errors.New("Pick a picture or a GIF")
@@ -916,7 +1010,10 @@ func studioImportFile(id, path string) (studioImported, error) {
 	if err != nil {
 		return studioImported{}, err
 	}
-	var got studioImported
+	return studioImportInto(dir, path)
+}
+
+func studioImportInto(dir, path string) (got studioImported, err error) {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".ase", ".aseprite":
 		got, err = studioImportAse(dir, path)
@@ -983,7 +1080,7 @@ func studioImportQML(id, path string) (map[string]string, error) {
 func studioImportBytes(dir string, raw []byte) (studioImported, error) {
 	var out studioImported
 	kind, err := sniffPicture(raw)
-	if err != nil || kind.video || (kind.ext != "png" && kind.ext != "jpg" && kind.ext != "gif" && kind.ext != "webp") {
+	if err != nil || kind.video {
 		return out, errStudioNotPicture
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), mediaDeadline)
@@ -1039,7 +1136,7 @@ func studioImportBytes(dir string, raw []byte) (studioImported, error) {
 	var data []byte
 	ext := "png"
 	if still != nil {
-		data, err = studioPNG(still, png.BestCompression)
+		data, err = studioPNG(still, png.DefaultCompression)
 		out.studioAsset = studioAsset{Width: w, Height: h, Frames: 1, Durations: []int{0}}
 	} else {
 		ext = "webp"
@@ -1350,17 +1447,21 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		name := fs.String("name", "", "")
 		fromWorn := fs.Bool("from-worn", false, "")
 		template := fs.String("template", "", "")
+		picture := fs.String("picture", "", "")
 		if err := fs.Parse(args[1:]); err != nil {
 			return nil, err
 		}
 		if fs.NArg() != 0 || *fromWorn && *template != "" {
-			return nil, errors.New("usage: studio create [--name N] [--template T | --from-worn]")
+			return nil, errors.New("usage: studio create [--name N] [--template T | --from-worn] [--picture FILE]")
 		}
-		id, dir, err := studioCreate(*name, *template, *fromWorn)
+		id, dir, in, err := studioCreateFrom(*name, *template, *fromWorn, *picture)
 		if err != nil {
 			return nil, err
 		}
-		return map[string]string{"id": id, "dir": dir}, nil
+		if in != nil {
+			return map[string]any{"id": id, "dir": dir, "picture": *in}, nil
+		}
+		return map[string]any{"id": id, "dir": dir}, nil
 	case "load":
 		if len(args) == 3 && args[2] == "--with-base" {
 			p, _, digest, err := studioLoadRevision(args[1])
@@ -1384,6 +1485,11 @@ func studioCommand(args []string, stdin io.Reader) (any, error) {
 		}
 		id, err := studioDuplicate(args[1])
 		return map[string]string{"id": id}, err
+	case "rescue":
+		if err := need(3, "rescue <id> <name>"); err != nil {
+			return nil, err
+		}
+		return studioRescue(args[1], args[2])
 	case "delete":
 		if err := need(2, "delete <id>"); err != nil {
 			return nil, err

@@ -276,6 +276,7 @@ FocusScope {
     }
 
     function askContext() { return askButton.context(); }
+    readonly property bool askThere: askButton.there
 
     // a page id, alias or "page/row"; unknown lands on Home
     // quiet: the frame chose the page (a category's tile), so it is not remembered as where the
@@ -652,8 +653,10 @@ FocusScope {
             searchRebuild.restart();
     }
     onSearchingChanged: {
-        if (hub.searching)
+        if (hub.searching) {
             hub.armSearch();
+            askButton.look();
+        }
     }
     function armSearch() {
         if (hub.searchArmed)
@@ -832,6 +835,13 @@ FocusScope {
             return;
         if (entry.kind === "handoff") {
             Spawn.runApp(entry.command, { label: String(entry.command[0]).replace(/^.*\//, "") });
+            return;
+        }
+        if (entry.kind === "ask") {
+            // the bubble hangs under the button, which the drawer covers
+            if (!hub.wide)
+                hub.narrowView = "work";
+            askButton.open(entry.question);
             return;
         }
         if (entry.kind === "home") {
@@ -1054,6 +1064,7 @@ FocusScope {
                 anchors.right: parent.right
                 anchors.rightMargin: 10
                 y: 4
+                endRoom: askButton.width + closeButton.width + 20
                 progress: hub.readProgress
             }
 
@@ -1063,6 +1074,7 @@ FocusScope {
                 hub: hub
                 y: 4
                 width: parent.width
+                endRoom: askButton.width + closeButton.width + 32
                 title: hub.pageId === "" ? "" : I18n.tr(Registry.page(hub.pageId).title)
                 scrolled: hub.pageScrolled
             }

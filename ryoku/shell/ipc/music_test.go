@@ -264,7 +264,7 @@ func TestMusicFetchLyricsPrefersSyncedRecord(t *testing.T) {
 
 	s := &musicState{client: srv.Client(), dir: t.TempDir()}
 	lines, plain, status, err := s.fetchLyricsFrom(srv.URL+"/api/get", srv.URL+"/api/search",
-		"Afterlife", "Nothing But Thieves", "Moral Panic", 284)
+		"Afterlife", "Nothing But Thieves", "Moral Panic", 284, false)
 	if err != nil {
 		t.Fatalf("fetchLyrics: %v", err)
 	}
@@ -291,7 +291,7 @@ func TestMusicFetchLyricsFallsBackToPlain(t *testing.T) {
 
 	s := &musicState{client: srv.Client(), dir: t.TempDir()}
 	lines, plain, status, err := s.fetchLyricsFrom(srv.URL+"/api/get", srv.URL+"/api/search",
-		"Afterlife", "Nothing But Thieves", "Moral Panic", 284)
+		"Afterlife", "Nothing But Thieves", "Moral Panic", 284, false)
 	if err != nil {
 		t.Fatalf("fetchLyrics: %v", err)
 	}
@@ -308,7 +308,7 @@ func TestMusicFetchLyricsUnreachableIsAnError(t *testing.T) {
 
 	s := &musicState{client: srv.Client(), dir: t.TempDir()}
 	if _, _, status, err := s.fetchLyricsFrom(srv.URL+"/api/get", srv.URL+"/api/search",
-		"Afterlife", "Nothing But Thieves", "Moral Panic", 284); err == nil || status != musError {
+		"Afterlife", "Nothing But Thieves", "Moral Panic", 284, false); err == nil || status != musError {
 		t.Fatalf("a down provider must report an error, got (%q, %v)", status, err)
 	}
 }
@@ -413,5 +413,58 @@ func TestCanvasFileFor(t *testing.T) {
 	}
 	if got := canvasFileFor(""); got != "" {
 		t.Errorf("empty id: got %q, want empty", got)
+	}
+}
+
+// An uploaded video names the song its own way, on a channel that is not the
+// artist. The name as given goes first; the split one takes only that song.
+func TestMusicUploadName(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewEncoder(w).Encode([]lrclibTrack{
+			{TrackName: "Creep", ArtistName: "Postmodern Jukebox", Duration: 239, SyncedLyrics: "[00:01.00]cover"},
+			{TrackName: "Creep (Acoustic)", ArtistName: "Radiohead", Duration: 239, SyncedLyrics: "[00:01.00]acoustic"},
+			{TrackName: "Creep", ArtistName: "Radiohead", Duration: 238, SyncedLyrics: "[00:01.00]right"},
+		})
+	}))
+	defer srv.Close()
+	s := &musicState{client: srv.Client(), dir: t.TempDir()}
+	for _, c := range []struct {
+		title, artist, album string
+		length               float64
+		want                 string
+	}{
+		{"Radiohead - Creep (Lyrics)", "LyricsZone", "", 239, "right"},
+		{"Radiohead - Creep (Lyrics)", "LyricsZone", "", 300, ""},
+		{"Somebody Else - Creep (Lyrics)", "LyricsZone", "", 239, ""},
+		{"Radiohead - Creep (slowed + reverb)", "LyricsZone", "", 239, ""},
+		{"Creep (slowed + reverb)", "Radiohead", "", 239, ""},
+		{"Radiohead - Creep", "LyricsZone", "An Album", 239, ""},
+		{"Radiohead - Creep", "LyricsZone - Topic", "", 239, ""},
+	} {
+		track := musicTrack{Title: c.title, Artist: c.artist, Album: c.album, Length: c.length}
+		title, artist := musicSearchTerms(track)
+		got := ""
+		ask := func(title, artist string, upload bool) {
+			lines, _, _, err := s.fetchLyricsFrom(srv.URL+"/get", srv.URL+"/search", title, artist, c.album, c.length, upload)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(lines) > 0 {
+				got = lines[0].Text
+			}
+		}
+		ask(title, artist, false)
+		if song, by, ok := musicUploadName(track, title); got == "" && ok {
+			ask(song, by, true)
+		}
+		if got != c.want {
+			t.Errorf("%q by %q: got %q, want %q", c.title, c.artist, got, c.want)
+		}
+	}
+}
+
+func TestMusicLyricsCacheKeepsUploadNamesApart(t *testing.T) {
+	if musicLyricsCacheName("Creep", "Radiohead", "", 238, true) == musicLyricsCacheName("Creep", "Radiohead", "", 238, false) {
+		t.Error("a strict miss would hide the plain name's lyrics")
 	}
 }
