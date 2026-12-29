@@ -4,6 +4,9 @@
 - **A newly picked wallpaper folder shows its pictures at once.** The picker
   went on showing the old folder until a restart, because Ryogami read the
   setting back before it was saved. "Optimise" follows the new folder too.
+- **Switching folders or pressing Refresh during a scan ends right.** The older
+  scan could finish last and bring the old folder back, and Refresh could leave
+  cards without pictures. Scans now run one after the other, once per change.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.

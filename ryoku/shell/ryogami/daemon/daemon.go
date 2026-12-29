@@ -69,8 +69,8 @@ type daemon struct {
 	workshopProgressMu sync.Mutex
 	workshopProgress   map[string]progressEventState
 
-	scanMu   sync.Mutex // one rescan at a time; rescans are idempotent
-	scanning bool
+	scanMu     sync.Mutex  // one scan at a time, held until its result is stored
+	scanQueued atomic.Bool // at most one further scan waits behind the running one
 
 	themeMu            sync.Mutex // serializes and coalesces shell theme/colour policy writes
 	themePending       bool
@@ -194,7 +194,7 @@ func runDaemon() error {
 	d.optimizer = NewOptimizer(cfg.wallpaperDir(), cfg.videoDir(), func(ev string, data map[string]interface{}) {
 		d.broadcast(ev, data)
 		if strings.HasSuffix(ev, ".finished") {
-			go d.rescan(true)
+			d.requestScan()
 		}
 	})
 	d.optimizer.repoint = d.repointOptimizedWallpaper
@@ -206,7 +206,7 @@ func runDaemon() error {
 	d.upscaler = NewUpscaler(stateHome(), func(ev string, data map[string]interface{}) {
 		d.broadcast(ev, data)
 		if strings.HasSuffix(ev, ".finished") {
-			go d.rescan(true)
+			d.requestScan()
 		}
 	})
 	d.warmAvailability()
@@ -253,7 +253,7 @@ func runDaemon() error {
 			}
 			d.restoreActiveWorkspaces()
 		}
-		d.rescan(false)
+		d.rescan()
 		d.playlists.resumeAll()
 		d.broadcast("ryogami.wall.scan_done", map[string]interface{}{})
 		d.runStartHooks()
@@ -590,6 +590,9 @@ func (d *daemon) dispatchJSON(cmd string, events *chan string, connectionID uint
 // mtime-gated rescan cannot mend (a thumb that failed, a clip transcoded with
 // flags livewall no longer expects, a file the watcher missed).
 func (d *daemon) resetCache() {
+	// Under the scan lock: a running scan would store rows that point at the
+	// thumbnails wiped here, and the next scan reuses them by mtime.
+	d.scanMu.Lock()
 	cfg := d.config()
 	cacheDir := cfg.cacheDir()
 	for _, sub := range []string{"wallpaper/thumbs", "wallpaper/thumbs-sm", "wallpaper/video-thumbs", "wallpaper/anim"} {
@@ -610,26 +613,33 @@ func (d *daemon) resetCache() {
 	if playing {
 		d.restoreOutputs()
 	}
-	d.rescan(true)
+	d.runScan()
 }
 
-// rescan rebuilds the catalog off the connection path; force regenerates
-// nothing extra today (thumbs are mtime-gated), it only bypasses the
-// one-at-a-time gate's early return so an explicit rebuild always runs.
-func (d *daemon) rescan(force bool) {
+// scanTestHook lets tests hold a scan between its walk and its store.
+var scanTestHook func()
+
+// rescan returns once a scan of its own has been stored.
+func (d *daemon) rescan() {
 	d.scanMu.Lock()
-	if d.scanning && !force {
-		d.scanMu.Unlock()
+	d.runScan()
+}
+
+// requestScan returns at once. Requests made while one is already waiting fold
+// into it: it reads the folder when it starts, so it sees what they saw.
+func (d *daemon) requestScan() {
+	if !d.scanQueued.CompareAndSwap(false, true) {
 		return
 	}
-	d.scanning = true
-	d.scanMu.Unlock()
-	defer func() {
+	go func() {
 		d.scanMu.Lock()
-		d.scanning = false
-		d.scanMu.Unlock()
+		d.scanQueued.Store(false)
+		d.runScan()
 	}()
+}
 
+// runScan is entered with scanMu held and releases it.
+func (d *daemon) runScan() {
 	cfg := d.config()
 	prior := d.store.snapshotEntries()
 	// The chip appears only once a thumbnail is actually built, so warm rescans never flash one.
@@ -642,13 +652,19 @@ func (d *daemon) rescan(force bool) {
 		d.tasks.progress("scan", built, 0, e.Name)
 		d.broadcast("ryogami.wall.cached", e)
 	})
+	if scanTestHook != nil {
+		scanTestHook()
+	}
 	if err != nil {
+		d.scanMu.Unlock()
 		d.tasks.finish("scan", taskFailed, built, err.Error())
 		fmt.Fprintf(os.Stderr, "ryogami: scan: %v\n", err)
 		return
 	}
 	d.tasks.finish("scan", taskCompleted, built, "")
 	d.store.replaceAll(fresh)
+	// The hooks run unheld: one of them asks for the next scan.
+	d.scanMu.Unlock()
 	d.runAfterScan(prior, fresh)
 	d.broadcast("ryogami.wall.cache", map[string]interface{}{"status": "ready", "count": len(fresh)})
 }

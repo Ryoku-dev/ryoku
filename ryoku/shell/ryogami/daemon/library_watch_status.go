@@ -80,17 +80,22 @@ func init() {
 }
 
 func (d *daemon) startLibraryWatch() {
-	for {
+	// Startup scans on its own. Every later pass scans once, after its watch or
+	// baseline exists, so a folder switch costs one walk with no gap.
+	for again := false; ; again = true {
 		if d.settingBool("library.pollingFallback") {
-			d.pollLibrary("forced by setting")
+			d.pollLibrary("forced by setting", again)
 			continue
 		}
 		fd, wds, err := d.inotifyWatchAll()
 		if err != nil {
-			d.pollLibrary("inotify unavailable: " + err.Error())
+			d.pollLibrary("inotify unavailable: "+err.Error(), again)
 			continue
 		}
 		libraryWatch.set(watchNative, "", len(wds))
+		if again {
+			d.requestScan()
+		}
 		reason := d.inotifyLoop(fd, wds)
 		syscall.Close(fd)
 		if reason == "error" {
@@ -199,7 +204,7 @@ func (d *daemon) inotifyLoop(fd int, wds map[int32]string) string {
 				schedule()
 			}
 		case <-fire:
-			d.rescan(false)
+			d.rescan()
 			libraryWatch.converged()
 		}
 	}
@@ -279,9 +284,12 @@ func relevantWatchEvents(evs []inotifyEvent) bool {
 	return false
 }
 
-func (d *daemon) pollLibrary(reason string) {
+func (d *daemon) pollLibrary(reason string, scan bool) {
 	libraryWatch.set(watchPolling, reason, 0)
 	last := d.librarySignature()
+	if scan {
+		d.requestScan()
+	}
 	for {
 		select {
 		case <-libraryWatch.rewatch:
@@ -296,7 +304,7 @@ func (d *daemon) pollLibrary(reason string) {
 		}
 		if sig := d.librarySignature(); sig != last {
 			last = sig
-			d.rescan(false)
+			d.rescan()
 			libraryWatch.converged()
 		}
 	}

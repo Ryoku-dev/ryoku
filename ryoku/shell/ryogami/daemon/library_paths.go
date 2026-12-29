@@ -12,8 +12,8 @@ func init() {
 				cfg := d.config()
 				d.optimizer.setDirs(cfg.wallpaperDir(), cfg.videoDir())
 			}
+			// The watch scans the new folder once it has it.
 			libraryWatch.signalRewatch()
-			go d.rescan(true)
 		}
 	})
 }

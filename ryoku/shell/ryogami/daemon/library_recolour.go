@@ -41,7 +41,7 @@ func (d *daemon) recolourEntries(added []Entry, theme string) {
 		changed = true
 	}
 	if changed {
-		d.rescan(false)
+		d.rescan()
 	}
 }
 

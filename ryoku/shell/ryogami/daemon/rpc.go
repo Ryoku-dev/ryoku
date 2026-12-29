@@ -175,7 +175,7 @@ func (d *daemon) dispatchRequest(req *request) response {
 		if err != nil {
 			return errResp(req.ID, 3, err.Error())
 		}
-		go d.rescan(true)
+		d.requestScan()
 		return ok(req.ID, map[string]interface{}{"output": out})
 
 	case "effects.discard":
@@ -225,7 +225,7 @@ func (d *daemon) dispatchRequest(req *request) response {
 
 	// Forces a rescan; the daemon's end-to-end tests drive the catalogue with it.
 	case "wall.cache_rebuild":
-		go d.rescan(true)
+		d.requestScan()
 		return ok(req.ID, map[string]interface{}{"started": true})
 
 	case "wall.pause":
@@ -358,7 +358,7 @@ func (d *daemon) dispatchRequest(req *request) response {
 		if err != nil {
 			return errResp(req.ID, 3, err.Error())
 		}
-		go d.rescan(true)
+		d.requestScan()
 		return ok(req.ID, map[string]interface{}{"output": out})
 
 	case "upscale.start":
