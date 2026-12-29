@@ -147,7 +147,8 @@ removed), desktop environments are never uninstalled and stay selectable at
 the login screen, niri and sway stay installed as fallback sessions, and
 every config the install touches is saved to
 `~/.local/state/ryoku/shell-install/backup-<ts>/` first, `restore.sh`
-included. Monitor layout and keyboard intent are salvaged with compositor
+included. It deletes nothing: what stands in the way moves to `replaced-<ts>/`
+beside the backup. Monitor layout and keyboard intent are salvaged with compositor
 configs first: Hyprland (`monitor=`/`monitorv2`/`input`, includes and `$vars`
 followed) beats niri beats sway, then KDE (`kxkbrc`,
 `kwinoutputconfig.json`), then GNOME (gsettings input-sources,
