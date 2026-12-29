@@ -217,6 +217,12 @@ func presetMissesParts(preset subshellPreset) (bool, error) {
 // the user's own look first. whole also records the item as the subshell and
 // its bar.
 func applyPresetToItem(item shellInventoryItem, presetID string, preset subshellPreset, whole, missing bool, out io.Writer) error {
+	// the look plan reads files of the item, and a store item is packed until its first use
+	if item.Source == "store" {
+		if err := prepareShellItem(item, shellItemFilesystemRoot(item)); err != nil {
+			return fmt.Errorf("prepare subshell %s: %w", item.ID, err)
+		}
+	}
 	var plan lookPlan
 	if preset.System != nil {
 		var err error
@@ -276,11 +282,6 @@ func writeSubshellSelections(item shellInventoryItem, preset subshellPreset, who
 	shell := states[defaultShellConfigPath()]
 	oldShell, shellErr := os.ReadFile(defaultShellConfigPath())
 	oldLauncher, launcherErr := os.ReadFile(defaultLauncherConfigPath())
-	if item.Source == "store" {
-		if err := prepareShellItem(item, shellItemFilesystemRoot(item)); err != nil {
-			return fmt.Errorf("prepare subshell %s: %w", item.ID, err)
-		}
-	}
 
 	if whole {
 		shell["subshell"] = item.ID
