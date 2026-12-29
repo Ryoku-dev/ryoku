@@ -6,8 +6,8 @@ let
   # Engine sources are pinned downloads. Fetch them before the sandboxed build
   # and pass their paths into the payload so CMake needs no network.
   engineTar = pkgs.fetchurl {
-    url = "https://github.com/handy-computer/transcribe.cpp/archive/refs/tags/v0.4.2.tar.gz";
-    hash = "sha256-VFU3Thitqg15/0gQSxMQnRXdYALt2pme2hF5qG6gnFs=";
+    url = "https://github.com/handy-computer/transcribe.cpp/archive/refs/tags/v0.6.0.tar.gz";
+    hash = "sha256-rhabafJAaHjWFAHCd597oz596TKLZwM2Kt1Kq/yyglM=";
   };
   tinyasrTar = pkgs.fetchurl {
     url = "https://github.com/dkaraush/tinyasr/archive/c2e03f26442ab2e4b9e14c3919a85eede2f86d84.tar.gz";

@@ -92,4 +92,16 @@ PATH="$work/bin:/usr/bin:/bin" bash "$tree/ryoku/dictation/deploy.sh" --no-reloa
 grep -q 'cmake_policy(SET CMP0135 NEW)' "$ROOT/ryoku/dictation/CMakeLists.txt" \
 	|| fail "unpacked engine sources must carry today's date, or a kept folder skips them"
 
+# Nix and other sandboxed packages fetch engine sources ahead of time. The
+# shared payload must forward both source paths and avoid a network fetch.
+rm -rf "${work:?}/bin"; mkdir -p "$work/bin"
+stub cmake "printf '%s\\n' \"\$*\" >>'$work/cmake.log'"
+PATH="$work/bin:/usr/bin:/bin" RYOKU_SRC="$ROOT" RYOKU_BUILD_DIR="$work/prefetched" \
+	TRANSCRIBE_SRC="$work/transcribe" TINYASR_SRC="$work/tinyasr" \
+	bash "$ROOT/release/packages/ryoku-dictation/payload.sh" build
+grep -q -- "-DTRANSCRIBE_SRC=$work/transcribe" "$work/cmake.log" ||
+	fail "the payload did not forward TRANSCRIBE_SRC to CMake"
+grep -q -- "-DTINYASR_SRC=$work/tinyasr" "$work/cmake.log" ||
+	fail "the payload did not forward TINYASR_SRC to CMake"
+
 echo "dictation-deploy: ok"

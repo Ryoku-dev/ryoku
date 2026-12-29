@@ -794,6 +794,23 @@ func dictationWriteConf(changes map[string]string) error {
 	return os.Rename(tmp, path)
 }
 
+func dictationSelectModel(path, device string) error {
+	changes := map[string]string{"model": path}
+	if device != "" {
+		changes["device"] = device
+	}
+	if err := dictationWriteConf(changes); err != nil {
+		return err
+	}
+	// Change the device first: a running daemon unloads its model on device
+	// changes, and must see TinyASR's CPU requirement before the new path.
+	if device != "" {
+		dictationNotify("set device " + device)
+	}
+	dictationNotify("set model " + path)
+	return nil
+}
+
 func dictationModels() error {
 	models := dictationModelInventory(dictationValues()["model"])
 	body, err := json.Marshal(models)
@@ -831,10 +848,9 @@ func dictationInstall(id string) error {
 		if err := dictationDownloadGzip(ctx, chosen.URL, chosen.SHA256, chosen.SizeBytes, final, os.Stdout); err != nil {
 			return err
 		}
-		if err := dictationWriteConf(map[string]string{"model": final, "device": "auto"}); err != nil {
+		if err := dictationSelectModel(final, "auto"); err != nil {
 			return err
 		}
-		dictationNotify("set model " + final)
 		fmt.Println("installed")
 		return nil
 	}
@@ -843,10 +859,9 @@ func dictationInstall(id string) error {
 		return err
 	}
 	// The model the user just installed is the one they mean to use.
-	if err := dictationWriteConf(map[string]string{"model": final}); err != nil {
+	if err := dictationSelectModel(final, ""); err != nil {
 		return err
 	}
-	dictationNotify("set model " + final)
 	fmt.Println("installed")
 	return nil
 }

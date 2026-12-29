@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +16,49 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestDictationSelectTinyModelSwitchesDeviceBeforeModel(t *testing.T) {
+	isolate(t)
+	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
+	if err := os.MkdirAll(runtimeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("unix", filepath.Join(runtimeDir, "ryoku-dictate.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	commands := make(chan []string, 1)
+	go func() {
+		var got []string
+		for i := 0; i < 2; i++ {
+			conn, err := listener.Accept()
+			if err != nil {
+				commands <- []string{err.Error()}
+				return
+			}
+			scanner := bufio.NewScanner(conn)
+			if scanner.Scan() {
+				got = append(got, scanner.Text())
+			}
+			_, _ = io.WriteString(conn, "ok\n")
+			_ = conn.Close()
+		}
+		commands <- got
+	}()
+
+	model := filepath.Join(dictationModelsDir(), "tinyasr-en-es.tzf")
+	if err := dictationSelectModel(model, "auto"); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-commands; len(got) != 2 || got[0] != "set device auto" || got[1] != "set model "+model {
+		t.Fatalf("daemon commands = %v, want device auto before model", got)
+	}
+	if values := dictationValues(); values["device"] != "auto" || values["model"] != model {
+		t.Fatalf("selected model settings = %+v", values)
+	}
+}
 
 func isolate(t *testing.T) (conf string) {
 	t.Helper()

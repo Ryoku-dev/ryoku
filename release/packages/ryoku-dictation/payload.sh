@@ -9,17 +9,17 @@ build="$RYOKU_BUILD_DIR/build"
 case "${1:-}" in
 build)
 	mkdir -p "$RYOKU_BUILD_DIR"
-	# TRANSCRIBE_SRC points at an unpacked engine tree for the builds that have
-	# no network (Nix fetches it as a fixed-output source); otherwise CMake
-	# fetches the pinned tarball itself.
-	engine=()
-	[ -n "${TRANSCRIBE_SRC:-}" ] && engine=(-DTRANSCRIBE_SRC="$TRANSCRIBE_SRC")
+	# The source overrides point at fixed-output fetches for network-disabled
+	# package builds; CMake fetches either pinned source when no override is set.
+	engine_sources=()
+	[ -n "${TRANSCRIBE_SRC:-}" ] && engine_sources+=(-DTRANSCRIBE_SRC="$TRANSCRIBE_SRC")
+	[ -n "${TINYASR_SRC:-}" ] && engine_sources+=(-DTINYASR_SRC="$TINYASR_SRC")
 	cmake -S "$RYOKU_SRC/ryoku/dictation" -B "$build" -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
 		-DRYOKU_DICTATION_TEST=ON \
 		-DRYOKU_DICTATION_GPU=ON \
-		"${engine[@]}"
+		"${engine_sources[@]}"
 	cmake --build "$build" -j"$(nproc)"
 	;;
 install)

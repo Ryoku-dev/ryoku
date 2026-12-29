@@ -225,6 +225,8 @@ std::string Engine::backend() const {
 bool Engine::run(const std::vector<float>& pcm, const std::string& language, std::string& text,
                  std::string& err) {
     text.clear();
+    abortRequested = false;
+    abortedFlag = false;
     if (tinyModel) {
         if (pcm.empty()) {
             err = "nothing was recorded";
@@ -284,9 +286,6 @@ bool Engine::run(const std::vector<float>& pcm, const std::string& language, std
         err = "nothing was recorded";
         return false;
     }
-
-    abortRequested = false;
-    abortedFlag = false;
 
     transcribe_run_params params;
     transcribe_run_params_init(&params);
