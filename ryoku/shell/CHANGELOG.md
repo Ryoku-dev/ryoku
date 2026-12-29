@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The notification bell no longer has its edge clipped by the unread count.**
+  The count badge overlapped the bell by four pixels, so the icon looked
+  squeezed. It now sits beside the bell with the same small gap the other bar
+  badges use.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.
