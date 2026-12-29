@@ -616,6 +616,16 @@ func (d *daemon) resetCache() {
 	d.runScan()
 }
 
+// folderID tells a folder from another one at the same path (a drive mounted on
+// it, a folder put in its place), and is "" while there is none.
+func folderID(dir string) string {
+	st, err := os.Stat(dir)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d %s", st.Sys().(*syscall.Stat_t).Ino, dir)
+}
+
 // scanTestHook lets tests hold a scan between its walk and its store.
 var scanTestHook func()
 
@@ -642,6 +652,7 @@ func (d *daemon) requestScan() {
 func (d *daemon) runScan() {
 	cfg := d.config()
 	prior := d.store.snapshotEntries()
+	folder := folderID(cfg.wallpaperDir())
 	// The chip appears only once a thumbnail is actually built, so warm rescans never flash one.
 	built := 0
 	fresh, err := ScanDirs(cfg.wallpaperDir(), cfg.videoDir(), cfg.cacheDir(), prior, func(e Entry) {
@@ -663,8 +674,16 @@ func (d *daemon) runScan() {
 	}
 	d.tasks.finish("scan", taskCompleted, built, "")
 	d.store.replaceAll(fresh)
+	last, _ := d.store.stateGet("scanned_folder")
+	if folder != last {
+		d.store.stateSet("scanned_folder", &folder)
+	}
 	// The hooks run unheld: one of them asks for the next scan.
 	d.scanMu.Unlock()
-	d.runAfterScan(prior, fresh)
+	// They write to the person's files, so pictures that already lie in a
+	// folder just picked, or just back, are not arrivals.
+	if folder != "" && folder == last {
+		d.runAfterScan(prior, fresh)
+	}
 	d.broadcast("ryogami.wall.cache", map[string]interface{}{"status": "ready", "count": len(fresh)})
 }

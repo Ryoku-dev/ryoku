@@ -16,6 +16,9 @@
 - **Your wallpapers are found on a desktop in another language.** The picker
   reads where your Pictures folder is even when the session does not say, and an
   empty Wallpapers folder there no longer hides the one that has your pictures.
+- **Picking a folder no longer rewrites what is in it.** With "Auto-optimise
+  new images" on, the pictures already in a folder you chose could be re-encoded
+  as if they had just arrived. Only pictures added afterwards are now.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.
