@@ -4,8 +4,14 @@ Ryoku is distributed under the GNU General Public License version 3.
 
 Ryoku's alpha series (through v0.1.1-alpha) began as a fork of Omarchy, created by
 David Heinemeier Hansson and contributors (https://github.com/basecamp/omarchy).
-The beta tree was pruned and rebuilt from an empty root; its installer, shell,
-theming, boot art, tooling and system definition are Ryoku's own.
+The beta tree was rebuilt from an empty root. Three files in it are still
+adapted from Omarchy: the boot splash script
+(system/boot/plymouth/ryoku/ryoku.script), from Omarchy's Plymouth theme,
+system/hardware/audio/ryoku-restart-audio, from omarchy-restart-audio, and
+system/hardware/bluetooth/ryoku-bluetooth-tune, from the way Omarchy sets
+AutoEnable. They are modified versions. Omarchy is Copyright (c) David
+Heinemeier Hansson and released under the MIT License, whose text is at the end
+of this file, compatible with Ryoku's GPL-3 distribution.
 
 The Ryoku shell is an original, custom shell. Its frame-blob rendering (the
 Ryoku.Blobs QML/C++ plugin) and parts of its animation and motion curves are
@@ -21,8 +27,8 @@ DankMaterialShell, created by Avenge Media LLC and contributors:
 
   https://github.com/AvengeMedia/DankMaterialShell
 
-DankMaterialShell is released under the MIT License. Copyright (c) 2025
-Avenge Media LLC.
+DankMaterialShell is released under the MIT License, whose text is at the end of
+this file. Copyright (c) 2025 Avenge Media LLC.
 
 The configurable frame-bar layout, bounded rail/widget catalogue organisation,
 and Bar Studio workflow are adapted from OkShell by John Oberhauser:
@@ -100,11 +106,11 @@ Attribution-ShareAlike; the warning, plug, unplug and device sounds
 Ivica Bukvic, Creative Commons Attribution-ShareAlike.
 
 Voice typing (`ryoku-dictation`, `ryoku/dictation/`) builds
-transcribe.cpp v0.4.2 by handy-computer
+transcribe.cpp v0.6.0 by handy-computer
 (https://github.com/handy-computer/transcribe.cpp, MIT) from a pinned release
 tarball, and runs it on ggml (MIT) with the CPU backend linked in; optional GPU
 backend packages build ggml's Vulkan module from the same source. The English
-model the package ships, parakeet-tdt_ctc-110m-Q8_0.gguf, is NVIDIA's Parakeet
+model Settings offers to download, parakeet-tdt_ctc-110m-Q8_0.gguf, is NVIDIA's Parakeet
 family converted and quantised by handy-computer
 (https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf) under
 CC-BY-4.0, derived from NVIDIA Parakeet TDT. Models a user downloads from
@@ -228,6 +234,39 @@ section 7: keep this attribution in the README and any about or credits
 screen, mark modified versions as modified, and use none of the names "iNiR"
 and "iRiS", their logos or the Kira mascot as your own branding.
 
+These parts are ported from iNiR too, under the same terms, and are modified
+versions: the recording island
+(ryoku/shell/quickshell/shell/modules/bar/RecordIsland.qml), the Discord-ready
+copy of a recording (ryoku/shell/scripts/ryoku-cmd-discord-compress and its
+stage in ryoku-cmd-record), and the aura visualizer (ryoku/ui/lib/aura.js and
+ryoku/ui/shaders/aura.frag).
+
+The Stage Editor's edit mode logic, widget nudging and edit card come from
+immaterial-impulse v0.32.0 by XephyLon
+(https://github.com/XephyLon/immaterial-impulse). In
+ryoku/shell/quickshell/stage/modules/, common/functions/widget_nudge.js is a
+copy with only its header added, and common/functions/edit_mode.js and
+ii/background/EditModeCard.qml are modified versions. immaterial-impulse is
+released under the GNU General Public License version 3; the ported portions
+keep that license.
+
+The Studio and Sand wallpaper transitions
+(ryoku/shell/quickshell/shell/modules/wallpaper/skwd/) are adapted from
+skwd-paper 1.0.0-beta.29 by liixini (https://github.com/liixini/skwd-paper),
+Copyright (c) 2025-2026 liixini, with work Copyright (c) 2010-2025 three.js
+authors in Studio, both released under the MIT License. The NOTICE in that
+folder has the text.
+
+Voice control's phrase tables, head tracking words and bookmarks
+(ryoku/cli/internal/agentdesktop/voice.go) follow easyspeak
+(https://github.com/ctsdownloads/easyspeak), released under the GNU General
+Public License version 3.
+
+Card Studio (apps/card-studio/) copies its button from T3 Code by T3 Tools Inc.
+(https://github.com/pingdotgg/t3code), by way of Ryoni, and follows its tooltip
+pattern and its colours. T3 Code is released under the MIT License. That text,
+the font licenses and the exact revisions are in apps/card-studio/licenses/.
+
 The Ryogami wallpaper picker (ryoku/shell/ryogami/picker/) is a port of
 skwd-wall v2 by liixini (https://github.com/liixini/skwd-wall), and Wallpaper
 Engine playback comes from skwd-paper, packaged as skwd-paper-bin. The
@@ -238,7 +277,7 @@ copying its code.
 The Hyprland animation presets (ryoku/hyprland/modules/animations/) are
 ported from dusky by dusklinux (https://github.com/dusklinux/dusky).
 Copyright (c) 2026 dusklinux, dusky. dusky is released under the MIT License,
-compatible with Ryoku's GPL-3 distribution.
+whose text is at the end of this file, compatible with Ryoku's GPL-3 distribution.
 
 The key sound profiles (ryoku-keysounds-profiles) are real switch recordings
 cut from the Mechvibes packs (https://github.com/hainguyents13/mechvibes) and
@@ -274,7 +313,10 @@ itself a port of the AndroidX shape library, released under the Apache License
 2.0, whose text ships beside them. Its fuzzy search
 (stage/modules/common/functions/fuzzysort.js) is fuzzysort by farzher
 (https://github.com/farzher/fuzzysort), Copyright (c) 2018 Stephen Kamenar,
-released under the MIT License.
+released under the MIT License, whose text is at the end of this file. It holds a
+modified copy of FastPriorityQueue.js by Daniel Lemire
+(https://github.com/lemire/FastPriorityQueue.js), released under the Apache
+License 2.0, whose text ships in stage/modules/common/widgets/shapes/.
 
 palette-bridge (ryoku/palette-bridge/), which carries wallpaper colours into
 other apps, is Copyright (c) 2026 Rayyan and released under the MIT License,
@@ -303,21 +345,28 @@ license and notices. Ryotunes (https://github.com/Ryoku-dev/ryotunes) is a
 modified work derived from LiMusic by SimoHypers
 (https://github.com/SimoHypers/limusic), released under the GNU General Public
 License version 3 or later, and its UPSTREAM.md records what it took. Hyakki,
-the optional agent app, is an unofficial fork of T3 Code
+an earlier agent app that Ryoku no longer ships, is an unofficial fork of T3 Code
 (https://github.com/pingdotgg/t3code) by T3 Tools, Inc. and the T3 Code
 contributors, released under the MIT License. Hyakki is not affiliated with or
 endorsed by T3 Tools, Inc. and uses none of its marks as its own branding.
 
-RyoStore's store app is built from https://github.com/Ryoku-dev/ryostore-attempt-3
+RyoStore's store app is built from https://github.com/Ryoku-dev/ryostore-app
 at the revision pinned in release/packages/ryoku-desktop/ryostore-source.sh. It
 descends from RyoMarket by Aether and is released under GNU GPL version 3. It
 follows Ryoku's appearance and uses the RyoStore backend. Its license ships with
 the package.
 
-Oni's pointer helper uses the wlr virtual pointer protocol
-(ryoku/oni/wayland/wlr-virtual-pointer-unstable-v1.xml), Copyright (c) 2019
-Josef Gajdusek, released under the MIT License. The license is in that file and
-ships with ryoku-shell.
+The Settings input helper (ryoku/hub/input/) uses the wlr virtual pointer
+protocol (ryoku/hub/input/wlr-virtual-pointer-unstable-v1.xml), Copyright (c)
+2019 Josef Gajdusek, released under the MIT License. The license is in that
+file.
+
+The first Oni and Ryoni lived in this repository, in ryoku/oni, until December
+2026. Ryoni now has its own repository, https://github.com/Ryoku-dev/ryoni,
+which carries its own notices in desktop/licenses. The paragraphs from here to
+the MIT License text are about that first version. Its files are no longer in
+this tree, but they are in its history, so the attributions stay. Paths and
+package names in them are as they were then.
 
 Oni's keyboard helper also uses the virtual keyboard protocol in
 ryoku/dictation/proto/virtual-keyboard-unstable-v1.xml, released under the MIT
@@ -438,3 +487,30 @@ models (Apache-2.0, ggml-org's builds on Hugging Face of Julia-1 by
 SupersonicLabs and Laya by Convai Innovations) and runs llama-server from
 llama.cpp (https://github.com/ggml-org/llama.cpp, MIT) when it is installed.
 Ryoku ships none of them; each keeps its own license.
+
+----------------------------------------------------------------------------
+
+The MIT License, for the works above that point here:
+
+  Omarchy, Copyright (c) David Heinemeier Hansson
+  DankMaterialShell, Copyright (c) 2025 Avenge Media LLC
+  dusky, Copyright (c) 2026 dusklinux, dusky
+  fuzzysort, Copyright (c) 2018 Stephen Kamenar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

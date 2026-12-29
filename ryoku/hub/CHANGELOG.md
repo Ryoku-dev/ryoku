@@ -22,6 +22,8 @@
   owner and lead developer, aethctl and feelyourwarmth maintain the NixOS port,
   and dodo986 is the top contributor to the Ryostore. The Keepsake page says
   the same of aethctl and feelyourwarmth.
+- About > Credits names Omarchy for the base of the boot splash and for the
+  Nomarchy style, no longer for the alpha versions.
 - **A phone's Home page is told when a task failed**, so it need not show it as
   paused.
 - **Undoing a Ryoni turn from a phone says which files it changes.** With a

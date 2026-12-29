@@ -88,13 +88,14 @@ Your own settings stay. If something looks wrong, run `ryoku doctor`.
 
 ## Credits and license
 
-Ryoku's alpha versions began as a fork of Omarchy by David Heinemeier Hansson and
-contributors. Since the beta it has been rebuilt from an empty folder and shares no
-code with it. Some of the frame drawing and animation comes from the
-[Caelestia shell](https://github.com/caelestia-dots/shell), and parts of the display
-settings from [DankMaterialShell](https://github.com/AvengeMedia/DankMaterialShell).
+Ryoku uses parts from other shells and projects. [CREDITS.md](CREDITS.md) names them,
+with what we took from each one.
 
-The Shape desktop widget and the Shima bar style: Based on iNiR by snowarch (https://github.com/snowarch/inir)
+If you like Ryoku because of one of those shells, the best thing you can do is go to
+that project, support it, and thank its people rather than us.
 
-[NOTICE](NOTICE) and [CREDITS.md](CREDITS.md) have the attributions and everything
-Ryoku is built on. Ryoku is free software under the [GNU GPL v3](LICENSE).
+The Shape desktop widget, the Shima bar style and the other iNiR parts listed in
+CREDITS.md: Based on iNiR by snowarch (https://github.com/snowarch/inir)
+
+Ryoku is free software under the [GNU GPL v3](LICENSE). [NOTICE](NOTICE) has the formal
+attributions.
