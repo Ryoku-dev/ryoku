@@ -88,13 +88,27 @@ func consumeWithGeometryPoll(conn net.Conn, emit func(wm.Frame), wants func(wm.F
 	state.session = refresh != nil
 	state.refresh(refreshAll)
 	var retry <-chan time.Time
-	retries := 0
+	var retryTimer *time.Timer
+	defer func() {
+		if retryTimer != nil {
+			retryTimer.Stop()
+		}
+	}()
+	const firstRetry = 100 * time.Millisecond
+	delay := firstRetry
 	scheduleRetry := func() {
-		if state.keyboardPending && retries < 3 {
-			retries++
-			retry = time.After(time.Duration(retries) * 100 * time.Millisecond)
-		} else {
-			retry = nil
+		if !state.keyboardPending {
+			if retryTimer != nil {
+				retryTimer.Stop()
+				retryTimer = nil
+			}
+			retry, delay = nil, firstRetry
+		} else if retry == nil {
+			// A driver may recover silently after wake. Keep one timer until
+			// the state is confirmed; incoming events must not postpone it.
+			retryTimer = time.NewTimer(delay)
+			retry = retryTimer.C
+			delay = min(2*delay, 2*time.Second)
 		}
 	}
 	scheduleRetry()
@@ -160,10 +174,10 @@ func consumeWithGeometryPoll(conn net.Conn, emit func(wm.Frame), wants func(wm.F
 	for {
 		select {
 		case <-refresh:
-			retries = 0
 			state.refresh(refreshKeyboard)
 			scheduleRetry()
 		case <-retry:
+			retry, retryTimer = nil, nil
 			state.refresh(refreshKeyboard)
 			scheduleRetry()
 		case line, ok := <-lines:
@@ -195,9 +209,6 @@ func consumeWithGeometryPoll(conn net.Conn, emit func(wm.Frame), wants func(wm.F
 			armed = false
 			state.refresh(dirty)
 			if dirty&refreshKeyboard != 0 {
-				if retry == nil {
-					retries = 0
-				}
 				scheduleRetry()
 			}
 			if geometryDirty && dirty&refreshWindows == 0 {

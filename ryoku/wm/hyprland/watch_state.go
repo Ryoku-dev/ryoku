@@ -2,6 +2,7 @@ package main
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 
 	wm "ryoku-wm"
@@ -21,7 +22,7 @@ type watchState struct {
 	session         bool
 	keyboardPending bool
 	keyboards       []keyboard
-	layoutSource    string
+	layoutSources   []string
 	monitors        []hyprMonitor
 	windows         []wm.Window
 	last            map[wm.FrameKind]wm.Frame
@@ -117,8 +118,16 @@ func (s *watchState) event(line string) refreshMask {
 		return refreshAll
 	case "activelayout":
 		source, _, _ := strings.Cut(data, ",")
-		if typingKeyboard(source) {
-			s.layoutSource = source
+		// Only a known device can be the source of a group change. Keep its
+		// most recent position, even if a new device announces itself next.
+		for _, old := range s.keyboards {
+			if old.Name == source && old.usable() {
+				if i := slices.Index(s.layoutSources, source); i >= 0 {
+					s.layoutSources = slices.Delete(s.layoutSources, i, i+1)
+				}
+				s.layoutSources = append(s.layoutSources, source)
+				break
+			}
 		}
 		return refreshKeyboard
 	}

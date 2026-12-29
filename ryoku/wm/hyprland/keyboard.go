@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -72,8 +73,9 @@ func (k keyboard) sameMap(other keyboard) bool {
 
 // A changed group on a known board is an XKB switch. A new board starting
 // on group zero must instead follow the board already in the session.
-func selectKeyboard(keys, previous []keyboard, source string) keyboard {
-	var main, existing, unchanged, first keyboard
+func selectKeyboard(keys, previous []keyboard, sources []string) keyboard {
+	var main, existing, unchanged, first, switched keyboard
+	latest := -1
 	for _, k := range keys {
 		if !k.usable() {
 			continue
@@ -88,8 +90,10 @@ func selectKeyboard(keys, previous []keyboard, source string) keyboard {
 			if old.Name != k.Name || old.Address != k.Address || !old.sameMap(k) || !old.usable() {
 				continue
 			}
-			if source != "" && k.Name == source && !old.sameGroup(k) {
-				return k
+			if !old.sameGroup(k) {
+				if i := slices.Index(sources, k.Name); i > latest {
+					switched, latest = k, i
+				}
 			}
 			if old.sameGroup(k) && (!unchanged.usable() || k.Main) {
 				unchanged = k
@@ -98,6 +102,9 @@ func selectKeyboard(keys, previous []keyboard, source string) keyboard {
 				existing = k
 			}
 		}
+	}
+	if latest >= 0 {
+		return switched
 	}
 	if unchanged.usable() {
 		return unchanged
@@ -113,13 +120,18 @@ func selectKeyboard(keys, previous []keyboard, source string) keyboard {
 
 func readKeyboard() (string, []string, string) {
 	keys, _ := keyboards()
-	k := selectKeyboard(keys, nil, "")
+	k := selectKeyboard(keys, nil, nil)
 	return k.Active, k.layouts(), k.Name
 }
 
-func switchGroup(keys []keyboard, reference keyboard, index int) error {
+// A nil index is the older compositor's native next-group command.
+func switchGroup(keys []keyboard, reference keyboard, index *int) error {
+	target := "next"
+	if index != nil {
+		target = strconv.Itoa(*index)
+	}
 	set := func(name string) error {
-		out, err := ctl("switchxkblayout", name, strconv.Itoa(index))
+		out, err := ctl("switchxkblayout", name, target)
 		if err != nil {
 			return err
 		}
@@ -132,7 +144,7 @@ func switchGroup(keys []keyboard, reference keyboard, index int) error {
 	for _, k := range keys {
 		if !reference.sameMap(k) {
 			for _, peer := range keys {
-				if peer.usable() && reference.sameMap(peer) && (peer.Index == nil || *peer.Index != index) {
+				if peer.usable() && reference.sameMap(peer) && (index == nil || peer.Index == nil || *peer.Index != *index) {
 					if err := set(peer.Name); err != nil {
 						return err
 					}
@@ -149,13 +161,12 @@ func cycleKeyboard() error {
 	if err != nil {
 		return err
 	}
-	k := selectKeyboard(keys, nil, "")
+	k := selectKeyboard(keys, nil, nil)
 	count := len(k.layouts())
 	// Older versions expose only a display name. Preserve native cycling
 	// when there is no split to carry forward.
 	if k.Index == nil && aligned(keys, k) {
-		_, err := ctl("switchxkblayout", "all", "next")
-		return err
+		return switchGroup(keys, k, nil)
 	}
 	if k.Index == nil || *k.Index < 0 || *k.Index >= count {
 		return fmt.Errorf("no confirmed keyboard layout index")
@@ -163,7 +174,8 @@ func cycleKeyboard() error {
 	if count == 1 {
 		return nil
 	}
-	return switchGroup(keys, k, (*k.Index+1)%count)
+	next := (*k.Index + 1) % count
+	return switchGroup(keys, k, &next)
 }
 
 func (k keyboard) sameGroup(other keyboard) bool {
@@ -207,9 +219,9 @@ func canSync(keys []keyboard, k keyboard) bool {
 
 func (s *watchState) refreshKeyboard() {
 	keys, err := keyboards()
-	k := selectKeyboard(keys, s.keyboards, s.layoutSource)
+	k := selectKeyboard(keys, s.keyboards, s.layoutSources)
 	if s.session && canSync(keys, k) {
-		if switchGroup(keys, k, *k.Index) == nil {
+		if switchGroup(keys, k, k.Index) == nil {
 			keys, err = keyboards()
 		}
 	}
@@ -218,7 +230,7 @@ func (s *watchState) refreshKeyboard() {
 		s.publish(wm.Frame{Kind: wm.FrameKeyboard})
 		return
 	}
-	s.layoutSource = ""
+	s.layoutSources = s.layoutSources[:0]
 	s.keyboards = keys
 	if k.usable() {
 		s.publish(wm.Frame{Kind: wm.FrameKeyboard, KeyboardLayout: k.Active, KeyboardLayouts: k.layouts()})

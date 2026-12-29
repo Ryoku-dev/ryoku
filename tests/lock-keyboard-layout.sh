@@ -59,5 +59,5 @@ if grep -q 'FAIL:' "$tmp/output" || ! grep -q 'PASS:' "$tmp/output"; then
     cat "$tmp/output"
     exit 1
 fi
-grep -qx 'wm act keyboard.cycleLayout' "$tmp/calls" || { echo "FAIL: the lock never asked the provider to cycle"; exit 1; }
+[[ "$(grep -cx 'wm act keyboard.cycleLayout' "$tmp/calls")" == 1 ]] || { echo "FAIL: expected one layout cycle from the badge click"; exit 1; }
 grep 'PASS:' "$tmp/output"

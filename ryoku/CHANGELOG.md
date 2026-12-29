@@ -1,6 +1,10 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Fixed: on Hyprland, connecting a keyboard no longer undoes a simultaneous
+  layout switch, and the lock screen shows the layout again when a keyboard
+  takes longer to become ready after wake. On older Hyprland versions, the
+  layout button no longer switches keyboards with a different layout list.
 - Fixed: connecting Bluetooth headphones with media controls no longer shows
   the keyboard layout pop-up on Hyprland.
 - Fixed: on Fedora and Void Linux, a voice command that was not understood no
