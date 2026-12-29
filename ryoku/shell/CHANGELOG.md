@@ -1,6 +1,7 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- Reload videos can play sound on one display. Sound stays off by default.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.

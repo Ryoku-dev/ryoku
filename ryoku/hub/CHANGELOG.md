@@ -1,6 +1,7 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Settings lets you turn on sound for a reload video and set its volume.
 - Card Studio: a deleted design goes to the Trash, also from another disk, and can
   be restored from there.
 - Card Studio: Designs shows your own designs first, each with its own picture, and

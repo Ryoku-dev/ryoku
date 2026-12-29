@@ -13,7 +13,13 @@ function normalize(value) {
         ? value.name
         : path.split("/").pop();
     var bytes = Math.max(0, Math.floor(Number(value.bytes) || 0));
-    return { path: path, name: name, kind: kind, bytes: bytes, enabled: value.enabled !== false };
+    var media = { path: path, name: name, kind: kind, bytes: bytes, enabled: value.enabled !== false };
+    if (kind === "video") {
+        media.audioEnabled = value.audioEnabled === true;
+        media.audioVolume = typeof value.audioVolume === "number" && isFinite(value.audioVolume)
+            ? Math.max(0, Math.min(100, Math.round(value.audioVolume))) : 70;
+    }
+    return media;
 }
 
 function path(value) {

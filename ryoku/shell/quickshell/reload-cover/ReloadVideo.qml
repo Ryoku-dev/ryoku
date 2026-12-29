@@ -6,6 +6,8 @@ Item {
 
     property string path: ""
     property bool active: true
+    property bool soundEnabled: false
+    property var volumePercent
     readonly property bool ready: player.playbackState === MediaPlayer.PlayingState && player.hasVideo
     readonly property bool failed: player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia
     readonly property string errorText: player.errorString
@@ -15,7 +17,11 @@ Item {
         source: root.path === "" ? "" : (root.path.indexOf("://") >= 0 ? root.path : "file://" + root.path)
         loops: MediaPlayer.Infinite
         videoOutput: output
-        audioOutput: AudioOutput { muted: true }
+        audioOutput: AudioOutput {
+            muted: !root.active || !root.soundEnabled || volume === 0
+            volume: typeof root.volumePercent === "number" && isFinite(root.volumePercent)
+                ? Math.max(0, Math.min(100, root.volumePercent)) / 100 : 0.7
+        }
         onSourceChanged: root.active && source.toString() !== "" ? play() : stop()
     }
 

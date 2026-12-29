@@ -102,6 +102,7 @@ ShellRoot {
             ReloadCover {
                 required property var modelData
                 targetScreen: modelData
+                audioOwner: modelData === Quickshell.screens[0] && root.phase !== "opening"
                 mode: root.mode
                 phase: root.phase
                 startClose: root.startClose

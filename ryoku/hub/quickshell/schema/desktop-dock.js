@@ -59,7 +59,7 @@ var rows = [
 
     { id: "reload-cover", section: "reload", label: "Your own picture or video", template: true,
       detail: "Shown on every display while the desktop restarts, instead of the Ryoku mark",
-      keywords: ["reload cover", "restart", "splash", "loading screen", "animation", "brand"] },
+      keywords: ["reload cover", "restart", "splash", "loading screen", "animation", "brand", "sound", "audio", "volume"] },
     { id: "reload-cover-file", section: "reload", label: "Picture or video", template: true,
       detail: "The file shown while the desktop reloads",
       keywords: ["reload cover", "image", "video", "gif", "mp4", "webm", "file"] }

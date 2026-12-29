@@ -6,6 +6,8 @@ Item {
     id: root
 
     property var descriptor: ({ path: "", name: "", kind: "default", bytes: 0, enabled: true })
+    // The Settings preview and secondary displays stay silent.
+    property bool audioOwner: false
     property bool active: true
     property bool forceDefault: false
     onMediaPathChanged: {
@@ -171,6 +173,8 @@ Item {
         source: active ? Qt.resolvedUrl("ReloadVideo.qml") : ""
         onLoaded: {
             if (status === Loader.Ready && item) {
+                item.soundEnabled = Qt.binding(() => root.audioOwner && root.descriptor?.audioEnabled === true)
+                item.volumePercent = Qt.binding(() => root.descriptor?.audioVolume)
                 item.path = Qt.binding(() => root.resolvedPath)
                 item.active = Qt.binding(() => root.active && !root.forceDefault)
             }

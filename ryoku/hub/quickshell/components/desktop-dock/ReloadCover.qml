@@ -39,11 +39,16 @@ Slab {
         fold.open = true;
     }
 
+    function setAudio(patch) {
+        Changes.set(root.bind, Object.assign({}, root.media, patch), root.row.label, root.pageId);
+    }
+
     function assetLine() {
         if (!root.custom)
             return I18n.tr("The Ryoku mark shows while the desktop reloads.");
         var size = ReloadCoverModel.formatBytes(root.media.bytes);
-        var kind = root.media.kind === "video" ? I18n.tr("video, plays muted")
+        var kind = root.media.kind === "video" ? (root.media.audioEnabled && root.media.audioVolume > 0
+            ? I18n.tr("video, sound enabled") : I18n.tr("video, plays muted"))
             : root.media.kind === "animated" ? I18n.tr("animated picture") : I18n.tr("picture");
         var line = size !== "" ? I18n.tr("%1: %2, %3").arg(root.media.name).arg(kind).arg(size)
                                : I18n.tr("%1: %2").arg(root.media.name).arg(kind);
@@ -214,6 +219,43 @@ Slab {
                         checked: root.custom && root.media.enabled
                         Accessible.name: I18n.tr("Your own picture or video")
                         onToggled: Changes.set(root.bind, Object.assign({}, root.media, { enabled: checked }), root.row.label, root.pageId)
+                    }
+                }
+
+                OwnRow {
+                    host: root.host
+                    rowId: "reload-cover-sound"
+                    visible: root.media.kind === "video" && root.media.enabled
+                    title: I18n.tr("Loading animation sound")
+                    activatable: true
+                    onActivated: root.setAudio({ audioEnabled: !root.media.audioEnabled })
+
+                    Toggle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        checked: root.media.audioEnabled === true
+                        Accessible.name: I18n.tr("Loading animation sound")
+                        onToggled: root.setAudio({ audioEnabled: checked })
+                    }
+                }
+
+                OwnRow {
+                    host: root.host
+                    rowId: "reload-cover-volume"
+                    visible: root.media.kind === "video" && root.media.enabled && root.media.audioEnabled === true
+                    title: I18n.tr("Loading animation volume")
+                    detail: I18n.tr("%1%").arg(Math.round(volume.value))
+                    activatable: false
+
+                    Slider {
+                        id: volume
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 200
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        accessibleName: I18n.tr("Loading animation volume")
+                        value: root.media.audioVolume ?? 70
+                        onMoved: root.setAudio({ audioVolume: Math.round(value) })
                     }
                 }
 

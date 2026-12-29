@@ -9,6 +9,7 @@ import Ryoku.Ui.Singletons
 PanelWindow {
     id: cover
 
+    required property bool audioOwner
     required property var targetScreen
     required property string phase
     required property string mode
@@ -115,6 +116,7 @@ PanelWindow {
         id: media
         anchors.fill: parent
         descriptor: cover.reloadCover
+        audioOwner: cover.audioOwner
         active: cover.backingWindowVisible
         forceDefault: cover.phase === "failed"
         opacity: cover.mediaOpacity
