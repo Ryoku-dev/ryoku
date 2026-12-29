@@ -123,6 +123,12 @@ func NewOptimizer(wallDir, videoDir string, emit func(event string, data map[str
 	}
 }
 
+func (o *Optimizer) setDirs(wall, video string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.wallDir, o.videoDir = wall, video
+}
+
 // Start validates the request, refuses a second concurrent run of the same
 // kind, then launches the pipeline in the background (mirroring the Rust
 // dispatcher's tokio::spawn). The RPC returns {started:true} on a nil error.
@@ -187,10 +193,13 @@ func (o *Optimizer) Status(kind string) map[string]interface{} {
 
 func (o *Optimizer) run(ctx context.Context, kind, preset string, res resolution, files []string) {
 	if files == nil {
+		o.mu.Lock()
+		wall, video := o.wallDir, o.videoDir
+		o.mu.Unlock()
 		if kind == kindOptimize {
-			files = scanDirByExt(o.wallDir, imageOptimizeExts)
+			files = scanDirByExt(wall, imageOptimizeExts)
 		} else {
-			files = scanDirByExt(o.videoDir, videoConvertExts)
+			files = scanDirByExt(video, videoConvertExts)
 		}
 	}
 
