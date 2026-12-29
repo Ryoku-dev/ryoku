@@ -742,8 +742,13 @@ The tags each item carries today are given after its licence.
   Miodec and contributors. The typing test's word lists and key sounds.
 - **Mechvibes** key sound recordings, see
   [Desktop tools and daemons](#desktop-tools-and-daemons).
-- **Shipped wallpapers** in `ryoku/assets/wallpapers/` and the **ryodecors** in
-  `ryoku/assets/ryodecors/`. Their sources are being traced, see
+- **Shipped wallpapers** in `ryoku/assets/wallpapers/`. They were collected from
+  Wallhaven (https://wallhaven.cc), where they are public, and some were sent in by
+  users. The rights stay with the artists.
+  `cornelius-dammrich-2003-mainshot-crop-hd-04.jpg` is by **Cornelius Dammrich**. If
+  one of them is yours and you want to be named, or want the picture taken out, please
+  open an issue: https://github.com/Ryoku-dev/ryoku/issues
+- **ryodecors** in `ryoku/assets/ryodecors/`. Their sources are being traced, see
   [Licence still to confirm](#licence-still-to-confirm).
 - The Ryoku logo and marks and the notification and OSD style previews are Ryoku's
   own work. The figures on the cards and posters are generated during development
@@ -942,9 +947,9 @@ These are credited above, but their licence or source is not recorded yet.
 
 - **Ryoku's own licence wording.** `LICENSE` and `NOTICE` say GPL-3.0, the
   PKGBUILDs under `release/packages/` say GPL-3.0-or-later.
-- **Shipped wallpapers** (`ryoku/assets/wallpapers/`, 59 files) and the rice
-  wallpapers. File names point to wallhaven, pixiv and Reddit, and no credit file
-  exists.
+- **Shipped wallpapers.** No licence or permission from the artists is recorded, and
+  most of them are not named yet. The source of the noc rice's wallpaper is not
+  recorded.
 - **ryodecors** (`ryoku/assets/ryodecors/`). Some show classical works, and the
   source photographs are not recorded.
 - **Maintainer portraits** on the Keepsake page. Origin and rights not recorded.
