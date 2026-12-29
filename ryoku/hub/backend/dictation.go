@@ -971,6 +971,9 @@ func dictationDownloadFile(url, want string, size int64, final string, progress 
 }
 
 func dictationDownloadFileContext(ctx context.Context, url, want string, size int64, final string, progress io.Writer) error {
+	if size <= 0 {
+		return errors.New("download has no positive size limit")
+	}
 	staging := final + ".part"
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -984,6 +987,9 @@ func dictationDownloadFileContext(ctx context.Context, url, want string, size in
 	if response.StatusCode != http.StatusOK {
 		return fmt.Errorf("download failed: %s", response.Status)
 	}
+	if response.ContentLength > size {
+		return fmt.Errorf("download exceeds expected size of %d bytes", size)
+	}
 	file, err := os.Create(staging)
 	if err != nil {
 		return err
@@ -995,6 +1001,11 @@ func dictationDownloadFileContext(ctx context.Context, url, want string, size in
 	for {
 		n, readErr := response.Body.Read(buffer)
 		if n > 0 {
+			if int64(n) > size-written {
+				file.Close()
+				os.Remove(staging)
+				return fmt.Errorf("download exceeds expected size of %d bytes", size)
+			}
 			if _, err := file.Write(buffer[:n]); err != nil {
 				file.Close()
 				os.Remove(staging)

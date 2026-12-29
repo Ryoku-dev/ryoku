@@ -203,6 +203,23 @@ func TestDictationDownloadVerifiesBeforePublishing(t *testing.T) {
 		t.Error("the staging file of a failed install was left behind")
 	}
 
+	oversized := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		_, _ = io.WriteString(w, "more than the pinned size")
+	}))
+	defer oversized.Close()
+	oversizedFinal := filepath.Join(t.TempDir(), "model.gguf")
+	if err := dictationDownloadFile(oversized.URL, hash, 4, oversizedFinal, &progress); err == nil || !strings.Contains(err.Error(), "exceeds expected size") {
+		t.Fatalf("oversized response accepted: %v", err)
+	}
+	if _, err := os.Stat(oversizedFinal); !os.IsNotExist(err) {
+		t.Error("oversized response was published")
+	}
+	if _, err := os.Stat(oversizedFinal + ".part"); !os.IsNotExist(err) {
+		t.Error("oversized response left its staging file")
+	}
+
 	notFound := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	}))
