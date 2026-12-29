@@ -3,11 +3,15 @@
 let
   version = "1.0.0";
 
-  # The engine is a pinned download: the sandbox has no network, so the payload
-  # builds against this tree instead of fetching it.
+  # Engine sources are pinned downloads. Fetch them before the sandboxed build
+  # and pass their paths into the payload so CMake needs no network.
   engineTar = pkgs.fetchurl {
     url = "https://github.com/handy-computer/transcribe.cpp/archive/refs/tags/v0.4.2.tar.gz";
     hash = "sha256-VFU3Thitqg15/0gQSxMQnRXdYALt2pme2hF5qG6gnFs=";
+  };
+  tinyasrTar = pkgs.fetchurl {
+    url = "https://github.com/dkaraush/tinyasr/archive/c2e03f26442ab2e4b9e14c3919a85eede2f86d84.tar.gz";
+    hash = "sha256-K9spqm0jJd1Af3XNvXXMGNx4V41xABJCcnrijdtTNLg=";
   };
 
 in
@@ -19,16 +23,18 @@ pkgs.stdenv.mkDerivation {
   dontUnpack = true;
   dontConfigure = true;
 
-  nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.pkg-config pkgs.shaderc ];
+  nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.pkg-config pkgs.shaderc pkgs.cargo pkgs.rustc ];
   buildInputs = [ pkgs.pipewire pkgs.wayland pkgs.libxkbcommon pkgs.vulkan-headers pkgs.vulkan-loader pkgs.spirv-headers ];
 
   buildPhase = ''
     runHook preBuild
-    mkdir -p build-root engine
+    mkdir -p build-root engine tinyasr
     tar xzf ${engineTar} -C engine --strip-components=1
+    tar xzf ${tinyasrTar} -C tinyasr --strip-components=1
     RYOKU_SRC=$src \
     RYOKU_BUILD_DIR="$PWD/build-root" \
     TRANSCRIBE_SRC="$PWD/engine" \
+    TINYASR_SRC="$PWD/tinyasr" \
       bash $src/release/packages/ryoku-dictation/payload.sh build
     runHook postBuild
   '';
@@ -46,7 +52,7 @@ pkgs.stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "Ryoku voice typing: local speech-to-text with Parakeet and Whisper";
+    description = "Ryoku voice typing: local Parakeet, Whisper and TinyASR speech-to-text";
     homepage = "https://ryoku.dev";
     license = [ pkgs.lib.licenses.gpl3Plus pkgs.lib.licenses.mit ];
     platforms = [ "x86_64-linux" ];

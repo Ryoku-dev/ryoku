@@ -9,9 +9,11 @@ Super + `  →  ryoku-shell voice  →  ryoku-dictate  →  text in the focused 
 
 `ryoku-dictate` captures 16 kHz mono from PipeWire, transcribes locally with
 [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (Parakeet or
-Whisper on ggml) and inserts the result through the Wayland virtual-keyboard
-protocol. It is the whole stack: no Voxtype, no Python config editor, no cava
-process for the meter, no second capture stream.
+Whisper on ggml) or [TinyASR](https://github.com/dkaraush/tinyasr) (small
+multilingual packs with automatic language detection), then inserts the result
+through the Wayland virtual-keyboard protocol. It is the whole stack: no
+Voxtype, no Python config editor, no cava process for the meter, no second
+capture stream.
 
 ## Pieces
 
@@ -19,7 +21,7 @@ process for the meter, no second capture stream.
 |---|---|
 | `src/main.cpp` | the daemon: socket, state machine, silence stop, idle unload |
 | `src/capture.cpp` | one PipeWire stream; the same buffer feeds the model and the meter |
-| `src/engine.cpp` | the transcribe.cpp boundary, ~150 lines so the engine can be swapped |
+| `src/engine.cpp` | the GGUF and TinyASR inference boundary |
 | `src/insert.cpp` | seat-layout typing, a Unicode map for other characters, and clipboard paste |
 | `src/config.cpp` | `~/.config/ryoku/dictation.conf` |
 | `src/wav.cpp` | a WAV reader for `--selftest` |
@@ -51,9 +53,9 @@ through `ryoku-hub dictation`.
 |---|---|---|
 | `enabled` | `false` | explicit opt-in; turning it off cancels capture or transcription |
 | `source` | empty | microphone node; empty or `default` is the session default |
-| `model` | empty | explicit `.gguf`; otherwise an installed user model or existing system model |
-| `device` | `auto` | `auto`, `cpu` or `gpu`. `gpu` refuses to fall back silently |
-| `language` | empty | hint for Parakeet v3/Ultra and Whisper; empty lets the model decide |
+| `model` | empty | explicit `.gguf` or `.tzf`; otherwise an installed user model or existing system model |
+| `device` | `auto` | `auto`, `cpu` or `gpu`. TinyASR runs on CPU; `gpu` refuses to fall back silently |
+| `language` | empty | hint for GGUF models; TinyASR uses TinyLID to choose among the selected pack's languages |
 | `mode` | `paste` | `paste` (clipboard + Ctrl+V) or `type` (synthesised keys) |
 | `max_duration_secs` | `120` | the card's blade measures against this |
 | `stt` | `local` | who writes the words down: `local`, or `openai`, `groq`, `xai`, `elevenlabs` through `ryoku agent speech transcribe`, which holds the key; live text and the wake word stay local |

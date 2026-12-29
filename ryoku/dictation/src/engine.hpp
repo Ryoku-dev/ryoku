@@ -5,14 +5,15 @@
 #include <vector>
 
 struct transcribe_session;
+struct tinyasr_models;
+struct TinylidModel;
 
 namespace ryoku {
 
 // The speech engine, behind one thin door.
 //
-// transcribe.cpp is pinned and fetched at build time; nothing above this header
-// knows its API. Swapping engines later means rewriting this file, not the
-// daemon, the UI or the Hub.
+// transcribe.cpp and TinyASR are pinned and built at build time; nothing above
+// this header knows their APIs. The daemon, UI and Hub share this seam.
 class Engine {
 public:
     Engine() = default;
@@ -24,7 +25,7 @@ public:
     // CPU, because the user asked for speed and deserves to be told.
     bool load(const std::string& path, const std::string& device, int threads, std::string& err);
     void unload();
-    bool ready() const { return session != nullptr; }
+    bool ready() const { return session != nullptr || tinyModel != nullptr; }
 
     // "vulkan", "cpu", ... as the library reports the active backend.
     std::string backend() const;
@@ -39,6 +40,8 @@ private:
     void warmUp();
 
     transcribe_session* session = nullptr;
+    tinyasr_models* tinyModel = nullptr;
+    TinylidModel* tinyLid = nullptr;
     std::atomic<bool> abortRequested{false};
     std::atomic<bool> abortedFlag{false};
 };
