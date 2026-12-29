@@ -125,6 +125,7 @@ add_executable(ryoku-dictate
     src/main.cpp
     src/config.cpp
     src/engine.cpp
+    src/tinyasr_json.cpp
     src/capture.cpp
     src/insert.cpp
     src/wav.cpp
@@ -153,6 +154,7 @@ if(RYOKU_DICTATION_TEST)
     enable_testing()
     add_executable(dictate-test
         tests/main.cpp
+        src/tinyasr_json.cpp
         src/config.cpp
         src/wav.cpp
         src/insert.cpp

@@ -18,17 +18,26 @@ stub() {
 }
 
 # $1 = pkgmgr, $2 = whether SPIRV-Headers resolves (yes|no), $3 = an older
-# ryoku-desktop is installed without ryoku-dictation (yes|no); prints what sudo
-# was asked to run
+# ryoku-desktop is installed without ryoku-dictation (yes|no), $4 = whether
+# Cargo is present (yes|no); prints what sudo was asked to run.
 run_deploy() {
 	rm -rf "${work:?}/bin" "${work:?}/sudo.log"
-	mkdir -p "$work/bin"
+	mkdir -p "$work/bin" "$work/sysbin"
+	ln -sf /usr/bin/mktemp "$work/sysbin/mktemp"
+	ln -sf /usr/bin/rm "$work/sysbin/rm"
+	ln -sf /usr/bin/dirname "$work/sysbin/dirname"
+	ln -sf /usr/bin/mkdir "$work/sysbin/mkdir"
 	stub cmake "case \"\$*\" in *SPIRV-Headers*) [ '$2' = yes ] ;; *) exit 1 ;; esac"
 	for tool in ninja c++ glslc pkg-config; do stub "$tool" 'exit 0'; done
+	if [[ ${4:-yes} == yes ]]; then stub cargo 'exit 0'; fi
 	stub ryoku-host "case \"\$1\" in init) echo systemd ;; pkgmgr) echo $1 ;; *) exit 0 ;; esac"
 	stub sudo "echo \"\$*\" >> '$work/sudo.log'; if [ \"\$1\" = xbps-install ] && read -r answer; then printf '%s\n' \"\$answer\" >> '$work/stdin.log'; fi; exit 99"
 	stub pacman "[ '${3:-no}' = yes ] && [ \"\$*\" = '-Q ryoku-desktop' ]"
-	PATH="$work/bin:/usr/bin:/bin" bash "$DEPLOY" --no-reload <"$work/tty" >"$work/out" 2>&1 || true
+	set +e
+	PATH="$work/bin:$work/sysbin" /usr/bin/bash "$DEPLOY" --no-reload <"$work/tty" >"$work/out" 2>&1
+	status=$?
+	set -e
+	if ((status != 0)); then cat "$work/out" >&2; fi
 	cat "$work/sudo.log" 2>/dev/null || true
 }
 
@@ -52,6 +61,10 @@ done
 got=$(run_deploy pacman yes)
 [[ -z $got ]] || fail "SPIRV-Headers is present, nothing should be installed, ran: $got"
 
+got=$(run_deploy pacman yes no no)
+[[ $got == *'pacman -S'* && $got == *' rust'* ]] ||
+	fail "Cargo is required for TinyASR and Rust must be installable by deploy, ran: ${got:-nothing}"
+
 # #1151: the package brings the engine, so the deploy builds nothing and lays
 # nothing in /usr that would abort that package's install.
 got=$(run_deploy pacman no yes)
@@ -67,8 +80,9 @@ cp "$DEPLOY" "$ROOT/ryoku/dictation/CMakeLists.txt" "$tree/ryoku/dictation/"
 cp -R "$ROOT/release/packages/ryoku-dictation" "$tree/release/packages/"
 touch "$tree/ryoku/dictation/build/stale"
 rm -rf "${work:?}/bin"; mkdir -p "$work/bin"
+ln -sf /usr/bin/mkdir "$work/bin/mkdir"
 stub cmake "case \"\$*\" in --build*) echo build >>'$work/builds'; [ ! -e '$tree/ryoku/dictation/build/stale' ] ;; esac"
-for tool in ninja c++ glslc pkg-config; do stub "$tool" 'exit 0'; done
+for tool in ninja c++ glslc pkg-config cargo; do stub "$tool" 'exit 0'; done
 stub ryoku-host 'case "$1" in init) echo systemd ;; pkgmgr) echo pacman ;; *) exit 0 ;; esac'
 stub sudo 'exit 99'
 stub pacman 'exit 1'

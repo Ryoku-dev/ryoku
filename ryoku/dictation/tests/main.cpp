@@ -5,6 +5,7 @@
 
 #include "config.hpp"
 #include "insert.hpp"
+#include "tinyasr_json.hpp"
 #include "wav.hpp"
 
 #include <cmath>
@@ -100,6 +101,29 @@ void testUtf8() {
     check(ryoku::keysymName(0x00E9) == "U00E9", "accented keysym name");
     check(ryoku::keysymName('\n') == "Return", "newline maps to Return");
     check(ryoku::keysymName(' ') == "space", "space keeps its name");
+}
+
+void testTinyAsrJson() {
+    std::string text;
+    check(ryoku::appendTinyAsrWords(
+              R"({"words":[{"text":"hello"},{"text":"world","join":true}]})", text),
+          "TinyASR words parse");
+    check(text == "helloworld", "TinyASR join flag omits the word separator");
+
+    text.clear();
+    check(ryoku::appendTinyAsrWords(R"({"text":"\ud83d\ude00"})", text),
+          "TinyASR surrogate pair parses");
+    check(text == "😀", "TinyASR surrogate pair becomes UTF-8");
+
+    text.clear();
+    check(!ryoku::appendTinyAsrWords(R"({"text":"\ud83d"})", text),
+          "TinyASR rejects an unpaired high surrogate");
+    text.clear();
+    check(!ryoku::appendTinyAsrWords(R"({"text":"\ude00"})", text),
+          "TinyASR rejects an unpaired low surrogate");
+    text.clear();
+    check(!ryoku::appendTinyAsrWords(R"({"text":"\ud83d\u0041"})", text),
+          "TinyASR rejects a non-low surrogate pair");
 }
 
 void testKeymap() {
@@ -295,6 +319,7 @@ int main() {
     testPartialDue();
     testSpoken();
     testUtf8();
+    testTinyAsrJson();
     testKeymap();
     testSeatKeymap();
     testWav();
