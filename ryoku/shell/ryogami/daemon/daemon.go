@@ -627,10 +627,16 @@ func folderID(dir string) string {
 	return fmt.Sprintf("%d %s", st.Sys().(*syscall.Stat_t).Ino, dir)
 }
 
-// holdsHome reports a folder that is home or has home inside it: what lands
-// there is the person's own files, not wallpapers, so nothing rewrites them
-// unasked. Links are resolved for this comparison only.
-func holdsHome(dir string) bool {
+// personal reports a folder whose new files are the person's own rather than
+// wallpapers: home, or Pictures, where screenshots land. Nothing rewrites those
+// unasked.
+func personal(dir string) bool {
+	return holds(dir, home()) || holds(dir, picturesRoot())
+}
+
+// holds reports that dir is kept or has it inside. Links are resolved for this
+// comparison only.
+func holds(dir, kept string) bool {
 	resolved := func(p string) string {
 		p, _ = filepath.Abs(p)
 		if real, err := filepath.EvalSymlinks(p); err == nil {
@@ -638,7 +644,7 @@ func holdsHome(dir string) bool {
 		}
 		return p
 	}
-	rel, err := filepath.Rel(resolved(dir), resolved(home()))
+	rel, err := filepath.Rel(resolved(dir), resolved(kept))
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
 }
 
@@ -698,7 +704,7 @@ func (d *daemon) runScan() {
 	d.scanMu.Unlock()
 	// They write to the person's files, so pictures that already lie in a
 	// folder just picked, or just back, are not arrivals.
-	if folder != "" && folder == last && !holdsHome(cfg.wallpaperDir()) && !holdsHome(cfg.videoDir()) {
+	if folder != "" && folder == last && !personal(cfg.wallpaperDir()) && !personal(cfg.videoDir()) {
 		d.runAfterScan(prior, fresh)
 	}
 	d.broadcast("ryogami.wall.cache", map[string]interface{}{"status": "ready", "count": len(fresh)})

@@ -8,13 +8,15 @@ import (
 	"time"
 )
 
-func TestHoldsHome(t *testing.T) {
+func TestPersonalFolder(t *testing.T) {
 	root := t.TempDir()
 	mine := filepath.Join(root, "homes", "me")
 	if err := os.MkdirAll(filepath.Join(mine, "walls"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", mine)
+	t.Setenv("XDG_PICTURES_DIR", "")
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	link := func(name, to string) string {
 		p := filepath.Join(root, name)
 		if err := os.Symlink(to, p); err != nil {
@@ -32,16 +34,28 @@ func TestHoldsHome(t *testing.T) {
 		filepath.Join(mine, "walls"):        false,
 		link("to-walls", mine+"/walls"):     false,
 		filepath.Join(root, "homes", "you"): false,
+		filepath.Join(mine, "Pictures"):     true,
+		mine + "/Pictures/Wallpapers":       false,
 	} {
-		if got := holdsHome(dir); got != want {
-			t.Errorf("holdsHome(%s) = %v, want %v", dir, got, want)
+		if got := personal(dir); got != want {
+			t.Errorf("personal(%s) = %v, want %v", dir, got, want)
+		}
+	}
+	t.Setenv("XDG_PICTURES_DIR", filepath.Join(mine, "Imagens"))
+	for dir, want := range map[string]bool{
+		filepath.Join(mine, "Imagens"): true,
+		mine + "/Imagens/Wallpapers":   false,
+	} {
+		if got := personal(dir); got != want {
+			t.Errorf("localised: personal(%s) = %v, want %v", dir, got, want)
 		}
 	}
 }
 
-// With home picked, every picture saved anywhere is an arrival: none of them may
-// be converted unasked. A folder inside home is optimised as before. "/" is left
-// to TestHoldsHome, scanning it here would walk this machine.
+// With home or Pictures picked, every screenshot and photo saved there is an
+// arrival: none of them may be converted unasked. Pictures/Wallpapers is
+// optimised as before. "/" is left to TestPersonalFolder, scanning it here would
+// walk this machine.
 func TestPickedHomeIsNotOptimised(t *testing.T) {
 	for name, c := range map[string]struct {
 		pick    func(t *testing.T, root string) (wall, video string)
@@ -58,8 +72,11 @@ func TestPickedHomeIsNotOptimised(t *testing.T) {
 		"video folder is home": {func(t *testing.T, root string) (string, string) {
 			return filepath.Join(root, "walls"), root
 		}, false},
-		"folder inside home": {func(t *testing.T, root string) (string, string) {
-			return filepath.Join(root, "walls"), ""
+		"Pictures": {func(t *testing.T, root string) (string, string) {
+			return filepath.Join(root, "Pictures"), ""
+		}, false},
+		"Pictures/Wallpapers": {func(t *testing.T, root string) (string, string) {
+			return filepath.Join(root, "Pictures", "Wallpapers"), ""
 		}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
