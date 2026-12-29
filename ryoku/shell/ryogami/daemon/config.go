@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -80,12 +81,35 @@ func resolvePath(p string) string {
 
 // picturesRoot resolves the Pictures folder through XDG so a localized desktop
 // (~/Imagens, ~/Bilder, ...) is honored; the session exports the variable at
-// login and the English default stays the fallback where it is unset.
+// login, user-dirs.dirs answers where it does not, and the English default stays
+// the fallback.
 func picturesRoot() string {
 	if d := os.Getenv("XDG_PICTURES_DIR"); d != "" {
 		return d
 	}
+	if d := userDirsPictures(); d != "" {
+		return d
+	}
 	return filepath.Join(home(), "Pictures")
+}
+
+func userDirsPictures() string {
+	b, _ := os.ReadFile(filepath.Join(filepath.Dir(ryokuConfigDir()), "user-dirs.dirs"))
+	for _, line := range strings.Split(string(b), "\n") {
+		v, ok := strings.CutPrefix(strings.TrimSpace(line), "XDG_PICTURES_DIR=")
+		if !ok {
+			continue
+		}
+		v = strings.Trim(v, `"`)
+		if rest, ok := strings.CutPrefix(v, "$HOME"); ok {
+			v = home() + rest
+		}
+		// "$HOME/" is how xdg-user-dirs says there is no such folder.
+		if filepath.IsAbs(v) && filepath.Clean(v) != filepath.Clean(home()) {
+			return filepath.Clean(v)
+		}
+	}
+	return ""
 }
 
 // picturesSub picks the Pictures subfolder that actually holds a library: the
@@ -95,14 +119,16 @@ func picturesRoot() string {
 // grows its library in the right folder.
 func picturesSub(sub string) string {
 	xdg := filepath.Join(picturesRoot(), sub)
-	if dirExists(xdg) {
-		return xdg
-	}
 	def := filepath.Join(home(), "Pictures", sub)
-	if def != xdg && dirExists(def) {
+	if def != xdg && dirExists(def) && (!dirExists(xdg) || !stocked(xdg) && stocked(def)) {
 		return def
 	}
 	return xdg
+}
+
+func stocked(dir string) bool {
+	entries, _ := os.ReadDir(dir)
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool { return !strings.HasPrefix(e.Name(), ".") })
 }
 
 func (c config) wallpaperDir() string {

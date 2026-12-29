@@ -13,6 +13,9 @@
 - **The picker keeps up when your wallpaper folder is replaced.** A folder
   deleted, renamed or on a drive that was unplugged left the list frozen until a
   restart. It now empties, and fills again when the folder is back.
+- **Your wallpapers are found on a desktop in another language.** The picker
+  reads where your Pictures folder is even when the session does not say, and an
+  empty Wallpapers folder there no longer hides the one that has your pictures.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.
