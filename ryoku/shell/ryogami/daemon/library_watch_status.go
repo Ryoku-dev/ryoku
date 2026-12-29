@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -101,7 +102,6 @@ func (d *daemon) startLibraryWatch() {
 			d.requestScan()
 		}
 		reason := d.inotifyLoop(fd, wds, gone)
-		syscall.Close(fd)
 		switch reason {
 		case "error":
 			libraryWatch.set(watchRecovering, "watch stream interrupted; re-establishing", 0)
@@ -129,7 +129,7 @@ func (d *daemon) goneFolders() []string {
 const goneFolderTick = 2 * time.Second
 
 func (d *daemon) inotifyWatchAll() (int, map[int32]string, error) {
-	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC)
+	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC | syscall.IN_NONBLOCK)
 	if err != nil {
 		return -1, nil, err
 	}
@@ -165,19 +165,22 @@ func (d *daemon) inotifyWatchAll() (int, map[int32]string, error) {
 	return fd, wds, nil
 }
 
+// inotifyLoop owns fd and closes it.
 func (d *daemon) inotifyLoop(fd int, wds map[int32]string, gone []string) string {
+	// close(2) does not wake a blocked read, which later reads whatever reuses
+	// the number, a client's request too. In the poller, Close ends the read
+	// and the number stays taken until it has.
+	f := os.NewFile(uintptr(fd), "inotify")
 	done := make(chan struct{})
 	defer close(done)
+	defer f.Close()
 	events := make(chan []inotifyEvent, 16)
 	broke := make(chan struct{}, 1)
 	go func() {
 		buf := make([]byte, 64*1024)
 		for {
-			n, err := syscall.Read(fd, buf)
+			n, err := f.Read(buf)
 			if err != nil {
-				if err == syscall.EINTR {
-					continue
-				}
 				select {
 				case broke <- struct{}{}:
 				case <-done:

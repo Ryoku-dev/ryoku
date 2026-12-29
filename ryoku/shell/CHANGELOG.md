@@ -25,6 +25,9 @@
   photo you saved there into WebP and moved the original to the trash. Automatic
   optimising and recolouring now stay off there; Pictures/Wallpapers is
   optimised as before.
+- **Changing the wallpaper folder no longer leaves the old watch behind.** The
+  picker could then miss the new folder being renamed, or leave a request
+  unanswered.
 - **A favourite stays a favourite through Optimise.** Optimising while the
   picker was still reading the folder could drop the heart from a picture.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
