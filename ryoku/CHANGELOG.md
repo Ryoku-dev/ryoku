@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Ryotunes Spatial speaks French: the stage, presets, pan, depth and split
+  bands now have French catalog strings, including Graves, Médiums and Aigus
+  for the frequency bands.
 - Fixed: connecting Bluetooth headphones with media controls no longer shows
   the keyboard layout pop-up on Hyprland.
 - Fixed: on Fedora and Void Linux, a voice command that was not understood no
