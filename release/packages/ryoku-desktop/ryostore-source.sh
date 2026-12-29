@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # the commit of the app's branch this build ships; the store then updates itself from that branch
-revision=61e8f0db671776b783cc1a83586a666255f5e933
+revision=2db4998f1318055a92142c0b269bcc4a08b662c2
 case ${RYOKU_CHANNEL:-local} in
   stable) branch=main ;;
   *) branch=unstable-dev ;;
