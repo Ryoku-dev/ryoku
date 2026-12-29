@@ -629,9 +629,9 @@ func folderID(dir string) string {
 
 // personal reports a folder whose new files are the person's own rather than
 // wallpapers: home, or Pictures, where screenshots land. Nothing rewrites those
-// unasked.
+// unasked. Ryoni saves its screenshots under ~/Pictures in any language.
 func personal(dir string) bool {
-	return holds(dir, home()) || holds(dir, picturesRoot())
+	return holds(dir, home()) || holds(dir, picturesRoot()) || holds(dir, filepath.Join(home(), "Pictures"))
 }
 
 // holds reports that dir is kept or has it inside. Links are resolved for this

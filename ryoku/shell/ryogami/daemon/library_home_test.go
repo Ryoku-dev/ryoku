@@ -45,6 +45,8 @@ func TestPersonalFolder(t *testing.T) {
 	for dir, want := range map[string]bool{
 		filepath.Join(mine, "Imagens"): true,
 		mine + "/Imagens/Wallpapers":   false,
+		mine + "/Pictures":             true,
+		mine + "/Pictures/Wallpapers":  false,
 	} {
 		if got := personal(dir); got != want {
 			t.Errorf("localised: personal(%s) = %v, want %v", dir, got, want)
