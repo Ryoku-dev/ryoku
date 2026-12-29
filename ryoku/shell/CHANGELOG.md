@@ -7,6 +7,9 @@
 - **Switching folders or pressing Refresh during a scan ends right.** The older
   scan could finish last and bring the old folder back, and Refresh could leave
   cards without pictures. Scans now run one after the other, once per change.
+- **A wallpaper folder that is a link shows its pictures.** A Wallpapers folder
+  linked to another disk listed nothing. Ryogami now looks inside, and keeps
+  writing the path the way you picked it.
 - **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
   apps, folder icons and window borders take the palette the subshell asks for
   while it is the one you use, and go back to the desktop's when you leave it.

@@ -98,13 +98,25 @@ func ScanDirs(wallDir, videoDir, cacheDir string, prior map[string]Entry, onItem
 
 var weScanHook func(cacheDir string, prior map[string]Entry, onItem func(Entry)) map[string]Entry
 
+// walkFolder is filepath.WalkDir that also enters a root which is a link: the
+// trailing separator makes WalkDir's Lstat follow it. Paths come out under the
+// root as the person wrote it, never resolved, so stored records keep matching.
+func walkFolder(root string, fn fs.WalkDirFunc) {
+	if root == "" {
+		return
+	}
+	_ = filepath.WalkDir(root+string(filepath.Separator), func(p string, e fs.DirEntry, err error) error {
+		return fn(filepath.Clean(p), e, err)
+	})
+}
+
 // collectMedia walks root recursively, skipping dotfiles and the cache subtree,
 // and appends every file whose extension is in exts. name is the slash-joined
 // path relative to root; key is that name with '/' replaced by '--', matching
 // the thumbnail stem the Rust daemon derives via thumb::cache_key.
 func collectMedia(root, thumbDir, thumbSmDir, wpType string, exts map[string]bool, smPrefix, cacheDir string, out *[]scanned) {
 	absCache, _ := filepath.Abs(cacheDir)
-	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	walkFolder(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}

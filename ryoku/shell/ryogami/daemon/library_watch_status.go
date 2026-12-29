@@ -119,7 +119,7 @@ func (d *daemon) inotifyWatchAll() (int, map[int32]string, error) {
 			continue
 		}
 		seen[root] = true
-		_ = filepath.WalkDir(root, func(p string, e fs.DirEntry, werr error) error {
+		walkFolder(root, func(p string, e fs.DirEntry, werr error) error {
 			if werr != nil || !e.IsDir() {
 				return nil
 			}
