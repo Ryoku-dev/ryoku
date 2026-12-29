@@ -1,6 +1,55 @@
 Ryoku
+Copyright (C) 2026 neur0map and the Ryoku contributors
+https://github.com/Ryoku-dev/ryoku
 
-Ryoku is distributed under the GNU General Public License version 3.
+Ryoku is distributed under the GNU General Public License version 3 (see LICENSE),
+with the additional terms below.
+
+
+Additional terms (GNU GPL version 3, section 7)
+
+These terms cover the material in this repository that neur0map wrote or may
+license. You may still run, study, change and share it under the GPL. Everybody
+else's code stays under its own terms: what other contributors wrote stays under the
+plain GNU GPL version 3, and parts from other projects keep their authors and
+licenses, which CREDITS.md and the rest of this file name. The terms begin with the
+first version that carries them. Versions released before that stay as they were
+released.
+
+1. Keep the credit (section 7(b)).
+   Every copy and every modified version keeps this NOTICE and the copyright lines.
+   A modified version also shows this line in its README, and in any about, credits
+   or welcome screen it has:
+
+     Based on Ryoku by neur0map (https://github.com/Ryoku-dev/ryoku)
+
+2. Put it at the top.
+   In the README the line stands before the title or directly under it. The plain
+   text line is always enough. The badge in CREDITS.md may stand in its place.
+
+3. Say that you changed it (section 7(c)).
+   A modified version is clearly marked as modified. It does not claim to be the
+   original Ryoku, or to be the original work of somebody else.
+
+4. The name and the logo stay with Ryoku (section 7(e)).
+   No rights are granted to use the name "Ryoku" or its logo as the branding of
+   another project. You may always say truthfully that your work is based on Ryoku,
+   and you may use the badge, with the logo in it, to say so. Neither means that
+   Ryoku endorses the project.
+
+If one of these terms should go beyond what section 7 allows, the others still hold.
+
+Terms 1 and 2 ask for the line only from works that copy or adapt the material
+above. As an exception, these need no line, but the GPL still applies to any of our
+code in them, and they keep its notices:
+
+  - using Ryoku, and showing it in pictures or videos
+  - packaging Ryoku for a distribution, with the small changes that takes
+  - a subshell, bar style, widget, plugin, theme or rice made for Ryoku, also when
+    it starts from a Ryoku template or is offered in the Ryostore
+
+
+What Ryoku is built from
 
 Ryoku's alpha series (through v0.1.1-alpha) began as a fork of Omarchy, created by
 David Heinemeier Hansson and contributors (https://github.com/basecamp/omarchy).
@@ -232,7 +281,8 @@ modified version, drawn by Ryoku's desktop widget host. iNiR is released under
 the GNU General Public License version 3 with additional terms under its
 section 7: keep this attribution in the README and any about or credits
 screen, mark modified versions as modified, and use none of the names "iNiR"
-and "iRiS", their logos or the Kira mascot as your own branding.
+and "iRiS", their logos or the Kira mascot as your own branding. iNiR's own NOTICE
+is at the end of this file, word for word.
 
 These parts are ported from iNiR too, under the same terms, and are modified
 versions: the recording island
@@ -514,3 +564,40 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----------------------------------------------------------------------------
+
+The NOTICE of iNiR, for the parts above that come from it:
+
+iNiR
+Copyright (C) 2025-2026 snowarch
+https://github.com/snowarch/inir
+
+iNiR is free software under the GNU General Public License, version 3 (see LICENSE). It started as a
+fork of end-4's illogical-impulse (GPL-3.0). Code that came from there, and code contributors wrote
+under plain GPL-3.0, keeps its own authors and stays under plain GPL-3.0.
+
+
+Additional terms (GNU GPL version 3, section 7)
+
+These terms apply to all material in this repository authored by snowarch, including all of iRiS
+(modules/iris) and the rest of iNiR's own code, artwork and documentation. They add to the GPL; they
+take none of its freedoms away. You may still run, study, change and share this work under the GPL.
+
+1. Keep the credit (section 7(b)).
+   Every copy and every modified version must keep this NOTICE and the copyright lines, and must show
+   the attribution "Based on iNiR by snowarch (https://github.com/snowarch/inir)" in its README and in
+   any about, credits or welcome screen it has.
+
+2. Don't pass it off as yours (section 7(c)).
+   A modified version must be clearly marked as modified. It must not claim to be iNiR or iRiS, and
+   it must not present this work, or any part of it, as the original creation of anyone other than
+   its authors. Copying iRiS or other parts of iNiR into another project and calling them your own
+   work without the attribution in term 1 is not permitted.
+
+3. The names and identity are not licensed (section 7(e)).
+   No rights are granted to the names "iNiR" and "iRiS", their logos, the Kira mascot, or the
+   project's visual identity. A fork or derivative must use a different name and logo. Saying
+   truthfully that your work is "based on iNiR" is allowed and expected.
+
+Violating these terms ends your rights under the GPL for this material (GPL-3.0 section 8).

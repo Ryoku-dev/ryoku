@@ -89,13 +89,13 @@ Your own settings stay. If something looks wrong, run `ryoku doctor`.
 ## Credits and license
 
 Ryoku uses parts from other shells and projects. [CREDITS.md](CREDITS.md) names them,
-with what we took from each one.
+with what we took from each one. Some of them ask to be named here:
+Based on iNiR by snowarch (https://github.com/snowarch/inir).
 
 If you like Ryoku because of one of those shells, the best thing you can do is go to
 that project, support it, and thank its people rather than us.
 
-The Shape desktop widget, the Shima bar style and the other iNiR parts listed in
-CREDITS.md: Based on iNiR by snowarch (https://github.com/snowarch/inir)
-
-Ryoku is free software under the [GNU GPL v3](LICENSE). [NOTICE](NOTICE) has the formal
-attributions.
+Ryoku is free software under the [GNU GPL v3](LICENSE), with [additional terms](NOTICE):
+a modified version of Ryoku says so at the top of its README, with one line or
+[the badge](CREDITS.md#credit-ryoku-in-your-readme). Subshells, themes, plugins and
+rices for Ryoku do not need it.

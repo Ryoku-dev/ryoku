@@ -14,7 +14,27 @@ package metadata. Anything that could not be confirmed is in
 guessed. [`NOTICE`](NOTICE) holds the formal attribution for code inside this repo.
 
 Ryoku itself is released under the GNU General Public License version 3
-([`LICENSE`](LICENSE)).
+([`LICENSE`](LICENSE)), with the additional terms at the top of [`NOTICE`](NOTICE).
+
+## Credit Ryoku in your README
+
+If your project is a modified version of Ryoku or copies parts of it, put this line at
+the top of your README, before the title or directly under it:
+
+```markdown
+Based on Ryoku by neur0map (https://github.com/Ryoku-dev/ryoku)
+```
+
+Or use the badge in its place:
+
+[![Based on Ryoku by neur0map](docs/badge/based-on-ryoku.svg)](https://github.com/Ryoku-dev/ryoku)
+
+```markdown
+[![Based on Ryoku by neur0map](https://raw.githubusercontent.com/Ryoku-dev/ryoku/unstable-dev/docs/badge/based-on-ryoku.svg)](https://github.com/Ryoku-dev/ryoku)
+```
+
+A subshell, bar style, widget, plugin, theme or rice for Ryoku does not need it. The
+rule itself is at the top of [`NOTICE`](NOTICE).
 
 ## Contents
 
