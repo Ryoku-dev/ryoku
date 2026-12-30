@@ -114,7 +114,7 @@ PictureDialog {
             return "";
         var parts = [];
         if (card.summary)
-            parts.push(card.summary);
+            parts.push(I18n.tr(card.summary));
         if (card.category === "subshells")
             parts.push(catalog.mode === "bar"
                 ? I18n.tr("The bar from this subshell. Choose its dock and launcher separately.")

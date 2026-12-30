@@ -746,7 +746,27 @@ def write_json(path, obj):
         fh.write("\n")
 
 
+def store_lines(store_root):
+    """What Settings shows for a Store item, looked up by its English text: each
+    subshell's one line and its launcher designs'."""
+    import tomllib  # 3.11, and only a refresh with a Store checkout needs it
+    lines = set()
+    for path in glob.glob(os.path.join(store_root, "subshells", "*", "item.toml")):
+        with open(path, "rb") as fh:
+            item = tomllib.load(fh)
+        lines.add(item.get("summary") or item.get("description", ""))
+        lines.update(d.get("description", "") for d in item.get("provides", {}).get("launcher", []))
+    return sorted(s for s in (line.strip() for line in lines) if s)
+
+
 def cmd_extract(store_root=None):
+    root = store_root or os.environ.get("RYOKU_STORE_SRC", "")
+    lines = store_lines(os.path.expanduser(root)) if root else []
+    if lines:
+        # kept like an app's list, so a refresh without the Store keeps them
+        with open(os.path.join(APPS, "store-items.json"), "w", encoding="utf-8") as fh:
+            json.dump(lines, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
     keys = extract_keys(store_root)
     write_json(os.path.join(TRANS, "en.json"), {k: k for k in keys})
     print(f"extract: {len(keys)} strings -> catalog/en.json")

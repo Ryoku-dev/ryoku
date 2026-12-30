@@ -281,24 +281,19 @@ func unhonoredAppOverrides(raw json.RawMessage) []wm.Unhonored {
 	}
 	var out []wm.Unhonored
 	for i, a := range apps {
-		var lost []string
+		// one fixed sentence each: Settings looks a reason up by its whole text
+		key := fmt.Sprintf("desktop.appOverrides[%d]", i)
 		if a.Shadow == "off" {
-			lost = append(lost, "the shadow")
+			out = append(out, wm.Unhonored{Key: key, Reason: "Niri can't turn off the shadow for one app."})
 		}
 		if a.Dim == "off" {
-			lost = append(lost, "dimming")
+			out = append(out, wm.Unhonored{Key: key, Reason: "Niri can't turn off dimming for one app."})
 		}
 		if a.Anim == "off" {
-			lost = append(lost, "animations")
+			out = append(out, wm.Unhonored{Key: key, Reason: "Niri can't turn off animations for one app."})
 		}
 		if a.Opaque == "on" {
-			lost = append(lost, "full opacity")
-		}
-		if len(lost) > 0 {
-			out = append(out, wm.Unhonored{
-				Key:    fmt.Sprintf("desktop.appOverrides[%d]", i),
-				Reason: "Niri can't set " + joinWords(lost) + " for one app.",
-			})
+			out = append(out, wm.Unhonored{Key: key, Reason: "Niri can't set full opacity for one app."})
 		}
 	}
 	return out
@@ -358,12 +353,4 @@ func titleName(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
-}
-
-// joinWords lists words the way a sentence does: "a", "a and b", "a, b and c".
-func joinWords(words []string) string {
-	if len(words) < 2 {
-		return strings.Join(words, "")
-	}
-	return strings.Join(words[:len(words)-1], ", ") + " and " + words[len(words)-1]
 }

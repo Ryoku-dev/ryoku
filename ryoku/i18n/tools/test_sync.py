@@ -283,6 +283,25 @@ class CatalogueExtractionTest(unittest.TestCase):
         self.assertEqual(args, ["sync", "--engine", "llm"])
 
 
+class StoreLinesTest(unittest.TestCase):
+    def test_a_subshells_line_and_its_launchers_are_taken(self):
+        with tempfile.TemporaryDirectory() as store:
+            item = os.path.join(store, "subshells", "demo")
+            os.makedirs(item)
+            with open(os.path.join(item, "item.toml"), "w", encoding="utf-8") as fh:
+                fh.write('summary = "A bar"\ndescription = "Long words nobody sees"\n'
+                         '[[provides.launcher]]\ndescription = "A launcher"\n'
+                         '[[provides.preset]]\ndescription = "A preset"\n')
+            self.assertEqual(sync.store_lines(store), ["A bar", "A launcher"])
+
+    def test_every_kept_store_line_reads_in_every_language(self):
+        lines = sync.load_json(os.path.join(sync.APPS, "store-items.json"))
+        self.assertIn("Matugen signal bar", lines)
+        for lang in ("en", "de", "es", "fr", "hi", "it", "pt_BR", "ru"):
+            catalog = sync.load_json(os.path.join(sync.TRANS, lang + ".json"))
+            self.assertEqual([s for s in lines if not catalog.get(s)], [], lang)
+
+
 class GoExtractionTest(unittest.TestCase):
     def test_a_string_split_across_lines_is_one_key(self):
         with tempfile.TemporaryDirectory() as root:

@@ -196,17 +196,17 @@ func umbrielCustomAction(k customBind) (string, string) {
 		if n, ok := workspaceIndex(k.Value); ok {
 			return fmt.Sprintf("workspace-switch --index %d", n), ""
 		}
-		return "", fmt.Sprintf("Umbriel needs a workspace number here, not %q.", k.Value)
+		return "", "Umbriel needs a workspace number here."
 	case "movetoworkspace":
 		if n, ok := workspaceIndex(k.Value); ok {
 			return fmt.Sprintf("window-move-to-workspace --index %d", n), ""
 		}
-		return "", fmt.Sprintf("Umbriel needs a workspace number here, not %q.", k.Value)
+		return "", "Umbriel needs a workspace number here."
 	case "movetoworkspacesilent":
 		if n, ok := workspaceIndex(k.Value); ok {
 			return fmt.Sprintf("window-move-to-workspace-silent --index %d", n), ""
 		}
-		return "", fmt.Sprintf("Umbriel needs a workspace number here, not %q.", k.Value)
+		return "", "Umbriel needs a workspace number here."
 	}
 	return "", "Umbriel can't run this action from a shortcut."
 }
