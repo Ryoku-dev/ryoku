@@ -108,6 +108,10 @@ test("voice layouts normalize safely and size deterministically", () => {
     const pillsV = sizeForLayout("pills", 500, 4, 52, true, true, "left", 1, 12, true);
     assert.ok(pillsV.h > pillsH.h, "vertical pills should stack taller than horizontal pills");
 
+    const pillsNoName = sizeForLayout("pills", 348, 4, 52, false, false, "below", 1, 12, true);
+    assert.ok(pillsNoName.w >= 4 * (34 + 40) + 3 * 6 + PAD * 2,
+        "horizontal pills with names hidden fit avatar, gap, and status badge inside panel");
+
     const spot1 = sizeForLayout("spotlight", 380, 1, 52, true, false, "below", 1, 12, true);
     const spot4 = sizeForLayout("spotlight", 380, 4, 52, true, false, "below", 1, 12, true);
     const spot8 = sizeForLayout("spotlight", 348, 8, 52, true, false, "below", 1, 12, true);

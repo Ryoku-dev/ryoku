@@ -97,9 +97,12 @@ Item {
         const fit = Math.floor((Math.max(pw, root.width) + root.pillGap) / (pw + root.pillGap));
         return Math.max(1, Math.min(4, root.shownCount, fit));
     }
-    readonly property real pillW: root.vertical
-        ? Math.min(root.width, VoiceLayout.pillWidth(root.avatarLogical, root.showNames, root.nameChars) * root.s)
-        : Math.max(Math.round(80 * root.s), (root.width - (root.pillCols - 1) * root.pillGap) / root.pillCols)
+    readonly property real pillW: {
+        const base = VoiceLayout.pillWidth(root.avatarLogical, root.showNames, root.nameChars) * root.s;
+        if (root.vertical)
+            return Math.min(root.width, base);
+        return Math.max(Math.min(root.width, base), (root.width - (root.pillCols - 1) * root.pillGap) / root.pillCols);
+    }
 
     Grid {
         id: pillsView

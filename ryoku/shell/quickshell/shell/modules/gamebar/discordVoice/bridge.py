@@ -48,6 +48,8 @@ class VoiceBridge:
         self.nonce = 0
         self.pending: dict[str, str] = {}
         self.auth_tasks: dict[str, asyncio.Task[None]] = {}
+        self.auth_nonces: dict[str, int] = {}
+        self.auth_generation = 0
         self.rejected: set[str] = set()
         self.users: dict[str, dict[str, Any]] = {}
         self.user_cache: dict[str, dict[str, str]] = {}
@@ -306,9 +308,11 @@ class VoiceBridge:
             return
 
         self.close_native()
+        self.auth_generation += 1
         for task in self.auth_tasks.values():
             task.cancel()
         self.auth_tasks.clear()
+        self.auth_nonces.clear()
         self.pending.clear()
 
         self.companion_active = True
@@ -382,27 +386,34 @@ class VoiceBridge:
         if not await self.connect() or self.companion_active:
             return
         emit("authorizing")
+        self.auth_generation += 1
+        gen = self.auth_generation
         nonce = self.next_nonce()
         self.pending[nonce] = "AUTHORIZE"
+        self.auth_nonces[nonce] = gen
         sent = await self.send_frame({"cmd": "AUTHORIZE", "args": {
             "client_id": APP_ID, "scopes": list(SCOPES), "prompt": "none"
         }, "nonce": nonce})
         if not sent:
             self.pending.pop(nonce, None)
+            self.auth_nonces.pop(nonce, None)
             emit("error", message="The Discord RPC socket stopped reading")
             return
-        self.auth_tasks[nonce] = asyncio.create_task(self.authorize_timeout(nonce, self.rpc_path))
+        self.auth_tasks[nonce] = asyncio.create_task(self.authorize_timeout(nonce, self.rpc_path, gen))
 
     def clear_auth_task(self, nonce: str) -> None:
         task = self.auth_tasks.pop(nonce, None)
         if task and task is not asyncio.current_task():
             task.cancel()
 
-    async def authorize_timeout(self, nonce: str, path: str) -> None:
+    async def authorize_timeout(self, nonce: str, path: str, gen: int) -> None:
         await asyncio.sleep(AUTHORIZE_TIMEOUT)
         if self.pending.pop(nonce, None) != "AUTHORIZE":
             return
+        self.auth_nonces.pop(nonce, None)
         self.auth_tasks.pop(nonce, None)
+        if gen != self.auth_generation:
+            return
         self.rejected.add(path)
         self.close_native()
         if await self.connect():
@@ -441,9 +452,11 @@ class VoiceBridge:
         except (OSError, asyncio.IncompleteReadError, ValueError):
             pass
         if self.writer is writer:
+            self.auth_generation += 1
             for task in self.auth_tasks.values():
                 task.cancel()
             self.auth_tasks.clear()
+            self.auth_nonces.clear()
             self.pending.clear()
             self.close_native()
             self.users.clear()
@@ -456,7 +469,10 @@ class VoiceBridge:
         event = payload.get("evt", "")
         if event == "ERROR":
             command = self.pending.pop(nonce, "")
+            auth_gen = self.auth_nonces.pop(nonce, None)
             self.clear_auth_task(nonce)
+            if command == "AUTHORIZE" and auth_gen is not None and auth_gen != self.auth_generation:
+                return
             if command == "AUTHENTICATE":
                 self.clear_token()
                 emit("auth_required")
@@ -470,30 +486,35 @@ class VoiceBridge:
                 emit("error", message=(payload.get("data") or {}).get("message", "Discord RPC error"))
             return
         if nonce in self.pending:
+            auth_gen = self.auth_nonces.pop(nonce, None)
             self.clear_auth_task(nonce)
-            await self.response(self.pending.pop(nonce), payload.get("data") or {})
+            await self.response(self.pending.pop(nonce), payload.get("data") or {}, auth_gen=auth_gen)
             return
         if payload.get("cmd") == "DISPATCH":
             await self.dispatch(event, payload.get("data") or {})
 
-    async def response(self, command: str, data: dict[str, Any]) -> None:
+    async def response(self, command: str, data: dict[str, Any], auth_gen: int | None = None) -> None:
         if command == "AUTHORIZE":
+            if auth_gen is not None and auth_gen != self.auth_generation:
+                return
             code = data.get("code", "")
             if not code:
                 emit("error", message="Discord authorization was not completed")
                 return
-            # The exchange yields to the event loop, where the companion can
-            # take the backend over. A stale result must not replace it.
+            # The exchange yields to the event loop, where the companion or a
+            # cancel can invalidate this attempt. A stale result must not stick.
             writer = self.writer
             try:
                 token = await asyncio.to_thread(self.exchange, code)
-                if self.companion_active or writer is None or self.writer is not writer:
+                if (self.companion_active or writer is None or self.writer is not writer
+                        or (auth_gen is not None and auth_gen != self.auth_generation)):
                     return
                 self.save_token(token)
                 if not await self.authenticate(token):
                     emit("error", message="The Discord RPC socket stopped reading")
             except Exception:
-                emit("error", message="Discord token exchange failed")
+                if auth_gen is None or auth_gen == self.auth_generation:
+                    emit("error", message="Discord token exchange failed")
         elif command == "AUTHENTICATE":
             emit("authenticated", user=data.get("user", {}))
             await self.subscribe("VOICE_CHANNEL_SELECT")
@@ -698,10 +719,13 @@ class VoiceBridge:
                 elif command == "authorize":
                     await self.authorize()
                 elif command == "cancel_authorize":
+                    self.auth_generation += 1
                     for nonce, task in list(self.auth_tasks.items()):
                         task.cancel()
                         self.pending.pop(nonce, None)
+                        self.auth_nonces.pop(nonce, None)
                     self.auth_tasks.clear()
+                    self.auth_nonces.clear()
                     emit("auth_required")
                 elif command == "set_voice_settings":
                     fields = {key: bool(message[key]) for key in ("mute", "deaf") if key in message}

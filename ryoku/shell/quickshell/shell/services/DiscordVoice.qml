@@ -158,6 +158,14 @@ Singleton {
         }
     }
 
+    Connections {
+        target: Bus
+        function onConnectedChanged() {
+            if (Bus.connected && root.channel !== null)
+                root.publishBusSnapshot();
+        }
+    }
+
     function publishBusSnapshot() {
         const users = [];
         for (let i = 0; i < participantsModel.count; i++) {

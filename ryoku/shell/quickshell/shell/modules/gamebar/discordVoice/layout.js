@@ -41,7 +41,7 @@ function pillHeight(avatarSize) {
 function pillWidth(avatarSize, names, nameChars) {
     var av = pillAvatar(avatarSize);
     if (!names)
-        return av + 28;
+        return av + 40;
     return Math.max(132, av + nameWidth(nameChars) + 46);
 }
 
