@@ -27,8 +27,10 @@ BuildRequires:  vulkan-headers
 BuildRequires:  wayland-devel
 BuildRequires:  wayland-protocols-devel
 BuildRequires:  ffmpeg-free-devel
+BuildRequires:  libva-devel
 Requires:       quickshell >= 0.3.0
 Requires:       /usr/bin/ffmpeg
+Requires:       libva
 # Fedora's ffmpeg-free can otherwise resolve libopenh264 to its no-codec stub.
 Requires:       openh264
 Requires:       ImageMagick

@@ -12,6 +12,11 @@
 - **The Stage Editor shows a Wallpaper Engine wallpaper in its preview (#1340).**
   The card was empty while the live scene stayed full screen behind it, so
   nothing could be placed against the picture. It shows the scene's still now.
+- **Video wallpapers use much less of your CPU and GPU.** Each frame now stays
+  on the graphics card from decoding to the screen instead of being copied out
+  and back. The old way still plays the video where the card or the compositor
+  cannot share frames, and for a wallpaper set to Fit. A video that can no
+  longer be decoded or shown is restarted instead of staying frozen.
 - **Plugging in a keyboard no longer shows a false Lock Off pop-up.** When the
   shell reads Caps, Num or Scroll Lock from keyboard LEDs, it checks every
   matching light together, gives a newly connected keyboard a short settle
