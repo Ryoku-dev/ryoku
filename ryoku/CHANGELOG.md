@@ -8,9 +8,8 @@
   layout switch, and the lock screen shows the layout again when a keyboard
   takes longer to become ready after wake. Keyboards with the same layout list
   now always follow the one switched last.
-- Ryotunes Spatial speaks French: the stage, presets, pan, depth and split
-  bands now have French catalog strings, including Graves, Médiums and Aigus
-  for the frequency bands.
+- Ryotunes Spatial speaks your language: the stage, presets, pan, depth and
+  split bands are translated into all eight languages.
 - Fixed: connecting Bluetooth headphones with media controls no longer shows
   the keyboard layout pop-up on Hyprland.
 - Fixed: on Fedora and Void Linux, a voice command that was not understood no
