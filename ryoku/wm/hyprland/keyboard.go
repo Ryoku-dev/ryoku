@@ -47,7 +47,9 @@ var auxiliaryKeyboard = regexp.MustCompile(`(?i)(\((avrcp|mcs)\)|-consumer-contr
 func typingKeyboard(name string) bool { return !auxiliaryKeyboard.MatchString(name) }
 
 // Typing tools and input methods add these with a keymap of their own, while
-// Hyprland reports the session's layout list for them.
+// Hyprland reports the session's layout list for them. The names are
+// Hyprland's own: hl-virtual-keyboard, with the process name appended under
+// misc:name_vk_after_proc.
 func virtualKeyboard(name string) bool { return strings.HasPrefix(name, "hl-virtual-keyboard") }
 
 func keyboards() ([]keyboard, error) {
@@ -89,6 +91,12 @@ func selectKeyboard(keys, previous []keyboard, sources []string) keyboard {
 	real := slices.DeleteFunc(slices.Clone(keys), func(k keyboard) bool { return virtualKeyboard(k.Name) || !k.usable() })
 	if len(real) > 0 {
 		keys = real
+	}
+	// Without layout indexes nothing can be brought into line: the main board speaks.
+	if !slices.ContainsFunc(keys, func(k keyboard) bool { return k.Index != nil }) {
+		if i := slices.IndexFunc(keys, func(k keyboard) bool { return k.Main && k.usable() }); i >= 0 {
+			return keys[i]
+		}
 	}
 	for _, k := range keys {
 		if !k.usable() {
@@ -165,7 +173,7 @@ func aligned(keys []keyboard, k keyboard) bool {
 		return false
 	}
 	for _, other := range keys {
-		if k.follows(other) && !k.sameGroup(other) {
+		if k.Index != nil && other.usable() && k.follows(other) && !k.sameGroup(other) {
 			return false
 		}
 	}

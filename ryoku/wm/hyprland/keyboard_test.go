@@ -116,13 +116,38 @@ func TestKeyboardUnconfirmedAndIndependentMaps(t *testing.T) {
 	f.keys[1].Variant = ""
 	f.keys[1].Active = "ERROR"
 	s.refresh(refreshKeyboard)
-	if len(f.calls) != 0 || !reflect.DeepEqual(f.frames, []string{"Russian", ""}) {
+	if len(f.calls) != 0 || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
 		t.Fatal(f.calls, f.frames)
 	}
-	f.keys[1] = board("usb", false, 1)
+}
+
+// A paired keyboard that is switched off stays listed without a layout.
+func TestKeyboardSilentBoardKeepsTheLabel(t *testing.T) {
+	for _, active := range []string{"", "ERROR"} {
+		silent := board("bluetooth", false, 0)
+		silent.Active = active
+		f := keyboardFixture{keys: []keyboard{board("builtin", true, 1), silent}}
+		s := f.watch(t)
+		s.refresh(refreshKeyboard)
+		if len(f.calls) != 0 || s.keyboardPending || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
+			t.Fatalf("%q: %v %v %v", active, f.calls, f.frames, s.keyboardPending)
+		}
+	}
+}
+
+// An older Hyprland reports no layout index, so boards that disagree stay so.
+func TestKeyboardWithoutIndexesShowsTheMainBoard(t *testing.T) {
+	builtin, usb := board("builtin", true, 1), board("usb", false, 0)
+	builtin.Index, usb.Index = nil, nil
+	f := keyboardFixture{keys: []keyboard{usb, builtin}}
+	s := f.watch(t)
 	s.refresh(refreshKeyboard)
-	if !reflect.DeepEqual(f.frames, []string{"Russian", "", "Russian"}) {
-		t.Fatal(f.frames)
+	f.keys[0].Active = "Russian"
+	s.refresh(s.event("activelayout>>usb,Russian"))
+	f.keys[0].Active = "English (US)"
+	s.refresh(s.event("activelayout>>usb,English (US)"))
+	if len(f.calls) != 0 || s.keyboardPending || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
+		t.Fatal(f.calls, f.frames, s.keyboardPending)
 	}
 }
 
