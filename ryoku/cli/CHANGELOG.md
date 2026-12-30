@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Doctor no longer says the console disagrees when it cannot tell (#1350).**
+  A console keymap named by a file path, as NixOS writes it, was reported as the
+  wrong layout on every run.
 - **Doctor no longer reports the equalizer as sound on the wrong device (#1330).**
   With the equalizer as the default output, its own way to the speakers counted
   as a stray stream at every run. The sound itself was fine.
