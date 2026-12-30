@@ -105,6 +105,9 @@ jobs:
       - name: Verify imported app history stays out of desktop releases
         run: bash tests/subtree-imports.sh
 
+      - name: Verify the pre-push hook names what it could not check
+        run: bash tests/pre-push-skips.sh
+
       - name: Annotate publish lag
         if: always()
         run: |

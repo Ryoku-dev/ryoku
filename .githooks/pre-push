@@ -6,12 +6,36 @@
 #      train (RYOKU_RELEASE_PUSH=1 marks the owner's manual one); never rewritten,
 #      never deleted
 #   2. CI-equivalent ShellCheck over non-vendored shell files in the push
+# A step whose program is missing is left out, and the hook's last lines say which.
 
 set -euo pipefail
 
 zero='0000000000000000000000000000000000000000'
 push_updates="$(mktemp)"
-trap 'rm -f "$push_updates"' EXIT
+
+# need STEP PROGRAM...: succeeds when every program is on PATH, else notes the
+# step for the list the hook ends with, whether the push passes or not.
+skipped=()
+need() {
+  local step=$1 program missing=()
+  shift
+  for program; do
+    command -v "$program" >/dev/null 2>&1 || missing+=("$program")
+  done
+  ((${#missing[@]} == 0)) && return 0
+  skipped+=("$step (not installed: ${missing[*]})")
+  return 1
+}
+
+finish() {
+  rm -f "$push_updates"
+  if ((${#skipped[@]} > 0)); then
+    echo "" >&2
+    echo "pre-push hook: NOT CHECKED, a program is missing:" >&2
+    printf '  %s\n' "${skipped[@]}" >&2
+  fi
+}
+trap finish EXIT
 
 fail() {
   echo "" >&2
@@ -69,12 +93,12 @@ done
 imports="$(git rev-parse --show-toplevel)/bin/ryoku-subtree-imports"
 [[ -x $imports ]] || imports=true
 
-# 2. ShellCheck shell scripts in the push (skip if shellcheck missing), with the
+# 2. ShellCheck shell scripts in the push, with the
 #    flags the ShellCheck workflow and installation/tests/iso-preflight.sh use:
 #    a rolling box's info-level rules disagree with the runner's generation, so
 #    the hook must not refuse what CI accepts (a release push covers every
 #    script main is missing).
-if command -v shellcheck >/dev/null 2>&1; then
+if need "ShellCheck of the pushed shell files" shellcheck; then
 	empty_tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
 	files=()
 	while read -r _ local_sha _ remote_sha; do
@@ -174,6 +198,7 @@ while read -r _ local_sha _ remote_sha; do
   [[ $base == "$zero" || -z $base ]] && base=4b825dc642cb6eb9a060e54bf8d69288fbee4904
   if [[ -n $(git diff --name-only "$base" "$local_sha" -- 'release/packages/**/PKGBUILD') ]]; then
     repo_root="$(git rev-parse --show-toplevel)"
+    need "PKGBUILD dependency resolution" pacman || true
     if [[ -x $repo_root/bin/ryoku-dev-verify-pkgbuild-deps ]]; then
       "$repo_root/bin/ryoku-dev-verify-pkgbuild-deps" \
         || fail "a PKGBUILD dependency does not resolve; fix it or the publish will fail after this push."
@@ -210,18 +235,18 @@ while read -r _ local_sha _ remote_sha; do
   repo_root="$(git rev-parse --show-toplevel)"
   styles=('docs/*/style.json' docs/lithic/tokens.json docs/material/colours.json docs/material/loading.json docs/lithic/library)
   if [[ -n $(git diff --name-only "$base" "$local_sha" -- "${styles[@]}" ryoku/ui ryoku/shell/quickshell) ]] \
-    && command -v weston >/dev/null 2>&1 && command -v qs >/dev/null 2>&1; then
+    && need "QML loading and shell panel checks" weston qs; then
     "$repo_root/tests/ui/qml-loads.sh" \
       || fail "a QML file does not load; the shell compiles its tree at start, so this is a black desktop."
     "$repo_root/tests/ui/shell-style-faults.sh" \
       || fail "a shell panel draws words over each other or outside their shape."
   fi
   if [[ -n $(git diff --name-only "$base" "$local_sha" -- "${styles[@]}" ryoku/hub/quickshell) ]]; then
-    if command -v go >/dev/null 2>&1; then
+    if need "style files against their generated copies" go; then
       (cd "$repo_root/docs/lithic/library/go" && go run ./cmd/lithic-tokens -check) \
         || fail "a style file and its generated copies differ; run go run ./cmd/lithic-tokens in docs/lithic/library/go."
     fi
-    if command -v qs >/dev/null 2>&1; then
+    if need "Settings page overlap checks" qs; then
       "$repo_root/tests/ui/style-faults.sh" \
         || fail "a Settings page draws words over each other or outside their shape."
       # Hebrew, not Arabic: Arabic letters bring a font whose height differs from PC to PC
