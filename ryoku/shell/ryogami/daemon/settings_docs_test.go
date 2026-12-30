@@ -137,6 +137,7 @@ func TestAppThemeRoster(t *testing.T) {
 	if !reflect.DeepEqual(got["templates"], want) || got["mode"] != "dark" {
 		t.Fatalf("matugen.json = %v", got)
 	}
+	t.Setenv("PATH", t.TempDir())
 	rows, _ := d.themeAppsResult()["apps"].([]map[string]interface{})
 	if len(rows) != len(appThemeNames) {
 		t.Fatalf("listed %d apps, want %d", len(rows), len(appThemeNames))
@@ -144,6 +145,10 @@ func TestAppThemeRoster(t *testing.T) {
 	for _, r := range rows {
 		if r["id"] == "zed" && r["enabled"] != true {
 			t.Fatal("an app the roster does not name must read as themed")
+		}
+		// AppThemeRow.qml reads this word (tests/ryogami-app-theme-row.sh).
+		if r["id"] == "zed" && r["status"] != "missing" {
+			t.Fatalf("an app that is not installed reads as %v", r["status"])
 		}
 	}
 }

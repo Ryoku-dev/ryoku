@@ -3,6 +3,8 @@
 ## Unreleased
 - **A click on empty desktop now lets a selected icon go (#1372).** Outside the
   editor the highlight stayed until the icon was opened.
+- **An app you do not have no longer reads as "Enabled".** In the list of apps
+  that follow your colours it now says "Not installed".
 - **An app's name in the dock is no longer hidden behind a window.** The name
   shown when you point at a dock icon sat below your windows, so a window near
   the dock covered it. It now shows above them, while the dock itself still

@@ -89,7 +89,7 @@ Item {
                 width: col.width
                 height: Math.max(nameText.implicitHeight, appToggle.height) + 8 * Theme.scale
 
-                readonly property bool _available: appRow.modelData.available === undefined || appRow.modelData.available === true
+                readonly property bool _available: appRow.modelData.status !== "missing"
 
                 Text {
                     id: nameText
@@ -111,9 +111,10 @@ Item {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     enabled: row.enabled && appRow._available
-                    active: appRow.modelData.enabled === true
+                    active: appRow._available && appRow.modelData.enabled === true
                     minWidth: 92
-                    label: appRow.modelData.enabled === true ? I18n.tr("Enabled") : I18n.tr("Disabled")
+                    label: !appRow._available ? I18n.tr("Not installed")
+                         : appRow.modelData.enabled === true ? I18n.tr("Enabled") : I18n.tr("Disabled")
                     onTriggered: row._toggle(appRow.modelData, !(appRow.modelData.enabled === true))
                 }
             }

@@ -22,6 +22,7 @@ on:
       - 'tests/qml-engine-lint.sh'
       - 'tests/qml-qt612-lint.sh'
       - 'tests/stage-live-wallpaper.sh'
+      - 'tests/ryogami-app-theme-row.sh'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   push:
@@ -41,6 +42,7 @@ on:
       - 'tests/qml-engine-lint.sh'
       - 'tests/qml-qt612-lint.sh'
       - 'tests/stage-live-wallpaper.sh'
+      - 'tests/ryogami-app-theme-row.sh'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   workflow_dispatch:
@@ -123,6 +125,9 @@ jobs:
 
       - name: Run the Stage Editor live wallpaper check
         run: tests/stage-live-wallpaper.sh
+
+      - name: Run the app colour list test
+        run: tests/ryogami-app-theme-row.sh
 
       # WallpaperUrl.js encodes the wallpaper addresses, and no job but this
       # one has Qt to load it. a run that checked nothing guards nothing, so
