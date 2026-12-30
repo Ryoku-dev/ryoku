@@ -15,6 +15,7 @@ Row {
     property color ink: Lithic.fg
     property color quietInk: Lithic.alpha(Lithic.fg3, 0.5)
     property int duration: 300
+    property bool animate: true
 
     readonly property real lineHeight: Math.ceil(root.size * 1.18)
 
@@ -46,16 +47,26 @@ Row {
             clip: true
 
             Component.onCompleted: {
-                if (Lithic.reduceMotion)
+                if (Lithic.reduceMotion || !root.animate)
                     wheel.turn = wheel.target;
                 else
                     wheel.roll(Math.max(0, wheel.target - 6));
             }
             onTargetChanged: wheel.roll(wheel.turn)
 
+            Connections {
+                target: root
+                function onAnimateChanged() {
+                    if (!root.animate) {
+                        spin.stop();
+                        wheel.turn = wheel.target;
+                    }
+                }
+            }
+
             function roll(from) {
                 spin.stop();
-                if (Lithic.reduceMotion) {
+                if (Lithic.reduceMotion || !root.animate) {
                     wheel.turn = wheel.target;
                     return;
                 }

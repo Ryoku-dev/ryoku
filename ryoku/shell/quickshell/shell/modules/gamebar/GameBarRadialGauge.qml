@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import shell.services
 import Lithic
 import "look"
 
@@ -15,6 +16,7 @@ Item {
     property string unavailableText: "n/a"
     property color accent: GameBarTone.select
     property bool live: true
+    property bool animate: true
 
     readonly property real s: Lithic.scaleOf(root)
     // keep inner text proportional to actual rendered diameter or digits eat the ticks
@@ -26,6 +28,7 @@ Item {
 
     property real shownVal: 0
     Behavior on shownVal {
+        enabled: root.animate && !GameBarTone.reduceMotion && !Perf.reduceMotion
         NumberAnimation {
             duration: GameBarTone.dur(GameBarTone.material ? 360 : 240)
             easing.type: Easing.BezierSpline
@@ -152,6 +155,7 @@ Item {
                 digits: root.percent >= 100 ? 3 : 2
                 size: Math.max(11, Math.round(19 * root.dialScale))
                 ink: GameBarTone.ink
+                animate: root.animate && !Perf.reduceMotion
             }
             Label {
                 anchors.bottom: parent.bottom

@@ -130,8 +130,9 @@ Column {
     MiniDesk {
         id: stage
         width: parent.width
-        height: Math.max(220, Math.min(360, mainLive.height + 76))
+        height: Math.max(220, mainLive.height + 68)
         opacity: root.enabled ? 1 : 0.5
+        clip: true
 
         Rectangle {
             anchors.left: parent.left
@@ -294,8 +295,7 @@ Column {
             id: mainLive
             host: root
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: 16
+            y: 46 + Math.max(0, Math.round((stage.height - 58 - mainLive.height) / 2))
             layoutMode: root.voiceLayout
             pinned: root.previewPinned
             maxShown: root.maxPeople

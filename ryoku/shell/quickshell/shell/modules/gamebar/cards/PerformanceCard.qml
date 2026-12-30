@@ -160,6 +160,7 @@ GameBarCard {
                     value: card.mon.cpuPercent / 100
                     accent: GameBarTone.select
                     live: card.polling
+                    animate: GameBarStore.open && card.polling && !Perf.reduceMotion
                     unavailableText: I18n.tr("n/a")
                 }
 
@@ -173,6 +174,7 @@ GameBarCard {
                     available: StatsFeed.graphics.gpuAvailable
                     accent: GameBarTone.gold
                     live: card.polling
+                    animate: GameBarStore.open && card.polling && !Perf.reduceMotion
                     unavailableText: I18n.tr("n/a")
                 }
             }
@@ -189,19 +191,29 @@ GameBarCard {
                     : parent.height - dialsPane.height - card.space2 - (stage.showSpec ? stage.specH + card.space2 : 0)))
             clip: true
 
-            // Memory + VRAM compact dual bar
+            // stacks below 360 or "12.4 / 31.3 GiB" eats the label
             CutRect {
                 id: memSlab
+                readonly property bool splitMem: width >= Math.round(360 * card.s)
+                readonly property string ramText: card.mon.memoryTotalGiB > 0
+                    ? Units.gib(card.mon.memoryUsedGiB) + " / " + Units.gib(card.mon.memoryTotalGiB) + " GiB"
+                    : Units.gib(card.mon.memoryUsedGiB) + " GiB"
+                readonly property string vramText: StatsFeed.graphics.gpuMemoryAvailable
+                    ? (StatsFeed.graphics.gpuMemoryTotalGiB > 0
+                        ? Units.gib(StatsFeed.graphics.gpuMemoryUsedGiB) + " / " + Units.gib(StatsFeed.graphics.gpuMemoryTotalGiB) + " GiB"
+                        : Units.gib(StatsFeed.graphics.gpuMemoryUsedGiB) + " GiB")
+                    : I18n.tr("n/a")
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                height: Math.round(46 * card.s)
+                height: memSlab.splitMem ? Math.round(46 * card.s) : Math.round(68 * card.s)
                 part: "card"
                 fill: GameBarTone.card
                 strokeColor: GameBarTone.cardStroke
                 strokeWidth: LithicTokens.size.hairline
 
                 Row {
+                    visible: memSlab.splitMem
                     anchors.fill: parent
                     anchors.margins: Math.round(8 * card.s)
                     spacing: Math.round(10 * card.s)
@@ -215,6 +227,7 @@ GameBarCard {
                             width: parent.width
                             height: Math.round(14 * card.s)
                             Label {
+                                id: ramLblRow
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: I18n.tr("RAM")
@@ -222,9 +235,13 @@ GameBarCard {
                                 inkRole: "fg3"
                             }
                             Label {
+                                anchors.left: ramLblRow.right
+                                anchors.leftMargin: Math.round(6 * card.s)
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: Units.gib(card.mon.memoryUsedGiB) + " GiB"
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideRight
+                                text: memSlab.ramText
                                 typeRole: "monoSm"
                                 ink: GameBarTone.ink
                                 numeric: true
@@ -252,6 +269,7 @@ GameBarCard {
                             width: parent.width
                             height: Math.round(14 * card.s)
                             Label {
+                                id: vramLblRow
                                 anchors.left: parent.left
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: I18n.tr("VRAM")
@@ -259,10 +277,94 @@ GameBarCard {
                                 inkRole: "fg3"
                             }
                             Label {
+                                anchors.left: vramLblRow.right
+                                anchors.leftMargin: Math.round(6 * card.s)
                                 anchors.right: parent.right
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: StatsFeed.graphics.gpuMemoryAvailable
-                                    ? Units.gib(StatsFeed.graphics.gpuMemoryUsedGiB) + " GiB" : I18n.tr("n/a")
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideRight
+                                text: memSlab.vramText
+                                typeRole: "monoSm"
+                                ink: GameBarTone.ink
+                                numeric: true
+                            }
+                        }
+
+                        BladeMeter {
+                            width: parent.width
+                            value: StatsFeed.graphics.gpuMemoryAvailable && StatsFeed.graphics.gpuMemoryTotalGiB > 0
+                                ? StatsFeed.graphics.gpuMemoryUsedGiB / StatsFeed.graphics.gpuMemoryTotalGiB : 0
+                        }
+                    }
+                }
+
+                Column {
+                    visible: !memSlab.splitMem
+                    anchors.fill: parent
+                    anchors.leftMargin: Math.round(8 * card.s)
+                    anchors.rightMargin: Math.round(8 * card.s)
+                    anchors.topMargin: Math.round(6 * card.s)
+                    anchors.bottomMargin: Math.round(6 * card.s)
+                    spacing: Math.round(6 * card.s)
+
+                    Column {
+                        width: parent.width
+                        spacing: Math.round(3 * card.s)
+
+                        Item {
+                            width: parent.width
+                            height: Math.round(14 * card.s)
+                            Label {
+                                id: ramLblCol
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("RAM")
+                                typeRole: "monoSm"
+                                inkRole: "fg3"
+                            }
+                            Label {
+                                anchors.left: ramLblCol.right
+                                anchors.leftMargin: Math.round(6 * card.s)
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideRight
+                                text: memSlab.ramText
+                                typeRole: "monoSm"
+                                ink: GameBarTone.ink
+                                numeric: true
+                            }
+                        }
+
+                        BladeMeter {
+                            width: parent.width
+                            value: card.mon.memoryPercent / 100
+                        }
+                    }
+
+                    Column {
+                        width: parent.width
+                        spacing: Math.round(3 * card.s)
+
+                        Item {
+                            width: parent.width
+                            height: Math.round(14 * card.s)
+                            Label {
+                                id: vramLblCol
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: I18n.tr("VRAM")
+                                typeRole: "monoSm"
+                                inkRole: "fg3"
+                            }
+                            Label {
+                                anchors.left: vramLblCol.right
+                                anchors.leftMargin: Math.round(6 * card.s)
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideRight
+                                text: memSlab.vramText
                                 typeRole: "monoSm"
                                 ink: GameBarTone.ink
                                 numeric: true

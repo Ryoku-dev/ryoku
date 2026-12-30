@@ -236,16 +236,19 @@ Item {
             }
 
             CutRect {
+                id: stripSpeakerChip
                 visible: root.showNames && root.shownCount > 0
                 readonly property var activePerson: (DiscordVoice.participantRevision, DiscordVoice.participantAt(root.speakerIndex))
                 readonly property bool isTalking: activePerson && activePerson.speaking === true
+                readonly property real maxChipW: Math.max(Math.round(60 * root.s),
+                    stripView.width - (root.shownCount * (root.stripAv + Math.round(6 * root.s))))
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(Math.max(Math.round(60 * root.s), stripView.width - (root.shownCount * (root.stripAv + Math.round(6 * root.s)))),
-                    Math.ceil(stripSpeakerRow.implicitWidth + 14 * root.s))
+                width: Math.min(stripSpeakerChip.maxChipW,
+                    Math.ceil(stripSpeakerLbl.implicitWidth + stripSpeakerDot.width + Math.round(19 * root.s)))
                 height: Math.round(24 * root.s)
                 part: "chip"
-                fill: isTalking ? Lithic.alpha(GameBarTone.jade, 0.22) : GameBarTone.field
-                strokeColor: isTalking ? Lithic.alpha(GameBarTone.jade, 0.65) : GameBarTone.line
+                fill: stripSpeakerChip.isTalking ? Lithic.alpha(GameBarTone.jade, 0.22) : GameBarTone.field
+                strokeColor: stripSpeakerChip.isTalking ? Lithic.alpha(GameBarTone.jade, 0.65) : GameBarTone.line
                 strokeWidth: LithicTokens.size.hairline
                 clip: true
 
@@ -255,15 +258,19 @@ Item {
                     spacing: Math.round(5 * root.s)
 
                     Flake {
+                        id: stripSpeakerDot
                         anchors.verticalCenter: parent.verticalCenter
-                        tone: parent.parent.isTalking ? "alive" : "idle"
+                        tone: stripSpeakerChip.isTalking ? "alive" : "idle"
                     }
                     Label {
+                        id: stripSpeakerLbl
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root.shortName(parent.parent.activePerson)
+                        width: Math.min(implicitWidth,
+                            Math.max(0, stripSpeakerChip.width - stripSpeakerDot.width - Math.round(19 * root.s)))
+                        text: root.shortName(stripSpeakerChip.activePerson)
                         typeRole: "caption"
-                        font.weight: parent.parent.isTalking ? Font.DemiBold : Font.Normal
-                        ink: parent.parent.isTalking ? GameBarTone.ink : GameBarTone.ink2
+                        font.weight: stripSpeakerChip.isTalking ? Font.DemiBold : Font.Normal
+                        ink: stripSpeakerChip.isTalking ? GameBarTone.ink : GameBarTone.ink2
                         elide: Text.ElideRight
                     }
                 }

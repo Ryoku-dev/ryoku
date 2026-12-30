@@ -22,11 +22,11 @@ GameBarCard {
 
     property string mode: "shots"
 
-    readonly property int gridCols: Math.max(2, Math.min(6,
-        Math.floor((sheetFrame.width - Math.round(16 * card.s) + Math.round(8 * card.s)) / Math.round(102 * card.s))))
-    readonly property int gridRows: Math.max(1, Math.min(4,
-        Math.floor((sheetFrame.height - Math.round(16 * card.s) + Math.round(8 * card.s)) / Math.round(68 * card.s))))
-    readonly property int capacity: Math.min(12, card.gridCols * card.gridRows)
+    readonly property int gridCols: Math.max(2, Math.min(3,
+        Math.floor((sheetFrame.width - Math.round(8 * card.s)) / Math.round(220 * card.s))))
+    readonly property int gridRows: sheetFrame.height < Math.round(150 * card.s) ? 1
+        : (sheetFrame.height >= Math.round(440 * card.s) ? 3 : 2)
+    readonly property int capacity: card.gridCols * card.gridRows
 
     function fileUrl(path) {
         return path ? "file://" + String(path).split("/").map(encodeURIComponent).join("/") : "";
@@ -193,7 +193,7 @@ GameBarCard {
                             cut: GameBarTone.controlCut
                             source: tileLift.modelData.kind === "shot" ? tileLift.modelData.url : ""
                             artZoom: tileLift.zoom
-                            decodeSize: 220
+                            decodeSize: Math.max(220, Math.min(720, Math.ceil(Math.max(width, height))))
 
                             CutRect {
                                 visible: GameBarTone.engraved && tileLift.modelData.kind === "shot"

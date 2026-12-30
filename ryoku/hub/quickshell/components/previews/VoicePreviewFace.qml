@@ -34,8 +34,9 @@ Item {
     }
 
     CutRect {
+        id: faceTile
         anchors.fill: parent
-        cut: LithicTokens.cut.small
+        cut: face.sz <= 30 ? LithicTokens.cut.token : LithicTokens.cut.small
         fill: Lithic.mix(face.person ? face.person.hue : Lithic.lapis, Tone.pane, Lithic.dark ? 0.35 : 0.25)
         strokeColor: Lithic.alpha(face.person ? face.person.hue : Lithic.lapis, 0.55)
         strokeWidth: 1
@@ -45,11 +46,11 @@ Item {
             anchors.centerIn: parent
             text: face.person ? face.person.tag : "?"
             typeRole: "caption"
-            font.pixelSize: Math.max(7, Math.round(face.sz * 0.25))
+            font.pixelSize: Math.max(8, Math.round(face.sz * 0.28))
             lineHeightMode: Text.ProportionalHeight
             lineHeight: 0.9
             font.weight: Font.Bold
-            ink: Lithic.inkOn(parent.fill)
+            ink: Lithic.inkOn(faceTile.fill)
         }
     }
 

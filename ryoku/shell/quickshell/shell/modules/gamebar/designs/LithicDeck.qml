@@ -220,6 +220,7 @@ Item {
                         digits: Math.round(Sysinfo.monitor.cpuPercent) >= 100 ? 3 : 2
                         size: Math.round(12 * root.s)
                         ink: Sysinfo.monitor.cpuPercent >= 90 ? GameBarTone.amber : GameBarTone.ink
+                        animate: root.deck.shown && !Perf.reduceMotion
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
@@ -246,6 +247,7 @@ Item {
                         digits: Math.round(StatsFeed.graphics.gpuPercent) >= 100 ? 3 : 2
                         size: Math.round(12 * root.s)
                         ink: StatsFeed.graphics.gpuPercent >= 90 ? GameBarTone.amber : GameBarTone.gold
+                        animate: root.deck.shown && !Perf.reduceMotion
                     }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
@@ -605,6 +607,39 @@ Item {
                             onClicked: root.deck.arrangeRequested(modelData.id)
                         }
                     }
+                }
+
+                Item {
+                    visible: root.deck.canUndoLayout
+                    width: Math.ceil(undoLbl.implicitWidth + 12 * root.s)
+                    height: Math.round(20 * root.s)
+
+                    CutRect {
+                        anchors.fill: parent
+                        design: "lithic"
+                        cut: 3 * root.s
+                        fill: undoArea.containsMouse ? GameBarTone.hoverWash : "transparent"
+                        strokeColor: Lithic.alpha(GameBarTone.gold, 0.55)
+                        strokeWidth: root.hairline
+                    }
+                    Label {
+                        id: undoLbl
+                        anchors.centerIn: parent
+                        text: I18n.tr("Undo")
+                        typeRole: "monoSm"
+                        font.capitalization: Font.AllUppercase
+                        font.letterSpacing: 1.0
+                        ink: GameBarTone.goldInk
+                    }
+                    MouseArea {
+                        id: undoArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.deck.undoRequested()
+                    }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: I18n.tr("Restore previous card layout")
                 }
             }
 

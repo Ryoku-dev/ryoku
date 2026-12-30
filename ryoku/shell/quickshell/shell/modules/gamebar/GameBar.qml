@@ -233,23 +233,72 @@ PanelWindow {
 
     function voiceContentSize(width) {
         const vLayout = VoiceLayout.normalizeLayout(win.cfg.voiceLayout);
-        if (vLayout !== "grid")
-            return { w: 260, h: 210 };
-        const count = Math.min(Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8)),
-            DiscordVoice.participantCount, win.voiceOpenAvatarLimit(width));
+        const want = Math.max(1, Math.min(8, win.cfg.voiceAvatars || 8));
+        const count = Math.min(want, DiscordVoice.participantCount,
+            win.voiceOpenAvatarLimit(width));
         const avatar = VoiceLayout.avatar(win.cfg.voiceAvatarSize);
         const pos = win.voiceNameSide();
         const gap = VoiceLayout.NAME_GAP;
         const chars = typeof win.cfg.voiceNameChars === "number" ? win.cfg.voiceNameChars : 12;
-        const cell = VoiceLayout.cell(avatar, true, pos, gap, chars);
-        const stageW = Math.max(0, width - 36);
-        const cols = win.cfg.voiceVertical !== false ? 1
-            : Math.max(1, Math.min(8, Math.floor((stageW + 4) / (cell + 4))));
-        const rows = Math.ceil(count / cols);
-        const gridH = rows * VoiceLayout.rowHeight(avatar, true, pos, gap) + Math.max(0, rows - 1) * 4;
+        const chromeH = 70 + 50 + 8 + 42 + 8;
+        const chromeW = 36;
+        if (count <= 0)
+            return { w: 260, h: 210 };
+        if (vLayout === "grid") {
+            const cell = VoiceLayout.cell(avatar, true, pos, gap, chars);
+            const gridGap = 6;
+            const stageW = Math.max(cell, width - chromeW);
+            const vertical = win.cfg.voiceVertical !== false;
+            const cols = vertical ? 1
+                : Math.max(1, Math.min(8, count, Math.floor((stageW + gridGap) / (cell + gridGap))));
+            const rows = Math.ceil(count / cols);
+            const gridW = cols * cell + Math.max(0, cols - 1) * gridGap;
+            const gridH = rows * VoiceLayout.rowHeight(avatar, true, pos, gap) + Math.max(0, rows - 1) * gridGap;
+            return {
+                w: Math.max(260, gridW + chromeW + 4),
+                h: Math.max(210, chromeH + gridH + 12)
+            };
+        }
+        if (vLayout === "pills") {
+            const vertical = win.cfg.voiceVertical !== false;
+            const pw = VoiceLayout.pillWidth(avatar, true, chars);
+            const ph = VoiceLayout.pillHeight(avatar);
+            const stageW = Math.max(pw, width - chromeW);
+            const cols = vertical ? 1
+                : Math.max(1, Math.min(4, count, Math.floor((stageW + 6) / (pw + 6))));
+            const rows = Math.ceil(count / cols);
+            const h = chromeH + rows * ph + Math.max(0, rows - 1) * 6 + 12;
+            return { w: Math.max(260, pw + chromeW + 4), h: Math.max(210, h) };
+        }
+        if (vLayout === "strip") {
+            const sav = VoiceLayout.stripAvatar(avatar);
+            const speakerW = Math.min(148, VoiceLayout.nameWidth(chars) + 26);
+            const avatarsW = count * (sav + 6);
+            return {
+                w: Math.max(260, Math.min(1100, chromeW + avatarsW + speakerW + 12)),
+                h: Math.max(210, chromeH + Math.max(38, sav + 10) + 12)
+            };
+        }
+        if (vLayout === "spotlight") {
+            const heroAv = Math.min(72, Math.round(avatar * 1.12));
+            const heroH = Math.max(64, heroAv + 16);
+            const railAv = Math.max(26, Math.min(40, Math.round(avatar * 0.62)));
+            const railCell = Math.max(railAv, 48);
+            const railItemH = railAv + 16;
+            const stageW = Math.max(railCell, width - chromeW);
+            const quiet = Math.max(0, count - 1);
+            const perRow = Math.max(1, Math.floor((stageW + 6) / (railCell + 6)));
+            const railRows = quiet > 0 ? Math.ceil(quiet / perRow) : 0;
+            const railH = railRows > 0 ? railRows * railItemH + (railRows - 1) * 6 : 0;
+            return {
+                w: Math.max(260, Math.min(420, heroAv + VoiceLayout.nameWidth(chars) + 140)),
+                h: Math.max(210, chromeH + heroH + (railH > 0 ? 8 + railH : 0) + 12)
+            };
+        }
+        const rowH = VoiceLayout.rosterRowHeight(avatar);
         return {
-            w: Math.max(260, cols * cell + (cols - 1) * 4 + 36 + 4),
-            h: Math.max(210, 54 + 54 + 8 + gridH + 8 + 44 + 28)
+            w: Math.max(260, Math.min(390, Math.round(avatar * 0.72) + VoiceLayout.nameWidth(chars) + 140)),
+            h: Math.max(210, chromeH + count * rowH + Math.max(0, count - 1) * 5 + 12)
         };
     }
 
@@ -261,7 +310,7 @@ PanelWindow {
             saved && typeof saved.w === "number" ? saved.w : e.w));
         let h = Math.max(lim.minH, Math.min(lim.maxH,
             saved && typeof saved.h === "number" ? saved.h : e.h));
-        if (id === "voice" && saved === null) {
+        if (id === "voice") {
             const floor = win.voiceContentSize(w);
             w = Math.min(lim.maxW, Math.max(w, floor.w));
             h = Math.min(lim.maxH, Math.max(h, floor.h));
@@ -537,10 +586,23 @@ PanelWindow {
     }
 
     function applyArrangement(preset) {
+        if (preset === GameBarStore.arrangement)
+            return;
+        if (GameBarStore.asList(GameBarStore.layout).length > 0)
+            GameBarStore.saveLayoutSnapshot();
         GameBarStore.arrangement = preset;
         win.settlingCard = "";
         win.settlingAll = true;
         GameBarStore.clearLayout();
+        settleTimer.restart();
+    }
+
+    function undoArrangement() {
+        if (!GameBarStore.canUndoLayout)
+            return;
+        win.settlingCard = "";
+        win.settlingAll = true;
+        GameBarStore.restoreLayout();
         settleTimer.restart();
     }
 
@@ -634,11 +696,38 @@ PanelWindow {
         win.liveSnapRect = Qt.rect(snap.x, snap.y, ext.w, ext.h);
     }
 
+    // freeze the other cards once someone drags so overlapping works and resizing stays put
+    function anchorVisibleCards(placed) {
+        const auto = win.autoPositions;
+        const next = [];
+        const existing = GameBarStore.asList(GameBarStore.layout);
+        const skipId = placed ? placed.id : "";
+        const seen = {};
+        for (let i = 0; i < existing.length; i++) {
+            const entry = existing[i];
+            if (!entry || !entry.id || entry.id === skipId)
+                continue;
+            next.push(entry);
+            seen[entry.id] = true;
+        }
+        for (let i = 0; i < win.shownCards.length; i++) {
+            const id = win.shownCards[i];
+            if (id === skipId || seen[id])
+                continue;
+            const p = auto[id];
+            if (p)
+                next.push({ id: id, x: Math.round(p.x), y: Math.round(p.y), us: win.us });
+        }
+        if (placed)
+            next.push({ id: placed.id, x: Math.round(placed.x), y: Math.round(placed.y), us: win.us });
+        GameBarStore.setLayout(next);
+    }
+
     function endDrag(id) {
         if (win.dragCard !== id)
             return;
         const snap = win.snapAnalysis(id, win.liveX, win.liveY);
-        GameBarStore.place(id, snap.x, snap.y, win.us);
+        win.anchorVisibleCards({ id: id, x: snap.x, y: snap.y });
         if (snap.lineX >= 0 || snap.lineY >= 0)
             stageLayer.pulse(snap.lineX, snap.lineY);
         win.liveSnapX = -1;
@@ -650,6 +739,8 @@ PanelWindow {
     }
 
     function beginResize(id) {
+        if (GameBarStore.asList(GameBarStore.layout).length > 0)
+            win.anchorVisibleCards(null);
         const size = win.extentFor(id);
         win.settlingCard = "";
         win.settlingAll = false;
@@ -933,11 +1024,13 @@ PanelWindow {
         activeIds: win.shownCards
         snapping: win.cfg.snap
         arrangement: GameBarStore.arrangement
+        canUndoLayout: GameBarStore.canUndoLayout
         displaySummary: win.displaySummary
         pinnedCount: GameBarStore.asList(GameBarStore.pinned).length
         onPicked: id => GameBarStore.toggleCard(id)
         onSnapToggled: Config.setGameBar("snap", !win.cfg.snap)
         onArrangeRequested: preset => win.applyArrangement(preset)
+        onUndoRequested: win.undoArrangement()
         onUnpinRequested: GameBarStore.unpinAll()
         onSettingsRequested: {
             GameBarStore.closeBar();

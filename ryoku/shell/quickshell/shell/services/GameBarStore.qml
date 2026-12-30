@@ -98,6 +98,36 @@ Singleton {
         root.layout = list;
     }
 
+    property var previousLayout: []
+    property string previousArrangement: ""
+    readonly property bool canUndoLayout: root.asList(root.previousLayout).length > 0
+
+    function saveLayoutSnapshot() {
+        const list = root.asList(root.layout);
+        if (list.length === 0)
+            return;
+        const copy = [];
+        for (let i = 0; i < list.length; i++) {
+            if (list[i])
+                copy.push(Object.assign({}, list[i]));
+        }
+        root.previousLayout = copy;
+        root.previousArrangement = root.arrangement;
+    }
+
+    function restoreLayout() {
+        if (!root.canUndoLayout)
+            return false;
+        const prev = root.previousLayout;
+        const prevArr = root.previousArrangement;
+        root.previousLayout = [];
+        root.previousArrangement = "";
+        if (prevArr.length > 0)
+            root.arrangement = prevArr;
+        root.layout = prev;
+        return true;
+    }
+
     function clearLayout() {
         root.layout = [];
     }

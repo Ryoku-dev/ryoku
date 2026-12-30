@@ -274,6 +274,19 @@ Item {
                 spacing: Math.round(2 * root.s)
 
                 Item {
+                    visible: root.deck.canUndoLayout
+                    width: root.bw; height: root.bh
+                    Rectangle {
+                        anchors.fill: parent; radius: root.btnRadius
+                        color: flUndo.containsMouse ? GameBarTone.hoverWash : "transparent"
+                    }
+                    Glyph { anchors.centerIn: parent; name: "undo"; size: 17; ink: GameBarTone.goldInk }
+                    MouseArea { id: flUndo; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.deck.undoRequested() }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: I18n.tr("Restore previous card layout")
+                }
+
+                Item {
                     width: root.bw; height: root.bh
                     Rectangle {
                         anchors.fill: parent; radius: root.btnRadius

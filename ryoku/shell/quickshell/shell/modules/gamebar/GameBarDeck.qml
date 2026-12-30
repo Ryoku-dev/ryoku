@@ -16,12 +16,14 @@ Item {
     property var activeIds: []
     property bool snapping: true
     property string arrangement: "wings"
+    property bool canUndoLayout: false
     property string displaySummary: ""
     property int pinnedCount: 0
 
     signal picked(string id)
     signal snapToggled()
     signal arrangeRequested(string preset)
+    signal undoRequested()
     signal unpinRequested()
     signal settingsRequested()
     signal closeRequested()

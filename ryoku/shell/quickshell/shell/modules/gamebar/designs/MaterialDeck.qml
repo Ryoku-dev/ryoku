@@ -212,6 +212,32 @@ Item {
                 }
             }
 
+            Rectangle {
+                visible: root.deck.canUndoLayout
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.ceil(mUndoRow.implicitWidth + 14 * root.s)
+                height: Math.round(28 * root.s)
+                radius: height / 2
+                color: mUndoArea.containsMouse ? GameBarTone.hoverWash : GameBarTone.field
+
+                Row {
+                    id: mUndoRow
+                    anchors.centerIn: parent
+                    spacing: Math.round(4 * root.s)
+                    Glyph { anchors.verticalCenter: parent.verticalCenter; name: "undo"; size: 14; ink: GameBarTone.goldInk }
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: I18n.tr("Undo"); typeRole: "caption"; ink: GameBarTone.goldInk }
+                }
+                MouseArea {
+                    id: mUndoArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.deck.undoRequested()
+                }
+                Accessible.role: Accessible.Button
+                Accessible.name: I18n.tr("Restore previous card layout")
+            }
+
             // Unpin pill when pins exist
             Rectangle {
                 visible: root.deck.pinnedCount > 0
