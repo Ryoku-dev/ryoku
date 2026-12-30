@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **An app's name in the dock is no longer hidden behind a window.** The name
+  shown when you point at a dock icon sat below your windows, so a window near
+  the dock covered it. It now shows above them, while the dock itself still
+  stays below.
 - **Plugging in a keyboard no longer shows a false Lock Off pop-up.** When the
   shell reads Caps, Num or Scroll Lock from keyboard LEDs, it checks every
   matching light together, gives a newly connected keyboard a short settle
