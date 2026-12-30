@@ -93,6 +93,90 @@ static enum AVPixelFormat get_hw_format(AVCodecContext *ctx, const enum AVPixelF
 	return fmts[0];
 }
 
+// VA-API (Intel/AMD, and NVIDIA via nvidia-vaapi-driver), then NVDEC (CUDA) and
+// VDPAU for NVIDIA, then DRM. Never the experimental/heavy Vulkan path.
+static const enum AVHWDeviceType hw_try[] = {
+	AV_HWDEVICE_TYPE_VAAPI, AV_HWDEVICE_TYPE_CUDA,
+	AV_HWDEVICE_TYPE_VDPAU, AV_HWDEVICE_TYPE_DRM,
+};
+
+#define HW_TRIES (sizeof(hw_try) / sizeof(*hw_try))
+
+static enum AVPixelFormat hw_format(const AVCodec *codec, enum AVHWDeviceType type) {
+	for (int i = 0; ; i++) {
+		const AVCodecHWConfig *cfg = avcodec_get_hw_config(codec, i);
+		if (!cfg) return AV_PIX_FMT_NONE;
+		if ((cfg->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) && cfg->device_type == type)
+			return cfg->pix_fmt;
+	}
+}
+
+static int has_hw(const AVCodec *codec) {
+	for (size_t t = 0; t < sizeof(hw_try) / sizeof(*hw_try); t++)
+		if (hw_format(codec, hw_try[t]) != AV_PIX_FMT_NONE) return 1;
+	return 0;
+}
+
+// av_find_best_stream prefers libdav1d for AV1, which cannot use the GPU; only
+// FFmpeg's own decoder can. Returns codec itself when there is nothing better.
+static const AVCodec *hw_decoder(const AVCodec *codec) {
+	if (has_hw(codec)) return codec;
+	void *it = NULL;
+	const AVCodec *c;
+	while ((c = av_codec_iterate(&it)))
+		if (c->id == codec->id && av_codec_is_decoder(c) &&
+		    !(c->capabilities & AV_CODEC_CAP_EXPERIMENTAL) && has_hw(c))
+			return c;
+	return codec;
+}
+
+// The first accelerator from `from` that this codec and machine can create wins;
+// with none left, decode stays in software. *used is its index in hw_try.
+static AVCodecContext *open_decoder(const AVCodec *codec, const AVCodecParameters *par,
+                                    size_t from, size_t *used) {
+	AVCodecContext *dec = avcodec_alloc_context3(codec);
+	if (!dec) return NULL;
+	avcodec_parameters_to_context(dec, par);
+	dec->thread_count = 2; // cheap parallelism, bounded so RAM stays low
+	hw_pix = AV_PIX_FMT_NONE;
+	*used = HW_TRIES;
+	for (size_t t = from; t < HW_TRIES; t++) {
+		enum AVPixelFormat pf = hw_format(codec, hw_try[t]);
+		if (pf == AV_PIX_FMT_NONE) continue;
+		AVBufferRef *dev = NULL;
+		if (av_hwdevice_ctx_create(&dev, hw_try[t], NULL, NULL, 0) < 0) continue;
+		hw_pix = pf;
+		*used = t;
+		dec->hw_device_ctx = dev;
+		dec->get_format = get_hw_format;
+		fprintf(stderr, "livewall: hw decode via %s\n", av_hwdevice_get_type_name(hw_try[t]));
+		break;
+	}
+	if (avcodec_open2(dec, codec, NULL) < 0) avcodec_free_context(&dec);
+	return dec;
+}
+
+// A decoder with no software path of its own fails at the first frame on a GPU
+// that cannot take the stream, so try one before committing, then rewind.
+static int decodes_on_hw(AVFormatContext *fmt, int vid, AVCodecContext *dec) {
+	AVPacket *pkt = av_packet_alloc();
+	AVFrame *frame = av_frame_alloc();
+	int ok = 0, sent = 0;
+	while (pkt && frame && !ok && sent < 32 && av_read_frame(fmt, pkt) >= 0) {
+		if (pkt->stream_index != vid) { av_packet_unref(pkt); continue; }
+		int rs = avcodec_send_packet(dec, pkt);
+		av_packet_unref(pkt);
+		if (rs < 0) break;
+		sent++;
+		if (avcodec_receive_frame(dec, frame) == 0) ok = frame->format == hw_pix;
+	}
+	av_frame_free(&frame);
+	av_packet_free(&pkt);
+	av_seek_frame(fmt, vid, 0, AVSEEK_FLAG_BACKWARD);
+	avcodec_flush_buffers(dec);
+	return ok;
+}
+
 // ---- outputs (per-monitor binding) ----
 // Track every wl_output and its connector name (wl_output v4 `name` event) so a
 // per-output wallpaper can bind its surface to the requested monitor. An empty
@@ -437,39 +521,24 @@ int main(int argc, char **argv) {
 	const AVCodec *codec = NULL;
 	int vid = av_find_best_stream(fmt, AVMEDIA_TYPE_VIDEO, -1, -1, &codec, 0);
 	if (vid < 0) { fprintf(stderr, "no video stream\n"); return 1; }
-	AVCodecContext *dec = avcodec_alloc_context3(codec);
-	avcodec_parameters_to_context(dec, fmt->streams[vid]->codecpar);
-	dec->thread_count = 2; // cheap parallelism, bounded so RAM stays low
-
-	// Prefer hardware decode (VA-API on Intel/AMD, NVDEC/VDPAU on NVIDIA, DRM
-	// otherwise) so a 4K clip costs a few percent of a core instead of ~15%.
-	// Only the decode driver maps in, never an EGL/GL context; any failure
-	// leaves dec on the software path, preserving the tiny-RSS behaviour.
-	// Try real video decoders in order, never the experimental/heavy Vulkan
-	// path: VA-API (Intel/AMD, and NVIDIA via nvidia-vaapi-driver), then NVDEC
-	// (CUDA) and VDPAU for NVIDIA, then DRM. First one this codec and machine
-	// can create wins; if none do, decode stays software.
-	static const enum AVHWDeviceType hw_try[] = {
-		AV_HWDEVICE_TYPE_VAAPI, AV_HWDEVICE_TYPE_CUDA,
-		AV_HWDEVICE_TYPE_VDPAU, AV_HWDEVICE_TYPE_DRM,
-	};
-	AVBufferRef *hw_ctx = NULL;
-	for (size_t t = 0; t < sizeof(hw_try) / sizeof(*hw_try) && !hw_ctx; t++) {
-		enum AVPixelFormat pf = AV_PIX_FMT_NONE;
-		for (int i = 0; ; i++) {
-			const AVCodecHWConfig *cfg = avcodec_get_hw_config(codec, i);
-			if (!cfg) break;
-			if ((cfg->methods & AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) &&
-			    cfg->device_type == hw_try[t]) { pf = cfg->pix_fmt; break; }
-		}
-		if (pf == AV_PIX_FMT_NONE) continue; // this codec has no such accelerator
-		if (av_hwdevice_ctx_create(&hw_ctx, hw_try[t], NULL, NULL, 0) < 0) { hw_ctx = NULL; continue; }
-		hw_pix = pf;
-		dec->hw_device_ctx = av_buffer_ref(hw_ctx);
-		dec->get_format = get_hw_format;
-		fprintf(stderr, "livewall: hw decode via %s\n", av_hwdevice_get_type_name(hw_try[t]));
+	// Hardware decode makes a 4K clip cost a few percent of a core instead of
+	// ~15% (AV1: most of two). Only the decode driver maps in, never EGL/GL.
+	const AVCodecParameters *par = fmt->streams[vid]->codecpar;
+	const AVCodec *best = hw_decoder(codec);
+	size_t used;
+	AVCodecContext *dec = open_decoder(best, par, 0, &used);
+	// A decoder that needs the GPU tries each in turn: on two GPUs the first to
+	// open may be the one that cannot take the clip.
+	while (best != codec && dec && hw_pix != AV_PIX_FMT_NONE && !decodes_on_hw(fmt, vid, dec)) {
+		avcodec_free_context(&dec);
+		dec = open_decoder(best, par, used + 1, &used);
 	}
-	if (avcodec_open2(dec, codec, NULL) < 0) { fprintf(stderr, "codec open failed\n"); return 1; }
+	if (best != codec && (!dec || hw_pix == AV_PIX_FMT_NONE)) {
+		fprintf(stderr, "livewall: no hw decode for this clip; using %s\n", codec->name);
+		avcodec_free_context(&dec);
+		dec = open_decoder(codec, par, HW_TRIES, &used);
+	}
+	if (!dec) { fprintf(stderr, "codec open failed\n"); return 1; }
 
 	int src_w = dec->width, src_h = dec->height;
 	if (src_w < 2) src_w = 2;
@@ -656,7 +725,6 @@ int main(int argc, char **argv) {
 	}
 	if (sws) sws_freeContext(sws);
 	av_frame_free(&sw_frame);
-	if (hw_ctx) av_buffer_unref(&hw_ctx);
 
 	return 0;
 }
