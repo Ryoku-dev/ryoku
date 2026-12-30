@@ -412,6 +412,42 @@ func TestRecoveryFinishesOtherMovesAndAllowsUpdatePastReadOnlyBlocker(t *testing
 	}
 }
 
+// a folder we can't look into must not wedge every later update
+func TestRecoveryAllowsUpdatePastUnsearchableFolder(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can search any directory")
+	}
+	for _, locked := range []string{"a", "a/b"} {
+		t.Run(locked, func(t *testing.T) {
+			t.Setenv("XDG_DATA_HOME", t.TempDir())
+			repo := checkoutForUpdate(t, map[string]string{"note": "base"}, map[string]string{"note": "updated"})
+			blocker := filepath.Join(repo, "a", "b", "local.txt")
+			writeFile(t, blocker, "local")
+			root, _, _ := publishTestBackup(t, repo, []string{"a/b/local.txt"})
+			dir := filepath.Join(repo, locked)
+			if err := os.Chmod(dir, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o755) })
+			var err error
+			log := captureUpdaterOutput(t, func() { err = syncChannel(repo, "main", "origin/main") })
+			if err != nil {
+				t.Fatalf("unrelated update stopped: %v", err)
+			}
+			if !strings.Contains(log, blocker) {
+				t.Errorf("missing path in log: %s", log)
+			}
+			if _, err := os.Lstat(backupJournalPath(root)); !os.IsNotExist(err) {
+				t.Errorf("journal not cleared: %v", err)
+			}
+			_ = os.Chmod(dir, 0o755)
+			if body, err := os.ReadFile(blocker); err != nil || string(body) != "local" {
+				t.Errorf("blocker = %q, %v", body, err)
+			}
+		})
+	}
+}
+
 func TestRecoveryRefusesCorruptPublishedBackup(t *testing.T) {
 	for _, mode := range []string{"changed backup", "missing manifest", "changed manifest"} {
 		t.Run(mode, func(t *testing.T) {

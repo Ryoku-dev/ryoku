@@ -1001,7 +1001,7 @@ func settleOriginal(repo, final string, e backupEntry, staging string, index int
 		if errors.Is(err, os.ErrNotExist) {
 			return false, false, nil
 		}
-		return false, false, err
+		return false, false, deferBackupMove(err)
 	}
 	claim := claimPath(abs, staging, index)
 	retainedRel := path.Join("originals", e.Original)
@@ -1027,7 +1027,7 @@ func settleOriginal(repo, final string, e backupEntry, staging string, index int
 			return false, false, deferBackupMove(err)
 		}
 	} else if err != nil {
-		return false, false, err
+		return false, false, deferBackupMove(err)
 	}
 	_, match, err := entryMatchesPath(claim, e)
 	if err != nil || !match {
