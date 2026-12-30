@@ -2228,6 +2228,11 @@ func stepPackages(e *engine) error {
 			return err
 		}
 		pkgs = e.dropSatisfied(pkgs)
+		if d.id == "fedora" {
+			if err := upgradeZstdTool(e); err != nil {
+				return err
+			}
+		}
 		return installPackagePlan(e, d, pkgs)
 	}
 	base, err := e.readBasePackages()
@@ -2362,6 +2367,19 @@ func installCachyosNvidiaModule(e *engine) {
 	if err := e.sudo("pacman", "-S", "--needed", "--noconfirm", "linux-cachyos-nvidia-open"); err != nil {
 		e.say(i18n.T("warning: the CachyOS kernel has no NVIDIA module; boot the Arch kernel until linux-cachyos-nvidia-open can be installed"))
 	}
+}
+
+// The desktop's -devel packages pull the newest libzstd. The zstd tool dracut
+// runs refuses a library newer than itself, so on a Fedora that is behind, the
+// next kernel got no initramfs. Move the tool with it, and nothing else.
+func upgradeZstdTool(e *engine) error {
+	d := e.d()
+	for _, cmd := range [][]string{d.installCmd, d.updateCmd} {
+		if err := e.sudo(append(append([]string{}, cmd...), "zstd")...); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func installPackagePlan(e *engine, d *distro, pkgs []string) error {
@@ -3689,6 +3707,21 @@ func stepVerify(e *engine) error {
 		conf2, _ := os.ReadFile("/etc/pacman.conf")
 		if omarchyStanzaRe.Match(conf2) {
 			e.say(gWarn + " " + i18n.T("the [omarchy] repository is still in /etc/pacman.conf"))
+		}
+	}
+	// last, so nothing installed above can add a kernel behind it.
+	if bare, err := kernelsWithoutInitramfs("/", e.d().id, has, sudoPathExists); err != nil {
+		check(false, i18n.Tf("could not check that every kernel has its initramfs: %v", err))
+	} else {
+		made, failed := buildBareInitramfs(bare, e.sudo, sudoPathExists)
+		for _, k := range made {
+			e.say(gWarn + " " + i18n.Tf("kernel %s had no initramfs; built %s", k.version, k.image))
+		}
+		for _, k := range failed {
+			check(false, i18n.Tf("kernel %s cannot boot: it has no initramfs. Do not reboot; run `sudo %s`, then this installer again", k.version, strings.Join(k.build, " ")))
+		}
+		if len(failed) == 0 {
+			e.say(gCheck + " " + i18n.T("every installed kernel has its initramfs"))
 		}
 	}
 	if len(bad) > 0 {
