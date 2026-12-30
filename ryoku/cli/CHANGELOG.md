@@ -10,7 +10,8 @@
   not have (#1363).** Runtime power-down starts with Turing. On Limine the
   rebuild it names is now `limine-mkinitcpio`.
 - **Witty's config survives updates while its palette stays live-owned.**
-  Materialize seeds `witty/config.witty` and `witty/ryoku-colors` once and
+  Materialize seeds `witty/config.witty` (skipped when `witty/config` already
+  exists, so legacy colors stay intact) and `witty/ryoku-colors` once and
   marks `witty/ryoku-colors` live-owned so user overrides and matugen updates
   are not overwritten (`internal/updater/materialize.go`,
   `internal/sys/useredits.go`).

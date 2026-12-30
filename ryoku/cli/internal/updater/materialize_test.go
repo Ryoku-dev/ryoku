@@ -977,3 +977,23 @@ func TestMaterializeAcceptsFirstIconPickAfterRawManifest(t *testing.T) {
 		wantFile(t, filepath.Join(dest, rel), "Papirus-Dark")
 	}
 }
+
+func TestMaterializeSkipsWittyConfigWhenLegacyExists(t *testing.T) {
+	base, dest := t.TempDir(), t.TempDir()
+	t.Setenv("RYOKU_CONFIG_BASE", base)
+	t.Setenv("XDG_CONFIG_HOME", dest)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+
+	writeFile(t, filepath.Join(base, "witty/config.witty"), "config-file = ryoku-colors\n")
+	writeFile(t, filepath.Join(base, "witty/ryoku-colors"), "background = #121316\n")
+	writeFile(t, filepath.Join(dest, "witty/config"), "background = #abcdef\n")
+
+	if err := Materialize(); err != nil {
+		t.Fatal(err)
+	}
+	if sys.PathPresent(filepath.Join(dest, "witty/config.witty")) {
+		t.Fatalf("materialize seeded witty/config.witty over an existing witty/config")
+	}
+	wantFile(t, filepath.Join(dest, "witty/config"), "background = #abcdef")
+	wantFile(t, filepath.Join(dest, "witty/ryoku-colors"), "background = #121316")
+}

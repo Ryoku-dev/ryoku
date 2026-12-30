@@ -1239,7 +1239,7 @@ var backupCopy = []string{
 	".config/fastfetch", ".config/yazi", ".config/matugen", ".config/qt6ct",
 	".config/starship.toml", ".config/mimeapps.list",
 	".config/systemd/user", // raw symlink tree, restore.sh puts wants wiring back as-was
-	".config/gtk-3.0", ".config/gtk-4.0", ".config/btop", ".config/pip", ".config/ghostty",
+	".config/gtk-3.0", ".config/gtk-4.0", ".config/btop", ".config/pip", ".config/ghostty", ".config/witty",
 	".config/bash", ".config/zsh", ".config/ryoku-terminal", ".config/starship",
 	".config/environment.d", ".config/wireplumber", ".config/xkb",
 	".config/hyprland-preview-share-picker", ".config/xfce4/helpers.rc",
