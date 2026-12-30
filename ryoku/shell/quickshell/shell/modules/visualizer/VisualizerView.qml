@@ -260,7 +260,7 @@ Item {
         frozen: Performance.visualizerFrozen
         fps: motion.fps
         active: root.visible && Config.enabled && root.stars && !root.follows
-        reduceMotion: Performance.visualizerHardFrozen
+        reduceMotion: Performance.reduceMotion
         bloom: root.cfg.bloom
         brightness: root.cfg.starBrightness
         glow: root.cfg.starGlow

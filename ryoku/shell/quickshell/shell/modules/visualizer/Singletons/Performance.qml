@@ -14,5 +14,6 @@ Singleton {
     readonly property bool visualizerResident: Perf.visualizerResident
     readonly property bool dark: Perf.dark
     readonly property bool idleFreeze: Perf.idleFreeze
+    readonly property bool reduceMotion: Perf.reduceMotion
     readonly property bool blurDisabled: Perf.blurDisabled
 }

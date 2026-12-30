@@ -857,6 +857,7 @@ Design influences, no code taken.
 - **aethctl** and **feelyourwarmth** maintain Ryoku on NixOS, the NixOS port,
   https://github.com/aethctl and https://github.com/feelyourwarmth
 - **dodo986**, top contributor to the Ryostore, https://github.com/dodo986
+- **Coolguy0405**, the night sky visualizer, https://github.com/Coolguy0405
 
 **The people behind Ryoku on NixOS, on the Keepsake page**
 - aethctl, Maintains the NixOS port, https://github.com/aethctl
