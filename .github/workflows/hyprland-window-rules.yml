@@ -6,6 +6,9 @@ on:
       - 'ryoku/hyprland/modules/window_rules.lua'
       - 'ryoku/hyprland/modules/tearing.lua'
       - 'ryoku/hyprland/modules/scrolling_focus.lua'
+      - 'ryoku/hyprland/modules/rebind.lua'
+      - 'ryoku/hyprland/modules/bind_priority.lua'
+      - 'tests/hyprland-bind-priority.lua'
       - 'tests/hyprland-window-rules.lua'
       - 'tests/hyprland-scrolling-focus.lua'
       - '.github/workflows/hyprland-window-rules.yml'
@@ -17,6 +20,9 @@ on:
       - 'ryoku/hyprland/modules/window_rules.lua'
       - 'ryoku/hyprland/modules/tearing.lua'
       - 'ryoku/hyprland/modules/scrolling_focus.lua'
+      - 'ryoku/hyprland/modules/rebind.lua'
+      - 'ryoku/hyprland/modules/bind_priority.lua'
+      - 'tests/hyprland-bind-priority.lua'
       - 'tests/hyprland-window-rules.lua'
       - 'tests/hyprland-scrolling-focus.lua'
       - '.github/workflows/hyprland-window-rules.yml'
@@ -44,3 +50,7 @@ jobs:
         run: |
           luac -p ryoku/hyprland/modules/scrolling_focus.lua
           lua tests/hyprland-scrolling-focus.lua
+      - name: Shortcut priority regression
+        run: |
+          luac -p ryoku/hyprland/modules/rebind.lua ryoku/hyprland/modules/bind_priority.lua
+          lua tests/hyprland-bind-priority.lua
