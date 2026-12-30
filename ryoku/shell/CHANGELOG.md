@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The notification bell no longer has its edge clipped by the unread count.**
+  The count badge overlapped the bell by four pixels, so the icon looked
+  squeezed. It now sits beside the bell with the same small gap the other bar
+  badges use.
 - **A newly picked wallpaper folder shows its pictures at once.** The picker
   went on showing the old folder until a restart, because Ryogami read the
   setting back before it was saved. "Optimise" follows the new folder too.
