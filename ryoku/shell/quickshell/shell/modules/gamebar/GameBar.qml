@@ -825,7 +825,142 @@ PanelWindow {
         if (win.shownCards.length === 0)
             win.shownCards = win.cards;
     }
-    onCardsChanged: if (win.active) win.shownCards = win.cards
+    // keep newly opened cards off top of dragged ones without shifting existing cards
+    function placeNewCards(prevList, nextList) {
+        const existing = GameBarStore.asList(GameBarStore.layout);
+        if (existing.length === 0)
+            return;
+        const auto = win.autoPositions;
+        const savedMap = {};
+        const updated = [];
+        for (let i = 0; i < existing.length; i++) {
+            const entry = existing[i];
+            if (!entry || !entry.id)
+                continue;
+            savedMap[entry.id] = entry;
+            updated.push(entry);
+        }
+
+        const fresh = [];
+        for (let i = 0; i < nextList.length; i++) {
+            const id = nextList[i];
+            if (prevList.indexOf(id) === -1 && !savedMap[id])
+                fresh.push(id);
+        }
+        if (fresh.length === 0)
+            return;
+
+        const occupied = [];
+        for (let i = 0; i < nextList.length; i++) {
+            const id = nextList[i];
+            if (fresh.indexOf(id) !== -1)
+                continue;
+            const ext = win.extentFor(id);
+            const s = savedMap[id];
+            let pos;
+            if (s && typeof s.x === "number" && typeof s.y === "number") {
+                const k = typeof s.us === "number" && s.us > 0 ? win.us / s.us : 1;
+                pos = win.clampTo(ext, s.x * k, s.y * k);
+            } else {
+                pos = auto[id] || win.clampTo(ext, win.sidePad, win.safeTop);
+            }
+            occupied.push({ x: pos.x, y: pos.y, w: ext.w, h: ext.h });
+        }
+
+        const pad = win.gap;
+        const preset = GameBarStore.arrangement || "wings";
+        const firstHit = (x, y, w, h) => {
+            for (let k = 0; k < occupied.length; k++) {
+                const r = occupied[k];
+                if (x < r.x + r.w + pad && x + w + pad > r.x
+                        && y < r.y + r.h + pad && y + h + pad > r.y)
+                    return r;
+            }
+            return null;
+        };
+        const overlapArea = (x, y, w, h) => {
+            let area = 0;
+            for (let k = 0; k < occupied.length; k++) {
+                const r = occupied[k];
+                const ox = Math.max(0, Math.min(x + w, r.x + r.w) - Math.max(x, r.x));
+                const oy = Math.max(0, Math.min(y + h, r.y + r.h) - Math.max(y, r.y));
+                area += ox * oy;
+            }
+            return area;
+        };
+
+        for (let i = 0; i < fresh.length; i++) {
+            const id = fresh[i];
+            const ext = win.extentFor(id);
+            const maxX = Math.max(win.sidePad, win.width - win.sidePad - ext.w);
+            const maxY = Math.max(win.safeTop, win.safeBottom - ext.h);
+            const stepX = ext.w + pad;
+            const candX = [];
+            const pushX = raw => {
+                const x = Math.round(Math.max(win.sidePad, Math.min(maxX, raw)));
+                if (candX.indexOf(x) === -1)
+                    candX.push(x);
+            };
+            if (preset === "wings") {
+                for (let k = 0; k < 4; k++) {
+                    pushX(win.sidePad + k * stepX);
+                    pushX(maxX - k * stepX);
+                }
+            } else if (preset === "focus") {
+                for (let k = 0; k < 5; k++)
+                    pushX(maxX - k * stepX);
+            } else {
+                const mid = Math.round((win.width - ext.w) / 2);
+                pushX(mid);
+                for (let k = 1; k < 4; k++) {
+                    pushX(mid - k * stepX);
+                    pushX(mid + k * stepX);
+                }
+            }
+            for (let k = 0; k < occupied.length; k++) {
+                const r = occupied[k];
+                pushX(r.x + r.w + pad);
+                pushX(r.x - ext.w - pad);
+                pushX(r.x);
+            }
+
+            let chosen = null;
+            let bestPos = null;
+            let bestArea = Infinity;
+            for (let c = 0; c < candX.length && !chosen; c++) {
+                const cx = candX[c];
+                let y = win.safeTop;
+                let guard = 0;
+                while (y <= maxY && guard < 24) {
+                    const hit = firstHit(cx, y, ext.w, ext.h);
+                    if (!hit) {
+                        chosen = win.clampTo(ext, cx, y);
+                        break;
+                    }
+                    const area = overlapArea(cx, y, ext.w, ext.h);
+                    if (area < bestArea) {
+                        bestArea = area;
+                        bestPos = win.clampTo(ext, cx, y);
+                    }
+                    y = Math.round(hit.y + hit.h + pad);
+                    guard++;
+                }
+            }
+            const pos = chosen || bestPos || win.clampTo(ext, win.sidePad, win.safeTop);
+            updated.push({ id: id, x: Math.round(pos.x), y: Math.round(pos.y), us: win.us });
+            occupied.push({ x: pos.x, y: pos.y, w: ext.w, h: ext.h });
+        }
+        GameBarStore.setLayout(updated);
+    }
+
+    onCardsChanged: {
+        if (!win.active)
+            return;
+        const prev = win.shownCards || [];
+        win.shownCards = win.cards;
+        if (GameBarStore.open && GameBarStore.asList(GameBarStore.layout).length > 0)
+            win.placeNewCards(prev, win.cards);
+    }
 
     function migrateLayout() {
         const list = GameBarStore.layout;

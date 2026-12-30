@@ -299,7 +299,9 @@ Column {
             layoutMode: root.voiceLayout
             pinned: root.previewPinned
             maxShown: root.maxPeople
-            maxWidth: Math.max(220, stage.width - 28)
+            maxWidth: root.voiceLayout === "grid"
+                ? Math.min(Math.max(220, stage.width - 28), 348)
+                : Math.max(220, stage.width - 28)
         }
     }
 

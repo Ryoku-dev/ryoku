@@ -128,11 +128,15 @@ GameBarCard {
         id: stage
         anchors.fill: parent
         readonly property bool wide: width >= Math.round(430 * card.s)
-        readonly property bool showSpec: height >= Math.round(182 * card.s)
+        readonly property real memNeeded: (wide ? width - Math.round(width * 0.48) - card.space2 : width) >= Math.round(360 * card.s)
+            ? Math.round(46 * card.s) : Math.round(68 * card.s)
+        readonly property bool showSpec: height >= Math.round(82 * card.s) + card.space2 + memNeeded + card.space2 + Math.round(46 * card.s)
         readonly property real specH: showSpec ? Math.round(46 * card.s) : 0
         readonly property real dialBoxH: wide
             ? Math.max(Math.round(92 * card.s), height - (showSpec ? specH + card.space2 : 0))
-            : Math.min(Math.round(122 * card.s), Math.max(Math.round(82 * card.s), (height - specH) * 0.42))
+            : Math.min(Math.round(122 * card.s),
+                Math.max(Math.round(74 * card.s),
+                    Math.min((height - specH) * 0.42, height - memNeeded - card.space2 - (showSpec ? specH + card.space2 : 0))))
 
         // Left / Top cluster: Dual 240° Radial Dials
         CutRect {
