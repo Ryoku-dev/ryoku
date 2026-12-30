@@ -543,8 +543,10 @@ below are what each surface becomes.
   flyout 28 above the bottom with a ringed thumb. The keyboard layout and the
   lock readout (Caps, Num, Win, Fn, Scroll) replace the ruler and figure with
   their glyph and one line of text. When the compositor does not report lock
-  state, the shell reads the keyboard LEDs without binding the keys. A lock
-  with no reported state stays silent. There is no caption: past
+  state, the shell reads the keyboard LEDs without binding the keys. For Caps,
+  Num and Scroll Lock, any lit keyboard LED counts as on, and a new keyboard
+  gets a short settle window before its LEDs announce changes. A lock with no
+  reported state stays silent. There is no caption: past
   100% reads in jasper beyond a 100 mark and muted greys the level. It animates
   only while shown, holds still with reduced motion, and its window exists
   only while it is up. `bin/art/osd-previews` records each look for Settings

@@ -21,6 +21,9 @@ Singleton {
     property var scrollState: ({})
     property bool ledFallback: false
     property var lastLedNotice: ({})
+    property var fallbackLedState: ({})
+    property bool rescanLeds: false
+    property double ledSettleUntil: 0
     readonly property string ledDir: "/sys/class/leds"
     readonly property var ledKeys: ledFallback ? ["caps", "num", "scroll", "fn", "win"] : ["fn", "win"]
     property int attempts: 0
@@ -321,22 +324,55 @@ Singleton {
         command: ["sh", "-c",
             'base=$PWD; for key do for led in *::"$key"lock; do'
                 + ' if [ -r "$led/brightness" ] && cd -P "./$led"; then'
-                + ' printf "%s\\t%s\\n" "$led" "$PWD"; cd "$base" || exit 1; fi; done; done',
+                + ' value=; case "$key" in caps|num|scroll) read -r value < brightness || value=;; esac;'
+                + ' printf "%s\\t%s\\t%s\\t%s\\n" "$led" "$PWD" "$key" "$value";'
+                + ' cd "$base" || exit 1; fi; done; done',
             "lock-leds", ...root.ledKeys]
         stdout: StdioCollector {
             id: ledList
             onStreamFinished: {
+                const seen = new Map();
+                const state = {};
+                const unreadable = new Set();
+                for (const line of ledList.text.split("\n").filter(Boolean)) {
+                    const [name, path, key, value] = line.split("\t");
+                    seen.set(name, path);
+                    if (!root.ledFallback || key === "fn" || key === "win")
+                        continue;
+                    if (!/^\d+$/.test(value))
+                        unreadable.add(key);
+                    else
+                        state[key] = state[key] || Number(value) > 0;
+                }
+                for (const key of unreadable)
+                    delete state[key];
+
                 // Follow the device instance, not a class link that a new device can reuse.
-                const seen = new Map(ledList.text.split("\n").filter(Boolean).map(line => line.split("\t")));
+                let topologyChanged = false;
                 for (let i = ledNames.count - 1; i >= 0; --i) {
                     const led = ledNames.get(i);
-                    if (seen.get(led.fileName) !== led.devicePath)
+                    if (seen.get(led.fileName) !== led.devicePath) {
                         ledNames.remove(i);
-                    else
+                        topologyChanged = true;
+                    } else
                         seen.delete(led.fileName);
                 }
                 for (const [name, path] of seen)
                     ledNames.append({ fileName: name, devicePath: path });
+
+                const previous = root.fallbackLedState;
+                const now = Date.now();
+                if (topologyChanged || seen.size > 0) {
+                    // shortcut: allow 450 ms after a keyboard changes for its LEDs to settle; use device events if enumeration takes longer.
+                    root.ledSettleUntil = now + 450;
+                } else if (now >= root.ledSettleUntil) {
+                    for (const [key, on] of Object.entries(state)) {
+                        if (!(key in previous) || previous[key] === on)
+                            continue;
+                        root.announce(key, on);
+                    }
+                }
+                root.fallbackLedState = state;
             }
         }
     }
@@ -372,6 +408,10 @@ Singleton {
                 led.previous = on;
                 if (!changed)
                     return;
+                if (root.ledFallback && led.key !== "fn" && led.key !== "win") {
+                    root.rescanLeds = true;
+                    return;
+                }
                 // A seat may mirror the same lock change to several LEDs.
                 const now = Date.now();
                 const last = root.lastLedNotice[led.key];
@@ -390,6 +430,10 @@ Singleton {
         repeat: true
         running: leds.count > 0
         onTriggered: {
+            if (!ledScan.running && root.rescanLeds) {
+                root.rescanLeds = false;
+                ledScan.running = true;
+            }
             for (let i = 0; i < leds.count; ++i)
                 leds.objectAt(i)?.reload();
         }

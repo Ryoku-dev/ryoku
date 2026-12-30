@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Plugging in a keyboard no longer shows a false Lock Off pop-up.** When the
+  shell reads Caps, Num or Scroll Lock from keyboard LEDs, it checks every
+  matching light together, gives a newly connected keyboard a short settle
+  window, and still shows a normal lock change right away.
 - **Orpheus shows the active Bluetooth audio profile.** Look below the battery
   percentage to see whether your headphones are in stereo or hands-free mode.
 - **The notification bell no longer has its edge clipped by the unread count.**

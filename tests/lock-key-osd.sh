@@ -4,13 +4,21 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 run() (
 mode="$1"
+discovery=3000
+if [[ "$mode" == fast-discovery ]]; then
+    # Make a discovery scan see the old LED go dark before the new one appears.
+    mode=fallback
+    discovery=50
+fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 mkdir -p bin shell/services Ryoku/Ui/Singletons home runtime leds board headset
 chmod 700 runtime
 service="$root/ryoku/shell/quickshell/shell/services"
-sed "s|/sys/class/leds|$tmp/leds|g" "$service/LockKeys.qml" > shell/services/LockKeys.qml
+sed -e "s|/sys/class/leds|$tmp/leds|g" \
+    -e "s|root.ledFallback ? 3000 : 30000|root.ledFallback ? $discovery : 30000|" \
+    "$service/LockKeys.qml" > shell/services/LockKeys.qml
 cp "$service/OsdFeed.qml" shell/services/
 printf 'singleton LockKeys 1.0 LockKeys.qml\nsingleton OsdFeed 1.0 OsdFeed.qml\n' > shell/services/qmldir
 printf 'import QtQuick\nQtObject { property string target }\n' > Ryoku/Ui/BusIpcHandler.qml
@@ -50,10 +58,10 @@ if grep -q 'FAIL:' output || ! grep -Fq "PASS: $mode lock-key OSD" output; then
     cat output
     exit 1
 fi
-grep -F "PASS: $mode lock-key OSD" output
+printf 'PASS: %s lock-key OSD\n' "$1"
 )
 
-if (($# == 0)); then set -- fallback native recover; fi
+if (($# == 0)); then set -- fallback fast-discovery native recover; fi
 for mode; do
     run "$mode"
 done
