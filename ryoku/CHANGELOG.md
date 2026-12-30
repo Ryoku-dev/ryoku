@@ -3,6 +3,9 @@
 ## Unreleased
 - Ryotunes' folders of Spotify playlists are translated into all eight
   languages.
+- Fixed: if the default look could not be applied at your first login, a later
+  login no longer applies it over your wallpaper or settings once you have
+  changed any.
 - Fixed: tray icons now respond consistently to clicks and scrolling in Rail,
   Kairos and Orpheus. Menus load nested actions when opened, and each icon
   updates independently when an app has several tray entries.

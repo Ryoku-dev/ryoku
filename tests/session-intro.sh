@@ -44,3 +44,93 @@ run keys-hint
 expect "welcome offer welcome keys-hint offer " "neither shows a second time, and Ryoni is offered at the next login"
 
 echo "session-intro: the hint waits for Welcome and shows once"
+
+# The default look lands late only on an account nobody has made their own.
+for c in ryoku-shell ryogami; do printf '#!/bin/sh\nexit 0\n' >"$work/bin/$c"; done
+cat >"$work/bin/ryoku-hub" <<'HUB'
+#!/usr/bin/env bash
+echo "apply $3" >>"$INTRO_LOG.rice"
+exit "$(cat "$INTRO_LOG.hub-rc" 2>/dev/null || echo 0)"
+HUB
+chmod +x "$work"/bin/*
+marker="$work/state/ryoku/default-rice-pending"
+cfg="$work/home/.config/ryoku"
+fresh() {
+	rm -rf "$work/state" "$cfg" "$work/log.rice"
+	mkdir -p "$work/state/ryoku" "$cfg"
+	printf 'default\n' >"$marker"
+	printf '{"hypr":{"appearance":{"gapsOut":12,"rounding":0}}}\n' >"$cfg/desktop.json"
+	printf '/old.webp\n' >"$work/state/ryoku-wallpaper"
+}
+login() { # login <rc of the apply>
+	echo "$1" >"$work/log.hub-rc"
+	run welcome
+}
+applies() {
+	local got=0
+	[[ -r $work/log.rice ]] && got=$(wc -l <"$work/log.rice")
+	[[ $got == "$1" ]] || { echo "session-intro: $2: wanted $1 applies, got $got" >&2; exit 1; }
+}
+gone() { [[ ! -e $marker ]] || { echo "session-intro: $1: the marker stayed" >&2; exit 1; }; }
+
+fresh
+login 1
+login 0
+applies 2 "an untouched account gets its look at the next login"
+gone "after the look landed"
+
+fresh
+login 1
+printf '{ "hypr": { "appearance": { "rounding": 0, "gapsOut": 12 } } }\n' >"$cfg/desktop.json"
+login 0
+applies 2 "a file rewritten with the same settings is untouched"
+
+fresh
+login 1
+printf '{"hypr":{"appearance":{"gapsOut":4,"rounding":0}}}\n' >"$cfg/desktop.json"
+login 0
+applies 1 "changed gaps are theirs"
+gone "after somebody changed a setting"
+
+fresh
+login 1
+printf '/mine.jpg\n' >"$work/state/ryoku-wallpaper"
+login 0
+applies 1 "a chosen wallpaper is theirs"
+
+# a marker left by the old script: a tour finished long after it means they were in
+fresh
+touch -d '2 hours ago' "$marker"
+printf '21' >"$work/state/ryoku/welcome-seen"
+login 0
+applies 0 "somebody has used this desktop since the look was queued"
+gone "after an old marker met a used account"
+
+# provisioning writes the marker and welcome-seen together: still a first login
+fresh
+printf '21' >"$work/state/ryoku/welcome-seen"
+login 0
+applies 1 "a provisioned account's first login gets its look"
+
+# a look queued on an account that was in use before (a profile) still lands
+fresh
+printf '21' >"$work/state/ryoku/welcome-seen"
+touch -d '2 days ago' "$work/state/ryoku/welcome-seen"
+login 0
+applies 1 "a newly queued look lands on an older account"
+
+echo "session-intro: a late retry never replaces what somebody set"
+
+# a login where the desktop never came up leaves nothing to compare against
+fresh
+printf '#!/bin/sh\nexit 1\n' >"$work/bin/ryoku-shell"
+printf '#!/bin/sh\nexit 0\n' >"$work/bin/sleep"
+chmod +x "$work/bin/sleep"
+login 0
+printf '{}\n' >"$cfg/shell.json"
+printf '#!/bin/sh\nexit 0\n' >"$work/bin/ryoku-shell"
+rm "$work/bin/sleep"
+login 0
+applies 1 "the first desktop that does come up gets the look"
+
+echo "session-intro: a desktop that never started does not lose its look"

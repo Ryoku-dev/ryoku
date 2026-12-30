@@ -13,6 +13,7 @@
 #   default   an installer marker names the packaged rice for a new account.
 #             The marker survives unavailable services or a failed apply, so
 #             another login can finish without affecting existing accounts.
+#             A retry only lands on settings nobody changed since that attempt.
 #   keys-hint shown exactly once ever: the marker is written before the async
 #             launch, so a reboot before the toast is dismissed cannot bring
 #             it back. It waits for the tour to finish and stays until its X
@@ -40,13 +41,55 @@ if command -v ryoku-host >/dev/null 2>&1; then
 		log_intro "service activation reconcile failed; continuing session startup"
 fi
 
+# What a look replaces: the settings it writes and the wallpaper.
+look_state() {
+	local cfg="${XDG_CONFIG_HOME:-$HOME/.config}/ryoku" f
+	{
+		for f in desktop shell launcher theme ryogami widgets visualizer decor \
+			brand profile plugins stage matugen starship; do
+			printf '%s ' "$f"
+			jq -cS . "$cfg/$f.json" 2>/dev/null || cat "$cfg/$f.json" 2>/dev/null
+			echo
+		done
+		cat "${XDG_STATE_HOME:-$HOME/.local/state}/ryoku-wallpaper" 2>/dev/null
+	} | sha256sum | cut -d' ' -f1
+}
+
+# True when the queued look would now replace somebody's own settings. A failed
+# attempt records what it left in the marker's second line. A marker without one
+# may come from before that record: a welcome tour finished well after it was
+# queued (provisioning writes both at once) means somebody has been in.
+look_is_theirs() {
+	local marker=$1 seen=$2
+	if [[ -n $seen ]]; then
+		[[ $seen != "$(look_state)" ]]
+		return
+	fi
+	[[ -e $state/welcome-seen ]] &&
+		(($(stat -c %Y "$state/welcome-seen") - $(stat -c %Y "$marker") > 60))
+}
+
+# Keep the look for another login, with what the account holds now.
+keep_marker() {
+	printf '%s\n%s\n' "$2" "$(look_state)" >"$1"
+	return 1
+}
+
 consume_default_rice() {
-	local marker="$state/default-rice-pending" slug="" attempt ready=false
+	local marker="$state/default-rice-pending" slug="" seen="" attempt ready=false
 	[[ -r $marker ]] || return 0
-	IFS= read -r slug <"$marker" || true
+	{
+		IFS= read -r slug
+		IFS= read -r seen
+	} <"$marker" || true
 	if [[ -z $slug ]]; then
 		log_intro "default rice marker is empty; keeping it for the next login"
 		return 1
+	fi
+	if look_is_theirs "$marker" "$seen"; then
+		log_intro "default rice '$slug' dropped: this account has settings of its own"
+		rm -f -- "$marker"
+		return 0
 	fi
 
 	for ((attempt = 0; attempt < 60; attempt++)); do
@@ -63,7 +106,8 @@ consume_default_rice() {
 	fi
 	if ! ryoku-hub rice apply "$slug"; then
 		log_intro "could not apply default rice '$slug'; keeping the marker"
-		return 1
+		keep_marker "$marker" "$slug"
+		return
 	fi
 	if [[ -z $(jq -r '.assets.wallpaper // empty' \
 		"${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/rices/$slug/rice.json" 2>/dev/null) ]] &&
