@@ -1,6 +1,8 @@
 # Changelog: installation/
 
 ## Unreleased
+- **A weak connection ends a NixOS install less easily.** A download that times
+  out is tried ten times before the installer gives up, not five.
 - **Void is a stable edition.** The installer no longer calls it experimental.
 - **The ISO guide gives the disk size for NixOS on computers with 8 GB of
   memory**: 57 GiB.
