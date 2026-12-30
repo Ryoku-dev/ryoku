@@ -32,8 +32,10 @@ Scope {
                 return
             seen = stamp
         }
-        if (typeof frame.keyboardLayout === "string")
-            active = frame.keyboardLayout
+        // The wm topic sends full snapshots. An unresolved keyboard must not
+        // leave the previous language next to the password prompt.
+        const layout = typeof frame.keyboardLayout === "string" ? frame.keyboardLayout.trim() : ""
+        active = layout.toUpperCase() === "ERROR" ? "" : layout
     }
 
     Process {
@@ -52,6 +54,7 @@ Scope {
                 write("subscribe wm\n")
                 flush()
             } else {
+                feed.active = ""
                 retry.restart()
             }
         }

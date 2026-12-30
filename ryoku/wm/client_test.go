@@ -149,3 +149,58 @@ wait
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+func TestSessionWatchRefreshAndReadOnlyObservers(t *testing.T) {
+	c := &Client{bin: filepath.Join(t.TempDir(), "watch")}
+	script := `#!/bin/sh
+[ "$1" = watch ] || exit 1
+if [ "$RYOKU_WM_SESSION_WATCH" = 1 ]; then
+    read -r request || exit 2
+    [ "$request" = keyboard ] || exit 3
+    echo '{"kind":"keyboard","keyboardLayout":"Russian"}'
+else
+    echo '{"kind":"ready"}'
+fi
+`
+	if err := os.WriteFile(c.bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	refresh := make(chan struct{}, 1)
+	refresh <- struct{}{}
+	var got Frame
+	record := func(f Frame) { got = f }
+	if err := c.WatchSession(ctx, refresh, record); err != nil || got.KeyboardLayout != "Russian" {
+		t.Fatalf("session refresh: %+v, %v", got, err)
+	}
+	t.Setenv("RYOKU_WM_SESSION_WATCH", "1")
+	if err := c.Watch(ctx, record); err != nil || got.Kind != FrameReady {
+		t.Fatalf("ordinary watch: %+v, %v", got, err)
+	}
+}
+
+func TestSessionWatchIgnoredInputDoesNotBlockCancellation(t *testing.T) {
+	c := &Client{bin: filepath.Join(t.TempDir(), "watch")}
+	if err := os.WriteFile(c.bin, []byte("#!/bin/sh\necho '{\"kind\":\"ready\"}'\nexec sleep 30\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	refresh := make(chan struct{}, 16384)
+	for i := 0; i < cap(refresh); i++ {
+		refresh <- struct{}{}
+	}
+	done := make(chan error, 1)
+	go func() {
+		done <- c.WatchSession(ctx, refresh, func(f Frame) { cancel() })
+	}()
+	select {
+	case err := <-done:
+		if err != nil || ctx.Err() != context.Canceled {
+			t.Fatalf("watch cancellation: %v, context: %v", err, ctx.Err())
+		}
+	case <-time.After(6 * time.Second):
+		t.Fatal("session watcher stalled on an unread pipe")
+	}
+}

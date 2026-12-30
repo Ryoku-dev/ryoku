@@ -321,12 +321,12 @@ func TestKeyboardStartupWithMediaControls(t *testing.T) {
 	defer stubCtl(t, func(args ...string) ([]byte, error) {
 		return []byte(devices), nil
 	})()
-	active, all, name := readKeyboard("")
+	active, all, name := readKeyboard()
 	if active != "Russian" || name != "typing" || !reflect.DeepEqual(all, []string{"us", "ru"}) {
 		t.Fatal(active, all, name)
 	}
 	devices = `{"keyboards":[{"name":"airpods-(avrcp)","main":true,"active_keymap":"English (US)"}]}`
-	if active, _, _ := readKeyboard(""); active != "" {
+	if active, _, _ := readKeyboard(); active != "" {
 		t.Fatal(active)
 	}
 }
