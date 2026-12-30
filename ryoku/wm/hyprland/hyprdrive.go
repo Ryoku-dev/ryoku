@@ -629,6 +629,8 @@ end
 func hyprdriveHealCmd(so string) string {
 	held := `hyprctl plugin list | grep -q "^Plugin hyprdrive "`
 	tried := `"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprdrive.tried"`
-	load := "{ touch " + tried + "; hyprctl plugin load \"" + so + "\" >/dev/null 2>&1; }"
-	return "sh -c 'sleep 1; " + held + " || [ " + tried + " -nt \"" + so + "\" ] || " + load + "; " + held + " && hyprctl reload >/dev/null'"
+	// which file, not how old: a packaged copy keeps its build time
+	copyID := `"$(stat -c %i:%s:%Y "` + so + `")"`
+	load := "{ echo " + copyID + " >" + tried + "; hyprctl plugin load \"" + so + "\" >/dev/null 2>&1; }"
+	return "sh -c 'sleep 1; " + held + " || [ \"$(cat " + tried + " 2>/dev/null)\" = " + copyID + " ] || " + load + "; " + held + " && hyprctl reload >/dev/null'"
 }

@@ -463,6 +463,20 @@ func TestHyprdriveHealTriesAStalePluginOnce(t *testing.T) {
 	if n := loads(); n != 2 {
 		t.Fatalf("a rebuilt copy was not tried: %d loads", n)
 	}
+	// a package keeps its build time, so a new copy can be older than the try
+	if err := os.WriteFile(so+".new", []byte("new"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	older := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(so+".new", older, older); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(so+".new", so); err != nil {
+		t.Fatal(err)
+	}
+	if n := loads(); n != 3 {
+		t.Fatalf("an updated copy with an old build time was not tried: %d loads", n)
+	}
 }
 
 // #1337: doctor runs `plugins refresh` so a block an older version wrote gets
