@@ -46,6 +46,10 @@ var auxiliaryKeyboard = regexp.MustCompile(`(?i)(\((avrcp|mcs)\)|-consumer-contr
 
 func typingKeyboard(name string) bool { return !auxiliaryKeyboard.MatchString(name) }
 
+// Typing tools and input methods add these with a keymap of their own, while
+// Hyprland reports the session's layout list for them.
+func virtualKeyboard(name string) bool { return strings.HasPrefix(name, "hl-virtual-keyboard") }
+
 func keyboards() ([]keyboard, error) {
 	out, err := query("devices")
 	if err != nil {
@@ -71,11 +75,21 @@ func (k keyboard) sameMap(other keyboard) bool {
 	return k.Layout == other.Layout && k.Variant == other.Variant
 }
 
+// A board follows k when it is real and takes the same layout list.
+func (k keyboard) follows(other keyboard) bool {
+	return typingKeyboard(other.Name) && !virtualKeyboard(other.Name) && k.sameMap(other)
+}
+
 // A changed group on a known board is an XKB switch. A new board starting
 // on group zero must instead follow the board already in the session.
 func selectKeyboard(keys, previous []keyboard, sources []string) keyboard {
 	var main, existing, unchanged, first, switched keyboard
 	latest := -1
+	// a virtual keyboard only speaks for the session when there is no real one
+	real := slices.DeleteFunc(slices.Clone(keys), func(k keyboard) bool { return virtualKeyboard(k.Name) || !k.usable() })
+	if len(real) > 0 {
+		keys = real
+	}
 	for _, k := range keys {
 		if !k.usable() {
 			continue
@@ -124,58 +138,22 @@ func readKeyboard() (string, []string, string) {
 	return k.Active, k.layouts(), k.Name
 }
 
-// A nil index is the older compositor's native next-group command.
-func switchGroup(keys []keyboard, reference keyboard, index *int) error {
-	target := "next"
-	if index != nil {
-		target = strconv.Itoa(*index)
-	}
-	set := func(name string) error {
-		out, err := ctl("switchxkblayout", name, target)
+// An index means something only within its own layout list, and "all" fails on
+// a board that has fewer groups, so each follower is switched by name.
+func switchGroup(keys []keyboard, reference keyboard, index int) error {
+	for _, k := range keys {
+		if !reference.follows(k) || !k.usable() || (k.Index != nil && *k.Index == index) {
+			continue
+		}
+		out, err := ctl("switchxkblayout", k.Name, strconv.Itoa(index))
 		if err != nil {
 			return err
 		}
 		if result := strings.TrimSpace(string(out)); result != "ok" && result != "" {
 			return fmt.Errorf("switch keyboard layout: %s", result)
 		}
-		return nil
 	}
-	// An index is meaningful only within its own ordered layout/variant list.
-	for _, k := range keys {
-		if !reference.sameMap(k) {
-			for _, peer := range keys {
-				if peer.usable() && reference.sameMap(peer) && (index == nil || peer.Index == nil || *peer.Index != *index) {
-					if err := set(peer.Name); err != nil {
-						return err
-					}
-				}
-			}
-			return nil
-		}
-	}
-	return set("all")
-}
-
-func cycleKeyboard() error {
-	keys, err := keyboards()
-	if err != nil {
-		return err
-	}
-	k := selectKeyboard(keys, nil, nil)
-	count := len(k.layouts())
-	// Older versions expose only a display name. Preserve native cycling
-	// when there is no split to carry forward.
-	if k.Index == nil && aligned(keys, k) {
-		return switchGroup(keys, k, nil)
-	}
-	if k.Index == nil || *k.Index < 0 || *k.Index >= count {
-		return fmt.Errorf("no confirmed keyboard layout index")
-	}
-	if count == 1 {
-		return nil
-	}
-	next := (*k.Index + 1) % count
-	return switchGroup(keys, k, &next)
+	return nil
 }
 
 func (k keyboard) sameGroup(other keyboard) bool {
@@ -186,23 +164,12 @@ func aligned(keys []keyboard, k keyboard) bool {
 	if !k.usable() {
 		return false
 	}
-	found := false
 	for _, other := range keys {
-		if !typingKeyboard(other.Name) {
-			continue
-		}
-		if !k.sameMap(other) {
-			if other.Active != k.Active {
-				return false
-			}
-			continue
-		}
-		found = true
-		if !k.sameGroup(other) {
+		if k.follows(other) && !k.sameGroup(other) {
 			return false
 		}
 	}
-	return found
+	return true
 }
 
 func canSync(keys []keyboard, k keyboard) bool {
@@ -210,7 +177,7 @@ func canSync(keys []keyboard, k keyboard) bool {
 		return false
 	}
 	for _, other := range keys {
-		if other.usable() && k.sameMap(other) && !k.sameGroup(other) {
+		if other.usable() && k.follows(other) && !k.sameGroup(other) {
 			return true
 		}
 	}
@@ -221,7 +188,7 @@ func (s *watchState) refreshKeyboard() {
 	keys, err := keyboards()
 	k := selectKeyboard(keys, s.keyboards, s.layoutSources)
 	if s.session && canSync(keys, k) {
-		if switchGroup(keys, k, k.Index) == nil {
+		if switchGroup(keys, k, *k.Index) == nil {
 			keys, err = keyboards()
 		}
 	}

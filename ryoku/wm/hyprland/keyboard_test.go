@@ -46,23 +46,6 @@ func (f *keyboardFixture) watch(t *testing.T) *watchState {
 	return s
 }
 
-func TestCycleKeyboardUsesOneGroup(t *testing.T) {
-	f := keyboardFixture{keys: []keyboard{board("builtin", true, 1), board("usb", false, 0)}}
-	f.watch(t)
-	for range 2 {
-		if err := runAct([]string{"keyboard.cycleLayout"}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if !reflect.DeepEqual(f.calls, []string{"switchxkblayout all 0", "switchxkblayout all 1"}) {
-		t.Fatal(f.calls)
-	}
-	f.keys[1].Variant = "dvorak,"
-	if err := cycleKeyboard(); err != nil || f.calls[2] != "switchxkblayout builtin 0" {
-		t.Fatal(err, f.calls)
-	}
-}
-
 func TestKeyboardXKBAndHotplug(t *testing.T) {
 	f := keyboardFixture{keys: []keyboard{board("builtin", true, 0), board("usb", false, 0)}}
 	s := f.watch(t)
@@ -76,7 +59,7 @@ func TestKeyboardXKBAndHotplug(t *testing.T) {
 	f.keys[2] = board("new", true, 0)
 	f.keys[2].Address = "reconnected"
 	s.refresh(s.event("activelayout>>new,English (US)"))
-	if !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) || !reflect.DeepEqual(f.calls, []string{"switchxkblayout all 1", "switchxkblayout all 1", "switchxkblayout all 1"}) {
+	if !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) || !reflect.DeepEqual(f.calls, []string{"switchxkblayout builtin 1", "switchxkblayout new 1", "switchxkblayout new 1"}) {
 		t.Fatal(f.frames, f.calls)
 	}
 }
@@ -120,7 +103,7 @@ func TestKeyboardWakeMainReset(t *testing.T) {
 	s.refresh(refreshKeyboard)
 	f.keys[0] = board("builtin", true, 0)
 	s.refresh(refreshKeyboard)
-	if !reflect.DeepEqual(f.calls, []string{"switchxkblayout all 1"}) || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
+	if !reflect.DeepEqual(f.calls, []string{"switchxkblayout builtin 1"}) || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
 		t.Fatal(f.calls, f.frames)
 	}
 }
@@ -133,12 +116,28 @@ func TestKeyboardUnconfirmedAndIndependentMaps(t *testing.T) {
 	f.keys[1].Variant = ""
 	f.keys[1].Active = "ERROR"
 	s.refresh(refreshKeyboard)
-	if len(f.calls) != 0 || !reflect.DeepEqual(f.frames, []string{""}) {
+	if len(f.calls) != 0 || !reflect.DeepEqual(f.frames, []string{"Russian", ""}) {
 		t.Fatal(f.calls, f.frames)
 	}
 	f.keys[1] = board("usb", false, 1)
 	s.refresh(refreshKeyboard)
-	if !reflect.DeepEqual(f.frames, []string{"", "Russian"}) {
+	if !reflect.DeepEqual(f.frames, []string{"Russian", "", "Russian"}) {
 		t.Fatal(f.frames)
+	}
+}
+
+func TestKeyboardVirtualAndOtherLayoutsStayOut(t *testing.T) {
+	german := board("german", false, 0)
+	german.Layout, german.Variant, german.Active = "de", "", "German"
+	wtype := board("hl-virtual-keyboard-wtype", true, 0)
+	wtype.Active = "error"
+	ime := board("hl-virtual-keyboard-fcitx5", false, 0)
+	f := keyboardFixture{keys: []keyboard{board("builtin", false, 1), german, wtype, ime}}
+	s := f.watch(t)
+	s.refresh(refreshKeyboard)
+	f.keys[3].Main = true
+	s.refresh(refreshKeyboard)
+	if len(f.calls) != 0 || s.keyboardPending || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
+		t.Fatal(f.calls, f.frames, s.keyboardPending)
 	}
 }

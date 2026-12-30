@@ -62,9 +62,9 @@ keyboard maps on this stream. Ordinary watches and snapshots remain read-only.
 An empty keyboard frame clears the current label until the provider confirms
 the layout again. On Hyprland, the latest changed keyboard already known to
 the session takes precedence over hotplug announcements in the same event
-batch. Native cycling on older providers also leaves keyboards with different
-layout or variant lists alone. Unconfirmed layouts are rechecked with backoff,
-even without new input.
+batch. Virtual keyboards and boards with a different layout or variant list are
+left as they are. Unconfirmed layouts are rechecked with backoff, even without
+new input.
 
 Ordinary workspace frames carry a one-based `index` inside their output. The
 handle in `id` remains the only action argument; `index` is presentation order,

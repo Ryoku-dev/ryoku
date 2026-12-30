@@ -77,6 +77,8 @@ func TestActEmitsLuaDialect(t *testing.T) {
 		// Top-level hyprctl commands are not keywords and work unchanged.
 		{"cursor", []string{"cursor.set", "Bibata-Modern-Ice", "24"},
 			[]string{"setcursor", "Bibata-Modern-Ice", "24"}},
+		{"keyboard layout", []string{"keyboard.cycleLayout"},
+			[]string{"switchxkblayout", "all", "next"}},
 		{"reload config only", []string{"config.reload", "config-only"},
 			[]string{"reload", "config-only"}},
 		// The same shipped Lua module runs live and on config reload.

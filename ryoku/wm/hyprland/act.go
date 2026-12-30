@@ -182,7 +182,10 @@ func runAct(args []string) error {
 		return dispatch(expr + ` })`)
 
 	case wm.ActionKeyboardCycleLayout:
-		return cycleKeyboard()
+		// A top-level hyprctl command, not a keyword, so it works under the Lua
+		// parser unchanged. all, so a split or external board cannot drift.
+		_, err := ctl("switchxkblayout", "all", "next")
+		return err
 
 	case wm.ActionSubmapEnter:
 		name, err := arg(rest, 0, "submap name")

@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"reflect"
 	"strings"
@@ -36,7 +37,7 @@ func TestKeyboardBurstKeepsUserSwitch(t *testing.T) {
 			}
 			s.refresh(dirty)
 			s.refresh(refreshKeyboard)
-			if !reflect.DeepEqual(f.calls, []string{"switchxkblayout all 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) {
+			if !reflect.DeepEqual(f.calls, []string{"switchxkblayout builtin 1", "switchxkblayout new 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) {
 				t.Fatalf("switches = %v, frames = %q; want one switch to Russian", f.calls, f.frames)
 			}
 		})
@@ -67,9 +68,11 @@ func TestKeyboardBurstUsesLatestChangedKnownBoard(t *testing.T) {
 				s.event("activelayout>>" + name + "," + active[name])
 			}
 			s.refresh(refreshKeyboard)
-			want := []string{"", "switchxkblayout all 1", "switchxkblayout all 2"}[tc.index]
-			if len(f.calls) != 1 || f.calls[0] != want {
-				t.Fatalf("switches = %v, want %s", f.calls, want)
+			// the board that already has the group is left alone
+			other := []string{"", "usb", "builtin"}[tc.index]
+			want := []string{fmt.Sprintf("switchxkblayout %s %d", other, tc.index), fmt.Sprintf("switchxkblayout new %d", tc.index)}
+			if !reflect.DeepEqual(f.calls, want) {
+				t.Fatalf("switches = %v, want %v", f.calls, want)
 			}
 		})
 	}
@@ -159,32 +162,6 @@ func TestKeyboardLateRecoveryWithoutActivity(t *testing.T) {
 	}
 }
 
-func TestKeyboardLegacyCycleKeepsIndependentMaps(t *testing.T) {
-	for _, tc := range []struct {
-		layout, variant string
-		want            []string
-	}{
-		{"us,ru", "", []string{"switchxkblayout all next"}},
-		{"us,de", "", []string{"switchxkblayout builtin next", "switchxkblayout usb next"}},
-		{"us,ru", "dvorak,", []string{"switchxkblayout builtin next", "switchxkblayout usb next"}},
-	} {
-		t.Run(tc.layout+tc.variant, func(t *testing.T) {
-			f := keyboardFixture{keys: []keyboard{board("builtin", true, 0), board("usb", false, 0), board("other", false, 0)}, ignore: true}
-			for i := range f.keys {
-				f.keys[i].Index = nil
-			}
-			f.keys[2].Layout, f.keys[2].Variant = tc.layout, tc.variant
-			f.watch(t)
-			if err := runAct([]string{"keyboard.cycleLayout"}); err != nil {
-				t.Fatal(err)
-			}
-			if !reflect.DeepEqual(f.calls, tc.want) {
-				t.Fatalf("switches = %v, want %v", f.calls, tc.want)
-			}
-		})
-	}
-}
-
 func TestKeyboardBurstAcrossUnavailableSnapshot(t *testing.T) {
 	f := keyboardFixture{keys: []keyboard{board("builtin", true, 0), board("usb", false, 0)}}
 	s := f.watch(t)
@@ -193,7 +170,7 @@ func TestKeyboardBurstAcrossUnavailableSnapshot(t *testing.T) {
 	s.refresh(s.event("activelayout>>usb,Russian"))
 	f.keys = []keyboard{board("builtin", true, 0), board("usb", false, 1), board("new", false, 0)}
 	s.refresh(s.event("activelayout>>new,English (US)"))
-	if !reflect.DeepEqual(f.calls, []string{"switchxkblayout all 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "", "Russian"}) {
+	if !reflect.DeepEqual(f.calls, []string{"switchxkblayout builtin 1", "switchxkblayout new 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "", "Russian"}) {
 		t.Fatalf("after transient failure: switches = %v, frames = %q", f.calls, f.frames)
 	}
 }
