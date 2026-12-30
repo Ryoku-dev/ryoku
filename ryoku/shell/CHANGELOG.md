@@ -5,6 +5,8 @@
   shown when you point at a dock icon sat below your windows, so a window near
   the dock covered it. It now shows above them, while the dock itself still
   stays below.
+- **The Stage Editor's preview keeps the bar.** The desktop covered it while
+  editing, so the card did not show what the screen would look like.
 - **The Stage Editor shows a Wallpaper Engine wallpaper in its preview (#1340).**
   The card was empty while the live scene stayed full screen behind it, so
   nothing could be placed against the picture. It shows the scene's still now.

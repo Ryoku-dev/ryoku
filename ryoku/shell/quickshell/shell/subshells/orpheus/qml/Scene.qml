@@ -844,7 +844,8 @@ Item {
         Component.onDestruction: Stage.GlobalStates.setBarInset(scene.screenName, "orpheus", "", 0)
         anchors { top: true; left: true; right: true }
         implicitHeight: frameLayer.extent
-        WlrLayershell.layer: WlrLayer.Top
+        // Over the desktop surface while the Stage Editor draws it into its card.
+        WlrLayershell.layer: StageFrame.framing(scene.screenName) ? WlrLayer.Overlay : WlrLayer.Top
         WlrLayershell.keyboardFocus: scene.cardKey !== ""
             ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
         WlrLayershell.namespace: "ryoku-bar"

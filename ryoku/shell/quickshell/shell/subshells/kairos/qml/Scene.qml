@@ -84,7 +84,8 @@ Item {
         onExclusiveZoneChanged: win.publishInset()
         Component.onCompleted: win.publishInset()
         Component.onDestruction: Stage.GlobalStates.setBarInset(win.screenName, "kairos", "", 0)
-        WlrLayershell.layer: WlrLayer.Top
+        // Over the desktop surface while the Stage Editor draws it into its card.
+        WlrLayershell.layer: StageFrame.framing(win.screenName) ? WlrLayer.Overlay : WlrLayer.Top
         WlrLayershell.keyboardFocus: island.quickOpen
             ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
         WlrLayershell.namespace: "ryoku-bar"
