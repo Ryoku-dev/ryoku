@@ -1,6 +1,8 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Orpheus shows the active Bluetooth audio profile.** Look below the battery
+  percentage to see whether your headphones are in stereo or hands-free mode.
 - **The notification bell no longer has its edge clipped by the unread count.**
   The count badge overlapped the bell by four pixels, so the icon looked
   squeezed. It now sits beside the bell with the same small gap the other bar
