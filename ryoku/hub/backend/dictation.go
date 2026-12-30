@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -15,10 +16,12 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -86,6 +89,7 @@ type dictationModel struct {
 	URL       string `json:"-"`
 	SHA256    string `json:"-"`
 	File      string `json:"-"`
+	Gzip      bool   `json:"-"`
 }
 
 type dictationSource struct {
@@ -164,7 +168,7 @@ func dictationSystemModelsDir() string {
 // name to look up at runtime. WER is LibriSpeech test-clean at Q8_0 from the
 // engine's own WER pipeline, so the numbers are comparable to each other.
 func dictationCatalogue() []dictationModel {
-	return []dictationModel{
+	models := []dictationModel{
 		{
 			ID: "parakeet-110m", Label: "Parakeet 110M", Language: "English",
 			Detail: "Small, quick, and accurate enough for everyday English dictation.",
@@ -206,6 +210,66 @@ func dictationCatalogue() []dictationModel {
 			File:   "whisper-large-v3-turbo-Q8_0.gguf",
 		},
 	}
+	// TinyASR's pinned upstream packs cover all 75 languages in 36 packs. The
+	// gzipped downloads are verified before they are expanded to the .tzf files
+	// that the engine opens. Keep the upstream hashes and sizes here so menu
+	// inventory never trusts a mutable remote catalogue.
+	for _, pack := range tinyASRPacks {
+		models = append(models, dictationModel{
+			ID: "tinyasr-" + pack.file, Label: "TinyASR · " + pack.languages,
+			Language: pack.languages, Detail: "Small multilingual on-device model. Language is detected automatically.",
+			Size: fmt.Sprintf("%.0f MB", float64(pack.size)/1_000_000), SizeBytes: pack.size,
+			Licence: "Apache-2.0", URL: "https://huggingface.co/TelegramMessenger/TinyASR/resolve/444b8ff/models/" + pack.file + ".tzf.gz",
+			SHA256: pack.sha256, File: pack.file + ".tzf", Gzip: true,
+		})
+	}
+	return models
+}
+
+type tinyASRPack struct {
+	file, languages, sha256 string
+	size                    int64
+}
+
+var tinyASRPacks = []tinyASRPack{
+	{"am", "Amharic", "51a75b6df8bdc1b1d220015c5a9849499dfe63b8e1c59b7e9d4fa5777f6bb827", 36730123},
+	{"ar", "Arabic", "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3", 31288180},
+	{"be", "Belarusian", "550c75a2e67f7d9a8f9a294a30d174ea3d4e6823035ce7905581f034c406f744", 36771925},
+	{"bg-sr-hr-bs-sl-mk", "Bulgarian · Serbian · Croatian · Bosnian · Slovenian · Macedonian", "5a0818f88129b4ca15a6e5684901329a056661d9b8b8025d69ac8bb242d9d189", 36792910},
+	{"bn", "Bengali", "acf676cdf33b97072f83224a5af7af105f1a4d86d7e448b6a4afc5d387cba791", 35834382},
+	{"el", "Greek", "d3f8672c1908d2bcc34c92ee33b32ea89deea0c0e94559b923d5b4a7f3cc2361", 35845004},
+	{"en-es-it-pt", "English · Spanish · Italian · Portuguese", "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20", 32201841},
+	{"en-fa", "English · Persian", "026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411", 30111631},
+	{"en-km", "English · Khmer", "3c967ecf85208ef859f8610084df306b844f01a82f072aeda1413f960774d590", 30127841},
+	{"en-ru-uk", "English · Russian · Ukrainian", "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53", 33400935},
+	{"fa", "Persian", "88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f", 35815690},
+	{"fr-de", "French · German", "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226", 32274593},
+	{"gu-bn-pa-si-or-as", "Gujarati · Bengali · Punjabi · Sinhala · Odia · Assamese", "5199fb8981ed019731d7baa1b078043607814b9c10ee76f0ef741a4583d9c83d", 38290793},
+	{"he", "Hebrew", "dcda824d137c690816796803af6dfccaab82beb3a1d9387e446803b12aa2d365", 37799563},
+	{"hi-mr-ur", "Hindi · Marathi · Urdu", "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed", 31845582},
+	{"hu-fi-et", "Hungarian · Finnish · Estonian", "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353", 37774766},
+	{"id-ms", "Indonesian · Malay", "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac", 31307736},
+	{"ja", "Japanese", "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7", 38764152},
+	{"ka-hy", "Georgian · Armenian", "28977ea8f4dae34968e1bc8f717dc8c34773fdbad97e5991c4fa369e22e5d73b", 36813389},
+	{"kk-ky", "Kazakh · Kyrgyz", "9af0bc3bb49824d7c5e02a9f81118b19d5d8984af75479a8ab18e8e0ccc7bd12", 37766858},
+	{"ko", "Korean", "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0", 37771646},
+	{"ku", "Kurdish", "142e1985f19571e75761fecd7d40d27d67f6c21090e4245cdebbb28205b08ae8", 36787158},
+	{"lt-lv", "Lithuanian · Latvian", "908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991", 36807639},
+	{"mn", "Mongolian", "4ad0c074a4996f2e7de27a96504b5967fb53dc218b1c701c7c7b34d87f50f295", 36715471},
+	{"my", "Burmese", "d0deec7b8c745e5f66424c3b98e745d300b0c5f881372a040216dfcbdffda7ce", 35838550},
+	{"nl-sv-no-da-is-af", "Dutch · Swedish · Norwegian · Danish · Icelandic · Afrikaans", "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234", 38278216},
+	{"pl-cs-sk", "Polish · Czech · Slovak", "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd", 31813763},
+	{"ro-sq", "Romanian · Albanian", "3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91", 36809390},
+	{"ta-te-kn-ml", "Tamil · Telugu · Kannada · Malayalam", "650a602c38c3472f0edc7aed79419fa059dc1b8887dc2e49e2333503add04853", 38749394},
+	{"tg", "Tajik", "362f72d70df36b7c7dfeb78b440165d2c3035468dcb39eed0997aa371ebe2f69", 36742394},
+	{"th-lo", "Thai · Lao", "0293cfe94a3a344c308365e348570427d6436f7bcc737da961d69eedc4c2b7d8", 36804870},
+	{"tk", "Turkmen", "17c8a03f92f6a80f3d20536fea81b685b8fe801f7b2226c767cf0f27fb27c967", 36778359},
+	{"tr-az", "Turkish · Azerbaijani", "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78", 31313496},
+	{"tt-ba", "Tatar · Bashkir", "3417ec872ce7cd9fff0935534a01d788d05b66d5c3e1b6c84f2b46d020442052", 37754681},
+	{"uz", "Uzbek", "28593eb4d94907077162a508c3953913e25ee1ae7e1c49888812e86e4a955546", 34192838},
+	{"vi", "Vietnamese", "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe", 36794068},
+	{"yue", "Cantonese", "8e7cce5aed5c546930259bb7f0eb5073b72194c2a403775b5b30e00c32fec29e", 39728127},
+	{"zh", "Chinese", "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59", 37248428},
 }
 
 func runDictation(args []string) error {
@@ -593,6 +657,13 @@ func dictationSet(raw string) error {
 		changes["source"] = *update.Source
 	}
 	if update.Model != nil {
+		device := orDefault(dictationValues()["device"], "auto")
+		if update.Device != nil {
+			device = *update.Device
+		}
+		if strings.HasSuffix(*update.Model, ".tzf") && device == "gpu" {
+			return errors.New("TinyASR runs on the CPU; choose Auto or CPU before selecting this model")
+		}
 		changes["model"] = *update.Model
 	}
 	if update.Device != nil {
@@ -600,6 +671,9 @@ func dictationSet(raw string) error {
 			return errors.New("device must be auto, cpu or gpu")
 		}
 		if *update.Device == "gpu" {
+			if strings.HasSuffix(dictationValues()["model"], ".tzf") {
+				return errors.New("TinyASR runs on the CPU; choose Auto or CPU")
+			}
 			if _, gpu, _ := dictationEngineConfig(dictationEnginePath()); gpu == "none" {
 				return errors.New("GPU dictation is unavailable on this machine; a working Vulkan driver and GPU backend are required")
 			}
@@ -720,6 +794,23 @@ func dictationWriteConf(changes map[string]string) error {
 	return os.Rename(tmp, path)
 }
 
+func dictationSelectModel(path, device string) error {
+	changes := map[string]string{"model": path}
+	if device != "" {
+		changes["device"] = device
+	}
+	if err := dictationWriteConf(changes); err != nil {
+		return err
+	}
+	// Change the device first: a running daemon unloads its model on device
+	// changes, and must see TinyASR's CPU requirement before the new path.
+	if device != "" {
+		dictationNotify("set device " + device)
+	}
+	dictationNotify("set model " + path)
+	return nil
+}
+
 func dictationModels() error {
 	models := dictationModelInventory(dictationValues()["model"])
 	body, err := json.Marshal(models)
@@ -742,36 +833,162 @@ func dictationInstall(id string) error {
 	if chosen == nil {
 		return fmt.Errorf("unknown model: %s", id)
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
 	dir := dictationModelsDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	if chosen.Gzip {
+		if err := dictationEnsureTinyAssets(ctx, dir); err != nil {
+			return err
+		}
+		final := filepath.Join(dir, chosen.File)
+		if err := dictationDownloadGzip(ctx, chosen.URL, chosen.SHA256, chosen.SizeBytes, final, os.Stdout); err != nil {
+			return err
+		}
+		if err := dictationSelectModel(final, "auto"); err != nil {
+			return err
+		}
+		fmt.Println("installed")
+		return nil
+	}
 	final := filepath.Join(dir, chosen.File)
-	if err := dictationDownloadFile(chosen.URL, chosen.SHA256, chosen.SizeBytes, final, os.Stdout); err != nil {
+	if err := dictationDownloadFileContext(ctx, chosen.URL, chosen.SHA256, chosen.SizeBytes, final, os.Stdout); err != nil {
 		return err
 	}
 	// The model the user just installed is the one they mean to use.
-	if err := dictationWriteConf(map[string]string{"model": final}); err != nil {
+	if err := dictationSelectModel(final, ""); err != nil {
 		return err
 	}
-	dictationNotify("set model " + final)
 	fmt.Println("installed")
 	return nil
+}
+
+type tinyASRAsset struct {
+	name, url, sha256, unpackedSHA256 string
+	size                              int64
+}
+
+var tinyASRAssets = []tinyASRAsset{
+	{"silero_vad.onnx", "https://huggingface.co/TelegramMessenger/TinyASR/resolve/444b8ff/models/silero_vad.onnx.gz", "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13", "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31", 1936861},
+	{"tinylid.bin", "https://huggingface.co/TelegramMessenger/TinyASR/resolve/444b8ff/models/tinylid.bin.gz", "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876", "fd4535843d26625a3267b5ca269e145007c62188da718672930bb409653e64bc", 3877996},
+}
+
+func dictationEnsureTinyAssets(ctx context.Context, dir string) error {
+	for _, asset := range tinyASRAssets {
+		final := filepath.Join(dir, asset.name)
+		if fileExists(final) {
+			if actual, err := dictationFileSHA256(final); err == nil && actual == asset.unpackedSHA256 {
+				continue
+			}
+			if err := os.Remove(final); err != nil {
+				return fmt.Errorf("remove invalid TinyASR support file %s: %w", asset.name, err)
+			}
+		}
+		if err := dictationDownloadGzip(ctx, asset.url, asset.sha256, asset.size, final, os.Stdout); err != nil {
+			return fmt.Errorf("TinyASR support file %s: %w", asset.name, err)
+		}
+	}
+	return nil
+}
+
+func dictationFileSHA256(path string) (string, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	hasher := sha256.New()
+	if _, err := io.Copy(hasher, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hasher.Sum(nil)), nil
+}
+
+// Download and verify the upstream archive before expanding it. Only the
+// verified model is published at its final name, so an interrupted or damaged
+// transfer cannot be selected by the daemon.
+func dictationDownloadGzip(ctx context.Context, url, hash string, size int64, final string, progress io.Writer) error {
+	archive := final + ".gz"
+	if err := dictationDownloadFileContext(ctx, url, hash, size, archive, progress); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		os.Remove(archive)
+		return err
+	}
+	input, err := os.Open(archive)
+	if err != nil {
+		return err
+	}
+	reader, err := gzip.NewReader(input)
+	if err != nil {
+		input.Close()
+		os.Remove(archive)
+		return fmt.Errorf("invalid gzip model: %w", err)
+	}
+	staging := final + ".part"
+	output, err := os.Create(staging)
+	if err != nil {
+		reader.Close()
+		input.Close()
+		os.Remove(archive)
+		return err
+	}
+	_, copyErr := io.Copy(output, reader)
+	closeOutErr := output.Close()
+	closeReaderErr := reader.Close()
+	closeInErr := input.Close()
+	if copyErr != nil || closeOutErr != nil || closeReaderErr != nil || closeInErr != nil {
+		os.Remove(staging)
+		os.Remove(archive)
+		for _, failure := range []error{copyErr, closeOutErr, closeReaderErr, closeInErr} {
+			if failure != nil {
+				return failure
+			}
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		os.Remove(staging)
+		os.Remove(archive)
+		return err
+	}
+	if err := os.Rename(staging, final); err != nil {
+		os.Remove(staging)
+		os.Remove(archive)
+		return err
+	}
+	return os.Remove(archive)
 }
 
 // dictationDownloadFile fetches a model into a staging name, checks its hash and
 // only then renames it into place, so a cancelled or corrupt transfer can never
 // become the model the daemon loads. Percent lines go to progress for the page.
 func dictationDownloadFile(url, want string, size int64, final string, progress io.Writer) error {
+	return dictationDownloadFileContext(context.Background(), url, want, size, final, progress)
+}
+
+func dictationDownloadFileContext(ctx context.Context, url, want string, size int64, final string, progress io.Writer) error {
+	if size <= 0 {
+		return errors.New("download has no positive size limit")
+	}
 	staging := final + ".part"
-	response, err := http.Get(url)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		return err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		return fmt.Errorf("download failed: %s", response.Status)
+	}
+	if response.ContentLength > size {
+		return fmt.Errorf("download exceeds expected size of %d bytes", size)
 	}
 	file, err := os.Create(staging)
 	if err != nil {
@@ -784,6 +1001,11 @@ func dictationDownloadFile(url, want string, size int64, final string, progress 
 	for {
 		n, readErr := response.Body.Read(buffer)
 		if n > 0 {
+			if int64(n) > size-written {
+				file.Close()
+				os.Remove(staging)
+				return fmt.Errorf("download exceeds expected size of %d bytes", size)
+			}
 			if _, err := file.Write(buffer[:n]); err != nil {
 				file.Close()
 				os.Remove(staging)

@@ -1,13 +1,19 @@
 # ryoku-dictate: Ryoku's own voice typing engine.
 #
 # Capture is PipeWire, insertion is the Wayland virtual-keyboard protocol, and
-# the speech engine is transcribe.cpp (MIT, ggml) at a pinned revision. The
-# engine is fetched at build time, never vendored into the tree: the package
-# build has the network, and an upgrade is one version and one hash.
+# speech engines are transcribe.cpp (MIT, ggml) and TinyASR (Apache-2.0), both
+# pinned at a revision. The engines are fetched at build time, never vendored
+# into the tree: an upgrade is one version and one hash.
 #
 # The binary ships prebuilt in ryoku-dictation, so the installed machine needs
 # no toolchain, no Python, and no second process for the meter.
 cmake_minimum_required(VERSION 3.20)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+if(POLICY CMP0169)
+    cmake_policy(SET CMP0169 OLD)
+endif()
 project(ryoku-dictate LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -29,6 +35,8 @@ pkg_check_modules(PIPEWIRE REQUIRED IMPORTED_TARGET libpipewire-0.3)
 pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(XKB REQUIRED IMPORTED_TARGET xkbcommon)
 find_package(Threads REQUIRED)
+find_program(CARGO_EXECUTABLE cargo REQUIRED)
+include(FetchContent)
 
 # ── the speech engine, pinned ────────────────────────────────────────────────
 set(TRANSCRIBE_VERSION 0.6.0)
@@ -73,6 +81,34 @@ endif()
 # this project's root when it is embedded. Name the real directory.
 target_include_directories(transcribe PUBLIC "${TRANSCRIBE_ROOT}/include")
 
+# TinyASR's small Rust library exposes a stable C API. Link it statically so
+# dictation remains a single process; users download speech packs from Settings.
+set(TINYASR_REVISION c2e03f26442ab2e4b9e14c3919a85eede2f86d84)
+if(TINYASR_SRC)
+    set(TINYASR_ROOT "${TINYASR_SRC}")
+else()
+    FetchContent_Declare(tinyasr
+        URL "https://github.com/dkaraush/tinyasr/archive/${TINYASR_REVISION}.tar.gz"
+        URL_HASH "SHA256=2bdb29aa6d2325dd407f75cdbd75cc18dc78578d71001242727ae28ddb5334b8")
+    FetchContent_GetProperties(tinyasr)
+    if(NOT tinyasr_POPULATED)
+        FetchContent_Populate(tinyasr)
+    endif()
+    set(TINYASR_ROOT "${tinyasr_SOURCE_DIR}")
+endif()
+set(TINYASR_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/tinyasr-target")
+set(TINYASR_LIBRARY "${TINYASR_TARGET_DIR}/release/libtinyasr.a")
+add_custom_command(OUTPUT "${TINYASR_LIBRARY}"
+    COMMAND "${CARGO_EXECUTABLE}" build --release --features c-api
+        --manifest-path "${TINYASR_ROOT}/Cargo.toml" --target-dir "${TINYASR_TARGET_DIR}"
+    DEPENDS "${TINYASR_ROOT}/Cargo.toml" "${TINYASR_ROOT}/src/lib.rs"
+    WORKING_DIRECTORY "${TINYASR_ROOT}"
+    VERBATIM)
+add_custom_target(tinyasr-build DEPENDS "${TINYASR_LIBRARY}")
+add_library(tinyasr STATIC IMPORTED GLOBAL)
+set_target_properties(tinyasr PROPERTIES IMPORTED_LOCATION "${TINYASR_LIBRARY}")
+add_dependencies(tinyasr tinyasr-build)
+
 # ── the Wayland protocol we implement ───────────────────────────────────────
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 set(VK_XML "${CMAKE_CURRENT_SOURCE_DIR}/proto/virtual-keyboard-unstable-v1.xml")
@@ -89,6 +125,7 @@ add_executable(ryoku-dictate
     src/main.cpp
     src/config.cpp
     src/engine.cpp
+    src/tinyasr_json.cpp
     src/capture.cpp
     src/insert.cpp
     src/wav.cpp
@@ -96,13 +133,18 @@ add_executable(ryoku-dictate
     "${VK_HEADER}")
 target_include_directories(ryoku-dictate PRIVATE
     src
-    "${CMAKE_CURRENT_BINARY_DIR}")
+    "${CMAKE_CURRENT_BINARY_DIR}"
+    "${TINYASR_ROOT}/include")
 target_link_libraries(ryoku-dictate PRIVATE
     transcribe
+    tinyasr
     PkgConfig::PIPEWIRE
     PkgConfig::WAYLAND
     PkgConfig::XKB
-    Threads::Threads)
+    Threads::Threads
+    ${CMAKE_DL_LIBS}
+    m
+    rt)
 
 
 set_target_properties(ryoku-dictate PROPERTIES
@@ -112,6 +154,7 @@ if(RYOKU_DICTATION_TEST)
     enable_testing()
     add_executable(dictate-test
         tests/main.cpp
+        src/tinyasr_json.cpp
         src/config.cpp
         src/wav.cpp
         src/insert.cpp

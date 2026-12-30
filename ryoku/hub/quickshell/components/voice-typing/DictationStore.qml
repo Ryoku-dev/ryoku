@@ -363,7 +363,7 @@ QtObject {
     // other privileged Ryoku package operation.
     function installEngine() {
         if (store.packageAvailable && !store.installed)
-            Spawn.runApp(["kitty", "--hold", "-e", "ryoku-host", "pkg", "install", "ryoku-dictation"], { label: "kitty" });
+            Spawn.runApp(["kitty", "--hold", "-e", "sudo", "ryoku-host", "pkg", "install", "ryoku-dictation"], { label: "kitty" });
     }
 
     function removeEngine() {
@@ -371,7 +371,7 @@ QtObject {
             return;
         Spawn.runApp(["kitty", "--hold", "-e", "sh", "-c",
             "ryoku-host svc --user stop ryoku-dictate 2>/dev/null || true; "
-            + "ryoku-host pkg remove ryoku-dictation"], { label: "kitty" });
+            + "sudo ryoku-host pkg remove ryoku-dictation"], { label: "kitty" });
     }
 
     // the frame hands out stores by name; registering is what makes

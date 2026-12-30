@@ -30,6 +30,9 @@ for finer detail.
   custom one, App rules can choose or turn off glass for one app, and border
   speed and glow, pointer effect size, and the panel and scratchpad animations
   can be set.
+- Voice typing adds all 38 TinyASR language packs, verified downloads,
+  automatic language detection, and full-context local transcription alongside
+  the existing GGUF models.
 - Secure Boot works on installed Arch and CachyOS machines: `ryoku secureboot
   enable` signs the boot files with keys made on the machine. The installer USB
   still needs Secure Boot off. Arch and CachyOS installers can sign them during a

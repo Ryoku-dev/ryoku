@@ -1,10 +1,18 @@
 #include "engine.hpp"
+#include "config.hpp"
+#include "tinyasr_json.hpp"
 
 #include <transcribe.h>
+#include <tinyasr.h>
+#include <tinylid.h>
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -12,6 +20,13 @@
 
 namespace ryoku {
 namespace {
+
+std::vector<uint8_t> readBytes(const std::string& path) {
+    std::ifstream input(path, std::ios::binary);
+    if (!input)
+        return {};
+    return std::vector<uint8_t>(std::istreambuf_iterator<char>(input), {});
+}
 
 // The library polls this between decode steps. Kept out of the class so no
 // library type leaks into the header.
@@ -105,10 +120,18 @@ transcribe_backend_request pickBackend(const std::string& device, std::string& e
 Engine::~Engine() { unload(); }
 
 void Engine::unload() {
-    if (!session)
-        return;
-    transcribe_session_free(session);
-    session = nullptr;
+    if (session) {
+        transcribe_session_free(session);
+        session = nullptr;
+    }
+    if (tinyLid) {
+        tinylid_free(tinyLid);
+        tinyLid = nullptr;
+    }
+    if (tinyModel) {
+        tinyasr_free(tinyModel);
+        tinyModel = nullptr;
+    }
     abortRequested = false;
     abortedFlag = false;
 }
@@ -120,6 +143,33 @@ bool Engine::load(const std::string& path, const std::string& device, int thread
     if (path.empty()) {
         err = "no speech model installed";
         return false;
+    }
+
+    if (std::filesystem::path(path).extension() == ".tzf") {
+        if (device == "gpu") {
+            err = "TinyASR currently runs on the CPU";
+            return false;
+        }
+        const std::string dir = Config::userModelDir();
+        const std::string vad = dir + "/silero_vad.onnx";
+        const std::string lid = dir + "/tinylid.bin";
+        char message[512] = {};
+        tinyModel = tinyasr_load_file(path.c_str(), vad.c_str(), message, sizeof message);
+        if (!tinyModel) {
+            err = std::string("cannot load TinyASR model: ") + message;
+            return false;
+        }
+        const auto lidBytes = readBytes(lid);
+        tinyLid = tinylid_load(lidBytes.data(), lidBytes.size());
+        const auto vadBytes = readBytes(vad);
+        if (!tinyLid || vadBytes.empty() || tinylid_set_vad(tinyLid, vadBytes.data(), vadBytes.size()) != 0) {
+            unload();
+            err = "TinyASR language detection files are missing or invalid; reinstall the model";
+            return false;
+        }
+        tinyasr_set_threads(tinyModel, static_cast<uint32_t>(std::max(1, threads)));
+        tinylid_set_threads(tinyLid, static_cast<uint32_t>(std::max(1, threads)));
+        return true;
     }
 
     transcribe_init_backends_default();
@@ -164,6 +214,8 @@ void Engine::warmUp() {
 }
 
 std::string Engine::backend() const {
+    if (tinyModel)
+        return "CPU";
     if (!session)
         return "";
     const char* name = transcribe_model_backend(transcribe_get_model(session));
@@ -173,6 +225,59 @@ std::string Engine::backend() const {
 bool Engine::run(const std::vector<float>& pcm, const std::string& language, std::string& text,
                  std::string& err) {
     text.clear();
+    abortRequested = false;
+    abortedFlag = false;
+    if (tinyModel) {
+        if (pcm.empty()) {
+            err = "nothing was recorded";
+            return false;
+        }
+        if (stopRequested()) {
+            err = "cancelled";
+            return false;
+        }
+        std::string selected = language;
+        if (selected.empty()) {
+            std::string candidates;
+            for (uint32_t i = 0; i < tinyasr_lang_count(tinyModel); ++i) {
+                const char* code = tinyasr_lang(tinyModel, i);
+                if (!code) continue;
+                if (!candidates.empty()) candidates.push_back(',');
+                candidates += code;
+            }
+            char detected[32] = {};
+            if (tinylid_detect(tinyLid, pcm.data(), pcm.size(), candidates.c_str(), detected,
+                               sizeof detected, nullptr) != 1) {
+                err = "TinyASR could not detect a supported spoken language";
+                return false;
+            }
+            selected = detected;
+        }
+        char message[512] = {};
+        tinyasr_file* file = tinyasr_file_new(tinyModel, selected.c_str(), 0, message, sizeof message);
+        if (!file) {
+            err = std::string("cannot start TinyASR: ") + message;
+            return false;
+        }
+        tinyasr_file_push(file, pcm.data(), pcm.size());
+        tinyasr_file_finish(file);
+        const char* piece = nullptr;
+        while ((piece = tinyasr_file_next(file)) != nullptr) {
+            if (!appendTinyAsrWords(piece, text)) {
+                tinyasr_file_free(file);
+                text.clear();
+                err = "TinyASR returned invalid text";
+                return false;
+            }
+        }
+        tinyasr_file_free(file);
+        if (stopRequested()) {
+            text.clear();
+            err = "cancelled";
+            return false;
+        }
+        return true;
+    }
     if (!session) {
         err = "engine is not loaded";
         return false;
@@ -181,9 +286,6 @@ bool Engine::run(const std::vector<float>& pcm, const std::string& language, std
         err = "nothing was recorded";
         return false;
     }
-
-    abortRequested = false;
-    abortedFlag = false;
 
     transcribe_run_params params;
     transcribe_run_params_init(&params);

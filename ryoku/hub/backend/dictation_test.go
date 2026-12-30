@@ -1,12 +1,14 @@
 package main
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +16,49 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestDictationSelectTinyModelSwitchesDeviceBeforeModel(t *testing.T) {
+	isolate(t)
+	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
+	if err := os.MkdirAll(runtimeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("unix", filepath.Join(runtimeDir, "ryoku-dictate.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+
+	commands := make(chan []string, 1)
+	go func() {
+		var got []string
+		for i := 0; i < 2; i++ {
+			conn, err := listener.Accept()
+			if err != nil {
+				commands <- []string{err.Error()}
+				return
+			}
+			scanner := bufio.NewScanner(conn)
+			if scanner.Scan() {
+				got = append(got, scanner.Text())
+			}
+			_, _ = io.WriteString(conn, "ok\n")
+			_ = conn.Close()
+		}
+		commands <- got
+	}()
+
+	model := filepath.Join(dictationModelsDir(), "tinyasr-en-es.tzf")
+	if err := dictationSelectModel(model, "auto"); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-commands; len(got) != 2 || got[0] != "set device auto" || got[1] != "set model "+model {
+		t.Fatalf("daemon commands = %v, want device auto before model", got)
+	}
+	if values := dictationValues(); values["device"] != "auto" || values["model"] != model {
+		t.Fatalf("selected model settings = %+v", values)
+	}
+}
 
 func isolate(t *testing.T) (conf string) {
 	t.Helper()
@@ -156,6 +201,23 @@ func TestDictationDownloadVerifiesBeforePublishing(t *testing.T) {
 	}
 	if _, err := os.Stat(badFinal + ".part"); !os.IsNotExist(err) {
 		t.Error("the staging file of a failed install was left behind")
+	}
+
+	oversized := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.(http.Flusher).Flush()
+		_, _ = io.WriteString(w, "more than the pinned size")
+	}))
+	defer oversized.Close()
+	oversizedFinal := filepath.Join(t.TempDir(), "model.gguf")
+	if err := dictationDownloadFile(oversized.URL, hash, 4, oversizedFinal, &progress); err == nil || !strings.Contains(err.Error(), "exceeds expected size") {
+		t.Fatalf("oversized response accepted: %v", err)
+	}
+	if _, err := os.Stat(oversizedFinal); !os.IsNotExist(err) {
+		t.Error("oversized response was published")
+	}
+	if _, err := os.Stat(oversizedFinal + ".part"); !os.IsNotExist(err) {
+		t.Error("oversized response left its staging file")
 	}
 
 	notFound := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
