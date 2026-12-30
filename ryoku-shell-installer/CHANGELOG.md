@@ -1,6 +1,11 @@
 # Changelog: ryoku-shell-installer
 
 ## Unreleased
+- **A finished install can always boot its kernels.** On a Fedora that was
+  behind on updates, the new kernel could be left without an initramfs while the
+  installer reported that all checks passed. The installer now keeps `zstd` in
+  step with its library, and the final check builds a missing initramfs or stops
+  and says what to run.
 - **Void and Fedora are stable editions.** The plan no longer calls them
   experimental.
 - **The installer no longer moves a working NetworkManager to iwd.** On a box
