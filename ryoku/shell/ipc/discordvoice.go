@@ -1,6 +1,9 @@
 package main
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"sync"
+)
 
 type discordVoiceUser struct {
 	ID         string `json:"id"`
@@ -29,7 +32,11 @@ type discordVoiceFrame struct {
 
 func (d *daemon) startDiscordVoice() {
 	topic := d.registerTopic("discordvoice")
-	publish := func(frame discordVoiceFrame) discordVoiceFrame {
+	var (
+		mu    sync.Mutex
+		owner *busConn
+	)
+	publishLocked := func(frame discordVoiceFrame) discordVoiceFrame {
 		if !frame.InVoice {
 			frame.Channel = nil
 			frame.Users = []discordVoiceUser{}
@@ -40,12 +47,38 @@ func (d *daemon) startDiscordVoice() {
 		topic.publish(body)
 		return frame
 	}
-	d.registerCall("discordvoice.publish", func(raw json.RawMessage) (any, error) {
+	d.onBusClose(func(c *busConn) {
+		mu.Lock()
+		if owner == c {
+			owner = nil
+			publishLocked(discordVoiceFrame{})
+		}
+		mu.Unlock()
+	})
+	d.registerConnCall("discordvoice.publish", func(c *busConn, raw json.RawMessage) (any, error) {
 		var frame discordVoiceFrame
 		if err := json.Unmarshal(raw, &frame); err != nil {
 			return nil, err
 		}
-		return publish(frame), nil
+		mu.Lock()
+		defer mu.Unlock()
+		if frame.InVoice && c != nil && c.done != nil {
+			select {
+			case <-c.done:
+				return discordVoiceFrame{}, nil
+			default:
+			}
+		}
+		if frame.InVoice {
+			owner = c
+		} else if owner != nil && owner != c && c != nil {
+			return frame, nil
+		} else {
+			owner = nil
+		}
+		return publishLocked(frame), nil
 	})
-	publish(discordVoiceFrame{})
+	mu.Lock()
+	publishLocked(discordVoiceFrame{})
+	mu.Unlock()
 }

@@ -412,6 +412,9 @@ func (c *busConn) close() {
 	c.closeOnce.Do(func() {
 		close(c.done)
 		busReg.remove(c)
+		if c.d != nil {
+			c.d.runBusCloseHooks(c)
+		}
 		c.subMu.Lock()
 		subs := c.subs
 		c.subs, c.wanted = nil, nil
@@ -574,6 +577,11 @@ func (c *busConn) call(m busReq) {
 		args = json.RawMessage("{}")
 	}
 	c.enqueue(ns, func() {
+		if h := c.d.connCallHandler(method); h != nil {
+			result, err := h(c, args)
+			c.reply(id, result, err)
+			return
+		}
 		if h := c.d.peerCallHandler(method); h != nil {
 			result, err := h(c.peer, args)
 			c.reply(id, result, err)
@@ -639,6 +647,51 @@ func (d *daemon) peerCallHandler(method string) peerCallFunc {
 	busPeerCalls.Lock()
 	defer busPeerCalls.Unlock()
 	return busPeerCalls.m[d][method]
+}
+
+type connCallFunc func(c *busConn, args json.RawMessage) (any, error)
+
+var busConnCalls = struct {
+	sync.Mutex
+	m map[*daemon]map[string]connCallFunc
+}{m: map[*daemon]map[string]connCallFunc{}}
+
+var busCloseHooks = struct {
+	sync.Mutex
+	m map[*daemon][]func(*busConn)
+}{m: map[*daemon][]func(*busConn){}}
+
+func (d *daemon) registerConnCall(method string, fn connCallFunc) {
+	busConnCalls.Lock()
+	if busConnCalls.m[d] == nil {
+		busConnCalls.m[d] = map[string]connCallFunc{}
+	}
+	busConnCalls.m[d][method] = fn
+	busConnCalls.Unlock()
+	d.registerCall(method, func(json.RawMessage) (any, error) {
+		return nil, errors.New("This request is accepted only on the daemon bus")
+	})
+}
+
+func (d *daemon) connCallHandler(method string) connCallFunc {
+	busConnCalls.Lock()
+	defer busConnCalls.Unlock()
+	return busConnCalls.m[d][method]
+}
+
+func (d *daemon) onBusClose(fn func(*busConn)) {
+	busCloseHooks.Lock()
+	busCloseHooks.m[d] = append(busCloseHooks.m[d], fn)
+	busCloseHooks.Unlock()
+}
+
+func (d *daemon) runBusCloseHooks(c *busConn) {
+	busCloseHooks.Lock()
+	hooks := append([]func(*busConn){}, busCloseHooks.m[d]...)
+	busCloseHooks.Unlock()
+	for _, fn := range hooks {
+		fn(c)
+	}
 }
 
 func (c *busConn) enqueue(ns string, job func()) {
