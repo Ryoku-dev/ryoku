@@ -87,14 +87,23 @@ set(TINYASR_REVISION c2e03f26442ab2e4b9e14c3919a85eede2f86d84)
 if(TINYASR_SRC)
     set(TINYASR_ROOT "${TINYASR_SRC}")
 else()
-    FetchContent_Declare(tinyasr
-        URL "https://github.com/dkaraush/tinyasr/archive/${TINYASR_REVISION}.tar.gz"
-        URL_HASH "SHA256=2bdb29aa6d2325dd407f75cdbd75cc18dc78578d71001242727ae28ddb5334b8")
-    FetchContent_GetProperties(tinyasr)
-    if(NOT tinyasr_POPULATED)
-        FetchContent_Populate(tinyasr)
+    # The repository carries every speech pack, so its archive is over 1 GB for
+    # under 1 MB of code. Fetch the code alone; the commit id pins the bytes.
+    set(TINYASR_ROOT "${CMAKE_CURRENT_BINARY_DIR}/tinyasr-src")
+    if(NOT EXISTS "${TINYASR_ROOT}/.git/fetched-${TINYASR_REVISION}")
+        find_package(Git REQUIRED)
+        file(REMOVE_RECURSE "${TINYASR_ROOT}")
+        set(tinyasr_git "${GIT_EXECUTABLE}" -C "${TINYASR_ROOT}")
+        execute_process(COMMAND "${GIT_EXECUTABLE}" init -q "${TINYASR_ROOT}" COMMAND_ERROR_IS_FATAL ANY)
+        execute_process(COMMAND ${tinyasr_git} remote add origin https://github.com/dkaraush/tinyasr
+            COMMAND_ERROR_IS_FATAL ANY)
+        execute_process(COMMAND ${tinyasr_git} sparse-checkout set --no-cone /Cargo.toml /LICENSE /include /src
+            COMMAND_ERROR_IS_FATAL ANY)
+        execute_process(COMMAND ${tinyasr_git} fetch -q --depth 1 --filter=blob:none origin ${TINYASR_REVISION}
+            COMMAND_ERROR_IS_FATAL ANY)
+        execute_process(COMMAND ${tinyasr_git} checkout -q FETCH_HEAD COMMAND_ERROR_IS_FATAL ANY)
+        file(TOUCH "${TINYASR_ROOT}/.git/fetched-${TINYASR_REVISION}")
     endif()
-    set(TINYASR_ROOT "${tinyasr_SOURCE_DIR}")
 endif()
 set(TINYASR_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/tinyasr-target")
 set(TINYASR_LIBRARY "${TINYASR_TARGET_DIR}/release/libtinyasr.a")

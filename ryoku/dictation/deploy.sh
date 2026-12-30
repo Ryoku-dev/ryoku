@@ -43,15 +43,15 @@ if ! command -v cmake >/dev/null 2>&1 || ! command -v ninja >/dev/null 2>&1 ||
    ! (cd "$probe" && cmake --find-package -DNAME=SPIRV-Headers -DCOMPILER_ID=GNU -DLANGUAGE=CXX -DMODE=EXIST >/dev/null 2>&1); then
   case "$("$host" pkgmgr)" in
     pacman)
-      sudo pacman -S --needed --noconfirm cmake ninja gcc rust pkgconf libpipewire wayland libxkbcommon shaderc vulkan-headers vulkan-icd-loader spirv-headers
+      sudo pacman -S --needed --noconfirm cmake ninja gcc rust git pkgconf libpipewire wayland libxkbcommon shaderc vulkan-headers vulkan-icd-loader spirv-headers
       ;;
     xbps)
       # No input: XBPS asks on its own about a signing key this system does not
       # have, and sudo takes its password from the terminal, not from here.
-      sudo xbps-install -Sy cmake ninja gcc rust pkgconf pipewire-devel wayland-devel libxkbcommon-devel shaderc Vulkan-Headers vulkan-loader-devel SPIRV-Headers </dev/null
+      sudo xbps-install -Sy cmake ninja gcc rust cargo git pkgconf pipewire-devel wayland-devel libxkbcommon-devel shaderc Vulkan-Headers vulkan-loader-devel SPIRV-Headers </dev/null
       ;;
     dnf)
-      sudo "$host" pkg install cmake ninja-build gcc-c++ cargo pkgconf-pkg-config pipewire-devel wayland-devel libxkbcommon-devel glslc vulkan-headers vulkan-loader-devel spirv-headers-devel
+      sudo "$host" pkg install cmake ninja-build gcc-c++ cargo git-core pkgconf-pkg-config pipewire-devel wayland-devel libxkbcommon-devel glslc vulkan-headers vulkan-loader-devel spirv-headers-devel
       ;;
     *)
       printf 'dictation: the native compiler, Rust/Cargo, PipeWire, Wayland, xkbcommon and Vulkan development tools are required\n' >&2

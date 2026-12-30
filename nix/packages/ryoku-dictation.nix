@@ -9,10 +9,17 @@ let
     url = "https://github.com/handy-computer/transcribe.cpp/archive/refs/tags/v0.6.0.tar.gz";
     hash = "sha256-rhabafJAaHjWFAHCd597oz596TKLZwM2Kt1Kq/yyglM=";
   };
-  tinyasrTar = pkgs.fetchurl {
-    url = "https://github.com/dkaraush/tinyasr/archive/c2e03f26442ab2e4b9e14c3919a85eede2f86d84.tar.gz";
-    hash = "sha256-K9spqm0jJd1Af3XNvXXMGNx4V41xABJCcnrijdtTNLg=";
+  # The repository carries every speech pack, so its archive is over 1 GB for
+  # under 1 MB of code: take the code alone.
+  tinyasrSrc = pkgs.fetchgit {
+    url = "https://github.com/dkaraush/tinyasr";
+    rev = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
+    sparseCheckout = [ "src" "include" ];
+    hash = "sha256-8jUS5RIQDTKAw7uI62+yPXsKlNElJyXKREMPZa+gKt8=";
   };
+  # nixpkgs links its own rustc to an older LLVM than the standard library's
+  # AVX-512 calls need, which TinyASR uses. The official build brings its own.
+  rust = pkgs.rust.packages.prebuilt;
 
 in
 pkgs.stdenv.mkDerivation {
@@ -23,14 +30,16 @@ pkgs.stdenv.mkDerivation {
   dontUnpack = true;
   dontConfigure = true;
 
-  nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.pkg-config pkgs.shaderc pkgs.cargo pkgs.rustc ];
+  nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.pkg-config pkgs.shaderc pkgs.wayland-scanner rust.cargo rust.rustc ];
   buildInputs = [ pkgs.pipewire pkgs.wayland pkgs.libxkbcommon pkgs.vulkan-headers pkgs.vulkan-loader pkgs.spirv-headers ];
 
   buildPhase = ''
     runHook preBuild
-    mkdir -p build-root engine tinyasr
+    mkdir -p build-root engine
     tar xzf ${engineTar} -C engine --strip-components=1
-    tar xzf ${tinyasrTar} -C tinyasr --strip-components=1
+    cp -r ${tinyasrSrc} tinyasr
+    chmod -R u+w tinyasr
+    export CARGO_HOME="$PWD/cargo-home"
     RYOKU_SRC=$src \
     RYOKU_BUILD_DIR="$PWD/build-root" \
     TRANSCRIBE_SRC="$PWD/engine" \

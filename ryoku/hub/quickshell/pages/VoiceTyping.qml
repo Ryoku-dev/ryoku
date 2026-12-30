@@ -256,7 +256,9 @@ Item {
                 detail: root.modelDetail(m),
                 control: "custom",
                 activatable: true,
-                modelId: m.id
+                modelId: m.id,
+                // one pack per language would bury the page: only installed ones stand out
+                more: m.id.indexOf("tinyasr-") === 0 && m.installed !== true
             })));
         }
         return { title: Schema.title, lead: Schema.lead, sections: Schema.sections, rows: rows, related: Schema.related };

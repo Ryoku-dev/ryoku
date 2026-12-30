@@ -11,6 +11,7 @@ BuildRequires:  cmake
 BuildRequires:  ninja-build
 BuildRequires:  gcc-c++
 BuildRequires:  cargo
+BuildRequires:  git-core
 BuildRequires:  pkgconf-pkg-config
 BuildRequires:  pipewire-devel
 BuildRequires:  wayland-devel

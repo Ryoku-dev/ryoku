@@ -233,6 +233,8 @@ United States and other countries.
   handy-computer. The speech-to-text engine (v0.6.0).
 - **ggml**, https://github.com/ggml-org/ggml, MIT. The inference library under it,
   with the CPU backend and optional Vulkan.
+- **TinyASR**, https://github.com/dkaraush/tinyasr, Apache-2.0, by dkaraush. The
+  second voice typing engine, with its TinyLID language detector.
 - **easyspeak**, https://github.com/ctsdownloads/easyspeak, GPL-3.0, by ctsdownloads.
   Voice control's phrase tables, head tracking words and built-in bookmarks follow it
   (`ryoku/cli/internal/agentdesktop/voice.go`).
@@ -782,6 +784,9 @@ The tags each item carries today are given after its licence.
 - **NVIDIA Parakeet TDT 0.6B** and **Ultra** (CC-BY-4.0, NVIDIA) and **Whisper
   large-v3-turbo** (MIT, OpenAI), via handy-computer. Optional voice typing
   downloads.
+- **TinyASR language packs**, https://huggingface.co/TelegramMessenger/TinyASR,
+  Apache-2.0, and **Silero VAD**, https://github.com/snakers4/silero-vad, MIT.
+  Optional voice typing downloads.
 - **U-2-Net**, https://github.com/xuebinqin/U-2-Net, Apache-2.0, and **Silueta**,
   MIT, by xuebinqin. The fast Stage cutout models, downloaded on demand.
 - **BiRefNet**, https://github.com/ZhengPeng7/BiRefNet, MIT, by ZhengPeng7. The
