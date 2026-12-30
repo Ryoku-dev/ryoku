@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Ryotunes' folders of Spotify playlists are translated into all eight
+  languages.
 - Fixed: tray icons now respond consistently to clicks and scrolling in Rail,
   Kairos and Orpheus. Menus load nested actions when opened, and each icon
   updates independently when an app has several tray entries.
