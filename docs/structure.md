@@ -156,8 +156,9 @@ truth for the live desktop.
   renderer, so the wallpaper and the Hub preview draw one geometry:
   `SpectrumField.qml` with the analytic `shaders/spectrum.frag(.qsb)` pass draws
   the boxed looks, `AuraField.qml` with `shaders/aura.frag(.qsb)` draws the edge
-  field, `Singletons/VizStyles.qml` is the single catalogue of the twelve
-  looks, and `lib/spectrum.js` (with `spectrum.test.mjs` beside it) is the pure
+  field, `Singletons/VizStyles.qml` is the single catalogue of the looks (with
+  the GPU-shader `stars` look living in
+  `shell/modules/visualizer/Starfield.qml` and `shaders/stars.frag(.qsb)`), and `lib/spectrum.js` (with `spectrum.test.mjs` beside it) is the pure
   band math, `lib/place.js` (with `place.test.mjs`) the placement math for a box that turns
   and leans, `lib/aura.js` (with `aura.test.mjs`) the sector folding for the field.
   Packages install it compiled to `/usr/lib/qt6/qml/Ryoku/Ui` (`CMakeLists.txt`

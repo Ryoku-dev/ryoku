@@ -867,6 +867,17 @@ Scope {
             active: root.scenePointer && root.wallpaperLive
         }
 
+        // Night sky stars sit above StageBackdrop (z: 1) in Stage modes and
+        // behind the calendar, subject layers and widgets in every desktop mode.
+        Viz.InlineVisualizer {
+            id: starLooks
+            filter: "stars"
+            active: root.hostsVisualizer || root.plainVisualizer
+            demo: root.stageComposing
+            viewOpacity: 1 - 0.75 * root.stageFramingDim
+            depthFor: _ => root.stageOn ? 1.2 : 0
+        }
+
         // The active item's own widgets paint beside the wallpaper, below
         // ordinary windows, so an item never needs a second Bottom surface.
         Loader {
@@ -893,6 +904,7 @@ Scope {
 
         Viz.InlineVisualizer {
             id: stagedLooks
+            filter: "other"
             active: root.hostsVisualizer
             demo: root.stageComposing
             viewOpacity: 1 - 0.75 * root.stageFramingDim
@@ -2003,6 +2015,7 @@ Scope {
                 anchors.fill: parent
                 active: root.plainVisualizer
                 sourceComponent: Viz.InlineVisualizer {
+                    filter: "other"
                     anchors.fill: parent
                     demo: root.stageComposing
                     dpr: win.devicePixelRatio

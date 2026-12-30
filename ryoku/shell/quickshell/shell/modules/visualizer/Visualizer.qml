@@ -68,7 +68,7 @@ Item {
     function instanceRect(data, sw, sh) {
         var rawStyle = "" + root.setting(data, "style", "bars");
         var style = rawStyle === "circle" ? "orb" : rawStyle;
-        if (style === "frame")
+        if (style === "frame" || style === "stars")
             return Qt.rect(0, 0, sw, sh);
         if (style === "aura")
             return root.auraRect(data, sw, sh);
@@ -134,7 +134,15 @@ Item {
     }
 
     readonly property rect drawRect: root.surfaceRect()
-    readonly property bool compactSurface: !root.raised
+    // The night sky owns the whole screen, like the frame and the edge field.
+    readonly property bool hasStars: {
+        var list = Config.list;
+        for (var i = 0; i < list.length; i++)
+            if (("" + (list[i].style || "")) === "stars")
+                return true;
+        return false;
+    }
+    readonly property bool compactSurface: !root.raised && !root.hasStars
         && Spectrum.placementHolds === 0 && !root.hasPlacementPreview()
 
     PanelWindow {

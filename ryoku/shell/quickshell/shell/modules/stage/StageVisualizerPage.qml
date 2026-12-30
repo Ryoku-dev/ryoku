@@ -16,6 +16,7 @@ Item {
     readonly property var provider: StageIsland.Config.widgetProvider
     readonly property string sid: page.cfg.styleId
     readonly property bool aura: page.cfg.isAura
+    readonly property bool field: page.cfg.isField
     readonly property bool shapeSet: ["bars", "split", "dots", "segments", "helix", "sparks", "frame", "radial", "spiral", "petals"].indexOf(page.sid) >= 0
     readonly property bool growSet: ["bars", "split", "dots", "segments", "wave", "ribbon", "curtain", "line", "helix", "sparks"].indexOf(page.sid) >= 0
     readonly property bool polarSet: ["radial", "orb", "spiral", "petals"].indexOf(page.sid) >= 0
@@ -26,6 +27,7 @@ Item {
     property string tab: "Look"
     onTabChanged: page.fieldFocusReleased()
     onAuraChanged: if (!page.aura && page.tab === "Field") page.tab = "Look"
+    onSidChanged: if (page.sid !== "stars" && page.tab === "Sky") page.tab = "Look"
     property var placeBefore: null
     property string placeId: ""
     signal fieldFocusRequested(Item field)
@@ -300,7 +302,9 @@ Item {
             L.Tabs {
                 readonly property var keys: page.aura
                     ? ["Look", "Place", "Colour", "Motion", "Shape", "Field"]
-                    : ["Look", "Place", "Colour", "Motion", "Shape"]
+                    : page.sid === "stars"
+                        ? ["Look", "Sky", "Place", "Colour", "Motion", "Shape"]
+                        : ["Look", "Place", "Colour", "Motion", "Shape"]
                 width: parent.width
                 model: keys.map(key => I18n.tr(key))
                 currentIndex: Math.max(0, keys.indexOf(page.tab))
@@ -321,7 +325,7 @@ Item {
                 kana: "配置"
                 collapsible: false
                 SliderRow {
-                    visible: !page.aura
+                    visible: !page.field
                     label: I18n.tr("Width")
                     desc: I18n.tr("Horizontal span of this instance")
                     amount: page.cfg.w
@@ -330,7 +334,7 @@ Item {
                     writeValue: v => page.placeChange(() => page.cfg.sizeBox(v, page.cfg.h, page.aspect))
                 }
                 SliderRow {
-                    visible: !page.aura
+                    visible: !page.field
                     divider: true
                     label: I18n.tr("Height")
                     desc: I18n.tr("Vertical span of this instance")
@@ -340,7 +344,7 @@ Item {
                     writeValue: v => page.placeChange(() => page.cfg.sizeBox(page.cfg.w, v, page.aspect))
                 }
                 SliderRow {
-                    visible: !page.aura
+                    visible: !page.field
                     divider: true
                     label: I18n.tr("Across")
                     desc: I18n.tr("Centre from left to right")
@@ -348,7 +352,7 @@ Item {
                     writeValue: v => page.placeChange(() => page.cfg.moveBox(v - page.cfg.w / 2, page.cfg.y, page.aspect))
                 }
                 SliderRow {
-                    visible: !page.aura
+                    visible: !page.field
                     divider: true
                     label: page.cap(I18n.tr("down"))
                     desc: I18n.tr("Centre from top to bottom")
@@ -356,7 +360,7 @@ Item {
                     writeValue: v => page.placeChange(() => page.cfg.moveBox(page.cfg.x, v - page.cfg.h / 2, page.aspect))
                 }
                 SliderRow {
-                    visible: !page.aura
+                    visible: !page.field
                     divider: true
                     label: I18n.tr("Turn")
                     desc: I18n.tr("Rotate around the box centre")
@@ -367,7 +371,7 @@ Item {
                     writeValue: v => page.placeChange(() => page.cfg.rotate(v))
                 }
                 SettingRow {
-                    visible: !page.aura
+                    visible: !page.field
                     width: parent.width
                     divider: true
                     label: I18n.tr("Quick place")
@@ -416,10 +420,111 @@ Item {
                     }
                 }
                 SettingRow {
-                    visible: page.aura
+                    visible: page.field
                     width: parent.width
                     label: I18n.tr("Full-screen field")
-                    desc: I18n.tr("The aura follows the screen edges and has no placement box")
+                    desc: I18n.tr("This look fills the whole screen and has no placement box")
+                }
+            }
+
+            SettingCard {
+                visible: page.tab === "Sky"
+                width: parent.width
+                title: I18n.tr("SKY")
+                kana: "星"
+                collapsible: false
+                SliderRow {
+                    label: I18n.tr("Brightness")
+                    desc: I18n.tr("How bright the stars and constellations shine together")
+                    amount: page.inst.starBrightness
+                    minimum: 0
+                    maximum: 2
+                    writeValue: value => page.cfg.poke("starBrightness", value)
+                }
+                SliderRow {
+                    divider: true
+                    label: I18n.tr("Glow")
+                    desc: I18n.tr("How prominently the stars flash with the music")
+                    amount: page.inst.starGlow
+                    minimum: 0
+                    maximum: 2.5
+                    writeValue: value => page.cfg.poke("starGlow", value)
+                }
+                SegmentRow {
+                    divider: true
+                    label: I18n.tr("Constellations")
+                    desc: I18n.tr("Random shapes, or the twelve star signs and Ryoku")
+                    choices: ["random", "signs"]
+                    choiceLabels: { "random": I18n.tr("Random"), "signs": I18n.tr("Signs") }
+                    chosen: page.inst.starConstellations
+                    writeValue: value => page.cfg.poke("starConstellations", value)
+                }
+                SliderRow {
+                    divider: true
+                    label: I18n.tr("Sky height")
+                    desc: I18n.tr("Vertical span of the sky, for tall or landscape wallpapers")
+                    amount: page.inst.starHeight
+                    minimum: 0.1
+                    maximum: 1
+                    writeValue: value => page.cfg.poke("starHeight", value)
+                }
+                SliderRow {
+                    divider: true
+                    label: I18n.tr("Sky top")
+                    desc: I18n.tr("Where the sky begins from the top of the screen")
+                    enabled: page.inst.starHeight < 0.999
+                    amount: page.inst.starY
+                    minimum: 0
+                    maximum: 1 - page.inst.starHeight
+                    writeValue: value => page.cfg.poke("starY", value)
+                }
+                SliderRow {
+                    divider: true
+                    label: I18n.tr("Drift")
+                    desc: I18n.tr("How slowly the stars wander")
+                    amount: page.inst.starDrift
+                    minimum: 0
+                    maximum: 2
+                    writeValue: value => page.cfg.poke("starDrift", value)
+                }
+                SliderRow {
+                    divider: true
+                    label: I18n.tr("Shooting stars")
+                    desc: I18n.tr("None at zero, up to five streaks at full")
+                    amount: page.inst.starShooting
+                    minimum: 0
+                    maximum: 1
+                    writeValue: value => page.cfg.poke("starShooting", value)
+                }
+                SliderRow {
+                    divider: true
+                    label: I18n.tr("Star count")
+                    desc: I18n.tr("How many stars fill the sky")
+                    amount: page.inst.starDensity
+                    minimum: 0.2
+                    maximum: 2.5
+                    writeValue: value => page.cfg.poke("starDensity", value)
+                }
+                SwitchRow {
+                    divider: true
+                    label: I18n.tr("Accent haze")
+                    desc: I18n.tr("A faint tint of the palette behind the stars")
+                    onState: page.inst.starHaze
+                    writeValue: value => page.cfg.poke("starHaze", value)
+                }
+                ColourRow {
+                    divider: true
+                    label: I18n.tr("Star colour")
+                    desc: I18n.tr("Stars and constellation lines (uses Base colour)")
+                    current: page.cfg.colorHex
+                    writeValue: value => page.cfg.setColor(value)
+                }
+                ColourRow {
+                    divider: true
+                    label: I18n.tr("Glow colour")
+                    desc: I18n.tr("Constellation halo and haze tint (uses Second colour)")
+                    current: page.cfg.color2Hex
+                    writeValue: value => page.cfg.setColor2(value)
                 }
             }
 

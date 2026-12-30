@@ -1,6 +1,7 @@
 import QtQuick
 import Lithic
 import Ryoku.Ui
+import "../../visualizer" as Viz
 
 // A visualizer look drawn by the desktop's own renderer (SpectrumField, or
 // AuraField for the edge field), fed a made-up beat instead of cava, so a
@@ -19,6 +20,8 @@ Item {
     property real glow: 0.6
 
     readonly property bool aura: preview.look === "aura"
+    readonly property bool stars: preview.look === "stars"
+    readonly property bool field: preview.aura || preview.stars
     readonly property int bandCount: 24
     property real time: 2.4
     property real spin: 0
@@ -62,7 +65,7 @@ Item {
 
     SpectrumField {
         anchors.fill: parent
-        visible: !preview.aura
+        visible: !preview.field
         levels: preview.levels
         peaks: preview.levels
         energy: preview.energy
@@ -97,5 +100,30 @@ Item {
         primaryColor: preview.ramp[2]
         secondaryColor: preview.ramp[5]
         tertiaryColor: preview.ramp[7]
+    }
+
+    Viz.Starfield {
+        anchors.fill: parent
+        visible: preview.stars
+        active: preview.stars
+        demo: preview.running
+        musicActive: preview.running
+        dark: false
+        frozen: false
+        reduceMotion: Lithic.reduceMotion
+        fps: 30
+        bloom: preview.glow
+        brightness: preview.running ? 1.0 : 1.5
+        glow: 1.35
+        constellations: "random"
+        drift: 0.6
+        shooting: 0.6
+        density: 1.0
+        haze: false
+        levels: preview.levels
+        energy: preview.energy
+        fade: 1
+        starColor: preview.ramp[7]
+        accentColor: preview.ramp[3]
     }
 }
