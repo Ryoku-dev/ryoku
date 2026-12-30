@@ -12,7 +12,7 @@
   Ryoku seeds `~/.config/witty/config.witty` once and updates only its
   `ryoku-colors` sibling through matugen, sends `SIGUSR2` on palette reload,
   and exposes Witty in the theme app roster. Kitty stays the default terminal
-  (`apps/witty/`, `matugen/apps.toml`, `matugen/templates/witty.conf`,
+  (`apps/witty/`, `matugen/apps.toml`, `matugen/templates/ghostty.conf`,
   `ipc/matugen.go`, `ryogami/daemon/theme_apps.go`, `deploy.sh`).
 - **An app's name in the dock is no longer hidden behind a window.** The name
   shown when you point at a dock icon sat below your windows, so a window near
