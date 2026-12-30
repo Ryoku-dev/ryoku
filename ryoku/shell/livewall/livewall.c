@@ -71,12 +71,12 @@ static enum AVPixelFormat get_hw_format(AVCodecContext *ctx, const enum AVPixelF
 
 // ---- outputs (per-monitor binding) ----
 // Track every wl_output and its connector name (wl_output v4 `name` event) so a
-// per-output wallpaper can bind its surface to the requested monitor. An empty or
-// unmatched name keeps the NULL-output default (the compositor's primary).
+// per-output wallpaper can bind its surface to the requested monitor. An empty
+// name keeps the NULL-output default (the compositor's primary).
 #define MAX_OUTPUTS 16
-struct output { struct wl_output *wl; char name[64]; };
-static struct output outputs[MAX_OUTPUTS];
-static int n_outputs;
+struct output { struct wl_output *wl; uint32_t global; char name[64]; };
+static struct output outputs[MAX_OUTPUTS]; // a slot with wl == NULL is free
+static int outputs_unnamed; // the compositor predates the `name` event
 
 static void out_geometry(void *d, struct wl_output *o, int32_t x, int32_t y,
                          int32_t pw, int32_t ph, int32_t sp, const char *make,
@@ -97,6 +97,11 @@ static void out_description(void *d, struct wl_output *o, const char *desc) { (v
 static const struct wl_output_listener out_listener = {
 	out_geometry, out_mode, out_done, out_scale, out_name, out_description,
 };
+static struct wl_output *find_output(const char *name) {
+	for (int i = 0; i < MAX_OUTPUTS; i++)
+		if (outputs[i].wl && !strcmp(outputs[i].name, name)) return outputs[i].wl;
+	return NULL;
+}
 
 // ---- registry ----
 static void reg_global(void *d, struct wl_registry *r, uint32_t name,
@@ -110,15 +115,26 @@ static void reg_global(void *d, struct wl_registry *r, uint32_t name,
 		layer_shell = wl_registry_bind(r, name, &zwlr_layer_shell_v1_interface, 1);
 	else if (!strcmp(iface, wp_viewporter_interface.name))
 		viewporter = wl_registry_bind(r, name, &wp_viewporter_interface, 1);
-	else if (!strcmp(iface, wl_output_interface.name) && n_outputs < MAX_OUTPUTS) {
+	else if (!strcmp(iface, wl_output_interface.name)) {
 		uint32_t v = ver < 4 ? ver : 4; // v4 carries the `name` event
-		struct output *e = &outputs[n_outputs++];
+		if (v < 4) outputs_unnamed = 1;
+		struct output *e = outputs;
+		while (e < outputs + MAX_OUTPUTS && e->wl) e++;
+		if (e == outputs + MAX_OUTPUTS) return;
+		e->global = name;
 		e->name[0] = '\0';
 		e->wl = wl_registry_bind(r, name, &wl_output_interface, v);
 		wl_output_add_listener(e->wl, &out_listener, e);
 	}
 }
-static void reg_remove(void *d, struct wl_registry *r, uint32_t name) { (void)d;(void)r;(void)name; }
+static void reg_remove(void *d, struct wl_registry *r, uint32_t name) {
+	(void)d;(void)r;
+	for (int i = 0; i < MAX_OUTPUTS; i++)
+		if (outputs[i].wl && outputs[i].global == name) {
+			wl_output_destroy(outputs[i].wl);
+			outputs[i].wl = NULL;
+		}
+}
 static const struct wl_registry_listener reg_listener = { reg_global, reg_remove };
 
 // ---- layer surface ----
@@ -230,15 +246,16 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	// Resolve the requested output. The wl_output `name` events arrive after the
-	// bind, so a second roundtrip collects them before matching.
+	// The `name` events arrive after the bind: a second roundtrip.
+	wl_display_roundtrip(dpy);
+	// An unplugged monitor closes its player and the daemon starts another. Wait
+	// here for the monitor to return: falling back to the primary stacked every
+	// orphan on the one screen left, each decoding its own clip.
 	struct wl_output *chosen = NULL;
-	if (want) {
-		wl_display_roundtrip(dpy);
-		for (int i = 0; i < n_outputs; i++)
-			if (!strcmp(outputs[i].name, want)) { chosen = outputs[i].wl; break; }
-		if (!chosen)
-			fprintf(stderr, "livewall: output %s not found; using primary\n", want);
+	if (want && !outputs_unnamed && !(chosen = find_output(want))) {
+		fprintf(stderr, "livewall: output %s not connected; waiting for it\n", want);
+		while (!(chosen = find_output(want)))
+			if (wl_display_dispatch(dpy) < 0) return 1;
 	}
 
 	surface = wl_compositor_create_surface(comp);
@@ -253,7 +270,8 @@ int main(int argc, char **argv) {
 	zwlr_layer_surface_v1_set_size(layer_surface, 0, 0);
 	wl_surface_commit(surface);
 	// wait for the configure that carries the output size
-	while (!configured && wl_display_dispatch(dpy) >= 0) {}
+	while (running && !configured && wl_display_dispatch(dpy) >= 0) {}
+	if (!configured) return 1; // the output went away first
 	if (screen_w <= 0 || screen_h <= 0) { screen_w = 1920; screen_h = 1080; }
 
 	// ---- libav: open + find video stream + SW decoder ----
