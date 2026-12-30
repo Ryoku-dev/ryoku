@@ -11,14 +11,29 @@ test("empty descriptor enables the shipped default", () => {
 
 test("normalization enables a valid imported descriptor that lacks the new flag", () => {
     assert.deepEqual(Model.normalize({ path: "/data/a.mp4", name: "a.mp4", kind: "video", bytes: 14873124 }), {
-        path: "/data/a.mp4", name: "a.mp4", kind: "video", bytes: 14873124, enabled: true
+        path: "/data/a.mp4", name: "a.mp4", kind: "video", bytes: 14873124, enabled: true, audioEnabled: false, audioVolume: 70
     });
 });
 
 test("normalization preserves an explicitly disabled imported descriptor", () => {
     assert.deepEqual(Model.normalize({ path: "/data/a.mp4", name: "a.mp4", kind: "video", bytes: 14873124, enabled: false }), {
-        path: "/data/a.mp4", name: "a.mp4", kind: "video", bytes: 14873124, enabled: false
+        path: "/data/a.mp4", name: "a.mp4", kind: "video", bytes: 14873124, enabled: false, audioEnabled: false, audioVolume: 70
     });
+});
+
+test("only videos opt into audio and retain zero through a JSON round trip", () => {
+    const video = { path: "/a.mp4", kind: "video", audioEnabled: true };
+    for (const volume of [0, 30, 70, 100]) {
+        const saved = Model.normalize({ ...video, audioVolume: volume });
+        const restored = Model.normalize(JSON.parse(JSON.stringify(saved)));
+        assert.equal(restored.audioVolume, volume);
+        assert.equal(restored.audioEnabled, true);
+    }
+    assert.equal(Model.normalize({ ...video, audioEnabled: "true" }).audioEnabled, false);
+    assert.equal(Model.normalize({ ...video, audioVolume: -1 }).audioVolume, 0);
+    assert.equal(Model.normalize({ ...video, audioVolume: 101 }).audioVolume, 100);
+    assert.equal(Model.normalize({ ...video, audioVolume: null }).audioVolume, 70);
+    assert.equal(Model.normalize({ ...video, kind: "image" }).audioEnabled, undefined);
 });
 
 test("normalization rejects incomplete or unknown descriptors", () => {
