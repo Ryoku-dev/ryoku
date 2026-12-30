@@ -194,7 +194,7 @@ Singleton {
     }
 
     function defaultAvatarIndex(userId) {
-        // doing snowflake >> 22 in decimal because qml js BigInt isn't worth the headache
+        // divide decimal snowflake by 2^22 by hand so it stays in plain JS numbers
         const s = String(userId || "");
         if (!/^\d+$/.test(s))
             return 0;
