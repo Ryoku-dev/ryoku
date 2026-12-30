@@ -852,6 +852,21 @@ QYLOCK_WAITER_EXECUTE=1 CUTOVER_LOG="$tmp/calls" CUTOVER_STATE="$tmp/state" \
 [[ ! -e $tmp/disposable-cutover-helper ]] ||
   fail "missing-executable waiter fixture did not remove its executable"
 
+# Fedora's SELinux keeps a program that lives in /run in systemd's own domain,
+# where it may not write a person's lock file: the staged copy must be labelled
+# as a program before it runs, or the sessions are never handed over.
+mkdir -p "$tmp/selinux-bin"
+printf '#!/bin/sh\necho "chcon $*" >>"$CUTOVER_LOG"\n' >"$tmp/selinux-bin/chcon"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/selinux-bin/systemd-detect-virt"
+printf '#!/bin/sh\necho staged-ran >>"$CUTOVER_LOG"\n' >"$tmp/labelled-helper"
+chmod +x "$tmp"/selinux-bin/* "$tmp/labelled-helper"
+: >"$tmp/selinux.log"
+CUTOVER_LOG="$tmp/selinux.log" RYOKU_CUTOVER_RUNTIME_HELPER="$tmp/labelled-helper" \
+  PATH="$tmp/selinux-bin:$tmp/bin:$PATH" "$helper" package ||
+  fail "the staged package cutover did not run"
+[[ $(<"$tmp/selinux.log") == "chcon -t bin_t $tmp/labelled-helper"$'\n'staged-ran ]] ||
+  fail "the staged helper ran without its program label: $(<"$tmp/selinux.log")"
+
 
 : >"$tmp/calls"
 WM_RELOAD_UNSUPPORTED=1 CUTOVER_LOG="$tmp/calls" CUTOVER_STATE="$tmp/state" \

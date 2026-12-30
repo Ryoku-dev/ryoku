@@ -1579,6 +1579,13 @@ start_session_observer() {
   return 1
 }
 
+# Fedora's SELinux keeps a program that lives in /run in systemd's own domain,
+# where the per-user cutover may not write the session's files. The staged copy
+# then fails and the package's sleep block stays until a reboot.
+label_runtime_helper() {
+  chcon -t bin_t "$runtime_helper" 2>/dev/null || true
+}
+
 prepare_package() {
   (( EUID == 0 )) || { log "package preparation must run as root" >&2; return 1; }
   local sessions tmp user _uid _sid
@@ -1606,6 +1613,7 @@ prepare_package() {
     retire_qylock_waiter "$user"
   done <<<"$sessions"
   install -Dm755 "$self_path" "$runtime_helper"
+  label_runtime_helper
   rm -f "$cutover_marker"
   if ! start_guard; then
     log "cannot acquire pretransaction sleep protection" >&2
@@ -2707,6 +2715,8 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
         root_cutover
       elif [[ -x $runtime_helper ]]; then
         trap 'rm -f -- "$runtime_helper"' EXIT
+        # the version being replaced staged this copy, maybe without a label
+        label_runtime_helper
         RYOKU_CUTOVER_STAGED=1 "$runtime_helper" package
       else
         root_cutover

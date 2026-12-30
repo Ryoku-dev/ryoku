@@ -1,6 +1,10 @@
 # Changelog: system/
 
 ## Unreleased
+- **Updating Ryoku on Fedora no longer leaves sleep blocked.** The step that
+  hands a running session to the new version was refused by SELinux, printed
+  `session cutover failed`, and after a plain `dnf upgrade` the computer would
+  not suspend until a reboot.
 - **Void packages build again.** The build and the installer check
   UniversalRepository's packages with its new signing key, and a failed check
   names the file and the key.
