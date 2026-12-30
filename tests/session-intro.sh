@@ -50,8 +50,11 @@ for c in ryoku-shell ryogami; do printf '#!/bin/sh\nexit 0\n' >"$work/bin/$c"; d
 cat >"$work/bin/ryoku-hub" <<'HUB'
 #!/usr/bin/env bash
 echo "apply $3" >>"$INTRO_LOG.rice"
+# the shell writes its defaults some seconds after it starts to answer
+[[ ! -e $INTRO_LOG.late ]] || (/bin/sleep 0.3; echo '{"barStyle":"orpheus"}' >"$HOME/.config/ryoku/shell.json") >/dev/null 2>&1 &
 exit "$(cat "$INTRO_LOG.hub-rc" 2>/dev/null || echo 0)"
 HUB
+printf '#!/bin/sh\nexec /bin/sleep 0.05\n' >"$work/bin/sleep"
 chmod +x "$work"/bin/*
 marker="$work/state/ryoku/default-rice-pending"
 cfg="$work/home/.config/ryoku"
@@ -61,6 +64,7 @@ fresh() {
 	printf 'default\n' >"$marker"
 	printf '{"hypr":{"appearance":{"gapsOut":12,"rounding":0}}}\n' >"$cfg/desktop.json"
 	printf '/old.webp\n' >"$work/state/ryoku-wallpaper"
+	printf '{}\n' >"$cfg/shell.json"
 }
 login() { # login <rc of the apply>
 	echo "$1" >"$work/log.hub-rc"
@@ -123,14 +127,22 @@ echo "session-intro: a late retry never replaces what somebody set"
 
 # a login where the desktop never came up leaves nothing to compare against
 fresh
+rm "$cfg/shell.json"
 printf '#!/bin/sh\nexit 1\n' >"$work/bin/ryoku-shell"
-printf '#!/bin/sh\nexit 0\n' >"$work/bin/sleep"
-chmod +x "$work/bin/sleep"
 login 0
 printf '{}\n' >"$cfg/shell.json"
 printf '#!/bin/sh\nexit 0\n' >"$work/bin/ryoku-shell"
-rm "$work/bin/sleep"
 login 0
 applies 1 "the first desktop that does come up gets the look"
 
 echo "session-intro: a desktop that never started does not lose its look"
+
+fresh
+rm "$cfg/shell.json"
+touch "$work/log.late"
+login 1
+rm "$work/log.late"
+login 0
+applies 2 "the desktop's own first files are not somebody's settings"
+
+echo "session-intro: the desktop's first writes do not cost the retry"

@@ -55,6 +55,22 @@ look_state() {
 	} | sha256sum | cut -d' ' -f1
 }
 
+# The baseline for a retry. The shell answers some seconds before it has written
+# its default files, so wait for them and for the state to hold still.
+settled_look() {
+	local last="" now="" up i
+	for ((i = 0; i < 30; i++)); do
+		# asked before the state is read, so a match always holds that file
+		up=false
+		[[ -e ${XDG_CONFIG_HOME:-$HOME/.config}/ryoku/shell.json ]] && up=true
+		now=$(look_state)
+		[[ $up == true && $now == "$last" ]] && break
+		last=$now
+		sleep 2
+	done
+	printf '%s\n' "$now"
+}
+
 # True when the queued look would now replace somebody's own settings. A failed
 # attempt records what it left in the marker's second line. A marker without one
 # may come from before that record: a welcome tour finished well after it was
@@ -71,7 +87,7 @@ look_is_theirs() {
 
 # Keep the look for another login, with what the account holds now.
 keep_marker() {
-	printf '%s\n%s\n' "$2" "$(look_state)" >"$1"
+	printf '%s\n%s\n' "$2" "$(settled_look)" >"$1"
 	return 1
 }
 
