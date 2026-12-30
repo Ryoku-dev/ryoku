@@ -5,6 +5,9 @@
   shell reads Caps, Num or Scroll Lock from keyboard LEDs, it checks every
   matching light together, gives a newly connected keyboard a short settle
   window, and still shows a normal lock change right away.
+- **Video wallpapers no longer pile up on one monitor.** When a monitor was
+  unplugged, its video moved onto another one and played there unseen. It now
+  waits until its own monitor is back.
 - **Orpheus shows the active Bluetooth audio profile.** Look below the battery
   percentage to see whether your headphones are in stereo or hands-free mode.
 - **The notification bell no longer has its edge clipped by the unread count.**
