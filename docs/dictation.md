@@ -124,7 +124,7 @@ test-clean at Q8_0 from transcribe.cpp's own pipeline, so those numbers compare.
 | parakeet-tdt-0.6b-v2 | 730 MB | 1.69% | English |
 | parakeet-ultra | 740 MB | 1.80% | 25 European |
 | whisper-large-v3-turbo | 886 MB | 2.01% | about 100 |
-| TinyASR packs | 30–40 MB compressed each | — | 75 across 38 packs |
+| TinyASR packs | 30 to 40 MB compressed each | not measured | 75 across 38 packs |
 
 TinyASR packs appear beside the GGUF models in Settings > Apps > Voice typing.
 Choose a pack that includes the language you speak; TinyLID detects that
