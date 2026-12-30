@@ -5,6 +5,9 @@
   shown when you point at a dock icon sat below your windows, so a window near
   the dock covered it. It now shows above them, while the dock itself still
   stays below.
+- **The Stage Editor shows a Wallpaper Engine wallpaper in its preview (#1340).**
+  The card was empty while the live scene stayed full screen behind it, so
+  nothing could be placed against the picture. It shows the scene's still now.
 - **Plugging in a keyboard no longer shows a false Lock Off pop-up.** When the
   shell reads Caps, Num or Scroll Lock from keyboard LEDs, it checks every
   matching light together, gives a newly connected keyboard a short settle

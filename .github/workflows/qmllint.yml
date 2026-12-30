@@ -21,6 +21,7 @@ on:
       - 'ryoku/assets/ryodecors/david.png'
       - 'tests/qml-engine-lint.sh'
       - 'tests/qml-qt612-lint.sh'
+      - 'tests/stage-live-wallpaper.sh'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   push:
@@ -39,6 +40,7 @@ on:
       - 'ryoku/assets/ryodecors/david.png'
       - 'tests/qml-engine-lint.sh'
       - 'tests/qml-qt612-lint.sh'
+      - 'tests/stage-live-wallpaper.sh'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   workflow_dispatch:
@@ -118,6 +120,9 @@ jobs:
             echo "::error::a test that needs Qt was skipped"
             exit 1
           fi
+
+      - name: Run the Stage Editor live wallpaper check
+        run: tests/stage-live-wallpaper.sh
 
       # WallpaperUrl.js encodes the wallpaper addresses, and no job but this
       # one has Qt to load it. a run that checked nothing guards nothing, so

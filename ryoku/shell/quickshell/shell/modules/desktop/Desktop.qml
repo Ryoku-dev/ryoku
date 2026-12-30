@@ -857,6 +857,7 @@ Scope {
             locked: Services.Presence.locked
             videoUrl: root.videoUrl
             live: root.wallpaperLive
+            framed: root.stageEditing
             videoMuted: root.videoMuted
             videoVolume: root.videoVolume
             videoPaused: root.videoPaused

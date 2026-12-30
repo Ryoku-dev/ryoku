@@ -20,7 +20,7 @@ Item {
     id: view
     // Yield to the ryogami-live C player: when the frame says live, the whole
     // painter hides so the C player's layer below shows through.
-    visible: !view.live
+    visible: !view.live || (view.framed && view.url !== "")
 
     // The full file url the surface paints (path + cache-busting revision), "" until
     // the first frame; the window's paper colour shows through until then and in the
@@ -54,6 +54,9 @@ Item {
     // The ryogami-live yield flag: the painter hides while the C player owns
     // the layer; false for the in-shell engine, which plays inside this surface.
     property bool live: false
+    // The Stage Editor shrinks the desktop into a card. The C player cannot
+    // follow, so the card shows the still this surface holds.
+    property bool framed: false
 
     function syncPainterRegistration() {
         if (view.registeredScreen !== "" && view.registeredScreen !== view.screenName)
