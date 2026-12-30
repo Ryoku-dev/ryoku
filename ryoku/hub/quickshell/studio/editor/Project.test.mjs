@@ -38,7 +38,7 @@ function project() {
     };
     const Changes = { run(args, cb) { root.loadArgs = Array.from(args); root.loaded = cb; } };
     return methods(source, root, ["takeOutside", "plainObject", "save", "load", "loadVideo", "flush", "touched", "backendReason", "explain",
-        "ownWrite", "jobDone", "reloadTheirs", "withFields", "withQml", "withPicture", "commit"], Changes);
+        "ownWrite", "jobDone", "reloadTheirs", "withFields", "withQml", "withPicture", "commit", "forgetHistory"], Changes);
 }
 
 const theirs = JSON.stringify({ name: "Theirs", layers: [], card: {} });
@@ -128,7 +128,7 @@ test("importing a picture leaves the base alone and a local QML import only adva
             assert.equal(args.includes("--file-only"), file === "art.gif");
             done(true, JSON.stringify(file === "art.gif" ? { asset: "image.webp", frames: 3 } : { qml: file, version: "1", base, md5: "new" }));
         } };
-        methods(source, p, ["importFile", "withFields", "withQml", "withPicture"], Changes);
+        methods(source, p, ["importFile", "place", "withFields", "withQml", "withPicture"], Changes);
         p.importFile(file);
         assert.equal(p.data.layers.length, 1);
         assert.equal(p.diskSum, expected);
@@ -193,7 +193,7 @@ test("depth and cloud answers land as one undo step and never write the project"
 function importing(p, full = () => false) {
     const answers = [];
     Object.assign(p, { full, homePlane: () => "art0", makeLayer: spec => spec });
-    methods(source, p, ["importFile"], { run(args, done) { answers.push(done); } });
+    methods(source, p, ["importFile", "place"], { run(args, done) { answers.push(done); } });
     return answers;
 }
 
@@ -399,4 +399,44 @@ test("every watcher read goes through takeOutside, and the window's own save add
     p.finish(true, JSON.stringify({ md5: "sum:" + written }));
     p.takeOutside(written);
     assert.deepEqual([p.undoStack.length, p.dirty, p.conflict, p.diskSum], [0, false, false, "sum:" + written]);
+});
+
+test("a new design starts with nothing to undo, and the first change after it is a step of its own", () => {
+    const p = project();
+    p.commit({ ...p.data, name: "Set up" }, "name");
+    p.forgetHistory();
+    assert.equal(p.undoStack.length, 0);
+    p.commit({ ...p.data, name: "Mine again" }, "name");
+    assert.equal(p.undoStack.at(-1).name, "Set up");
+    const made = readFileSync(new URL("../StudioWindow.qml", import.meta.url), "utf8").match(/^    function make\([^]*?^    }/m)[0];
+    assert.equal(made.match(/forgetHistory\(\)/g).length, 3);
+});
+
+test("the studio says that a picture is on its way until it has arrived or failed", () => {
+    for (const answer of [[true, JSON.stringify({ asset: "0123456789abcdef.png", width: 1, height: 1, frames: 1 })], [false, "", "Pick a picture or a GIF"]]) {
+        const p = project();
+        p.arriving = 0;
+        const answers = importing(p);
+        p.importFile("art.png");
+        assert.equal(p.arriving, 1);
+        answers[0](...answer);
+        assert.equal(p.arriving, 0);
+    }
+});
+
+test("a new design from a picture opens only once the picture is in, and is decoded once", () => {
+    const window = readFileSync(new URL("../StudioWindow.qml", import.meta.url), "utf8");
+    const run = answer => {
+        const did = [], root = { section: "import", beginEditing() { did.push("open"); } };
+        const studioProject = { setCard() {}, forgetHistory() { did.push("forget"); },
+            place(res, file) { did.push("place " + res.asset + " " + file); }, importFile(file) { did.push("import " + file); } };
+        const projects = { create(args, then) { did.push(Array.from(args).join(" ")); if (answer) then(answer); } };
+        methods(window, root, ["make"], {}, undefined, { projects, studioProject });
+        root.make("", "Me", true, "file:///p/100%25%20me.png");
+        assert.equal(root.section, "create", "the reason shows on the page it started from");
+        return did;
+    };
+    assert.deepEqual(run(null), ["--picture /p/100% me.png"]);
+    assert.deepEqual(run({ picture: { asset: "a.png" } }), ["--picture /p/100% me.png", "forget", "open", "place a.png /p/100% me.png", "forget"]);
+    assert.deepEqual(run({ id: "x" }), ["--picture /p/100% me.png", "forget", "open", "import /p/100% me.png"]);
 });

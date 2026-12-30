@@ -466,7 +466,7 @@ trap 'rm -rf "$fixture"' EXIT
 #!/usr/bin/env bash
 set -eu
 [[ $3 == -c ]] || exit 0
-key=$2/var/db/xbps/keys/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist
+key=$2/var/db/xbps/keys/24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7.plist
 [[ -s $key ]] || exit 1
 if [[ ${TAMPER:-} && $2 == */root-nvidia ]]; then
 	printf 'changed\n' > "$key"
@@ -488,7 +488,7 @@ STUB
 	grep -q 'expected one ryoku-desktop archive' "$fixture/stale" || fail "wrong Void version error"
 	"${offline[@]}" > /dev/null
 	grep -q 'ryoku-blobs-' "$fixture/iso/package-sizes" || fail "missing live plugin in package sizes"
-	[[ ! -e $fixture/iso-keys/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist ]] || fail "added Universal to the live keyring"
+	[[ ! -e $fixture/iso-keys/24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7.plist ]] || fail "added Universal to the live keyring"
 	sed -n '/<data>/,/<\/data>/{s/<[^>]*>//g;p;}' "$fixture"/iso/keys/universal/*.plist |
 		tr -d '[:space:]' | base64 -d | cmp -s - "$PACKAGES/repo/universal.pub" || fail "ISO signer mismatch"
 	if TAMPER=1 "${offline[@]}" >"$fixture/iso-tamper" 2>&1; then
@@ -550,7 +550,9 @@ STUB
 		[[ ! -e $fixture/binpkgs ]] || fail "failed verification left partial build inputs"
 	done
 	printf 'tampered\n' >> "$INPUT_REPO/first-1.0_1.x86_64.xbps"
-	if "${inputs[@]}" 'first second' >/dev/null 2>&1; then fail "accepted a tampered archive"; fi
+	if "${inputs[@]}" 'first second' >"$fixture/signer" 2>&1; then fail "accepted a tampered archive"; fi
+	grep -Eq 'signed first-1\.0_1\.x86_64\.xbps with another key than the pinned MD5:' "$fixture/signer" ||
+		fail "a failed signature check does not name the file and the pinned key"
 	[[ ! -e $fixture/binpkgs ]] || fail "an unsigned archive reached the build cache"
 	printf 'first\n' > "$INPUT_REPO/first-1.0_1.x86_64.xbps"
 	"${inputs[@]}" 'first>=1.0 other second' 'second' >/dev/null
@@ -651,6 +653,177 @@ STUB
 	if RYOKU_CHANNEL=testing ryoport_sum "$release" >/dev/null; then
 		fail "accepted a Ryoport checksum for another archive"
 	fi
+)
+
+(
+	# the whole build-repo.sh needs a Void container, so only its two helpers run here
+	repo_sh=$PACKAGES/repo/build-repo.sh
+	grep -qF 'retry_download git -C "$VP" fetch' "$repo_sh" \
+		|| fail "the void-packages fetch does not ask again"
+	grep -qF 'retry_download ./xbps-src binary-bootstrap' "$repo_sh" \
+		|| fail "the bootstrap does not ask again"
+	! grep -E '^[[:space:]]*xbps-install' "$PACKAGES/repo/container-runner.sh" \
+		|| fail "container-runner.sh asks Void's mirror only once"
+	grep -qF 'build_package "$pkg"' "$repo_sh" \
+		|| fail "the build loop does not call build_package"
+	grep -qF -- '--retry-all-errors' "$PACKAGES/repo/universal-inputs.sh" \
+		|| fail "universal-inputs.sh gives up on a reset connection"
+	grep -qF -- '--retry-all-errors' "$PACKAGES/repo/release-source.sh" \
+		|| fail "release-source.sh gives up on a reset connection"
+	eval "$(sed -n '/^retry_download() {/,/^}/p' "$repo_sh")"
+	eval "$(sed -n '/^build_package() {/,/^}/p' "$repo_sh")"
+	WORK=$fixture/pkg-build VP=$fixture/vp
+	PKG_STATE=$fixture/pkgstate GIT_STATE=$fixture/gitstate
+	mkdir -p "$WORK" "$VP"
+	log() { printf '%s\n' "$*"; }
+	sleep() { printf '%s ' "$1" >> "$WORK/sleeps"; }
+	cat > "$VP/xbps-src" <<'STUB'
+#!/usr/bin/env bash
+n=$(($(cat "$PKG_STATE/n" 2>/dev/null || echo 0) + 1))
+echo "$n" > "$PKG_STATE/n"
+case $PKG_MODE in
+	flaky)
+		if ((n > 1)); then printf 'do_build: done\n'; exit 0; fi
+		printf "ryoku-desktop: failed to fetch 'x.tar.gz'.\n" >&2; exit 1 ;;
+	dead)
+		printf "ryotunes: failed to fetch 'y.tar.gz'.\n" >&2; exit 1 ;;
+	mismatch)
+		printf "SHA256 mismatch for 'y.tar.gz':\n"
+		printf "ryotunes: failed to fetch 'y.tar.gz'.\n" >&2; exit 1 ;;
+	mirror)
+		if ((n > 1)); then exit 0; fi
+		printf "[trans] failed to download \`unzip-6.0_16.x86_64.xbps' package\n" >&2; exit 1 ;;
+	compile)
+		printf 'ERROR: do_compile: detected error\n' >&2; exit 7 ;;
+esac
+STUB
+	chmod +x "$VP/xbps-src"
+	pkg_run() { # mode
+		local rc=0
+		rm -rf "$PKG_STATE" "$WORK/sleeps" "$WORK/build-example.log"
+		mkdir -p "$PKG_STATE"
+		export PKG_MODE=$1 PKG_STATE
+		build_package example >"$WORK/out" 2>&1 || rc=$?
+		pkg_rc=$rc
+		pkg_calls=$(cat "$PKG_STATE/n")
+		pkg_sleeps=$(cat "$WORK/sleeps" 2>/dev/null || printf none)
+	}
+	pkg_run flaky
+	[[ $pkg_rc == 0 && $pkg_calls == 2 ]] \
+		|| fail "one lost download failed the build: rc=$pkg_rc calls=$pkg_calls"
+	[[ $pkg_sleeps == '10 ' ]] || fail "wrong pause before a build retry: $pkg_sleeps"
+	grep -qF 'failed to fetch' "$WORK/out" || fail "the shown log lost the failed try"
+	[[ $(cat "$WORK/build-example.log") == 'do_build: done' ]] \
+		|| fail "an earlier try's output was kept for the later ones"
+	pkg_run mirror
+	[[ $pkg_rc == 0 && $pkg_calls == 2 ]] \
+		|| fail "one lost Void package failed the build: rc=$pkg_rc calls=$pkg_calls"
+	pkg_run dead
+	[[ $pkg_rc == 1 && $pkg_calls == 3 ]] \
+		|| fail "a fetch that never worked: rc=$pkg_rc calls=$pkg_calls"
+	[[ $pkg_sleeps == '10 20 ' ]] || fail "wrong pauses between build retries: $pkg_sleeps"
+	pkg_run mismatch
+	[[ $pkg_rc == 1 && $pkg_calls == 1 && $pkg_sleeps == none ]] \
+		|| fail "a checksum mismatch was asked for again: calls=$pkg_calls"
+	pkg_run compile
+	[[ $pkg_rc == 7 && $pkg_calls == 1 ]] \
+		|| fail "a compile error did not keep the xbps-src exit code: rc=$pkg_rc calls=$pkg_calls"
+	git() {
+		local n
+		n=$(($(cat "$GIT_STATE/n" 2>/dev/null || echo 0) + 1))
+		echo "$n" > "$GIT_STATE/n"
+		if ((n <= GIT_FAILS)); then
+			printf 'fatal: unable to access: Transferred a partial file\n' >&2
+			return 128
+		fi
+	}
+	fetch_run() { # failures
+		local rc=0
+		rm -rf "$GIT_STATE" "$WORK/sleeps"
+		mkdir -p "$GIT_STATE"
+		export GIT_STATE
+		GIT_FAILS=$1 retry_download git -C "$VP" fetch -q --depth=1 origin ref \
+			>"$WORK/out" 2>&1 || rc=$?
+		fetch_rc=$rc
+		fetch_calls=$(cat "$GIT_STATE/n")
+		fetch_sleeps=$(cat "$WORK/sleeps" 2>/dev/null || printf none)
+	}
+	fetch_run 2
+	[[ $fetch_rc == 0 && $fetch_calls == 3 && $fetch_sleeps == '10 20 ' ]] \
+		|| fail "a void-packages fetch that failed twice then worked: rc=$fetch_rc calls=$fetch_calls"
+	fetch_run 99
+	[[ $fetch_rc == 128 && $fetch_calls == 3 ]] \
+		|| fail "a void-packages fetch that never worked ended wrong: rc=$fetch_rc calls=$fetch_calls"
+)
+
+(
+	src=$fixture/rt-git
+	mkdir -p "$src" "$fixture/rtbin"
+	git -C "$src" init -q
+	printf '2.1.0\n' > "$src/VERSION"
+	printf 'module github.com/ryoku-dev/ryotunes\n' > "$src/go.mod"
+	: > "$src/go.sum"
+	git -C "$src" add -A
+	git -C "$src" -c user.name=test -c user.email=test@example.invalid commit -qm floor
+	head=$(git -C "$src" rev-parse HEAD)
+	real_git=$(command -v git)
+	cat > "$fixture/rtbin/git" <<'STUB'
+#!/usr/bin/env bash
+case " $* " in
+	*" fetch "*)
+		n=$(($(cat "$RT_STATE" 2>/dev/null || echo 0) + 1))
+		echo "$n" > "$RT_STATE"
+		if ((n <= ${RT_FAILS:-0})); then
+			printf 'error: RPC failed; curl 56 Recv failure: Connection reset by peer\n' >&2
+			exit 128
+		fi ;;
+esac
+exec "$RT_GIT" "$@"
+STUB
+	cat > "$fixture/rtbin/go" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "${2:-}" >> "$GO_LOG"
+if [[ ${2:-} == vendor ]] && (( $(grep -c '^vendor$' "$GO_LOG") <= ${GO_FAILS:-0} )); then
+	printf 'go: module lookup: read tcp: connection reset by peer\n' >&2
+	exit 1
+fi
+if [[ ${2:-} == vendor ]]; then
+	mkdir -p vendor
+	printf '# example.invalid/dep v1.0.0\n' > vendor/modules.txt
+fi
+STUB
+	cat > "$fixture/rtbin/sleep" <<'STUB'
+#!/bin/sh
+printf '%s ' "$1" >> "$SLEEPS"
+STUB
+	chmod +x "$fixture/rtbin"/*
+	rt_build() { # name version commit fetch-fails vendor-fails
+		local rc=0
+		rm -rf "$fixture/rt-$1" "$fixture/rt-$1-git" "$fixture/rt-$1-go" "$fixture/rt-$1-sleeps"
+		PATH="$fixture/rtbin:$PATH" RT_STATE="$fixture/rt-$1-git" RT_GIT="$real_git" \
+			GO_LOG="$fixture/rt-$1-go" SLEEPS="$fixture/rt-$1-sleeps" \
+			RT_FAILS=$4 GO_FAILS=$5 \
+			GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0="url.file://$src.insteadOf" \
+			GIT_CONFIG_VALUE_0=https://github.com/Ryoku-dev/ryotunes.git \
+			GIT_CONFIG_KEY_1=uploadpack.allowAnySHA1InWant GIT_CONFIG_VALUE_1=true \
+			bash "$ROOT/release/repo/ryotunes-source.sh" "$2" "$3" "$fixture/rt-$1" \
+			>"$fixture/rt-$1-out" 2>&1 || rc=$?
+		rt_rc=$rc
+	}
+	rt_build ok 2.1.3 "$head" 2 0
+	[[ $rt_rc == 0 ]] || fail "a dropped Ryotunes fetch failed the build: $(<"$fixture/rt-ok-out")"
+	[[ $(cat "$fixture/rt-ok-git") == 3 ]] || fail "the Ryotunes fetch was not asked three times"
+	[[ $(cat "$fixture/rt-ok-sleeps") == '10 20 ' ]] || fail "wrong pauses after dropped fetches"
+	rt_build vendor 2.1.3 "$head" 0 2
+	[[ $rt_rc == 0 ]] || fail "a dropped vendor step failed the build: $(<"$fixture/rt-vendor-out")"
+	[[ $(grep -c '^vendor$' "$fixture/rt-vendor-go") == 3 ]] || fail "go mod vendor was not asked three times"
+	[[ $(grep -c '^verify$' "$fixture/rt-vendor-go") == 1 ]] || fail "go mod verify was asked again"
+	rt_build wrong 2.1.3 "$(printf 'd%.0s' {1..40})" 0 0
+	if [[ $rt_rc == 0 ]]; then fail "a release commit the remote does not have built anyway"; fi
+	grep -qF 'not our ref' "$fixture/rt-wrong-out" || fail "the missing commit error was swallowed"
+	rt_build dead 2.1.3 "$head" 99 0
+	if [[ $rt_rc == 0 ]]; then fail "an unreachable Ryotunes source built anyway"; fi
+	[[ $(cat "$fixture/rt-dead-git") == 3 ]] || fail "a dropped fetch gave up too early"
 )
 
 (

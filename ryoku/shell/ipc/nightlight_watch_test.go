@@ -135,6 +135,15 @@ exit 0
 	if got := waitForFrame(t, sub, func(f nlFrame) bool { return !f.On }, "on:false"); got.On {
 		t.Fatalf("after toggle off: want on:false, got %s", got.Raw)
 	}
+
+	// warmth chosen while the light is off is kept for the next time, and lights nothing
+	if _, err := set(json.RawMessage(`{"temperature":2700}`)); err != nil {
+		t.Fatalf("set temp while off: %v", err)
+	}
+	waitForFrame(t, sub, func(f nlFrame) bool { return !f.On && f.Temperature == 2700 }, "on:false temperature:2700")
+	if d.nightlight.savedTemp() != 2700 {
+		t.Fatalf("saved warmth = %d, want 2700", d.nightlight.savedTemp())
+	}
 }
 
 type nlFrame struct {

@@ -252,7 +252,7 @@ Scope {
     // through the surface bus.
     LazyLoader {
         activeAsync: Polkit.active && (Shells.selected("polkit") !== null
-            || (!Shells.owns("polkit") && ShellState.surfaceHosts === 0))
+            || (!Polkit.foreign && ShellState.surfaceHosts === 0))
         PolkitHost {}
     }
     // The keyring's card under the same styles; the others grow the island.
@@ -674,6 +674,7 @@ Scope {
                     title: UpdatePrompt.title
                     icon: UpdatePrompt.icon !== "" ? UpdatePrompt.icon : "system_update"
                     message: UpdatePrompt.detail
+                    items: UpdatePrompt.items
                     positiveLabel: UpdatePrompt.positive
                     negativeLabel: UpdatePrompt.negative !== "" ? UpdatePrompt.negative : I18n.tr("Cancel")
                     onConfirmed: UpdatePrompt.answer("positive")
@@ -1049,10 +1050,16 @@ Scope {
     Connections {
         target: Polkit
         function onActiveChanged() {
-            if (Polkit.active && ShellState.surfaceHosts > 0 && !Shells.owns("polkit"))
+            if (Polkit.active && ShellState.surfaceHosts > 0 && !Polkit.foreign)
                 ShellState.requestSurface("polkit", "", undefined);
             else
                 ShellState.closeSurface("polkit", "");
+        }
+        // Another shell's own window knows no last card and would show a field
+        // that takes no answer, so there the request ends as it always did.
+        function onRefusedChanged() {
+            if (Polkit.refused && Polkit.foreign)
+                Polkit.cancel();
         }
     }
 

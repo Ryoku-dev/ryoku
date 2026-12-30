@@ -29,19 +29,7 @@ Item {
     readonly property string editor: choices.editorOf(root.active)
     readonly property bool ownWindow: root.editor === "" && choices.hasOwnWindow(root.active)
 
-    function screenRow(screen) {
-        var name = String(screen.name || "");
-        var model = String(screen.model || "");
-        var label = model.length > 0 ? model : name;
-        return {
-            id: "show-bar-" + name, section: "displays", label: label,
-            changeLabel: I18n.tr("Bar on %1").arg(label),
-            detail: I18n.tr("%1, %2 × %3").arg(name).arg(screen.width).arg(screen.height),
-            control: "toggle", bind: { store: "settings", key: "displays.bar." + name, fallback: true }, "default": true
-        };
-    }
-
-    readonly property var displayRows: Quickshell.screens.filter(s => String(s.name || "") !== "").map(s => root.screenRow(s))
+    readonly property var displayRows: Quickshell.screens.filter(s => String(s.name || "") !== "").map(s => Schema.screenRow(s, x => I18n.tr(x)))
 
     // the settings the one in use declares are drawn here, in place of the options section
     readonly property var ownSchema: root.editor === "" && root.active

@@ -26,7 +26,8 @@ A developer only ever writes English, wrapped at the point it is displayed:
            key name (--broken checks only that, --fix puts them back to English),
            and report those much longer than their English source, the cause of
            overflowing UI (--strict to fail on them).
-  pseudo   print a stand-in catalog of long accented words for layout tests
+  pseudo [rtl]  print a stand-in catalog for layout tests: long accented
+           words, or Hebrew letters for the right-to-left check
   todo     write the desktop's missing strings as batch files with where each is
            shown, for a translator agent; --review writes the translated ones
   apps     record the strings of the other Ryoku apps' checkouts
@@ -37,9 +38,9 @@ A developer only ever writes English, wrapped at the point it is displayed:
            is translated, so a fix ships without waiting for the next sync.
   cost     price the next full pass: source tokens, output tokens and dollars
            per language for the configured model. --model/--force to compare.
-  llm      generate a full language into the layered config dir
-           (~/.config/ryoku/i18n/<lang>.json), for a higher-quality pass or a
-           language Ryoku doesn't ship. Uses the same prompt + glossary.
+  llm      regenerate a shipped language in the layered config dir
+           (~/.config/ryoku/i18n/<lang>.json), for a higher-quality pass.
+           Uses the same prompt + glossary.
   ensure   create ~/.config/ryoku/i18n-llm.json from a template if absent, so
            the user has a key file to fill in.
 
@@ -64,6 +65,7 @@ overrides/<lang>.json always wins, so a human fix is never overwritten.
 """
 
 import concurrent.futures
+import glob
 import json
 import os
 import random
@@ -114,6 +116,8 @@ QML_ROOT = os.path.join(REPO, "ryoku")
 # the Lithic library's own words (Changed, Cancel, ...), which Ryoku's apps
 # route through Lithic.tr to I18n.tr
 LITHIC_QML_ROOT = os.path.join(REPO, "docs", "lithic", "library", "qml", "Lithic")
+# the same, in the Go kit: the words kit.word and kit.wordf hand kit.Words
+LITHIC_KIT_ROOT = os.path.join(REPO, "docs", "lithic", "library", "go", "kit")
 # the graphical installer, which looks its words up in these catalogues through T.tr
 SHINKIGEN_QML_ROOT = os.path.join(REPO, "installation", "shinkigen", "gui")
 HUB_ROOT = os.path.join(REPO, "ryoku", "hub", "quickshell")
@@ -122,6 +126,7 @@ KIT_COMMANDS_ROOT = os.path.join(REPO, "ryoku", "shell", "quickshell", "shell",
 # the launcher's system actions: data in a JS literal, shown through I18n.tr
 LAUNCHER_ACTIONS = os.path.join(REPO, "ryoku", "shell", "quickshell", "shell", "modules",
                                 "launcher", "shared", "providers", "actions", "catalog.js")
+MOUSE_NAMES = os.path.join(REPO, "ryoku", "shell", "ipc", "mousecatalog.json")
 ACTION_FIELD = re.compile(r'\b(?:name|description):\s*"((?:[^"\\]|\\.)*)"')
 GO_ROOTS = [os.path.join(REPO, p) for p in
             ("installation/tui", "ryoku-shell-installer", "ryoku/cli",
@@ -144,6 +149,8 @@ JS_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", 
               "\n": "", "\r": "", "\r\n": ""}
 # Go: i18n.T("..."), i18n.Tf("...", a, b) and the bare T/Tf a program dot-imports.
 GO_CALL = re.compile(r'\b(?:i18n\.)?Tf?\(\s*"((?:\\.|[^"\\])*)"')
+# the kit's own words: word("...") and wordf("...", value), collected the same way
+KIT_WORD_CALL = re.compile(r'\bwordf?\(\s*"((?:\\.|[^"\\])*)"')
 # "a\n" +<newline> "b" is one string to the program
 GO_JOIN = re.compile(r'"[ \t]*\+[ \t]*\n\s*"')
 # shell: the installer's own helpers. log/die take the message as their first
@@ -378,6 +385,12 @@ def _scan_launcher_actions(keys, path):
             keys.add(s)
 
 
+def _scan_mouse_names(keys, path):
+    # the button names of known mice, buttons.js hands them to tr
+    for mouse in load_json(path):
+        keys.update(mouse.get("labels", {}).values())
+
+
 def _scan_hub_data(keys, hub_root):
     # keywords stay English: search matches them beside the translated titles
     for sub in ("registry", "schema"):
@@ -481,9 +494,23 @@ KT_CALL = re.compile(r'\btrf?\(\s*"((?:[^"\\\n]|\\.)*)"')
 APP_SENSE = re.compile(r'"([^"\\\n]+\\u0004[a-z]+)"')
 
 
+def _scan_kit_words(keys, kit_root):
+    """The words the Go kit hands the app's kit.Words translator."""
+    for root, _, files in os.walk(kit_root):
+        for f in files:
+            if not f.endswith(".go") or f.endswith("_test.go"):
+                continue
+            with open(os.path.join(root, f), encoding="utf-8", errors="ignore") as fh:
+                text = fh.read()
+            for body in KIT_WORD_CALL.findall(GO_JOIN.sub("", text)):
+                s = _unescape(body).strip()
+                if s and _copy(s):
+                    keys.add(s)
+
+
 def app_keys(checkout):
     """The strings one app repo shows. Store items under content/ are not its own."""
-    keys = set()
+    keys, kotlin = set(), []
     for root, dirs, files in os.walk(checkout):
         dirs[:] = sorted(d for d in dirs if d not in
                          ("vendor", "third_party", "testdata", "node_modules", "content", "tests", "build", ".git"))
@@ -496,7 +523,9 @@ def app_keys(checkout):
                 text = fh.read()
             if kt:
                 # Kotlin writes a literal dollar as \$, which JSON does not know
-                bodies = [b.replace("\\$", "$") for b in KT_CALL.findall(text)]
+                text = text.replace("\\$", "$")
+                kotlin.append(text)
+                bodies = KT_CALL.findall(text)
             elif go:
                 bodies = GO_CALL.findall(GO_JOIN.sub("", text))
             else:
@@ -504,6 +533,16 @@ def app_keys(checkout):
             keys.update(s for s in (_unescape(b).strip() for b in bodies) if s and (not go or _copy(s)))
             if go:
                 keys.update(_unescape(b) for b in APP_SENSE.findall(text))
+    # the phone app hands some strings to tr() through helpers; its own catalogs name those too
+    kotlin = "\n".join(kotlin)
+    for f in glob.glob(os.path.join(checkout, "app/src/main/assets/i18n/*.json")):
+        keys.update(k.strip() for k in load_json(f) if f'"{k}"' in kotlin)
+    # an app on the Go kit also shows the kit's own words
+    gomod = os.path.join(checkout, "go.mod")
+    if os.path.isfile(gomod):
+        with open(gomod, encoding="utf-8") as fh:
+            if "docs/lithic/library/go" in fh.read():
+                _scan_kit_words(keys, LITHIC_KIT_ROOT)
     return keys
 
 
@@ -531,18 +570,37 @@ def cmd_apps(argv):
 
 def cmd_export(argv):
     """export <app> <dir> [<lang>...]: that app's translations as <lang>.json
-    files, for an app that carries them itself (the phone app's assets)."""
+    files, for an app that carries them itself (the phone app's assets). A word
+    the app has already stays, what the desktop says instead is listed last."""
     name, out_dir, *langs = argv
     keys = load_json(os.path.join(APPS, f"{name}.json"))
+    if not keys:
+        # a mistyped name would empty every file of the app
+        raise SystemExit(f"export: no strings for an app named {name}")
     os.makedirs(out_dir, exist_ok=True)
+    differs = []
     for f in sorted(os.listdir(TRANS)):
         if not f.endswith(".json") or f == "en.json" or (langs and f[:-5] not in langs):
             continue
         catalog = load_json(os.path.join(TRANS, f))
         catalog.update(load_json(os.path.join(OVERRIDES, f)))
-        own = {k: catalog[k] for k in keys if catalog.get(k, k) != k}
-        write_json(os.path.join(out_dir, f), own)
+        path, theirs = os.path.join(out_dir, f), {}
+        if os.path.exists(path):
+            # not load_json, a broken file would read as empty and lose every word
+            with open(path, encoding="utf-8") as fh:
+                theirs = json.load(fh)
+        # the app can hold " Saved %s." where the catalog has "Saved %s."
+        own = {k: t for k, t in theirs.items() if t and k.strip() in keys}
+        differs += [(f[:-5], k, t, catalog[k.strip()]) for k, t in own.items()
+                    if catalog.get(k.strip(), t).strip() != t.strip()]
+        kept = {k.strip() for k in own}
+        own.update((k, catalog[k]) for k in keys if k not in kept and catalog.get(k, k) != k)
+        write_json(path, own)
         print(f"export {f[:-5]}: {len(own)} of {len(keys)}")
+    for lang, key, app, ours in differs:
+        print(f"  {lang} {key!r}: the app says {app!r}, the desktop {ours!r}")
+    if differs:
+        print(f"export: kept {len(differs)} words of the app")
     return 0
 
 
@@ -556,6 +614,7 @@ def extract_keys(store_root=None):
     _scan_hub_data(keys, HUB_ROOT)
     _scan_command_catalogue(keys, KIT_COMMANDS_ROOT)
     _scan_launcher_actions(keys, LAUNCHER_ACTIONS)
+    _scan_mouse_names(keys, MOUSE_NAMES)
     _scan_app(keys, APP_ROOT)
     if os.path.isdir(APPS):
         for f in os.listdir(APPS):
@@ -687,7 +746,27 @@ def write_json(path, obj):
         fh.write("\n")
 
 
+def store_lines(store_root):
+    """What Settings shows for a Store item, looked up by its English text: each
+    subshell's one line and its launcher designs'."""
+    import tomllib  # 3.11, and only a refresh with a Store checkout needs it
+    lines = set()
+    for path in glob.glob(os.path.join(store_root, "subshells", "*", "item.toml")):
+        with open(path, "rb") as fh:
+            item = tomllib.load(fh)
+        lines.add(item.get("summary") or item.get("description", ""))
+        lines.update(d.get("description", "") for d in item.get("provides", {}).get("launcher", []))
+    return sorted(s for s in (line.strip() for line in lines) if s)
+
+
 def cmd_extract(store_root=None):
+    root = store_root or os.environ.get("RYOKU_STORE_SRC", "")
+    lines = store_lines(os.path.expanduser(root)) if root else []
+    if lines:
+        # kept like an app's list, so a refresh without the Store keeps them
+        with open(os.path.join(APPS, "store-items.json"), "w", encoding="utf-8") as fh:
+            json.dump(lines, fh, ensure_ascii=False, indent=2)
+            fh.write("\n")
     keys = extract_keys(store_root)
     write_json(os.path.join(TRANS, "en.json"), {k: k for k in keys})
     print(f"extract: {len(keys)} strings -> catalog/en.json")
@@ -771,16 +850,27 @@ PROTECTED = re.compile("|".join([PLACEHOLDER.pattern] + [p.pattern for _, p in K
                                 + [r"\b(?:Super|Ctrl|Alt|Shift)\b"]))
 
 
-def pseudo(s):
+HEBREW = "אבגדהוזחטיכלמנסעפצקרשת"
+# Hebrew has 22 letters, so the last four Latin ones repeat the first
+TO_HEBREW = str.maketrans("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+                          (HEBREW + HEBREW[:4]) * 2)
+
+
+def pseudo(s, rtl=False):
     """A stand-in translation for layout tests: accented, about 35% longer and
-    bracketed, so a cut, an overlap or a string nobody translates shows at once."""
+    bracketed, so a cut, an overlap or a string nobody translates shows at once.
+    With rtl, Hebrew letters at the English length instead, and no brackets or
+    filler: the stand-in for a right-to-left language no catalog ships."""
     if DATE_FORMAT.fullmatch(s):
         return s
+    table = TO_HEBREW if rtl else ACCENTED
     parts, last = [], 0
     for m in PROTECTED.finditer(s):
-        parts += [s[last:m.start()].translate(ACCENTED), m.group(0)]
+        parts += [s[last:m.start()].translate(table), m.group(0)]
         last = m.end()
-    parts.append(s[last:].translate(ACCENTED))
+    parts.append(s[last:].translate(table))
+    if rtl:
+        return "".join(parts)
     pad = max(1, round(len(s) * 0.35))
     filler = ("lorem " * (pad // 6 + 1))[:pad].strip()
     return f"\u27e6{''.join(parts)} {filler}\u27e7"
@@ -1389,6 +1479,11 @@ def cmd_llm(langs):
     """Full LLM generation into the layered config overlay (~/.config/ryoku/i18n)."""
     seed_llm_cfg()
     cfg = load_llm_cfg()
+    for lang in (langs or [cfg.get("target", "es")]):
+        if lang not in TARGETS:
+            print(f'llm: Ryoku does not show "{lang}". '
+                  f"Choose one of: {', '.join(sorted(TARGETS))}.", file=sys.stderr)
+            return 2
     if not cfg.get("key"):
         print(f"llm: no API key set. Edit {LLM_CFG} and paste your key into the "
               "\"key\" field (or set RYOKU_I18N_KEY), then try again.", file=sys.stderr)
@@ -1658,7 +1753,8 @@ def main():
             return 2
         return 0
     if args[0] == "pseudo":
-        json.dump({k: pseudo(k) for k in extract_keys(store_root)}, sys.stdout, ensure_ascii=False)
+        json.dump({k: pseudo(k, "rtl" in args[1:]) for k in extract_keys(store_root)},
+                  sys.stdout, ensure_ascii=False)
         return 0
     if args[0] == "apps":
         return cmd_apps(args[1:])

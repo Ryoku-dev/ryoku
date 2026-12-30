@@ -30,7 +30,7 @@ QtObject {
     // optimistic: the confirming frame lands on the same values; a failed write puts the old one back
     function write(key, v, done) {
         var before = store.read(key);
-        var args = null;
+        var args = {};
         switch (key) {
         case "on":
             store.on = v === true;
@@ -38,9 +38,8 @@ QtObject {
             break;
         case "temperature":
             store.temperature = Math.round(v);
-            // warmth reaches the screen only while it is warm
-            if (store.on)
-                args = { on: true, temperature: store.temperature };
+            // while the light is off the daemon keeps it for the next time it goes on
+            args = store.on ? { on: true, temperature: store.temperature } : { temperature: store.temperature };
             break;
         case "schedule":
             store.schedule = String(v);
@@ -60,10 +59,6 @@ QtObject {
             break;
         }
         Changes.touch();
-        if (!args) {
-            done(true, "");
-            return;
-        }
         Changes.call("nightlight.set", args, function (ok, error) {
             if (!ok) {
                 console.warn("nightlight.set failed:", error);

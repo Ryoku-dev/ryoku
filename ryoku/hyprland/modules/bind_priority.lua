@@ -73,6 +73,7 @@ function priority.start()
     end
 
     hl.bind, hl.define_submap = register, define
+    priority.started = true
 
     return {
         set_layer = function(name) layer = layers[name] end,

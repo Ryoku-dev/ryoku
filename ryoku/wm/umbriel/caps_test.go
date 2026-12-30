@@ -29,6 +29,15 @@ func TestManifestIsDeliverable(t *testing.T) {
 	}
 }
 
+// Umbriel draws a layer's popup at the layer's own height, so the dock's app
+// name stayed under the window it should lie over. Claiming this hides it again.
+func TestDeniesPopupsAboveWindows(t *testing.T) {
+	c := wm.Caps{Supports: capsManifest}
+	if c.Has(wm.CapPopupsAboveWindows) {
+		t.Error("Umbriel draws the popups of a bottom layer under the windows; the manifest must not claim otherwise")
+	}
+}
+
 // The advertised rule vocabulary is the writer's own table, so it cannot
 // drift from what rulesSettings renders.
 func TestRuleVocabularyMatchesWriter(t *testing.T) {
@@ -77,6 +86,17 @@ func TestCapsManifestHonoursClaims(t *testing.T) {
 		}
 		if !found {
 			t.Fatalf("capsManifest missing %s", c)
+		}
+	}
+}
+
+// Umbriel's shipped rules blur behind every window from a kept copy, so the
+// shell has to keep the visualizer on the desktop until blur is off.
+func TestClaimsKeptPictureBlurOnEveryWindow(t *testing.T) {
+	c := wm.Caps{Supports: capsManifest}
+	for _, capability := range []wm.Capability{wm.CapCachedWindowBlur, wm.CapBlursEveryWindow} {
+		if !c.Has(capability) {
+			t.Errorf("capsManifest missing %q", capability)
 		}
 	}
 }

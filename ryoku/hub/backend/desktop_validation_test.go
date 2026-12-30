@@ -193,3 +193,34 @@ func TestCustomKeybindAddRemove(t *testing.T) {
 		t.Error("an emptied keybinds list stayed in the store")
 	}
 }
+
+// Settings saves its whole draft, which may be older than the store
+func TestDesktopSaveKeepsWhatAnotherProgramSaved(t *testing.T) {
+	refusingProvider(t)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	if err := saveDesktop(`{"desktop":{"gapsIn":11,"rounding":0,"input":{"touch":2}}}`); err != nil {
+		t.Fatal(err)
+	}
+	draft := `{"desktop":{"gapsIn":5,"rounding":8,"input":{}}}`
+	if err := saveDesktopChanges(draft, []string{"desktop.rounding", "desktop.input.touch", "wm.niri.new"}); err != nil {
+		t.Fatal(err)
+	}
+	desktop := childMap(readJSONMap(desktopStorePath()), "desktop")
+	if desktop["gapsIn"] != 11.0 || desktop["rounding"] != 8.0 {
+		t.Errorf("saved %v", desktop)
+	}
+	if _, held := childMap(desktop, "input")["touch"]; held {
+		t.Errorf("a setting put back to none is still there: %v", desktop)
+	}
+
+	// a store broken by hand is replaced by the whole draft, never by one setting
+	if err := os.WriteFile(desktopStorePath(), []byte(`{"desktop":{"gapsIn":11,}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveDesktopChanges(draft, []string{"desktop.rounding"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := childMap(readJSONMap(desktopStorePath()), "desktop"); got["gapsIn"] != 5.0 || got["rounding"] != 8.0 {
+		t.Errorf("saved over a broken store: %v", got)
+	}
+}

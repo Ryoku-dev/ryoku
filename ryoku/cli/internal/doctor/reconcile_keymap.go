@@ -39,8 +39,10 @@ func reconcileKeymap(checkOnly bool) recResult {
 	}
 	km := keyboard.ConsoleKeymap()
 	// Compared in xkb terms, so a console keymap that spells the same layout
-	// differently (uk for gb) is not reported as drift.
-	consoleDrifted := km != "" && keyboard.ConsoleAsXkb(km) != layout
+	// differently (uk for gb) is not reported as drift, nor is a name that says
+	// no layout (NixOS names its compiled keymap by store path).
+	as := keyboard.ConsoleAsXkb(km)
+	consoleDrifted := as != "" && as != layout
 	stale, imgPath := keyboard.BootStale()
 	if !consoleDrifted && !stale {
 		return okRes(i18n.T("keyboard layout %q matches on the session, login screen, console, and boot prompt"), layout)

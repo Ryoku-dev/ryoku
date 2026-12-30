@@ -66,12 +66,12 @@ requires 1 GiB of available RAM and caches up to 384 MiB. The installer reuses
 the verified downloads on the target. Other packages still need a working
 network connection during installation.
 
-**NixOS erases one entire disk.** Select a disk of at least 40 GiB and type
-its exact device path to confirm. The native installer supports one
-administrator and unencrypted Btrfs here. It needs at least 7 GiB of
-available memory, so plan on more than 8 GB installed. The live session
-validates the configuration in a temporary compressed RAM store before
-partitioning. It leaves any existing swap devices alone and releases the
+**NixOS erases one entire disk.** Type its exact device path to confirm.
+With at least 7 GiB of free memory it needs a disk of 40 GiB. With 4 to 7 GiB
+free, which is what a computer with 8 GB has, it needs 57 GiB. The native
+installer supports one administrator and unencrypted Btrfs here. With enough
+memory the live session validates the configuration in a temporary compressed
+RAM store before partitioning; with less, that store goes on the disk. It leaves any existing swap devices alone and releases the
 store when the installer exits.
 The other targets retain their own partitioning and account options.
 

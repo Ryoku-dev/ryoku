@@ -91,6 +91,10 @@ func main() {
 			err = doctor.OfferRyoni()
 			break
 		}
+		if len(os.Args) == 3 && os.Args[2] == "update" {
+			updater.UpdateApps()
+			break
+		}
 		os.Exit(ryokuapps.Main(os.Args[2:], os.Stdout, os.Stderr))
 	case "browser":
 		err = browserext.OnSystemBrowser(os.Args[2:], os.Stdout, false)

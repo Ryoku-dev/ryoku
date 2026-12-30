@@ -84,6 +84,9 @@ func (f folderTint) apply(accent string, ensureSetting bool) (bool, error) {
 	defer lockFolderTint(f.lock)()
 
 	if accent == "" {
+		accent = appsPalette()["primary"] // a subshell can dress the apps, and folders are theirs
+	}
+	if accent == "" {
 		accent = paletteAccent(f.colors)
 	}
 	color := "blue"

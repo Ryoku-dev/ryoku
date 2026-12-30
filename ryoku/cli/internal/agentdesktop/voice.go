@@ -21,6 +21,8 @@ import (
 	"unicode"
 
 	wm "ryoku-wm"
+
+	"ryoku-cli/internal/host"
 )
 
 // Voice control: what the owner says after Super+` in voice control mode.
@@ -936,10 +938,16 @@ func babble(heard string) bool {
 	return false
 }
 
+// errVoiceFindOff is what voice says to a find while Off is chosen.
+var errVoiceFindOff = errors.New("Finding things on the screen is off for voice. To use it, choose Ryoku Ember or TypeSafe Jev instead of Off in Ryoku Settings › Voice and agents")
+
 // showWhere circles what the owner asked about, as Skydive points: Jev
 // finds it in a fresh screenshot and the overlay draws round it, with no
-// agent in between.
+// agent in between. With Off chosen it does not even take the picture.
 func showWhere(ctx context.Context, v *voiceRun, m []string) (string, error) {
+	if voiceOff() {
+		return "", errVoiceFindOff
+	}
 	v.op = "ui.locate"
 	out, err := locateOnScreen(ctx, []string{m[len(m)-1]})
 	if err != nil {
@@ -1151,7 +1159,15 @@ func ryoniAnswer(ctx context.Context, result voiceResult, request string) voiceR
 		started, err = ryoniSend(ctx, request)
 	}
 	if errors.Is(err, errNoRyoni) {
-		result.Reply = "I didn't catch a command. Install Ryoni from Ryoku Settings › Ryoku apps to ask anything."
+		// Ryoku apps offers Ryoni through pacman alone
+		advice := "Install Ryoni from Ryoku Settings › Ryoku apps to ask anything."
+		switch manager, _ := host.Default().PackageManager(); manager {
+		case host.DNF:
+			advice = "Ryoni is not available for Fedora yet."
+		case host.XBPS:
+			advice = "Ryoni is not available for Void Linux yet."
+		}
+		result.Reply = "I didn't catch a command. " + advice
 		return result
 	}
 	if err != nil {

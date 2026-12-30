@@ -3,7 +3,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 [[ $# == 1 && -n $1 ]] || { echo "usage: $0 <key directory>" >&2; exit 2; }
-universal_key=$1/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist
+universal_key=$1/24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7.plist
 mkdir -p "${universal_key%/*}"
 encoded=$(base64 "$here/../packages/repo/universal.pub")
 cat > "$universal_key" <<EOF

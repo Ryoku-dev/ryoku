@@ -81,7 +81,11 @@ func TestRyoniDefaultThread(t *testing.T) {
 	key := kitID(hash(token), "new-thread", "omp\x00\x00")
 	f.expect(409, token, "POST", route, `{"model":"`+key+`"}`)
 	uncertain.Store(true)
-	f.expect(503, token, "POST", route, "{}")
+	// The engine may have made the thread before its answer broke, so this is uncertain
+	// rather than a failure the phone can simply repeat.
+	if !strings.Contains(f.expect(409, token, "POST", route, "{}"), `"code":"uncertain"`) {
+		t.Fatal("missing uncertain code")
+	}
 	uncertain.Store(false)
 	save(`{"default":"omp","chats":{}}`)
 	f.expect(409, token, "POST", route, "{}")
@@ -89,5 +93,21 @@ func TestRyoniDefaultThread(t *testing.T) {
 	f.expect(409, token, "POST", route, "{}")
 	if n := fallback.Load(); n != 1 {
 		t.Fatalf("changed user model unexpectedly: %d", n)
+	}
+}
+
+func TestRyoniEngineEffortsAreAlwaysAList(t *testing.T) {
+	f, _ := kitFixture(t)
+	token, id := f.pair()
+	f.command("allow", "ryoni", "on", id)
+	ryoniEngineWith(t, nil, func(raw map[string]any) (int, string) {
+		if raw["op"] == "harnesses" {
+			return 0, `{"workspace":{},"harnesses":[{"id":"omp","installed":true,"enabled":true,"signedIn":true}]}`
+		}
+		return 0, ""
+	})
+	got := f.expect(200, token, "GET", "ryoni/engines", "")
+	if strings.Contains(got, `"efforts":null`) || !strings.Contains(got, `"efforts":[]`) {
+		t.Fatalf("efforts must always be a list: %s", got)
 	}
 }

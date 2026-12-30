@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "lib/tray.js" as Policy
 import Quickshell
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
@@ -22,18 +23,13 @@ Singleton {
         root.items = frame && Array.isArray(frame.items) ? frame.items : [];
     }
 
-    // Click intents. Left click asks the item to act (SNI Activate). Right click
-    // shows the item's menu: the shell renders the item's own dbusmenu tree (the
-    // published `menu`) in-shell and drives it through menuEvent, because the SNI
-    // ContextMenu method asks the app to raise its menu at a screen point, which a
-    // Wayland client cannot honour (it lands anywhere, or the app has no menu and
-    // raises its window instead). contextMenu stays only as the fallback for an
-    // item that exposes no dbusmenu. aboutToShow lets the item populate a lazily
-    // built menu before it is drawn; menuEvent clicks a menu entry by id.
     function activate(service, x, y) { root.send("tray.activate", { service: service, x: x, y: y }); }
     function contextMenu(service, x, y) { root.send("tray.contextMenu", { service: service, x: x, y: y }); }
+    function submenu(node) { return Policy.submenu(node); }
+    function mark(node) { return Policy.mark(node); }
+    function label(node) { return Policy.label(node); }
     function scroll(service, delta, orientation) { root.send("tray.scroll", { service: service, delta: delta, orientation: orientation }); }
-    function aboutToShow(service) { root.send("tray.aboutToShow", { service: service }); }
+    function aboutToShow(service, id = 0) { root.send("tray.aboutToShow", { service: service, item: id }); }
     function menuEvent(service, id) { root.send("tray.menuEvent", { service: service, item: id }); }
 
     function send(method, args) {

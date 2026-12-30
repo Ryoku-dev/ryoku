@@ -120,6 +120,10 @@ const (
 	// toolbar and catalogue) asks for on-demand focus there instead, and takes
 	// the keyboard as the pointer crosses it.
 	CapKeyboardGrabSharesPointer Capability = "keyboardGrabSharesPointer"
+	// CapPopupsAboveWindows is set when a popup of a layer surface lies above the
+	// windows even while its layer lies below them. Without it a surface under
+	// the windows that has something to say above them needs a layer of its own.
+	CapPopupsAboveWindows Capability = "popupsAboveWindows"
 	// CapNestedSession is set when the provider can run a session of its
 	// compositor inside a hidden parent through the nest verb: a screen of
 	// its own for a program such as an agent that drives apps, which the
@@ -138,6 +142,14 @@ const (
 	// server pairs its regions with those streams, so it sizes a lone
 	// output's region in pixels too and the client's aim lands.
 	CapScreenCastPixels Capability = "screenCastPixels"
+	// CapCachedWindowBlur is set when windows may be blurred from a kept copy of
+	// the desktop that is refreshed only when the desktop's own surface commits.
+	// A child surface animating over the desktop then stands still behind them,
+	// so the shell draws it on the desktop while such a blur is in use.
+	CapCachedWindowBlur Capability = "cachedWindowBlur"
+	// CapBlursEveryWindow is set when the shipped settings already blur what is
+	// behind every window, rather than only floating ones.
+	CapBlursEveryWindow Capability = "blursEveryWindow"
 	// CapHyprdrive is set when the provider offers Hyprdrive, the compositor
 	// plugin with a mission-control overview, Mosaic layouts and window
 	// motion, through the hyprdrive verb.
@@ -166,8 +178,9 @@ func All() []Capability {
 		CapOutputHdr, CapWindowFloat, CapTitleBar, CapWindowPlace, CapTargetedWindowControl,
 		CapTiledLayout, CapStackingLayout, CapPerWorkspaceLayout, CapColumnFill, CapSessionExit, CapNightLight,
 		CapTouchpadToggle, CapPaletteBorder, CapPersistentScreenCapture,
-		CapKeyboardGrabSharesPointer, CapNestedSession, CapPointerPosition, CapHyprdrive,
+		CapKeyboardGrabSharesPointer, CapPopupsAboveWindows, CapNestedSession, CapPointerPosition, CapHyprdrive,
 		CapReleaseBinds, CapBindRepeat, CapCleanRelease, CapScreenCastPixels,
+		CapCachedWindowBlur, CapBlursEveryWindow,
 	}
 }
 

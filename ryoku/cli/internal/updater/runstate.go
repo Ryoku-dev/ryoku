@@ -56,6 +56,7 @@ type promptSpec struct {
 	Kind    string   `json:"kind,omitempty"` // choice (default) | secret
 	Title   string   `json:"title"`
 	Detail  string   `json:"detail"`
+	Items   []string `json:"items,omitempty"` // paths or rows shown above the choices
 	Options []string `json:"options,omitempty"`
 	Error   string   `json:"error,omitempty"` // why the previous answer was refused
 }
@@ -500,7 +501,7 @@ func (p *publisher) setIssues(issues []runIssue) {
 	p.mu.Lock()
 	p.issues = issues
 	p.mu.Unlock()
-	con.setIssues(len(issues))
+	con.setIssues(issues)
 }
 
 func (p *publisher) setSnapshot(id string) {
@@ -659,32 +660,54 @@ func (p *publisher) resume() {
 // writes the chosen option label here, and `ryoku update` reads it.
 func answerPath() string { return filepath.Join(runtimeDir(), "ryoku-update-answer") }
 
+// answerCapabilityPath is written by a Hub that can render prompt items before
+// it writes its answer. Older Hubs only write the answer, so item-only prompts
+// can fall back to putting the list in the detail text.
+func answerCapabilityPath() string {
+	return filepath.Join(runtimeDir(), "ryoku-update-answer.capabilities")
+}
+
 // publishPrompt writes a "prompt" phase the Hub renders as a question with
 // option buttons. Any prior answer is cleared first so a stale click cannot
 // satisfy this prompt.
-func publishPrompt(id, title, detail string, options []string) {
+func publishPrompt(id, title, detail string, options []string, items ...string) {
 	_ = os.Remove(answerPath())
-	progress.ask(&promptSpec{ID: id, Title: title, Detail: detail, Options: options})
+	_ = os.Remove(answerCapabilityPath())
+	progress.ask(&promptSpec{ID: id, Title: title, Detail: detail, Items: items, Options: options})
 }
 
 // awaitAnswer blocks until the back-channel carries a choice or timeout
 // elapses, then clears it. Returns the chosen option label and true, or "" and
 // false on timeout (the caller treats that as a decline).
 func awaitAnswer(timeout time.Duration) (string, bool) {
+	choice, ok, _ := awaitAnswerCapabilities(timeout)
+	return choice, ok
+}
+
+// awaitAnswerCapabilities also reports whether the answering Hub declared it
+// rendered prompt items.
+func awaitAnswerCapabilities(timeout time.Duration) (string, bool, bool) {
 	deadline := time.Now().Add(timeout)
 	for time.Now().Before(deadline) {
 		if accountEndpoint(answerPath(), 0) {
 			b, err := os.ReadFile(answerPath())
 			if err != nil {
-				return "", false
+				return "", false, false
 			}
-			choice := strings.TrimSpace(string(b))
+			listed := false
+			if accountEndpoint(answerCapabilityPath(), 0) {
+				if caps, err := os.ReadFile(answerCapabilityPath()); err == nil {
+					listed = strings.Contains(string(caps), "prompt-items=1")
+				}
+			}
 			_ = os.Remove(answerPath())
+			_ = os.Remove(answerCapabilityPath())
+			choice := strings.TrimSpace(string(b))
 			if choice != "" {
-				return choice, true
+				return choice, true, listed
 			}
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
-	return "", false
+	return "", false, false
 }

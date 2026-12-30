@@ -50,7 +50,7 @@ func promptServer(t *testing.T, reply string) <-chan string {
 	return lines
 }
 
-func TestAskShellPromptSendsTheQuestionAndReadsTheChoice(t *testing.T) {
+func TestAskShellPromptRoundTrip(t *testing.T) {
 	lines := promptServer(t, `{"ok":true,"result":{"choice":"positive","id":"1"}}`)
 
 	choice, ok := askShellPrompt("Stash your local edits?", "3 files", "Stash and move", "Keep the checkout as it is")
@@ -77,6 +77,43 @@ func TestAskShellPromptSendsTheQuestionAndReadsTheChoice(t *testing.T) {
 	}
 	if req.TimeoutMs != int(consentTimeout/time.Millisecond) {
 		t.Errorf("timeoutMs = %d, want %d", req.TimeoutMs, int(consentTimeout/time.Millisecond))
+	}
+}
+
+func TestAskShellPromptListCarriesItems(t *testing.T) {
+	lines := promptServer(t, `{"ok":true,"result":{"choice":"negative"}}`)
+	items := []string{"app/new.qml", "odd name\nline"}
+	choice, ok := askShellPromptList("Back up untracked files?", "2 files", items, "Back up and move", "Stay here")
+	if !ok || choice != "negative" {
+		t.Fatalf("askShellPromptList = %q, %v; want negative, true", choice, ok)
+	}
+
+	var line string
+	select {
+	case line = <-lines:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the request never reached the socket")
+	}
+	rest, found := strings.CutPrefix(line, "call prompt.confirmItems ")
+	if !found {
+		t.Fatalf("request = %q, want a prompt.confirmItems call", line)
+	}
+	var req shellPromptRequest
+	if err := json.Unmarshal([]byte(rest), &req); err != nil {
+		t.Fatalf("request payload %q: %v", rest, err)
+	}
+	if req.Title != "Back up untracked files?" || req.Positive != "Back up and move" {
+		t.Errorf("request = %+v, want the caller's labels", req)
+	}
+	if strings.Join(req.Items, "|") != strings.Join(items, "|") {
+		t.Errorf("items = %q, want %q", req.Items, items)
+	}
+}
+
+func TestAskShellPromptListOldDaemonFallsThrough(t *testing.T) {
+	promptServer(t, `{"ok":false,"error":"unknown method: prompt.confirmItems"}`)
+	if choice, ok := askShellPromptList("title", "detail", []string{"a"}, "Yes", "No"); ok || choice != "" {
+		t.Fatalf("askShellPromptList = %q, %v; want no answer from an old daemon", choice, ok)
 	}
 }
 
@@ -225,5 +262,99 @@ func TestConsentIgnoresLinkedEndpoints(t *testing.T) {
 	}
 	if choice, ok := awaitAnswer(20 * time.Millisecond); ok || choice != "" {
 		t.Fatalf("accepted linked answer %q", choice)
+	}
+}
+
+func waitForHubPrompt(t *testing.T, match func(runState) bool) runState {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if st, ok := readState(); ok && st.Phase == "prompt" && st.Prompt != nil && match(st) {
+			return st
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("timed out waiting for the expected Hub prompt")
+	return runState{}
+}
+
+func TestAskConsentHubRepromptsWhenOldHubCannotListItems(t *testing.T) {
+	dir := privateRuntime(t)
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv("RYOKU_UPDATE_UI", "hub")
+	progress.begin(pkgSteps)
+	t.Cleanup(progress.idle)
+	items := []string{"app/new.qml", "ignored.bin"}
+	got := make(chan bool, 1)
+	go func() {
+		got <- askConsent("untracked-blockers", "Back up untracked files?", "Move 2 file(s)?",
+			"Back up and move", "Stay here", items...)
+	}()
+
+	first := waitForHubPrompt(t, func(st runState) bool {
+		return len(st.Prompt.Items) == 2
+	})
+	if strings.Contains(first.Prompt.Detail, "app/new.qml") {
+		t.Fatalf("first Hub prompt already inlined items: %q", first.Prompt.Detail)
+	}
+	// An old Hub answers positively without declaring item support.
+	if err := os.WriteFile(answerPath(), []byte("Back up and move"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	second := waitForHubPrompt(t, func(st runState) bool {
+		return strings.Contains(st.Prompt.Detail, "app/new.qml") &&
+			strings.Contains(st.Prompt.Detail, "ignored.bin") && len(st.Prompt.Items) == 0
+	})
+	if second.Prompt.ID != first.Prompt.ID || second.Prompt.Title != first.Prompt.Title {
+		t.Errorf("fallback prompt changed identity: %+v", second.Prompt)
+	}
+	if err := os.WriteFile(answerPath(), []byte("Back up and move"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case ok := <-got:
+		if !ok {
+			t.Fatal("second positive answer was declined")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("askConsent did not finish after the fallback answer")
+	}
+}
+
+func TestAskConsentHubAcceptsItemsWhenHubDeclaresSupport(t *testing.T) {
+	dir := privateRuntime(t)
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	t.Setenv("RYOKU_UPDATE_UI", "hub")
+	progress.begin(pkgSteps)
+	t.Cleanup(progress.idle)
+	items := []string{"app/new.qml", "ignored.bin"}
+	got := make(chan bool, 1)
+	go func() {
+		got <- askConsent("untracked-blockers", "Back up untracked files?", "Move 2 file(s)?",
+			"Back up and move", "Stay here", items...)
+	}()
+
+	st := waitForHubPrompt(t, func(st runState) bool {
+		return len(st.Prompt.Items) == 2
+	})
+	if strings.Contains(st.Prompt.Detail, "app/new.qml") {
+		t.Fatalf("new Hub prompt duplicated items in detail: %q", st.Prompt.Detail)
+	}
+	if err := os.WriteFile(answerCapabilityPath(), []byte("prompt-items=1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(answerPath(), []byte("Back up and move"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case ok := <-got:
+		if !ok {
+			t.Fatal("declared item support was declined")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("askConsent did not finish after the declared-support answer")
+	}
+	if _, err := os.Lstat(answerCapabilityPath()); !os.IsNotExist(err) {
+		t.Errorf("capability marker left behind: %v", err)
 	}
 }

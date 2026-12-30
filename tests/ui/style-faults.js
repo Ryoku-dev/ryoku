@@ -36,7 +36,7 @@ function inkOf(item, root) {
 }
 
 function collect(root) {
-    const found = { texts: [], shapes: [], buttons: [] };
+    const found = { texts: [], squeezed: [], shapes: [], buttons: [] };
     function visit(item, opacity, clip, path) {
         if (!item || !item.visible)
             return;
@@ -58,6 +58,16 @@ function collect(root) {
             if (shown && shown.h > ink.h * 0.6 && shown.w > ink.w * 0.6)
                 found.texts.push({ r: ink, words: item.text.slice(0, 48).replace(/\n/g, " "), where: where,
                     icon: /Symbols/i.test(item.font.family), spills: item.contentWidth > item.width + 1.5 && item.elide === 3, cut: item.truncated });
+        }
+        // a name with no room left is lost, or lies on its neighbour: no width in a parent that
+        // has some, or less than none, which crossed anchors give
+        if (item.contentWidth !== undefined && typeof item.text === "string" && item.text.trim()
+                && item.width <= 0 && item.color.a > 0.05 && !turned(item, root) && !/Symbols/i.test(item.font.family)
+                && (item.width < 0 || item.parent && item.parent.width > 0 && item.parent.height > 0)) {
+            const a = item.mapToItem(root, 0, 0), middle = a.y + item.height / 2;
+            if (!clip || (middle >= clip.y && middle <= clip.y + clip.h))
+                found.squeezed.push({ r: { x: a.x, y: a.y, w: 0, h: 0 },
+                    words: item.text.slice(0, 48).replace(/\n/g, " "), where: where });
         }
         if (item.cutTopLeft !== undefined && item.fill !== undefined && item._radius
                 && (item.fill.a * opacity > 0.04 || (item.strokeWidth > 0 && item.strokeColor.a * opacity > 0.04))) {
@@ -104,6 +114,7 @@ function untranslated(root) {
 function faults(root) {
     const found = collect(root), out = [];
     const add = (kind, words, r, where) => out.push({ kind: kind, words: words, at: [Math.round(r.x), Math.round(r.y)], where: where });
+    found.squeezed.forEach(text => add("has no room", text.words, text.r, text.where));
     found.texts.forEach(text => {
         const r = text.r, cx = r.x + r.w / 2, cy = r.y + r.h / 2;
         if (text.spills)

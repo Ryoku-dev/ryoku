@@ -180,6 +180,10 @@ reads every corner, colour, size and time from that style's file through
 style's `components.md` says what they look like. The gallery shows them all:
 `go run . --design material --page controls` in `examples/gio`.
 
+The kit's own words that Ryoku's apps show (Home, Cancel, Changed and a few
+more) go through `kit.Words`: an app sets it to its translator once, before its
+first frame. Left nil, the words stay English.
+
 What a host does:
 
 - Set `SettingRow.First` and `SettingRow.Last` on a group's first and last

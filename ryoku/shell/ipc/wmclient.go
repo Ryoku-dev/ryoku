@@ -39,6 +39,14 @@ func (d *daemon) startWM() {
 	go d.watchWindowManager()
 }
 
+// A pending snapshot covers any further requests while the provider reconnects.
+func (d *daemon) refreshKeyboard() {
+	select {
+	case d.kbRefresh <- struct{}{}:
+	default:
+	}
+}
+
 func (d *daemon) activeMonitor() string {
 	d.wmMu.Lock()
 	defer d.wmMu.Unlock()
@@ -222,7 +230,7 @@ func (d *daemon) watchWindowManager() {
 			d.kbMemory.newStream()
 		}
 		gotFrame := false
-		_ = d.wmc.Watch(ctx, func(f wm.Frame) {
+		_ = d.wmc.WatchSession(ctx, d.kbRefresh, func(f wm.Frame) {
 			gotFrame = true
 			d.onWMFrame(f)
 		})
@@ -234,6 +242,8 @@ func (d *daemon) watchWindowManager() {
 		default:
 		}
 		if gotFrame {
+			// The lock stays subscribed to the daemon while its provider restarts.
+			d.onWMFrame(wm.Frame{Kind: wm.FrameKeyboard})
 			backoff = minBackoff
 		}
 		select {

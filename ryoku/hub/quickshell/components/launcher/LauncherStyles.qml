@@ -188,7 +188,7 @@ Item {
             return "";
         var parts = [];
         if (c.summary)
-            parts.push(c.summary);
+            parts.push(I18n.tr(c.summary));
         if (c.kind === "contribution" && !c.prepared)
             parts.push(I18n.tr("It gets ready the first time you choose it; until then the launcher shows Ryoku's own"));
         if (c.unavailable && c.unavailableReason)

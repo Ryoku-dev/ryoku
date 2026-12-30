@@ -21,6 +21,7 @@ const (
 	ExitFalse       = 3
 	ExitAbsent      = 4
 	ExitNotProvided = 5
+	ExitUnknownKey  = 6 // a repository is signed with a key this system does not have
 )
 
 type Command struct {

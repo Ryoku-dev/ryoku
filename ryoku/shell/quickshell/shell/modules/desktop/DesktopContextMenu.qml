@@ -7,8 +7,8 @@ import stage.modules.ii.background.shortcuts as StageShortcuts
 
 // The rows of the bare-wallpaper right-click menu, drawn by DesktopPopupMenu:
 // the way into the Stage Editor, the desktop's own icon verbs, then the
-// wallpaper and the settings it leads to. Every row targets the screen the
-// menu opened on (the owning Desktop), never the focused output.
+// wallpaper and the settings it leads to, and the power menu. Every row targets
+// the screen the menu opened on (the owning Desktop), never the focused output.
 QtObject {
     id: menu
 
@@ -60,7 +60,10 @@ QtObject {
             { label: I18n.tr("Change wallpaper…"), glyph: "wallpaper", shortcut: "Super+W",
               run: () => Services.ShellState.requestSurface("wallpaper", mon, undefined) },
             { label: I18n.tr("Display settings"), glyph: "monitor", run: () => Bus.run("hub open displays") },
-            { label: I18n.tr("Settings"), glyph: "settings", run: () => Bus.run("hub open") }
+            { label: I18n.tr("Settings"), glyph: "settings", run: () => Bus.run("hub open") },
+            { divider: true },
+            { label: I18n.tr("Power…"), glyph: "power_settings_new",
+              run: () => Services.ShellState.requestSurface("power", mon, undefined) }
         ];
     }
 }

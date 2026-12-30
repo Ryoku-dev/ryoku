@@ -27,6 +27,9 @@ Singleton {
     property bool muted: false
     property real micVolume: 0
     property bool micMuted: false
+    // False until the server has told its levels once. That first reading can
+    // arrive long after login and is no change, so no pop-up shows for it.
+    property bool audioKnown: false
     property string sinkName: ""
     property string sourceName: ""
 
@@ -112,6 +115,8 @@ Singleton {
             root.sinkName = frame.sink;
         if (typeof frame.source === "string")
             root.sourceName = frame.source;
+        if (typeof frame.volume === "number" && frame.volume >= 0)
+            root.audioKnown = true;
     }
 
     // Subscribe once for the whole shell; every screen's brightness OSD reads

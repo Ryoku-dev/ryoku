@@ -179,14 +179,34 @@ QtObject {
     // a write that hangs ends after 10 s with an error and Retry, never a spinner forever
     function send(body, callback) {
         store.writing++;
+        store.writes++;
         Changes.run(["ryoku-hub", "dictation", "set", JSON.stringify(body)], function (ok, out, err) {
             store.writing--;
+            store.writes++;
             callback(ok, ok ? "" : store.reason(err));
         }, { timeout: 10000 });
     }
 
     function reload() {
-        getProc.running = true;
+        store.reread("", function () {});
+    }
+
+    // counts a write's start and its end
+    property int writes: 0
+    function reread(key, done) {
+        var at = store.writes;
+        Changes.run(["ryoku-hub", "dictation", "get"], function (ok, out, err) {
+            // a write came meanwhile: this may be the value before it, and a read follows that write
+            if (at !== store.writes) {
+                done(true);
+                return;
+            }
+            if (ok)
+                store.apply(out);
+            else
+                store.readError = store.sentence(I18n.tr("Voice typing settings could not be read."), store.reason(err));
+            done(ok && store.readError === "");
+        }, { timeout: 10000 });
     }
 
     function apply(out) {
@@ -231,26 +251,6 @@ QtObject {
 
         store.state = d.state || "stopped";
         Changes.touch();
-    }
-
-    // A QtObject has no default property, so each process hangs off its own
-    // property; didStart separates "the tool said nothing" from "the tool never
-    // ran", which is the difference between an empty page and a broken one.
-    property Process getter: Process {
-        id: getProc
-        property bool didStart: false
-        command: ["ryoku-hub", "dictation", "get"]
-        onStarted: getProc.didStart = true
-        stdout: StdioCollector { onStreamFinished: store.apply(this.text) }
-        stderr: StdioCollector {
-            onStreamFinished: {
-                if (!getProc.didStart)
-                    return;
-                var why = store.reason(this.text);
-                if (why.length > 0)
-                    store.readError = store.sentence(I18n.tr("Voice typing settings could not be read."), why);
-            }
-        }
     }
 
     // ── models ───────────────────────────────────────────────────────────────
@@ -363,7 +363,7 @@ QtObject {
     // other privileged Ryoku package operation.
     function installEngine() {
         if (store.packageAvailable && !store.installed)
-            Spawn.runApp(["kitty", "--hold", "-e", "ryoku-host", "pkg", "install", "ryoku-dictation"], { label: "kitty" });
+            Spawn.runApp(["kitty", "--hold", "-e", "sudo", "ryoku-host", "pkg", "install", "ryoku-dictation"], { label: "kitty" });
     }
 
     function removeEngine() {
@@ -371,7 +371,7 @@ QtObject {
             return;
         Spawn.runApp(["kitty", "--hold", "-e", "sh", "-c",
             "ryoku-host svc --user stop ryoku-dictate 2>/dev/null || true; "
-            + "ryoku-host pkg remove ryoku-dictation"], { label: "kitty" });
+            + "sudo ryoku-host pkg remove ryoku-dictation"], { label: "kitty" });
     }
 
     // the frame hands out stores by name; registering is what makes

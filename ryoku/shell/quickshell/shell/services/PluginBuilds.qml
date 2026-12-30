@@ -56,8 +56,11 @@ Singleton {
         const title = root.pending.canBuild === false
             ? I18n.tr("Window manager plugins need build tools")
             : I18n.tr("Window manager plugins need a rebuild");
+        const said = String(root.pending.detail || "");
         const body = root.pending.canBuild === false
             ? I18n.tr("%1 no longer loads, and this computer is missing %2, so it cannot be rebuilt here.").arg(names).arg(missing || I18n.tr("the build tools"))
+            : said !== ""
+            ? I18n.tr(said).arg(names)
             : one
             ? I18n.tr("%1 was built for an earlier window manager, so it no longer loads. Rebuild it to bring it back.").arg(names)
             : I18n.tr("%1 were built for an earlier window manager, so they no longer load. Rebuild them to bring them back.").arg(names);

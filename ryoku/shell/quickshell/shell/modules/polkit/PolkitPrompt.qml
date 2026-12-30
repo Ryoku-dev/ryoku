@@ -36,7 +36,12 @@ PanelWindow {
 
     function reset() {
         field.text = "";
-        field.forceActiveFocus();
+        // With the field taken away the card itself has to hold the keyboard,
+        // or Enter and Escape would reach nothing.
+        if (Polkit.refused)
+            stage.forceActiveFocus();
+        else
+            field.forceActiveFocus();
     }
 
     Component.onCompleted: {
@@ -74,6 +79,14 @@ PanelWindow {
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: Polkit.cancel()
+        Keys.onReturnPressed: (event) => {
+            if (Polkit.refused)
+                Polkit.cancel();
+        }
+        Keys.onEnterPressed: (event) => {
+            if (Polkit.refused)
+                Polkit.cancel();
+        }
 
         Item {
             id: logical
@@ -143,11 +156,21 @@ PanelWindow {
                 L.TextField {
                     id: field
                     width: parent.width
+                    visible: !Polkit.refused
                     label: root.fieldLabel
                     secret: !Polkit.echo
                     errorText: Polkit.error
                     enabled: !Polkit.busy
                     onAccepted: root.trySubmit()
+                }
+
+                L.Label {
+                    width: parent.width
+                    visible: Polkit.refused
+                    text: I18n.tr("The password was not accepted.")
+                    typeRole: "detail"
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
                 }
 
                 Row {
@@ -156,14 +179,22 @@ PanelWindow {
                     layoutDirection: Qt.RightToLeft
 
                     L.Plaque {
+                        visible: !Polkit.refused
                         kind: "gold"
                         text: I18n.tr("Authenticate")
                         busy: Polkit.busy
                         onClicked: root.trySubmit()
                     }
                     L.Plaque {
+                        visible: !Polkit.refused
                         kind: "quiet"
                         text: I18n.tr("Cancel")
+                        onClicked: Polkit.cancel()
+                    }
+                    L.Plaque {
+                        visible: Polkit.refused
+                        kind: "gold"
+                        text: I18n.tr("Close")
                         onClicked: Polkit.cancel()
                     }
                 }

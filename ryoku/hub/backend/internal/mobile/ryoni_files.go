@@ -13,22 +13,47 @@ import (
 
 func projectFiles(p permissions) bool { return p.Ryoni && p.Files }
 
+// secretName says whether a file keeps a key, a token or a password under one of the
+// names that stand for them. ryoniFiles hides these from a phone, and the changes routes
+// never send a patch for one.
+func secretName(path string) bool {
+	for part := range strings.SplitSeq(strings.ToLower(path), "/") {
+		if strings.HasPrefix(part, ".env") || strings.HasPrefix(part, ".dev.vars") || strings.HasPrefix(part, "id_rsa") ||
+			strings.HasPrefix(part, "id_dsa") || strings.HasPrefix(part, "id_ed25519") || strings.HasPrefix(part, "id_ecdsa") ||
+			strings.HasPrefix(part, "secrets.") || strings.HasPrefix(part, "credentials.") {
+			return true
+		}
+		switch part {
+		case "credentials", "secrets", "credentials.json", "secrets.json", "keystore.properties",
+			"google-services.json", ".npmrc", ".netrc", ".pypirc", ".git-credentials",
+			"local.properties", "gradle.properties", ".pgpass", ".htpasswd", "kubeconfig",
+			".ssh", ".gnupg", ".aws", ".kube", ".docker":
+			return true
+		}
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".env", ".crt", ".der", ".asc", ".kdbx", ".tfvars", ".tfstate":
+		return true
+	}
+	// gh keeps its sign-in in a file with a plain name, often inside a dotfiles project.
+	return strings.HasSuffix("/"+strings.ToLower(path), "/gh/hosts.yml")
+}
+
 func visibleProjectFile(path string) bool {
 	if !filepath.IsLocal(path) || filepath.Clean(path) != path || len(path) > 1024 || !utf8.ValidString(path) || strings.Contains(path, "\\") || strings.IndexFunc(path, unicode.IsControl) >= 0 {
 		return false
 	}
+	if secretName(path) {
+		return false
+	}
 	for part := range strings.SplitSeq(strings.ToLower(path), "/") {
-		if strings.HasPrefix(part, ".") || strings.HasPrefix(part, "id_rsa") || strings.HasPrefix(part, "id_ed25519") || strings.HasPrefix(part, "secrets.") || strings.HasPrefix(part, "credentials.") || strings.HasPrefix(part, "id_ecdsa") {
+		if strings.HasPrefix(part, ".") {
 			return false
 		}
 		switch part {
-		case "credentials", "secrets", "node_modules", "vendor", "build", "target", "keystore.properties", "local.properties", "gradle.properties", "credentials.json", "secrets.json", "google-services.json":
+		case "node_modules", "vendor", "build", "target":
 			return false
 		}
-	}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".env", ".crt", ".der", ".asc", ".kdbx":
-		return false
 	}
 	return true
 }
@@ -76,7 +101,7 @@ func (s Service) ryoniFiles(w http.ResponseWriter, r *http.Request, st state, id
 	key := r.PathValue("file")
 	snapshot, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	cwd := snapshot.projectPath(owner, project)
@@ -87,7 +112,7 @@ func (s Service) ryoniFiles(w http.ResponseWriter, r *http.Request, st state, id
 	}
 	page, err := ryoniRPC(r.Context(), map[string]any{"op": "workspace-files", "cwd": cwd})
 	if err != nil || page.WorkspaceFiles == nil {
-		fail(w, 503, "Couldn’t read this project.")
+		ryoniOffline(w, "Couldn’t read this project.")
 		return
 	}
 	type entry struct {

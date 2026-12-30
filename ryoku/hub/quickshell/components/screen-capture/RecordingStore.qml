@@ -65,15 +65,22 @@ QtObject {
     }
 
     // a later read supersedes an earlier one
-    function reload() {
+    function reread(key, done) {
+        store.reload(done);
+    }
+
+    function reload(done) {
         var id = ++store.serial;
         store.readId = id;
         if (store.status !== "ready")
             store.status = "loading";
         Changes.touch();
         Changes.call("record.settings", {}, function (ok, error, result) {
-            if (id !== store.readId)
+            if (id !== store.readId) {
+                if (done)
+                    done(false);
                 return;
+            }
             if (ok && result && typeof result === "object" && !Array.isArray(result)) {
                 var v = {};
                 for (var i = 0; i < store.keys.length; i++)
@@ -87,6 +94,8 @@ QtObject {
                 store.error = ok ? I18n.tr("The desktop answered without your recording settings.") : error;
             }
             Changes.touch();
+            if (done)
+                done(ok && store.status === "ready");
         });
     }
 

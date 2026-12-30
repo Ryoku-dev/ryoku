@@ -34,7 +34,7 @@ void_online_seed_keys() {
   install -m644 "$official" "$RYOKU_XBPS_KEYRING_DIR"/*.plist "$keys/" ||
     die 'Void or Ryoku signing keys are missing from this image.'
   if void_uses_universal; then
-    local key=$RYOKU_REPO/void/iso/keys/universal/0f:fa:c3:8e:fd:cd:c9:52:88:f0:34:ca:df:6c:c6:fa.plist
+    local key=$RYOKU_REPO/void/iso/keys/universal/24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7.plist
     install -d "$VOID_XBPS_WORK/universal"
     install -m644 "$key" "$VOID_XBPS_WORK/universal/" &&
       install -m644 "$key" "$keys/" || die 'The UniversalRepository signing key is missing from this image.'

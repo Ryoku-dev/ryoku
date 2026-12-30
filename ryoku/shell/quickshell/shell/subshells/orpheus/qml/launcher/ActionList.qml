@@ -239,6 +239,10 @@ Item {
                     anchors.rightMargin: K.Style.s2
                     anchors.verticalCenter: parent.verticalCenter
                     text: String(track.modelData.label || "")
+                    // another program's own words can be long: a second line before any ellipsis
+                    wrapMode: root.numbered ? Text.WordWrap : Text.NoWrap
+                    maximumLineCount: root.numbered ? 2 : 1
+                    elide: Text.ElideRight
                     role: track.modelData.primary === true ? "bodyStrong" : "body"
                     tone: track.onBone ? "onBone"
                         : track.modelData.danger === true ? "alert"

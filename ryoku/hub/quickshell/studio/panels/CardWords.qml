@@ -2,6 +2,7 @@ import QtQuick
 import Lithic
 import Ryoku.Ui.Singletons
 import "../../Singletons"
+import "../editor/Lettering.js" as Lettering
 
 // the words the card itself draws, and the badge seal's
 Column {
@@ -20,8 +21,10 @@ Column {
         text: field.stored
         Accessible.name: field.label
         onEditingFinished: {
-            if (field.text !== field.stored)
-                field.written(field.text);
+            // maximumLength counts UTF-16 units: drop any lone high surrogate it cut off
+            const text = field.text.replace(/[\ud800-\udbff](?![\udc00-\udfff])/g, "");
+            if (text !== field.stored)
+                field.written(text);
             field.text = Qt.binding(() => field.stored);
         }
     }
@@ -124,8 +127,17 @@ Column {
         label: I18n.tr("Badge kanji, up to four")
         stored: root.card.badge.kanji
         placeholderText: "力"
-        // four characters, not four UTF-16 units: a kanji outside the BMP is one
-        onWritten: text => root.project.setCard({ badge: { kanji: Array.from(text).slice(0, 4).join("") } }, "")
+        // four code points, never half a flag. The Hub drops U+200D on save, so without it a
+        // family is its people instead of one letter too wide to fit
+        onWritten: text => {
+            const head = Lettering.head(text.replace(/\u200d/g, ""), 4);
+            if (text && !head) {
+                errorText = I18n.tr("That does not fit in four characters. The old badge stays.");
+                return;
+            }
+            root.project.setCard({ badge: { kanji: head } }, "");
+        }
+        onTextEdited: errorText = ""
     }
     ColourRow {
         width: parent.width

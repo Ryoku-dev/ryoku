@@ -230,6 +230,11 @@ Item {
         }).map(result => result.obj);
     }
 
+    function withNeedle(apps) {
+        const q = Fuzzy.plain(root.needle);
+        return apps.filter(app => [app.name, app.id, app.genericName].some(text => Fuzzy.plain(text).includes(q)));
+    }
+
     function releaseSearchFocus() {
         root.searchWanted = false;
         root.searchHeld = false;
@@ -257,6 +262,14 @@ Item {
     }
 
     onSectionChanged: root.clearSearch()
+    // What was typed for the desktop's apps is not meant for the widgets behind that page.
+    property bool wasOnDesktopApps: false
+    Component.onCompleted: root.wasOnDesktopApps = root.page === "desktopApps"
+    onPageChanged: {
+        if (root.wasOnDesktopApps)
+            root.clearSearch();
+        root.wasOnDesktopApps = root.page === "desktopApps";
+    }
 
     // Ctrl+F, from the canvas. Only the screen being edited answers: every
     // screen draws a panel, and the keyboard is on one of them.
@@ -520,7 +533,6 @@ Item {
         if (root.section !== "apps")
             return [];
         void GlobalStates.homeScreenAppsRevision;
-        const q = root.needle;
         const all = Array.from(AppSearch.list ?? []).filter(e => e && e.id && !e.noDisplay);
         const isAppOnHome = GlobalStates.isAppOnHomeScreenHandler ?? (() => false);
         const mapped = all.map(entry => ({
@@ -530,11 +542,7 @@ Item {
             "comment": entry.comment ?? "",
             "onScreen": isAppOnHome(entry.id)
         }));
-        if (!q)
-            return mapped;
-        return mapped.filter(item => item.name.toLowerCase().includes(q)
-            || item.id.toLowerCase().includes(q)
-            || item.genericName.toLowerCase().includes(q));
+        return root.withNeedle(mapped);
     }
     property string desktopAppsDestination: ""
     // Read the adapter property explicitly: itemsFor() is a function call, and
@@ -562,7 +570,6 @@ Item {
         void Persistent.states.desktopShortcutsJson;
         if (root.section !== "widgets" || root.page !== "desktopApps")
             return [];
-        const q = root.needle;
         const all = Array.from(AppSearch.list ?? []).filter(e => e && e.id && !e.noDisplay);
         const mapped = all.map(entry => {
             const location = DesktopShortcuts.locate(root.screenName, entry.id);
@@ -582,11 +589,7 @@ Item {
                 "placement": placement
             };
         });
-        if (!q)
-            return mapped;
-        return mapped.filter(item => item.name.toLowerCase().includes(q)
-            || item.id.toLowerCase().includes(q)
-            || item.genericName.toLowerCase().includes(q));
+        return root.withNeedle(mapped);
     }
     readonly property int desktopAppCount: {
         void Persistent.states.desktopShortcutsJson;
@@ -964,7 +967,8 @@ Item {
                 // it belongs to the catalogue rather than to a page inside it.
                 // Typing on a page still works - the results take the panel
                 // over and clearing the field puts the page back.
-                visible: root.searchable && root.atRoot
+                // The desktop's apps are a catalogue of their own, so that page has the field too.
+                visible: root.searchable && (root.atRoot || root.page === "desktopApps")
                 Layout.fillWidth: true
                 Layout.leftMargin: Appearance.sizes.space1
                 Layout.rightMargin: Appearance.sizes.space1
@@ -1284,62 +1288,77 @@ Item {
         id: desktopAppsPage
 
         Item {
-            SettingCard {
-                id: destinationCard
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                title: Translation.tr("DESTINATION")
-                collapsible: false
+            id: appsPage
 
-                SettingRow {
-                    width: parent.width
-                    label: Translation.tr("Add apps to")
-                    desc: Translation.tr("Placed apps can be removed from any location below")
-                    block: true
-                    Chips {
-                        width: parent.width
-                        options: root.desktopDestinationOptions
-                        labels: root.desktopDestinationLabels
-                        current: root.resolvedDesktopAppsDestination
-                        onChose: key => root.chooseDesktopDestination(key)
-                    }
-                }
-                SettingRow {
-                    width: parent.width
-                    visible: Config.options.background.desktopIcons.stacks ?? false
-                    divider: true
-                    label: Translation.tr("New desktop apps join the Apps stack")
-                }
-            }
+            // A short page with a search on folds the card away, so the found
+            // apps start at the top instead of below it.
+            readonly property bool cardFolded: desktopAppList.headerItem !== null && root.searching
+                && appsPage.height - desktopAppList.headerItem.implicitHeight < 180
 
             StyledListView {
                 id: desktopAppList
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: destinationCard.bottom
-                anchors.topMargin: Tokens.s3
-                anchors.bottom: parent.bottom
+                anchors.fill: parent
                 popin: false
                 animateAppearance: false
                 clip: true
                 spacing: Tokens.s1
                 model: root.desktopAppsItems
 
+                // The card scrolls with the apps. A header takes no margins, so
+                // the gap under it lives in this wrapper.
+                header: Item {
+                    width: desktopAppList.width
+                    implicitHeight: destinationCard.height + Tokens.s3
+                    height: appsPage.cardFolded ? 0 : implicitHeight
+                    visible: !appsPage.cardFolded
+                    onHeightChanged: if (desktopAppList.contentY - desktopAppList.originY < 80)
+                        Qt.callLater(() => desktopAppList?.positionViewAtBeginning())
+
+                    SettingCard {
+                        id: destinationCard
+                        width: parent.width
+                        title: Translation.tr("DESTINATION")
+                        collapsible: false
+
+                        SettingRow {
+                            width: parent.width
+                            label: Translation.tr("Add apps to")
+                            desc: Translation.tr("Placed apps can be removed from any location below")
+                            block: true
+                            Chips {
+                                width: parent.width
+                                options: root.desktopDestinationOptions
+                                labels: root.desktopDestinationLabels
+                                current: root.resolvedDesktopAppsDestination
+                                onChose: key => root.chooseDesktopDestination(key)
+                            }
+                        }
+                        SettingRow {
+                            width: parent.width
+                            visible: Config.options.background.desktopIcons.stacks ?? false
+                            divider: true
+                            label: Translation.tr("New desktop apps join the Apps stack")
+                        }
+                    }
+                }
+
                 // Every toggle rewrites the store, which hands the list a new
                 // model and would throw the reader back to the top.
-                property real heldY: -1
+                property real heldY: NaN
                 function toggle(appId) {
                     desktopAppList.heldY = desktopAppList.contentY;
                     root.toggleAppOnDesktop(appId);
                 }
                 onModelChanged: {
-                    if (desktopAppList.heldY < 0)
-                        return;
-                    const y = desktopAppList.heldY;
-                    desktopAppList.heldY = -1;
-                    Qt.callLater(() => desktopAppList.contentY = Math.min(y,
-                        Math.max(0, desktopAppList.contentHeight - desktopAppList.height)));
+                    if (Number.isNaN(desktopAppList.heldY))
+                        Qt.callLater(desktopAppList.positionViewAtBeginning);
+                    else {
+                        const y = desktopAppList.heldY;
+                        desktopAppList.heldY = NaN;
+                        Qt.callLater(() => desktopAppList.contentY = Math.max(desktopAppList.originY,
+                            Math.min(y, desktopAppList.originY
+                                + Math.max(0, desktopAppList.contentHeight - desktopAppList.height))));
+                    }
                 }
 
                 delegate: Rectangle {
@@ -1435,9 +1454,13 @@ Item {
             }
 
             Empty {
-                anchors.centerIn: parent
                 visible: desktopAppList.count === 0
                 caption: Translation.tr("No applications match this search.")
+                anchors.horizontalCenter: parent.horizontalCenter
+                // Centred in the room under the header; when the room is too low
+                // for the picture it sits below the header, never over it.
+                readonly property real under: desktopAppList.headerItem?.height ?? 0
+                y: under + Math.max(0, (appsPage.height - under - height) / 2)
             }
         }
     }

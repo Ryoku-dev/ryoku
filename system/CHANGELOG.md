@@ -1,6 +1,9 @@
 # Changelog: system/
 
 ## Unreleased
+- **Void packages build again.** The build and the installer check
+  UniversalRepository's packages with its new signing key, and a failed check
+  names the file and the key.
 - **Lithic shows icons on Fedora.** The Fedora extras installed only the
   Rounded cut of Material Symbols, so Lithic, which draws with Sharp, showed
   each icon as its name (`wifi_off`). Sharp and Outlined now ship beside it,

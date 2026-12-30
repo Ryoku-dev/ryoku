@@ -28,6 +28,22 @@ var LIMITS = {
     offset: 0.5
 };
 
+// Whether a design may keep this installed font: names the Hub's own check accepts when it saves.
+// That check allows any letter; Qt's engine has no \p{L}, so the scripts font names use are listed.
+function fontName(name) {
+    return /^[0-9A-Za-z\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02c1\u0391-\u03a1\u03a3-\u03ce\u0400-\u0481\u048a-\u052f\u05d0-\u05ea\u0620-\u064a\u0904-\u0939\u0e01-\u0e30\u3041-\u3096\u30a1-\u30fa\u30fc-\u30fe\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3 ._+&'()-]{1,64}$/.test(name);
+}
+
+// a name none of `taken` has yet: "My card", then "My card 2". ryoku-hub takes 24 characters
+function freshName(wanted, taken) {
+    var cut = (text, most) => [...text].slice(0, most).join("").trim();
+    var base = cut(wanted, LIMITS.name);
+    var name = base;
+    for (var n = 2; taken.indexOf(name) >= 0; n++)
+        name = cut(base, LIMITS.name - 1 - String(n).length) + " " + n;
+    return name;
+}
+
 // what a part of a layer starts as when the reader turns it on; `accent` is the card's own.
 // studioedit.go has the same values
 var PARTS = {

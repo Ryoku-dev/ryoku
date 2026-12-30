@@ -33,6 +33,9 @@ changing a page's look.
     animation, or video into managed user data and prints its descriptor;
     `ryoku-hub reload-cover prune [<managed-path>]` removes every managed
     reload-cover asset, or all but the validated managed path when given.
+    Under **While the desktop reloads**, select a video to enable sound and
+    adjust its volume from 0% to 100%. Sound starts off with volume set to 70%.
+    The preview stays silent. Only one display plays audio during a reload.
   - `ryoku-hub clipboard stats|prune` reports what the clipboard history
     occupies (items, text bytes, image bytes) as read from the shell daemon, and
     prunes it: `prune` drops every unstarred entry with its files and prints the

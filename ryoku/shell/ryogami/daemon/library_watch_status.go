@@ -5,7 +5,9 @@ import (
 	"encoding/binary"
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -80,28 +82,54 @@ func init() {
 }
 
 func (d *daemon) startLibraryWatch() {
-	for {
+	// Startup scans on its own. Every later pass scans once, after its watch or
+	// baseline exists, so a folder switch costs one walk with no gap.
+	for again := false; ; again = true {
 		if d.settingBool("library.pollingFallback") {
-			d.pollLibrary("forced by setting")
+			d.pollLibrary("forced by setting", again, false)
 			continue
 		}
+		// Taken before the watch: a folder that appears in between is then
+		// found by the loop's next look instead of by nothing.
+		gone := d.goneFolders()
 		fd, wds, err := d.inotifyWatchAll()
 		if err != nil {
-			d.pollLibrary("inotify unavailable: " + err.Error())
+			d.pollLibrary("inotify unavailable: "+err.Error(), again, err == errNoWatchDirs)
 			continue
 		}
 		libraryWatch.set(watchNative, "", len(wds))
-		reason := d.inotifyLoop(fd, wds)
-		syscall.Close(fd)
-		if reason == "error" {
+		if again {
+			d.requestScan()
+		}
+		reason := d.inotifyLoop(fd, wds, gone)
+		switch reason {
+		case "error":
 			libraryWatch.set(watchRecovering, "watch stream interrupted; re-establishing", 0)
 			time.Sleep(2 * time.Second)
+		case "lost":
+			// A folder deleted and written again at once keeps its favourites.
+			time.Sleep(libraryWatchDebounce)
 		}
 	}
 }
 
+// goneFolders are the picked folders that are not there. No watch reports their
+// return, so only while one is missing is it looked for.
+func (d *daemon) goneFolders() []string {
+	cfg := d.config()
+	var gone []string
+	for _, dir := range []string{cfg.wallpaperDir(), cfg.videoDir()} {
+		if !dirExists(dir) {
+			gone = append(gone, dir)
+		}
+	}
+	return gone
+}
+
+const goneFolderTick = 2 * time.Second
+
 func (d *daemon) inotifyWatchAll() (int, map[int32]string, error) {
-	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC)
+	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC | syscall.IN_NONBLOCK)
 	if err != nil {
 		return -1, nil, err
 	}
@@ -114,7 +142,7 @@ func (d *daemon) inotifyWatchAll() (int, map[int32]string, error) {
 			continue
 		}
 		seen[root] = true
-		_ = filepath.WalkDir(root, func(p string, e fs.DirEntry, werr error) error {
+		walkFolder(root, func(p string, e fs.DirEntry, werr error) error {
 			if werr != nil || !e.IsDir() {
 				return nil
 			}
@@ -137,19 +165,22 @@ func (d *daemon) inotifyWatchAll() (int, map[int32]string, error) {
 	return fd, wds, nil
 }
 
-func (d *daemon) inotifyLoop(fd int, wds map[int32]string) string {
+// inotifyLoop owns fd and closes it.
+func (d *daemon) inotifyLoop(fd int, wds map[int32]string, gone []string) string {
+	// close(2) does not wake a blocked read, which later reads whatever reuses
+	// the number, a client's request too. In the poller, Close ends the read
+	// and the number stays taken until it has.
+	f := os.NewFile(uintptr(fd), "inotify")
 	done := make(chan struct{})
 	defer close(done)
+	defer f.Close()
 	events := make(chan []inotifyEvent, 16)
 	broke := make(chan struct{}, 1)
 	go func() {
 		buf := make([]byte, 64*1024)
 		for {
-			n, err := syscall.Read(fd, buf)
+			n, err := f.Read(buf)
 			if err != nil {
-				if err == syscall.EINTR {
-					continue
-				}
 				select {
 				case broke <- struct{}{}:
 				case <-done:
@@ -187,19 +218,33 @@ func (d *daemon) inotifyLoop(fd int, wds map[int32]string) string {
 		})
 	}
 
+	var look <-chan time.Time
+	if len(gone) > 0 {
+		tick := time.NewTicker(goneFolderTick)
+		defer tick.Stop()
+		look = tick.C
+	}
+
 	for {
 		select {
 		case <-libraryWatch.rewatch:
 			return "rewatch"
+		case <-look:
+			if slices.ContainsFunc(gone, dirExists) {
+				return "rewatch"
+			}
 		case <-broke:
 			return "error"
 		case evs := <-events:
+			if rootWatchLost(wds, evs) {
+				return "lost"
+			}
 			d.extendWatches(fd, wds, evs)
 			if relevantWatchEvents(evs) {
 				schedule()
 			}
 		case <-fire:
-			d.rescan(false)
+			d.rescan()
 			libraryWatch.converged()
 		}
 	}
@@ -263,8 +308,35 @@ func (d *daemon) extendWatches(fd int, wds map[int32]string, evs []inotifyEvent)
 	}
 }
 
+// rootWatchLost reports that a picked folder itself was deleted, renamed or
+// unmounted, which leaves its watch on the old inode. A picked folder is one
+// whose parent is not watched: subfolders come and go without a new watch.
+func rootWatchLost(wds map[int32]string, evs []inotifyEvent) bool {
+	for _, ev := range evs {
+		if ev.mask&(syscall.IN_DELETE_SELF|syscall.IN_MOVE_SELF|syscall.IN_UNMOUNT) == 0 {
+			continue
+		}
+		p, ok := wds[ev.wd]
+		if !ok {
+			continue
+		}
+		parent, inside := filepath.Dir(p), false
+		for _, q := range wds {
+			inside = inside || q == parent
+		}
+		if !inside {
+			return true
+		}
+	}
+	return false
+}
+
 func relevantWatchEvents(evs []inotifyEvent) bool {
 	for _, ev := range evs {
+		// Dropped events or a drive gone from inside: only a scan catches up.
+		if ev.mask&(syscall.IN_Q_OVERFLOW|syscall.IN_UNMOUNT) != 0 {
+			return true
+		}
 		if ev.mask&syscall.IN_ISDIR != 0 {
 			return true
 		}
@@ -279,24 +351,33 @@ func relevantWatchEvents(evs []inotifyEvent) bool {
 	return false
 }
 
-func (d *daemon) pollLibrary(reason string) {
+func (d *daemon) pollLibrary(reason string, scan, noFolder bool) {
 	libraryWatch.set(watchPolling, reason, 0)
 	last := d.librarySignature()
+	if scan {
+		d.requestScan()
+	}
 	for {
+		wait := pollInterval(d.settingNumber("library.pollingIntervalSeconds"))
+		if noFolder {
+			wait = goneFolderTick
+		}
 		select {
 		case <-libraryWatch.rewatch:
 			return
-		case <-time.After(pollInterval(d.settingNumber("library.pollingIntervalSeconds"))):
+		case <-time.After(wait):
 		}
 		if !d.settingBool("library.pollingFallback") {
-			if fd, _, err := d.inotifyWatchAll(); err == nil {
+			fd, _, err := d.inotifyWatchAll()
+			if err == nil {
 				syscall.Close(fd)
 				return
 			}
+			noFolder = err == errNoWatchDirs
 		}
 		if sig := d.librarySignature(); sig != last {
 			last = sig
-			d.rescan(false)
+			d.rescan()
 			libraryWatch.converged()
 		}
 	}

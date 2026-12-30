@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func kitFixture(t *testing.T) (*fixture, string) {
@@ -34,6 +35,11 @@ func TestKitPermissions(t *testing.T) {
 	for _, path := range []string{"kit/downloads", "kit/bots", "kit/bots/unknown"} {
 		f.expect(401, "", "GET", path, "")
 		f.expect(403, token, "GET", path, "")
+		// Losing the bots right closes a list, it does not take Ryoni away, so the phone
+		// must not clean up its saved chats over it.
+		if path == "kit/bots" && strings.Contains(f.expect(403, token, "GET", path, ""), `"code"`) {
+			t.Fatal(path)
+		}
 		if path != "kit/bots" {
 			f.expect(403, token, "POST", path, "{}")
 		}
@@ -220,4 +226,52 @@ func TestKitBotGates(t *testing.T) {
 	thread.Files = nil
 	thread.Queued = []json.RawMessage{{}}
 	check("ready", true)
+}
+
+func TestRyoniTimeout(t *testing.T) {
+	for _, call := range []struct {
+		op   map[string]any
+		want time.Duration
+	}{
+		{map[string]any{"op": "omp-send"}, 30 * time.Second},
+		{map[string]any{"op": "omp-chat-action", "action": "compact"}, 55 * time.Second},
+		{map[string]any{"op": "omp-chat-action", "action": "retry"}, 12 * time.Second},
+		{map[string]any{"op": "omp-chat-new"}, 55 * time.Second},
+		{map[string]any{"op": "forge-run"}, 35 * time.Second},
+		{map[string]any{"op": "omp-chat", "chatId": "one"}, 12 * time.Second},
+	} {
+		if got := ryoniTimeout(call.op); got != call.want {
+			t.Fatalf("%v: %v, want %v", call.op, got, call.want)
+		}
+	}
+}
+
+// A phone that lost a Ryoni right is told which one, before any handler runs: only the bots
+// right keeps today's words, because that answer must not clear the phone's saved chats.
+func TestRyoniGateReasons(t *testing.T) {
+	f, _ := kitFixture(t)
+	token, id := f.pair()
+	f.command("allow", "reviews", "off", id)
+	got := f.expect(403, token, "POST", "ryoni/review/abc", `{"decision":"once"}`)
+	if !strings.Contains(got, `"code":"approvals"`) || !strings.Contains(got, "Turn on Ryoni approvals for this phone first.") {
+		t.Fatal("gate refusal: " + got)
+	}
+	// With Ryoni itself off, a route that also needs approvals says Ryoni is off.
+	f.command("allow", "reviews", "on", id)
+	f.command("allow", "ryoni", "off", id)
+	got = f.expect(403, token, "POST", "ryoni/review/abc", `{"decision":"once"}`)
+	if !strings.Contains(got, `"code":"denied"`) || !strings.Contains(got, "Ryoni paused") {
+		t.Fatal("gate refusal: " + got)
+	}
+	// A list of bots is not a Ryoni refusal, and neither is a downloads route.
+	f.command("allow", "bots", "off")
+	got = f.expect(403, token, "GET", "kit/bots", "")
+	if strings.Contains(got, `"code"`) {
+		t.Fatal("gate refusal: " + got)
+	}
+	f.command("allow", "downloads", "off")
+	got = f.expect(403, token, "GET", "kit/downloads", "")
+	if strings.Contains(got, `"code"`) || !strings.Contains(got, "Sharing is off for this feature") {
+		t.Fatal("gate refusal: " + got)
+	}
 }

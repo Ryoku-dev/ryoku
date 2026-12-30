@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"os"
@@ -312,5 +313,36 @@ func TestLookForgetDropsTheSnapshotWithoutRestoring(t *testing.T) {
 	}
 	if err := runInternal([]string{"look-forget"}); err != nil {
 		t.Fatalf("forget with no snapshot: %v", err)
+	}
+}
+
+// A store item is a packed bundle until its first use, so the wallpaper its
+// preset names has to be unpacked before the look is planned.
+func TestStoredPresetFindsItsWallpaperBeforeTheFirstUse(t *testing.T) {
+	f := newShellFixture(t)
+	fake := installFakeLook(t)
+	f.writeConfig("shell.json", map[string]any{})
+	f.writeConfig("launcher.json", map[string]any{})
+	preset := `{"components":{},"settings":{},"system":{"wallpaper":"data/wallpapers/night.png"}}`
+	var data any
+	if err := json.Unmarshal([]byte(preset), &data); err != nil {
+		t.Fatal(err)
+	}
+	shell := testShellManifest()
+	shell.Provides[presetKind] = []ShellContribution{{ID: "demo-default", Name: "Demo", File: "data/presets/demo-default.json", Data: data}}
+	entry := f.addCatalogueItem("subshells", "demo", shell, append(defaultShellFiles(),
+		shellTestFile{path: "data/presets/demo-default.json", body: preset},
+		shellTestFile{path: "data/wallpapers/night.png", body: "night pixels"}), nil)
+	if err := installProduct(context.Background(), f.cache(), "subshells", entry); err != nil {
+		t.Fatal(err)
+	}
+	if err := applySubshellPreset("demo"); err != nil {
+		t.Fatal(err)
+	}
+	outputs, _ := readConfigState(fake.outputsPath())
+	wall, _ := outputs["*"].(map[string]any)
+	placed, _ := wall["path"].(string)
+	if raw, err := os.ReadFile(placed); err != nil || string(raw) != "night pixels" {
+		t.Fatalf("wallpaper = %q (%v)", placed, err)
 	}
 }

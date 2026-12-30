@@ -607,7 +607,7 @@ func TestRollbackToUnstableBuildRunsXBPSMove(t *testing.T) {
 	if err := Rollback([]string{"--to", olderUnstableBuild}); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Sfy", "ryoku-desktop", "ryogami"}
+	want := []string{"env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-fy", "ryoku-desktop", "ryogami"}
 	if len(*calls) != 1 || !reflect.DeepEqual((*calls)[0], want) {
 		t.Fatalf("XBPS move calls = %v, want [%v]", *calls, want)
 	}
@@ -643,7 +643,7 @@ func TestBootGuardRevertsXBPSUnstableBuild(t *testing.T) {
 	if err := BootGuard(nil); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Sfy", "ryoku-desktop", "ryogami"}
+	want := []string{"env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-fy", "ryoku-desktop", "ryogami"}
 	if len(*calls) != 1 || !reflect.DeepEqual((*calls)[0], want) {
 		t.Fatalf("XBPS revert calls = %v, want [%v]", *calls, want)
 	}

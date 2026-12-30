@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "ReloadAudio.js" as ReloadAudio
 
 ShellRoot {
     id: root
@@ -102,6 +103,7 @@ ShellRoot {
             ReloadCover {
                 required property var modelData
                 targetScreen: modelData
+                audioOwner: ReloadAudio.ownsAudio(modelData, Quickshell.screens, root.phase)
                 mode: root.mode
                 phase: root.phase
                 startClose: root.startClose

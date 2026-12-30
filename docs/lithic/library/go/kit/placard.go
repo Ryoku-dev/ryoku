@@ -181,6 +181,9 @@ func (p *Placard) Layout(gtx layout.Context, th *theme.Theme) layout.Dimensions 
 		}
 		t := entry.swell.value(gtx)
 		moving := t < 1
+		if entry.leaving && !moving {
+			continue // gone: this frame stays on screen, for nothing asks for another
+		}
 		if index > 0 {
 			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(th.Spec().Size.PlacardStackGap)}.Layout))
 		}

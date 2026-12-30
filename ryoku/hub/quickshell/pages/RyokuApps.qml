@@ -135,62 +135,66 @@ Item {
                 root.readLeftovers(["firefox", "zen"], []);
             }, { timeout: 120000 });
         }
-        Label {
+        Column {
             width: parent.width
-            text: I18n.tr("Your workspace and settings stay here. If you keep Oni Helper, it can no longer use Ryoni models.")
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-        }
-        Label {
-            width: parent.width
-            visible: root.removalError !== ""
-            text: root.removalError
-            ink: Lithic.jasper
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-        }
-        Repeater {
-            model: root.removalLeft
-            delegate: Column {
-                required property var modelData
+            spacing: LithicTokens.space.s3
+            Label {
                 width: parent.width
-                spacing: 2
-                Label {
+                text: I18n.tr("Your workspace and settings stay here. If you keep Oni Helper, it can no longer use Ryoni models.")
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Label {
+                width: parent.width
+                visible: root.removalError !== ""
+                text: root.removalError
+                ink: Lithic.jasper
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Repeater {
+                model: root.removalLeft
+                delegate: Column {
+                    required property var modelData
                     width: parent.width
-                    text: modelData.text
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
-                }
-                // A policy Ryoku did not write is a line, not a control: the revert
-                // leaves it byte for byte, so a password here would change nothing.
-                Row {
-                    spacing: 8
-                    visible: !modelData.plain
-                    Plaque {
-                        enabled: !modelData.busy
-                        kind: "gold"
-                        small: true
-                        text: modelData.busy ? I18n.tr("Taking it back") : I18n.tr("Take it back")
-                        Accessible.name: I18n.tr("Take the Ryoku extension out of %1").arg(Guidance.browserName(modelData.id))
-                        onClicked: root.takeBack(modelData.id)
+                    spacing: 2
+                    Label {
+                        width: parent.width
+                        text: modelData.text
+                        wrapMode: Text.Wrap
+                        elide: Text.ElideNone
+                    }
+                    // A policy Ryoku did not write is a line, not a control: the revert
+                    // leaves it byte for byte, so a password here would change nothing.
+                    Row {
+                        spacing: 8
+                        visible: !modelData.plain
+                        Plaque {
+                            enabled: !modelData.busy
+                            kind: "gold"
+                            small: true
+                            text: modelData.busy ? I18n.tr("Taking it back") : I18n.tr("Take it back")
+                            Accessible.name: I18n.tr("Take the Ryoku extension out of %1").arg(Guidance.browserName(modelData.id))
+                            onClicked: root.takeBack(modelData.id)
+                        }
                     }
                 }
             }
-        }
-        Label {
-            width: parent.width
-            visible: root.removalDone !== ""
-            text: root.removalDone
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
-        }
-        SettingRow {
-            width: parent.width
-            title: I18n.tr("Remove Oni Helper too")
-            Toggle {
-                id: removeOni
-                checked: true
-                Accessible.name: I18n.tr("Remove Oni Helper too")
+            Label {
+                width: parent.width
+                visible: root.removalDone !== ""
+                text: root.removalDone
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            SettingRow {
+                width: parent.width
+                title: I18n.tr("Remove Oni Helper too")
+                Toggle {
+                    id: removeOni
+                    checked: true
+                    Accessible.name: I18n.tr("Remove Oni Helper too")
+                }
             }
         }
     }

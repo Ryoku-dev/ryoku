@@ -231,3 +231,12 @@ test("a photo or GIF can cover a card without distortion, then fit whole", () =>
     }
     assert.equal(S.framePicture("background", {width: 5000, height: 300}, true).w, S.LIMITS.sizeMax);
 });
+
+test("a new design gets a name the shelf does not have yet, within ryoku-hub's 24 characters", () => {
+    assert.equal(S.freshName("My card", []), "My card");
+    assert.equal(S.freshName("My card", ["My card", "My card 2"]), "My card 3");
+    const long = "IMG_20261224_183022_portrait_final";
+    assert.equal(S.freshName(long, []), "IMG_20261224_183022_port");
+    assert.equal(S.freshName(long, ["IMG_20261224_183022_port"]), "IMG_20261224_183022_po 2");
+    assert.equal([...S.freshName("🌙".repeat(30), [])].length, 24);
+});

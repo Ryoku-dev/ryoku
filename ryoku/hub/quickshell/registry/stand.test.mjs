@@ -7,8 +7,12 @@ import { fileURLToPath } from "node:url";
 
 // load stand.js the way the QML engine links it
 const here = path.dirname(fileURLToPath(import.meta.url));
-const S = vm.createContext({});
-vm.runInContext(fs.readFileSync(path.join(here, "stand.js"), "utf8").replace(/^\.(pragma|import) .*$/gm, ""), S);
+const lib = name => fs.readFileSync(path.join(here, name), "utf8").replace(/^\.(pragma|import) .*$/gm, "");
+// a vm links no import, so stand.js is handed the Lettering file it asks for
+const L = vm.createContext({});
+vm.runInContext(lib("../studio/editor/Lettering.js"), L);
+const S = vm.createContext({ Lettering: L });
+vm.runInContext(lib("stand.js"), S);
 const letters = g => Array.from(g).map(n => S.letter(n)).join("");
 
 test("the owner's machine reads D B B B B C", () => {

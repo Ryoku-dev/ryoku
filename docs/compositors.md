@@ -55,6 +55,17 @@ the first call and leaves after 30 s without a request (the client closes its
 stdin), so an idle desktop runs only the `watch` process; the next call starts
 it again at once.
 
+The shell daemon owns the session watch. `wm.Client.WatchSession` sets
+`RYOKU_WM_SESSION_WATCH=1` and writes a `keyboard` line to stdin on lock and
+resume. A provider with per-device layout groups can reconcile matching
+keyboard maps on this stream. Ordinary watches and snapshots remain read-only.
+An empty keyboard frame clears the current label until the provider confirms
+the layout again. On Hyprland, the latest changed keyboard already known to
+the session takes precedence over hotplug announcements in the same event
+batch. Virtual keyboards and boards with a different layout or variant list are
+left as they are. Unconfirmed layouts are rechecked with backoff, even without
+new input.
+
 Ordinary workspace frames carry a one-based `index` inside their output. The
 handle in `id` remains the only action argument; `index` is presentation order,
 and consumers preserve frame order when an older provider omits it.
@@ -145,15 +156,15 @@ with nothing behind it.
 Shared by both:
 
     animations  focusHistory  keyboardLayoutSwitch  layerRules  monitorConfig
-    nightLight  outputPower  outputVrr  paletteBorder  sessionExit
-    touchpadToggle  windowFloat  windowRules  windowWorkspaceMap  workspaces
-    workspaceMoveToOutput
+    nightLight  outputPower  outputVrr  paletteBorder  popupsAboveWindows
+    sessionExit  touchpadToggle  windowFloat  windowRules  windowWorkspaceMap
+    workspaces  workspaceMoveToOutput
 
 
 Hyprland only:
 
-    configReload  cursorSet  focusGrab  globalShortcuts  liveConfigEval
-    outputHdr  outputMirror  persistentScreenCapture  plugins
+    cachedWindowBlur  configReload  cursorSet  focusGrab  globalShortcuts
+    liveConfigEval  outputHdr  outputMirror  persistentScreenCapture  plugins
     pointerPosition  releaseBinds  screenShader  specialWorkspace  submap
     tiledLayout  windowGeometry  workspaceFullscreenState  workspaceSlideStyle
 
@@ -162,10 +173,11 @@ niri only:
     columnFill  keyboardGrabSharesPointer  nativeOverview  nestedSession
     overviewBackdrop  overviewState
 
-Umbriel claims the shared set except `focusHistory` and `outputVrr`, and also:
+Umbriel claims the shared set except `focusHistory`, `outputVrr` and
+`popupsAboveWindows`, and also:
 
-    cursorSet  keyboardGrabSharesPointer  nativeOverview  outputHdr
-    overviewState  persistentScreenCapture  releaseBinds  stackingLayout
+    blursEveryWindow  cachedWindowBlur  cursorSet  keyboardGrabSharesPointer
+    nativeOverview  outputHdr  overviewState  persistentScreenCapture  releaseBinds  stackingLayout
     targetedWindowControl  tiledLayout  titleBar  windowGeometry
 
 `docs/umbriel.md` says why each of the others is left out.
@@ -206,6 +218,9 @@ that change what a user sees:
   from the moment it opens; on Hyprland it asks on demand and takes the keyboard
   as the pointer crosses the desktop, which keeps the editor's toolbar and
   catalogue clickable.
+- **`popupsAboveWindows`** is absent on Umbriel, which draws a layer's popup at
+  the layer's own height. The dock lies under the windows, so the name of the app
+  under the pointer is a popup elsewhere and a layer surface of its own there.
 - **`submap`**, **`specialWorkspace`**, **`screenShader`**, **`plugins`** and
   **`cursorSet`** have no niri equivalent, so the binds and settings that need
   them are reported by `apply` rather than silently dropped.

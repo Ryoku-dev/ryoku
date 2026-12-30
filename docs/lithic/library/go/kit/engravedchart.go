@@ -88,7 +88,7 @@ func (chart EngravedChart) Layout(gtx layout.Context, th *theme.Theme) layout.Di
 	if len(points) < 2 {
 		message := chart.Empty
 		if message == "" {
-			message = "Not enough data yet."
+			message = word("Not enough data yet.")
 		}
 		child := gtx
 		child.Constraints = layout.Exact(image.Pt(size.X, plotHeight))

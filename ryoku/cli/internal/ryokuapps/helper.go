@@ -58,6 +58,8 @@ type Helper struct {
 	// Release installs or updates a GitHub-released app (update true) and is
 	// the apprelease lane's Ensure or Upgrade in production.
 	Release func(ctx context.Context, app apprelease.App, update bool, opts apprelease.Options) (apprelease.Status, error)
+	// Sync fetches the repository's package list.
+	Sync func() error
 	// Signals delivers SIGINT, SIGTERM and SIGHUP sent to the helper; they are
 	// passed on to the running transaction.
 	Signals <-chan os.Signal
@@ -95,6 +97,8 @@ func HelperMain(args []string) int {
 			}
 			return app.EnsureWith(ctx, opts)
 		},
+		// stdout carries events only
+		Sync:    func() error { return host.New(host.Config{Stdout: os.Stderr, Stderr: os.Stderr}).RepoSync(false) },
 		Signals: signals,
 	}
 	return h.Run(args)
@@ -262,6 +266,13 @@ func (h *Helper) ryoku(args []string) int {
 	}
 	if app.Builtin {
 		return h.fail(exitRefused, i18n.Tf("%s is part of the Ryoku desktop: it updates with Ryoku and is not installed or removed on its own.", app.Name))
+	}
+	// An old list calls an old version the newest and names a file the server
+	// may no longer have. Without a new one gpk still says what went wrong.
+	if verb != "remove" && app.LaneOn(h.Manager) == LaneRepo {
+		if err := h.Sync(); err != nil {
+			fmt.Fprintf(h.Stderr, "ryoku-host: %v\n", err)
+		}
 	}
 	var code int
 	switch {

@@ -37,6 +37,8 @@ Singleton {
             m[l.code] = l.code;
             m[l.name] = l.code;
             m[l.native] = l.code;
+            for (var j = 0; j < (l.also || []).length; j++)
+                m[l.also[j]] = l.code;
         }
         return m;
     }
@@ -96,17 +98,11 @@ Singleton {
         }
         return m;
     }
-    // The regional-format choices, from the same table: every locale a shipped
-    // language implies, plus the two English variants people actually pick.
-    readonly property var localeOptions: {
-        var out = ["", "en_US", "en_GB"];
-        for (var i = 0; i < i18n.langs.length; i++) {
-            var code = i18n.langs[i].locale.split(".")[0];
-            if (code && out.indexOf(code) < 0)
-                out.push(code);
-        }
-        return out;
-    }
+    // the regional formats the table offers (langs.json "formats").
+    property var formats: []
+    // The regional-format choices: auto, the two English variants people
+    // actually pick, then the table's formats.
+    readonly property var localeOptions: ["", "en_US", "en_GB"].concat(i18n.formats)
 
 
     // Where the shipped catalog lives, most specific first: an explicit
@@ -161,8 +157,10 @@ Singleton {
             if (i18n.dirIndex < i18n.catalogDirs.length - 1) {
                 i18n.dirIndex = i18n.dirIndex + 1;
                 Qt.callLater(i18n._loadLangs);
-            } else
+            } else {
                 i18n.langs = [];
+                i18n.formats = [];
+            }
         }
     }
 
@@ -185,9 +183,12 @@ Singleton {
     function _loadLangs() {
         try {
             var t = table.text();
-            i18n.langs = t ? ((JSON.parse(t) || {}).languages || []) : [];
+            var doc = t ? (JSON.parse(t) || {}) : {};
+            i18n.langs = doc.languages || [];
+            i18n.formats = doc.formats || [];
         } catch (e) {
             i18n.langs = [];
+            i18n.formats = [];
         }
     }
     function _loadCfg() {

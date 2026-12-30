@@ -49,6 +49,10 @@ on:
 permissions:
   contents: read
 
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
 jobs:
   cli:
     name: ryoku CLI (update/doctor/materialize)
@@ -77,7 +81,7 @@ jobs:
         run: |
           sudo apt-get install -y bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          curl -fsSL -o "$RUNNER_TEMP/eac-ca.crt" https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/eac/cachyos-eac-signing-key/cachyos-eac-ca.crt
+          curl -fsSL --retry 6 --retry-all-errors -o "$RUNNER_TEMP/eac-ca.crt" https://raw.githubusercontent.com/CachyOS/CachyOS-PKGBUILDS/master/eac/cachyos-eac-signing-key/cachyos-eac-ca.crt
           bash tests/secureboot-eac.sh "$RUNNER_TEMP/eac-ca.crt"
 
   shell-ipc:

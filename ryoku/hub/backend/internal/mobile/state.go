@@ -33,6 +33,7 @@ type phoneGrants struct {
 	Reviews        bool `json:"reviews,omitempty"`
 	Mirror         bool `json:"mirror,omitempty"`
 	LockedControls bool `json:"lockedControls,omitempty"`
+	RyoniLocked    bool `json:"ryoniLocked,omitempty"`
 }
 
 func (st state) forPhone(id string) permissions {

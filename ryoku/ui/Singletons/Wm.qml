@@ -64,6 +64,7 @@ Singleton {
         paletteBorder: false,
         persistentScreenCapture: false,
         keyboardGrabSharesPointer: false,
+        popupsAboveWindows: false,
         nestedSession: false,
         perWorkspaceLayout: false,
         pointerPosition: false,
@@ -71,7 +72,9 @@ Singleton {
         releaseBinds: false,
         bindRepeat: false,
         cleanReleaseBinds: false,
-        screenCastPixels: false
+        screenCastPixels: false,
+        cachedWindowBlur: false,
+        blursEveryWindow: false
     })
     property var _caps: root.emptyCaps
     property string _workspaceModel: "fixed"

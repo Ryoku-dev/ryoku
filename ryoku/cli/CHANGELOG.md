@@ -1,6 +1,66 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Doctor no longer says the console disagrees when it cannot tell (#1350).**
+  A console keymap named by a file path, as NixOS writes it, was reported as the
+  wrong layout on every run.
+- **Doctor no longer reports the equalizer as sound on the wrong device (#1330).**
+  With the equalizer as the default output, its own way to the speakers counted
+  as a stray stream at every run. The sound itself was fine.
+- **Once Ryoku Ember is turned off in Ryoni, voice control and agents send it
+  nothing.** The desktop went on sending it what you said and pictures of your
+  screen. If you have a TypeSafe key of your own, that answers in its place.
+- **Voice control can be set to Off for matching commands Ryoku does not know.**
+  No model is asked for that then, and “where is …” takes no picture. Handing
+  such a command to Ryoni has its own switch.
+- **Checkout updates back up untracked or ignored files that block the move.**
+  After you accept, only the listed colliding files are copied to a timestamped
+  folder under `~/.local/share/ryoku/checkout-backups/` with a `manifest.yaml`,
+  and the update continues; other untracked files stay. Backups are never
+  deleted automatically. Recovery retries interrupted moves and asks again for
+  files that changed before the move. The backup keeps both the verified copy
+  and the moved original, so a save through an open file is not lost. If a
+  file cannot be moved safely, recovery leaves it in place, names it, and lets
+  updates through when it no longer blocks them. Staying on the current
+  checkout still lists the files in the update log.
+- **Void with Umbriel or the CachyOS kernel gets updates from UniversalRepository
+  again.** They sign with a new key since 25 December, and `ryoku update` on an
+  installed PC stops at 25 % on XBPS's hidden question about it. Run
+  `sudo xbps-install -S` once, answer yes only if it shows the fingerprint
+  `24:31:74:2d:c9:be:6e:67:29:4b:1a:54:8c:54:9a:e7`, then update as usual. Enter
+  alone means yes there, so type `n` if the fingerprint is different. From this
+  version on the update checks the key itself and drops the old one.
+- **An update says which Ryoku apps stayed old, and why.** The closing lines and
+  Settings name each one: the package list could not be refreshed, or the new
+  version could not be installed. On an Arch source install a package source that
+  no longer answers does not keep Ryofiles and Ryoni back any more, and neither does the
+  lock a killed update left behind.
+  This holds for Ryotunes, Ryoport and Hikari too, and a failed install gives
+  pacman's reason. Settings lists a failed system upgrade and what doctor found
+  before the apps, and says how many lines it leaves out.
+- **An update stops when another program is using the package system, and says
+  what to do.** "The package system is in use by packagekitd. Wait until it is
+  done, or restart the PC, then update again." stands in the terminal and in
+  Settings.
+  Before, the end named nobody and sent people to pacman, which tells them to
+  delete the lock. The lock stays while a program has the lock file open, and
+  goes when it was left behind, also beside a package program that only waits.
+- **`ryoku update` on Void no longer waits forever when a package repository
+  changes its signing key.** XBPS asked about the key where nobody could see it,
+  and a doctor check or a deploy waited on the same question. Nothing Ryoku runs
+  answers for you: the update stops, names the repository, gives the command that
+  shows the key's fingerprint, and says what to do about the file that adds it: take
+  it out, or put an empty file of the same name in /etc/xbps.d when a package shipped
+  it. Ryoku's own repository and Void's are never offered for removal.
+- **A PC on the unstable track gets the newest Ryofiles and Ryoni.** `ryoku track
+  unstable` pointed the package list at the track but never fetched it, and `ryoku
+  update` then moved Ryotunes, Ryoport and Hikari only. The switch and each update
+  now fetch the list and move every Ryoku app you have installed. The first `ryoku
+  update` puts an affected PC right. An app you turned off or removed stays as it is.
+- **Going back to stable names the apps that go to an older version** before it
+  moves them.
+- **Install and Update in Ryoku apps fetch the package list first.** With an old
+  list they asked for a version the server no longer had, and failed.
 - **`ryoku-host session ensure --system` adds the console switch to SDDM's PAM
   files on Void (#1253),** and doctor puts it back when it is missing. An entry
   you comment out stays off.

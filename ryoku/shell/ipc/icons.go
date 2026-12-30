@@ -302,10 +302,15 @@ func scanThemeDir(dir string, best map[string]iconCand) {
 // and the icon name (the file stem), or ok=false for a non-icon file.
 func classifyIcon(themeDir, p, base string) (iconCand, string, bool) {
 	ext := strings.ToLower(filepath.Ext(base))
-	if ext != ".svg" && ext != ".png" && ext != ".xpm" {
+	name := strings.TrimSuffix(base, filepath.Ext(base))
+	switch ext {
+	case ".gif", ".webp", ".mng":
+		// Keep attention movies independent of still icons with the same name.
+		name = "movie:" + name
+	case ".svg", ".png", ".xpm":
+	default:
 		return iconCand{}, "", false
 	}
-	name := strings.TrimSuffix(base, filepath.Ext(base))
 	rel, err := filepath.Rel(themeDir, p)
 	if err != nil {
 		return iconCand{}, "", false

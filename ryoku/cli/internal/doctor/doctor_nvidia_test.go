@@ -192,13 +192,13 @@ func TestNvidiaSleepVerdictUsesCatalogKey(t *testing.T) {
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("RYOKU_I18N_DIR", root)
-	if err := os.WriteFile(filepath.Join(root, "tr.json"), []byte(`{"the NVIDIA sleep units are enabled":"NVIDIA uyku birimleri etkin"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "de.json"), []byte(`{"the NVIDIA sleep units are enabled":"Die NVIDIA-Sleep-Einheiten sind aktiviert"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	i18n.Use("tr")
+	i18n.Use("de")
 	t.Cleanup(func() { i18n.Use("en") })
 
-	if got := nvidiaSleepVerdictText("the NVIDIA sleep units are enabled"); got != "NVIDIA uyku birimleri etkin" {
+	if got := nvidiaSleepVerdictText("the NVIDIA sleep units are enabled"); got != "Die NVIDIA-Sleep-Einheiten sind aktiviert" {
 		t.Fatalf("verdict = %q", got)
 	}
 }

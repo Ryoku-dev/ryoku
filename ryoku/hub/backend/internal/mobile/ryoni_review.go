@@ -45,6 +45,7 @@ type mobileReview struct {
 	Options   []string         `json:"options"`
 	Questions []mobileQuestion `json:"questions"`
 	ref, chat string
+	failed    bool
 }
 
 type mobileQuestion struct {
@@ -77,7 +78,7 @@ func (item mobileReview) desktop() mobileReview {
 
 func (item mobileReview) checked() mobileReview {
 	raw, _ := json.Marshal(item)
-	if len(raw) > 32<<10 || strings.TrimSpace(item.Title) == "" || strings.Contains(string(raw), "… (truncated)") {
+	if len(raw) > 32<<10 || strings.TrimSpace(item.Title) == "" || strings.Contains(string(raw), "… (truncated)") || strings.Contains(string(raw), "ch elided…]") {
 		return item.desktop()
 	}
 	return item
@@ -133,17 +134,24 @@ func (snapshot *ryoniSnapshot) reviews(owner string) []mobileReview {
 		}
 		item := newReview(owner, "task-answer", task.ID, "Ryoni", task)
 		item.Kind, item.Title, item.Detail = "input", task.Title, task.Flow.Question
-		if previewAtLimit(task.Flow.Question, 1200) {
-			items = append(items, item.desktop())
-			continue
-		}
 		for _, bot := range snapshot.Workspace.Bots {
 			if bot.ID == task.BotID {
 				item.Origin = bot.Name
 				break
 			}
 		}
-		items = append(items, item.checked())
+		switch {
+		// A failed run is a card that says why, with nothing to type into. A reason that Ryoni cut
+		// short still says enough; only a question has to be read whole before it is answered.
+		case task.failed() && strings.TrimSpace(task.Title) != "":
+			item.Kind = "desktop"
+		case previewAtLimit(task.Flow.Question, 1200):
+			item = item.desktop()
+		default:
+			item = item.checked()
+		}
+		item.failed = task.failed()
+		items = append(items, item)
 	}
 	return items
 }
@@ -165,9 +173,11 @@ func (detail *nativeDetail) reviews(owner string, thread nativeThread) []mobileR
 }
 
 func (item mobileReview) dialog(d nativeDialog) mobileReview {
+	// Oh My Pi sends no message with an approval: the whole request is under the title's first line.
+	_, asked, _ := strings.Cut(d.Title, "\n")
 	if d.Secret || d.HTML != "" || d.URL != "" || previewAtLimit(d.Title, 2000) || previewAtLimit(d.Text, 20000) || previewAtLimit(d.Prefill, 20000) ||
 		d.SelectionMarker == "checkbox" || len(d.CheckedIndices) != 0 || d.MarkableCount > 0 || previewAtLimit(d.Placeholder, 2000) ||
-		d.Approval && (strings.TrimSpace(d.Text) == "" || previewAtLimit(strings.TrimPrefix(d.Text, "Arguments: "), 8000)) {
+		d.Approval && (strings.TrimSpace(d.Text+asked) == "" || previewAtLimit(strings.TrimPrefix(d.Text, "Arguments: "), 8000)) {
 		return item.desktop()
 	}
 	item.Kind, item.Title, item.Detail = d.Kind, d.Title, d.Text
@@ -297,7 +307,7 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 	owner, key := st.Keys[id], r.PathValue("decision")
 	data, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	var items []mobileReview
@@ -306,7 +316,7 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 	} else if thread := data.thread(owner, body.Thread); thread != nil {
 		snapshot, err := ryoniRPC(r.Context(), map[string]any{"op": "omp-chat", "chatId": thread.ID})
 		if err != nil || snapshot.OmpChat == nil {
-			fail(w, 503, ryoniUnavailable)
+			ryoniOffline(w, ryoniUnavailable)
 			return
 		}
 		items = snapshot.OmpChat.reviews(owner, *thread)
@@ -324,26 +334,27 @@ func (s Service) ryoniDecision(w http.ResponseWriter, r *http.Request, st state,
 			fail(w, 400, "Choose an answer for this request.")
 			return
 		}
-		if !s.stillAllowed(r, ryoniReview) {
-			fail(w, 403, "Ryoni reviews paused")
+		if !s.lateAccess(w, r, reviewsRight) {
 			return
 		}
 		if _, err := ryoniRPC(r.Context(), op); err != nil {
-			fail(w, 409, "Ryoni couldn’t confirm your answer. Refresh before trying again.")
+			ryoniFault(w, err, ryoniUnavailable, "Ryoni couldn’t confirm your answer. Refresh before trying again.")
 			return
 		}
-		s.kitResult(w, r, ryoniReview, struct{}{})
+		s.ryoniResult(w, r, reviewsRight, struct{}{})
 		return
 	}
 	fail(w, 409, "This request changed or was already answered. Refresh to see what’s waiting.")
 }
 
-func pendingReviewIDs(ctx context.Context, owner string) []string {
+// ryoniPoll asks the engine once what needs an answer and what is still working. Both
+// lists are for one events poll, and a sleeping engine is never woken for them.
+func ryoniPoll(ctx context.Context, owner string) (reviews, working []string) {
 	ctx, cancel := context.WithTimeout(ctx, 1250*time.Millisecond)
 	defer cancel()
 	snapshot, err := ryoniRPC(ctx, map[string]any{"op": "omp-chat-activity"})
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	var needProjects bool
 	for _, a := range snapshot.ConversationApprovals {
@@ -353,7 +364,7 @@ func pendingReviewIDs(ctx context.Context, owner string) []string {
 		}
 	}
 	for _, a := range snapshot.OmpChatActivity {
-		if a.Attention {
+		if a.Attention || a.Working {
 			needProjects = true
 			break
 		}
@@ -365,7 +376,7 @@ func pendingReviewIDs(ctx context.Context, owner string) []string {
 	}
 	ids := []string{}
 	for _, request := range snapshot.reviews(owner) {
-		if request.Kind != "desktop" {
+		if request.Kind != "desktop" || request.failed {
 			ids = append(ids, request.ID)
 		}
 	}
@@ -375,5 +386,27 @@ func pendingReviewIDs(ctx context.Context, owner string) []string {
 		}
 	}
 	slices.Sort(ids)
-	return ids[:min(len(ids), 96)]
+	// The engine answered, so an empty list is a real answer: nothing works right now.
+	working = []string{}
+	for _, thread := range snapshot.OmpChats {
+		// The phone reads a thread missing from this list as finished; one that waits is not.
+		busy := snapshot.OmpChatActivity[thread.ID]
+		if (busy.Working || busy.Attention) && snapshot.visible(thread.Cwd) {
+			working = append(working, kitID(owner, "thread", thread.ID))
+		}
+	}
+	// It goes back to no answer when a busy thread has no chat row to name it, because that
+	// list is not known.
+	listed := make(map[string]bool, len(snapshot.OmpChats))
+	for _, thread := range snapshot.OmpChats {
+		listed[thread.ID] = true
+	}
+	for id, busy := range snapshot.OmpChatActivity {
+		if (busy.Working || busy.Attention) && !listed[id] {
+			working = nil
+			break
+		}
+	}
+	slices.Sort(working)
+	return ids[:min(len(ids), 96)], working[:min(len(working), 60)]
 }

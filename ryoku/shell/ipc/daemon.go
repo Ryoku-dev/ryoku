@@ -172,6 +172,7 @@ type daemon struct {
 	wmTopic         *stateTopic
 	wmFocusTopic    *stateTopic
 	kbMemory        *kbLayoutMemory
+	kbRefresh       chan struct{}
 	nightlight      *nightlightState       // night-light self-heal (nil until started)
 	topicsMu        sync.Mutex             // guards topics
 	topics          map[string]*stateTopic // subsystem name -> pub/sub state topic
@@ -347,6 +348,7 @@ func runDaemon() error {
 		quit:            make(chan struct{}),
 		lastFail:        map[string]string{},
 		wmc:             wmc,
+		kbRefresh:       make(chan struct{}, 1),
 		sun:             daySun,
 	}
 	d.ln = ln
@@ -516,6 +518,7 @@ func (d *daemon) bootstrap() {
 	d.startStage()
 	go d.watchRyogami()
 	go d.watchMatugenKnobs()
+	go d.watchAppsPalette()
 	go d.ledsWorker()
 	d.startWM()
 	go d.watchPowerSounds()

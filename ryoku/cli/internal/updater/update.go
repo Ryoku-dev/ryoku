@@ -287,6 +287,13 @@ func Update(args []string) (err error) {
 		return err
 	}
 
+	if !checkout {
+		if err := clearStalePacmanLock(); err != nil {
+			progress.fail(err)
+			return err
+		}
+	}
+
 	progress.at("snapshot")
 	pre := snapperPre(snapshotDesc())
 	progress.setSnapshot(pre)
@@ -298,23 +305,28 @@ func Update(args []string) (err error) {
 	// to the freshly installed binary (stage2).
 	if checkout {
 		if withSystem {
-			if err := sys.Sudo(refreshDBArgs(false)[1:]...); err != nil {
+			if err := syncDatabases(); err != nil {
+				if unknownKey(err) {
+					progress.fail(err)
+					return err
+				}
 				progress.logf(i18n.T("Could not refresh the package databases: %v"), err)
 			}
 			runSystemLane(systemLanePending(nil))
 		}
+		os.Setenv(appsUpdatedEnv, "1")
 		if err := channelUpdate(); err != nil {
 			progress.fail(err)
 			return err
 		}
 		vaultRefresh()
-		upgradeIndependentApps()
+		UpdateApps()
 		progress.at("doctor")
 		offerSnapperHelpers()
 		runFreshDoctor(true)
 		progress.at("finalize")
 		if !withSystem {
-			reportSystemLane(systemLanePending(nil))
+			reportSourceBoxLane()
 		}
 		snapperPost(pre, "ryoku-update")
 		return finishRun()
@@ -339,12 +351,19 @@ func Update(args []string) (err error) {
 		}
 		set = s
 	} else {
-		clearStalePacmanLock()
 		// Refresh first, then read the set: an ordinary update drops names the
 		// box already carries at a newer version than [ryoku] serves (a distro
 		// repo ahead of our vendored copy, a split package whose pinned dep a
 		// forced downgrade would break).
-		if err := sys.Sudo(refreshDBArgs(false)[1:]...); err != nil {
+		if err := refreshList(); err != nil {
+			if unknownKey(err) {
+				progress.fail(err)
+				return err
+			}
+			if busy := clearStalePacmanLock(); busy != nil {
+				progress.fail(busy)
+				return busy
+			}
 			if filteredErr := filteredDNSUpdateError(packagedRepoURL()); filteredErr != nil {
 				progress.fail(filteredErr)
 				return filteredErr
@@ -386,13 +405,15 @@ func Update(args []string) (err error) {
 			} else {
 				progress.logf(i18n.T("Updating %d Ryoku package(s); the base system stays as it is"), len(set))
 			}
-			if conflicts, err := runRyokuUpgrade(set); err != nil {
+			conflicts, err := runRyokuUpgrade(set)
+			var busy packagesBusy
+			if err != nil && !errors.As(err, &busy) {
 				// One in-place recovery, then a single retry: clear the unowned files a
 				// new package now claims (an installer/deploy stray), or, with nothing to
 				// clear, drop a stale [ryoku] db whose signature no longer matches and
 				// refresh it clean.
 				healPackageUpgrade(conflicts, err)
-				if _, err = runRyokuUpgrade(set); err != nil {
+				if _, err = runRyokuUpgrade(set); err != nil && !errors.As(err, &busy) {
 					// only advertise `ryoku rollback` when the pre snapshot it needs exists;
 					// snapperPre is best-effort and returns "" when it was skipped.
 					hint := i18n.T("no pre-update snapshot exists (snapper was unavailable), so `ryoku rollback` cannot revert this; recover with pacman directly")
@@ -412,6 +433,10 @@ func Update(args []string) (err error) {
 					progress.fail(e)
 					return e
 				}
+			}
+			if busy != "" {
+				progress.fail(busy)
+				return busy
 			}
 		}
 	}
@@ -604,7 +629,7 @@ func runSystemLane(pending []updateItem) {
 	command := "pacman -Syu"
 	switch manager {
 	case host.XBPS:
-		command = "xbps-install -Syu"
+		command = "xbps-install -yu"
 	case host.DNF:
 		command = host.DNFCommand() + " upgrade -y --refresh"
 	}
@@ -613,6 +638,8 @@ func runSystemLane(pending []updateItem) {
 	if err := runInhibited("System package upgrade", systemUpgradeArgs()); err != nil {
 		os.Setenv(systemErrorEnv, err.Error())
 		fmt.Fprintf(os.Stderr, i18n.T("warning: the system upgrade reported errors: %v\n"), err)
+	} else {
+		os.Unsetenv(listErrorEnv) // it fetched the list as well
 	}
 	if manager == host.Pacman && sys.Has("yay") {
 		progress.at("aur")
@@ -632,6 +659,14 @@ func runSystemLane(pending []updateItem) {
 	} else {
 		progress.skip("flatpak")
 	}
+}
+
+// reportSourceBoxLane leaves the desktop's own packages out: they trail the
+// checkout by design and are not the distribution's. Nor does an app wait that
+// was turned off.
+func reportSourceBoxLane() {
+	desktop, _, _ := installedRyokuSet(true)
+	reportSystemLane(systemLanePending(append(desktop, ryokuapps.HeldPackages()...)))
 }
 
 // reportSystemLane names what the other lane is holding and the one command
@@ -688,6 +723,9 @@ func dbRejection(err error) bool {
 		msg = strings.Join(tx.reasons, "; ")
 	}
 	msg = strings.ToLower(msg)
+	if strings.Contains(msg, "lock database") {
+		return false // another program holds the lock; the list is fine
+	}
 	for _, needle := range []string{"invalid or corrupted", "signature", "database", "could not read db"} {
 		if strings.Contains(msg, needle) {
 			return true
@@ -834,6 +872,7 @@ const RyokuOverwriteGlob = "/usr/bin/ryoku-*," +
 	"/usr/share/ryoku/brand/*," +
 	"/usr/share/ryoku/npmrc," +
 	"/usr/local/share/applications/mimeapps.list," +
+	"/etc/fonts/conf.d/69-ryoku-arabic.conf," +
 	"/usr/lib/systemd/user/ryoku-*," +
 	"/usr/lib/systemd/user/*.wants/ryoku-*," +
 	"/usr/share/polkit-1/actions/dev.ryoku.*," +
@@ -851,7 +890,7 @@ func systemUpgradeArgs() []string {
 	held := strings.Join(ryokuapps.OffPackages(), ",")
 	switch updatePackageManager() {
 	case host.XBPS:
-		return []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Syu"}
+		return []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-yu"}
 	case host.DNF:
 		args := []string{"sudo", "env", "RYOKU_MANAGED_UPDATE=1", host.DNFCommand(), "upgrade", "-y", "--refresh"}
 		if held != "" {
@@ -1612,23 +1651,31 @@ func vaultRefresh() {
 	}
 }
 
-// clearStalePacmanLock mirrors doctor's reconcilePacmanLock right before the
-// system upgrade: a db.lck left by a crashed pacman would fail the very update
-// the user is running to heal the box. A lock owned by a live pacman is left
-// alone. Composed from sys primitives, same reason as snapHelpers below.
-func clearStalePacmanLock() {
-	if updatePackageManager() != host.Pacman {
-		return
+// packagesBusy is why an update stops at pacman's lock, and what to do about it.
+// Nothing may tell a person to delete the lock: two programs that write at once
+// can damage the package database.
+type packagesBusy string
+
+func (b packagesBusy) Error() string { return string(b) }
+
+// clearStalePacmanLock takes away a db.lck a crashed pacman left, which would
+// fail the very update the user is running to heal the box. The lock of a
+// program that is still at work stays, and comes back as packagesBusy.
+func clearStalePacmanLock() error {
+	if updatePackageManager() != host.Pacman || !sys.Exists(sys.PacmanLock) {
+		return nil
 	}
-	const lock = "/var/lib/pacman/db.lck"
-	if !sys.Exists(lock) {
-		return
+	switch holder, unsure, err := sys.PacmanUnlock(true); {
+	case err != nil:
+		return packagesBusy(i18n.Tf("could not remove stale lock: %v", err))
+	case unsure:
+		progress.logf(i18n.T("Leaving the pacman lock: cannot tell whether %s is using it"), holder)
+		return packagesBusy(i18n.T("Another program may be using the package system. Wait until it is done, or restart the PC, then update again."))
+	case holder != "":
+		return packagesBusy(i18n.Tf("The package system is in use by %s. Wait until it is done, or restart the PC, then update again.", holder))
 	}
-	if exec.Command("pgrep", "-x", "pacman").Run() == nil {
-		return
-	}
-	progress.logf(i18n.T("Removing a stale pacman lock (no pacman running)"))
-	_ = privileged("rm", "-f", lock)
+	progress.logf(i18n.T("Removed a stale pacman lock"))
+	return nil
 }
 
 func snapshotCapability() (supported bool, reason string) {
@@ -1767,21 +1814,21 @@ func runFreshDoctor(checkout bool) {
 	progress.setIssues(openIssues(began))
 }
 
-// openIssues is what doctor left open in the run that began then. An older
-// saved run says nothing about this update.
+// openIssues is what the run that began then leaves open. An older saved
+// doctor run says nothing about this update.
 func openIssues(began int64) []runIssue {
 	var issues []runIssue
 	if said := os.Getenv(systemErrorEnv); said != "" {
 		issues = append(issues, runIssue{ID: "system-packages", Name: i18n.T("system packages"), Detail: said})
 	}
 	run, err := findings.Load()
-	if err != nil || run.At < began {
-		return issues
+	if err == nil && run.At >= began {
+		for _, f := range run.Open() {
+			issues = append(issues, runIssue{ID: f.ID, Name: f.Name, Detail: f.Detail})
+		}
 	}
-	for _, f := range run.Open() {
-		issues = append(issues, runIssue{ID: f.ID, Name: f.Name, Detail: f.Detail})
-	}
-	return issues
+	// Settings shows the first few, so the apps come last
+	return append(issues, appsLeft...)
 }
 
 // doctorBin is the CLI that was just updated. A packaged box's is /usr/bin:

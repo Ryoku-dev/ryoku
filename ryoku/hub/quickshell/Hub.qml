@@ -10,6 +10,8 @@ import "Singletons"
 import "components"
 import "components/nav"
 import "components/sheet"
+import "components/ask"
+import "components/ask/desk.js" as Desk
 import "registry/registry.js" as Registry
 import "registry/provider-map.js" as ProviderMap
 import "schema/index.js" as Schemas
@@ -272,6 +274,9 @@ FocusScope {
         };
         walk(overlayLayer);
     }
+
+    function askContext() { return askButton.context(); }
+    readonly property bool askThere: askButton.there
 
     // a page id, alias or "page/row"; unknown lands on Home
     // quiet: the frame chose the page (a category's tile), so it is not remembered as where the
@@ -648,8 +653,10 @@ FocusScope {
             searchRebuild.restart();
     }
     onSearchingChanged: {
-        if (hub.searching)
+        if (hub.searching) {
             hub.armSearch();
+            askButton.look();
+        }
     }
     function armSearch() {
         if (hub.searchArmed)
@@ -830,6 +837,13 @@ FocusScope {
             Spawn.runApp(entry.command, { label: String(entry.command[0]).replace(/^.*\//, "") });
             return;
         }
+        if (entry.kind === "ask") {
+            // the bubble hangs under the button, which the drawer covers
+            if (!hub.wide)
+                hub.narrowView = "work";
+            askButton.open(entry.question);
+            return;
+        }
         if (entry.kind === "home") {
             if (entry.studio === "binder")
                 hub.openBinder();
@@ -931,7 +945,11 @@ FocusScope {
         function onAnnounced(entry) { placards.announce(entry); }
         function onUndone(entry) {
             var key = Changes.keyOf(entry.bind);
-            placards.cards.filter(p => p.key === key).forEach(p => p.close());
+            // several at once and one alone close their own notice only: the other still holds
+            placards.cards.filter(p => entry.parts || (p.entry.parts || []).length > 1 ? p.entry.at === entry.at : p.key === key).forEach(p => p.close());
+        }
+        function onSpared(labels) {
+            placards.announce({ notice: I18n.tr("Changed again since, so left as it is: %1.").replace("%1", Desk.listed(labels, I18n.tr, 40)) });
         }
     }
 
@@ -1041,9 +1059,12 @@ FocusScope {
                 id: masthead
                 visible: Tone.engraved
                 hub: hub
-                x: hub.wide ? 28 : 52
+                anchors.left: parent.left
+                anchors.leftMargin: hub.wide ? 28 : 52
+                anchors.right: parent.right
+                anchors.rightMargin: 10
                 y: 4
-                width: parent.width - x - 10
+                endRoom: askButton.width + closeButton.width + 20
                 progress: hub.readProgress
             }
 
@@ -1053,6 +1074,7 @@ FocusScope {
                 hub: hub
                 y: 4
                 width: parent.width
+                endRoom: askButton.width + closeButton.width + 32
                 title: hub.pageId === "" ? "" : I18n.tr(Registry.page(hub.pageId).title)
                 scrolled: hub.pageScrolled
             }
@@ -1173,22 +1195,34 @@ FocusScope {
                 id: colophon
                 visible: Tone.engraved
                 hub: hub
-                x: 28
+                anchors.left: parent.left
+                anchors.leftMargin: 28
+                anchors.right: parent.right
+                anchors.rightMargin: 20
                 y: parent.height - height - 6
-                width: parent.width - x - 20
             }
 
             // a narrow window keeps its sidebar in a drawer, drawn out from here
             IconButton {
                 visible: !hub.wide
-                x: 10
+                anchors.left: parent.left
+                anchors.leftMargin: 10
                 y: 10
                 glyph: "menu"
                 accessibleName: I18n.tr("Show all settings")
                 onClicked: hub.openDrawer()
             }
 
+            AskButton {
+                id: askButton
+                hub: hub
+                anchors.right: closeButton.left
+                anchors.rightMargin: 4
+                y: closeButton.y
+            }
+
             IconButton {
+                id: closeButton
                 anchors.right: parent.right
                 anchors.rightMargin: Tone.engraved ? 10 : 12
                 y: Tone.engraved ? 6 : 12
@@ -1305,7 +1339,13 @@ FocusScope {
                 property var cards: []
 
                 // newest at the foot; a drag or held key on one setting updates its own notice,
-                // while discrete changes (those with a notice of their own) each get a card
+                // while discrete changes (those with a notice of their own) each get a card.
+                // One setting changed by hand or by the helper keeps only its newest; without a
+                // bind it is a plain word, with nothing to undo
+                function onlyNewest(entry) {
+                    return !entry.notice || (entry.apart === true && entry.parts.length === 1);
+                }
+
                 function announce(entry) {
                     var key = Changes.keyOf(entry.bind);
                     var top = placards.cards.length > 0 ? placards.cards[0] : null;
@@ -1314,7 +1354,7 @@ FocusScope {
                         top.open();
                         return;
                     }
-                    var stale = entry.notice ? [] : placards.cards.filter(p => p.key === key && !p.entry.notice);
+                    var stale = placards.onlyNewest(entry) ? placards.cards.filter(p => p.key === key && placards.onlyNewest(p.entry)) : [];
                     var keep = [placardComponent.createObject(placards, { entry: entry, key: key })]
                         .concat(placards.cards.filter(p => stale.indexOf(p) < 0));
                     var drop = stale.concat(keep.slice(Lithic.style.size.placardStackCount));
@@ -1383,7 +1423,7 @@ FocusScope {
             message: !card.entry ? "" : card.entry.notice ? card.entry.notice
                 : I18n.tr("%1 changed").replace("%1", I18n.tr(card.entry.label))
             autoDismiss: true
-            actionText: I18n.tr("Undo")
+            actionText: card.entry && card.entry.bind ? I18n.tr("Undo") : ""
             onActionTriggered: Changes.undoEntry(card.entry)
             onClosed: placards.closed(card)
         }

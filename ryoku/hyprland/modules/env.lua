@@ -22,6 +22,28 @@ local function panel_vendor()
     return out:match("0x%x+")
 end
 
+-- True only when every connected connector sits on an Intel Arc Alchemist card
+-- (0x8086, device 0x56xx). No answer, or one unreadable card, counts as false.
+local function only_arc_drives_displays()
+    local p = io.popen([[
+        drm=${RYOKU_DRM_CLASS_DIR:-/sys/class/drm}
+        for c in "$drm"/card*-*; do
+            [ "$(cat "$c/status" 2>/dev/null)" = connected ] || continue
+            n=${c##*/}; card=$drm/${n%%-*}/device
+            echo "$(cat "$card/vendor" 2>/dev/null):$(cat "$card/device" 2>/dev/null)"
+        done
+    ]])
+    if not p then return false end
+    local out = p:read("*a") or ""
+    p:close()
+    local arc = false
+    for id in out:gmatch("[^\n]+") do
+        if not id:match("^0x8086:0x56%x%x$") then return false end
+        arc = true
+    end
+    return arc
+end
+
 local nvidia = io.open("/proc/driver/nvidia/version")
 if nvidia then nvidia:close() end
 local panel = panel_vendor()
@@ -34,8 +56,13 @@ if nvidia and not igpu_panel then
     hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
     hl.env("__GL_GSYNC_ALLOWED",        "0")
     hl.env("__GL_VRR_ALLOWED",          "0")
-elseif not nvidia then
-    -- dodges Hyprland's post-capture black screen (#11315). Not on nvidia: it
+elseif not nvidia and not only_arc_drives_displays() then
+    -- No buffer modifiers (linear on Arc, X-tiled on older Intel). Added for a
+    -- black, then inverted screen after a capture (9fa3fbe6d; its #11315 is a
+    -- colour-management bug). Some sinks also refuse a mode without this (see
+    -- monitors_user.lua.example; hyprwm/Hyprland#9736, UHD 620, is inconclusive).
+    -- Arc-only setups no longer get that workaround: on an A380 the linear final
+    -- copy was 4-5x slower (offscreen benchmark, 2026-12). Not on nvidia: it
     -- can't import the modifier-less buffer and SIGABRTs the first multi-GPU commit.
     hl.env("AQ_NO_MODIFIERS", "1")
 end

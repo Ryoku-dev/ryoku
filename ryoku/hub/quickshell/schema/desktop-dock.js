@@ -59,7 +59,7 @@ var rows = [
 
     { id: "reload-cover", section: "reload", label: "Your own picture or video", template: true,
       detail: "Shown on every display while the desktop restarts, instead of the Ryoku mark",
-      keywords: ["reload cover", "restart", "splash", "loading screen", "animation", "brand"] },
+      keywords: ["reload cover", "restart", "splash", "loading screen", "animation", "brand", "sound", "audio", "volume"] },
     { id: "reload-cover-file", section: "reload", label: "Picture or video", template: true,
       detail: "The file shown while the desktop reloads",
       keywords: ["reload cover", "image", "video", "gif", "mp4", "webm", "file"] }
@@ -72,4 +72,17 @@ function row(id) {
         if (rows[i].id === id)
             return rows[i];
     return null;
+}
+
+// one row for each screen: the page draws them, and the ask desk reads them
+function screenRow(screen, tr) {
+    var name = String(screen.name || "");
+    var model = String(screen.model || "");
+    var label = model.length > 0 ? model : name;
+    return {
+        id: "show-widgets-" + name, section: "widgets", label: label,
+        changeLabel: tr("Widgets on %1").replace("%1", label),
+        detail: tr("%1, %2 × %3").replace("%1", name).replace("%2", screen.width).replace("%3", screen.height),
+        control: "toggle", bind: { store: "settings", key: "displays.widgets." + name, fallback: true }, "default": true
+    };
 }

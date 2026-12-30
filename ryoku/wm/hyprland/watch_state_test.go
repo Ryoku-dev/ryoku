@@ -282,3 +282,51 @@ func TestDecodeWindowsMarksPlaced(t *testing.T) {
 		t.Fatalf("a client without a place = %+v, want unplaced", wins[1])
 	}
 }
+
+func TestBluetoothMediaKeyboardHotplug(t *testing.T) {
+	var devices string
+	defer stubCtl(t, func(args ...string) ([]byte, error) {
+		return []byte(devices), nil
+	})()
+	var layouts []string
+	s := newWatchState(func(f wm.Frame) {
+		layouts = append(layouts, f.KeyboardLayout)
+	}, func(k wm.FrameKind) bool { return k == wm.FrameKeyboard })
+
+	const other = `{"name":"hotkeys","active_keymap":"English (US)"},`
+	const typing = `{"name":"typing","layout":"us,ru","main":true,"active_keymap":"Russian"}`
+	const connected = `{"name":"typing","layout":"us,ru","active_keymap":"Russian"},{"name":"airpods-(avrcp)","main":true,"active_keymap":"English (US)"}`
+	const switched = `{"name":"typing","layout":"us,ru","active_keymap":"English (US)"},{"name":"airpods-(avrcp)","main":true,"active_keymap":"Russian"}`
+	step := func(event, keyboards string, want []string) {
+		t.Helper()
+		devices = `{"keyboards":[` + other + keyboards + `]}`
+		s.refresh(s.event(event))
+		t.Logf("%s -> %q", event, layouts)
+		if !reflect.DeepEqual(layouts, want) {
+			t.Fatalf("published %q, want %q", layouts, want)
+		}
+	}
+	initial := []string{"Russian"}
+	step("activelayout>>typing,Russian", typing, initial)
+	step("activelayout>>airpods-(avrcp),English (US)", connected, initial)
+	step("activelayout>>bluez-5.88-(mcs),English (US)", `{"name":"typing","layout":"us,ru","active_keymap":"Russian"},{"name":"bluez-5.88-(mcs)","main":true,"active_keymap":"English (US)"}`, initial)
+	step("activelayout>>typing,Russian", typing, initial)
+	step("activelayout>>airpods-(avrcp),English (US)", connected, initial)
+	step("activelayout>>typing,English (US)", switched, []string{"Russian", "English (US)"})
+	step("activelayout>>typing,Russian", typing, []string{"Russian", "English (US)", "Russian"})
+}
+
+func TestKeyboardStartupWithMediaControls(t *testing.T) {
+	devices := `{"keyboards":[{"name":"AirPods (AVRCP)-1","main":true,"active_keymap":"English (US)"},{"name":"typing","layout":"us,ru","active_keymap":"Russian"}]}`
+	defer stubCtl(t, func(args ...string) ([]byte, error) {
+		return []byte(devices), nil
+	})()
+	active, all, name := readKeyboard()
+	if active != "Russian" || name != "typing" || !reflect.DeepEqual(all, []string{"us", "ru"}) {
+		t.Fatal(active, all, name)
+	}
+	devices = `{"keyboards":[{"name":"airpods-(avrcp)","main":true,"active_keymap":"English (US)"}]}`
+	if active, _, _ := readKeyboard(); active != "" {
+		t.Fatal(active)
+	}
+}

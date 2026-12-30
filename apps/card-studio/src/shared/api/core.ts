@@ -1,4 +1,5 @@
 // Typed calls for the channels electron/ipc/core.mts, main.mts and theme.mts serve.
+import { tr } from "../i18n.ts";
 import { call } from "../bridge.ts";
 import type { Project, ProjectEntry } from "../project.ts";
 
@@ -14,7 +15,7 @@ export interface Look {
 export type FileKind = "picture" | "qml" | "project" | "cloud" | "png" | "gif" | "card" | "song" | "video";
 export type GuideTopic = "start" | "interactive" | "agent" | "layers" | "motion" | "qml" | "share" | "card";
 
-export const projects = () => call<ProjectEntry[]>("studio:core:projects");
+export const projects = async () => (await call<ProjectEntry[]>("studio:core:projects")).map(p => p.name ? p : { ...p, name: tr("My card") });
 export const create = (options: { name?: string; template?: string; fromWorn?: boolean } = {}) =>
   call<{ id: string }>("studio:core:create", options);
 // md5 is project.json's on disk, read before the load: the base of the next save
@@ -24,7 +25,10 @@ export const save = (id: string, project: Project, base: string | null) =>
   call<{ md5: string }>("studio:core:save", base ? { id, project, base } : { id, project });
 export const rename = (id: string, name: string) => call<void>("studio:core:rename", { id, name });
 export const duplicate = (id: string) => call<{ id: string }>("studio:core:duplicate", { id });
+// a copy of a design that lost a file, without the layers that need it
+export const rescue = (id: string, name: string) => call<{ id: string }>("studio:core:rescue", { id, name });
 export const remove = (id: string) => call<void>("studio:core:delete", { id });
+export const fonts = () => call<string[]>("studio:core:fonts");
 export const schema = () => call<unknown>("studio:core:schema");
 export const guide = (topic?: GuideTopic) => call<string>("studio:core:guide", topic ? { topic } : {});
 export const info = () => call<{ version: string; electron: string; chrome: string }>("studio:core:info");

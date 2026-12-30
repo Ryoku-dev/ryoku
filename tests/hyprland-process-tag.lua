@@ -261,7 +261,7 @@ for _, prop in ipairs({ "no_blur", "no_shadow", "opaque", "idle_inhibit" }) do
 end
 assert(ue_rule.immediate == nil, "the look rule must leave tearing to modules/tearing.lua")
 assert(ue_rule.no_anim == true and ue_rule.no_dim == true, "no UE window may animate or dim")
-local tearing_rules = { "unreal-engine-untorn", "parsec-untorn", "unreal-game", "unreal-play-in-editor" }
+local tearing_rules = { "unreal-engine-untorn", "parsec-untorn", "bodycam-untorn", "unreal-game", "unreal-play-in-editor" }
 for _, name in ipairs(tearing_rules) do
     assert(rules[name], "no " .. name .. " rule")
     for key in pairs(rules[name]) do
@@ -327,6 +327,8 @@ local cases = {
     { "a Parsec Steam launched", { tags = { "steam-game", "parsec" }, class = "parsecd" }, false, false },
     { "a Steam game", { tags = { "steam-game" } }, true, true },
     { "a steam_app window", { class = "steam_app_42" }, true, true },
+    { "Bodycam", { class = "steam_app_2406770", tags = { "steam-game" } }, false, false },
+    { "a game whose number starts like Bodycam's", { class = "steam_app_24067701" }, true, true },
     { "a plain window", { class = "zenity" }, nil, nil },
 }
 for _, c in ipairs(cases) do

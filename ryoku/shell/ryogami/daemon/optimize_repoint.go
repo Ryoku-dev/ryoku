@@ -65,7 +65,10 @@ func (d *daemon) repointOptimizedWallpaper(oldPath, newPath string) {
 			}
 			if matches(entry.Path) {
 				entry.Path = newPath
-				entry.Name = strings.TrimSuffix(entry.Name, filepath.Ext(entry.Name)) + filepath.Ext(newPath)
+				// A converted video lands under a hash-suffixed name, so the row
+				// and its key must follow the final name itself, not old stem
+				// plus new extension. Images get the same string either way.
+				entry.Name = filepath.Join(filepath.Dir(entry.Name), filepath.Base(newPath))
 				newKey := strings.ReplaceAll(filepath.ToSlash(entry.Name), "/", "--")
 				entry.Key = newKey
 				if key != newKey {

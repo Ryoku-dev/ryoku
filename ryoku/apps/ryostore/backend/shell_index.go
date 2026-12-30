@@ -548,6 +548,11 @@ func preparedShellIntact(root string, receipt Receipt) error {
 			return fmt.Errorf("unpacked member %s is a link", name)
 		}
 		if entry.IsDir() {
+			// An item's own Python helpers leave these behind; the shell may be
+			// running from this folder, so they are no reason to replace it.
+			if entry.Name() == "__pycache__" {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		member, ok := members[name]

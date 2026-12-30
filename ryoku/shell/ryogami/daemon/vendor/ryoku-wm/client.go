@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -401,6 +402,16 @@ func (c *Client) Watch(ctx context.Context, onFrame func(Frame)) error {
 // wants outputs does not make the compositor answer for windows on every
 // window event.
 func (c *Client) WatchKinds(ctx context.Context, kinds []FrameKind, onFrame func(Frame)) error {
+	return c.watch(ctx, kinds, false, nil, onFrame)
+}
+
+// WatchSession is the shell daemon's single watch. Only this stream may
+// reconcile keyboards. Observers using Watch or WatchKinds stay read-only.
+func (c *Client) WatchSession(ctx context.Context, refresh <-chan struct{}, onFrame func(Frame)) error {
+	return c.watch(ctx, nil, true, refresh, onFrame)
+}
+
+func (c *Client) watch(ctx context.Context, kinds []FrameKind, session bool, refresh <-chan struct{}, onFrame func(Frame)) error {
 	if c.bin == "" {
 		return ErrNoProvider
 	}
@@ -416,8 +427,42 @@ func (c *Client) WatchKinds(ctx context.Context, kinds []FrameKind, onFrame func
 	if err != nil {
 		return err
 	}
+	var input io.WriteCloser
+	if session {
+		cmd.Env = append(cmd.Environ(), "RYOKU_WM_SESSION_WATCH=1")
+		input, err = cmd.StdinPipe()
+		if err != nil {
+			stdout.Close()
+			return err
+		}
+	} else if os.Getenv("RYOKU_WM_SESSION_WATCH") != "" {
+		cmd.Env = append(cmd.Environ(), "RYOKU_WM_SESSION_WATCH=")
+	}
 	if err := cmd.Start(); err != nil {
 		return err
+	}
+	var stop, stopped chan struct{}
+	if session {
+		// Older providers ignore stdin. Keep pipe backpressure off both the
+		// frame reader and the daemon's lock and wake paths.
+		stop, stopped = make(chan struct{}), make(chan struct{})
+		go func() {
+			defer close(stopped)
+			for {
+				select {
+				case <-stop:
+					return
+				case _, ok := <-refresh:
+					if !ok {
+						input.Close()
+						return
+					}
+					if _, err := io.WriteString(input, "keyboard\n"); err != nil {
+						return
+					}
+				}
+			}
+		}()
 	}
 	scan := bufio.NewScanner(stdout)
 	// Frames carry full lists; a busy session overruns the 64 KiB default and a
@@ -434,6 +479,11 @@ func (c *Client) WatchKinds(ctx context.Context, kinds []FrameKind, onFrame func
 			continue
 		}
 		onFrame(f)
+	}
+	if session {
+		close(stop)
+		input.Close()
+		<-stopped
 	}
 	waitErr := cmd.Wait()
 	if ctx.Err() != nil {

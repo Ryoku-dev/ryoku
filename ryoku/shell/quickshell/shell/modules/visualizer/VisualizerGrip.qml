@@ -42,7 +42,7 @@ Item {
         const v = win.instance[key];
         return v === undefined || v === null ? fallback : v;
     }
-    readonly property bool aura: String(win.value("style", "bars")) === "aura"
+    readonly property bool aura: ["aura", "stars"].indexOf(String(win.value("style", "bars"))) >= 0
     readonly property real vx: win.preview
         ? Number(win.preview.x) : Number(win.value("x", 0))
     readonly property real vy: win.preview

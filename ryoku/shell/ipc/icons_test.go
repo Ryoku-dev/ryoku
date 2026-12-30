@@ -209,3 +209,18 @@ func TestResolveIconName(t *testing.T) {
 		t.Errorf("empty name = %q, want \"\"", got)
 	}
 }
+
+func TestThemeAttentionMovies(t *testing.T) {
+	root := t.TempDir()
+	for _, ext := range []string{"gif", "webp", "mng"} {
+		dir := filepath.Join(root, "hicolor", "32x32", "status")
+		still := filepath.Join(dir, ext+".png")
+		movie := filepath.Join(dir, ext+"."+ext)
+		touch(t, still)
+		touch(t, movie)
+		idx := buildIndex("hicolor", []string{root}, "").Icons
+		if idx[ext] != still || idx["movie:"+ext] != movie {
+			t.Fatalf("missing still or movie for %s: %v", ext, idx)
+		}
+	}
+}

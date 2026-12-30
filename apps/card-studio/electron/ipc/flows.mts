@@ -26,7 +26,7 @@ const ARCHIVE = { timeout: 195_000 };
 const CHOOSE = {
   song: { name: "Songs", extensions: ["mp3", "m4a", "aac", "ogg", "opus", "wav", "flac"] },
   video: { name: "Videos", extensions: ["mp4", "mov", "webm"] },
-  artwork: { name: "Pictures", extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp", "svg", "ase", "aseprite"] },
+  artwork: { name: "Pictures", extensions: ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif", "svg", "ase", "aseprite"] },
 } as const;
 const CHOSEN = Object.keys(CHOOSE) as (keyof typeof CHOOSE)[];
 

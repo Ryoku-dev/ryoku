@@ -36,7 +36,8 @@ QtObject {
         }
     }
 
-    // every spelling a locale maps by (code, English name, native name) -> code.
+    // every spelling a locale maps by (code, English name, native name, or a
+    // row's "also" spelling) -> code.
     readonly property var names: {
         var m = {};
         for (var i = 0; i < i18n.langs.length; i++) {
@@ -44,6 +45,8 @@ QtObject {
             m[l.code] = l.code;
             m[l.name] = l.code;
             m[l.native] = l.code;
+            for (var j = 0; j < (l.also || []).length; j++)
+                m[l.also[j]] = l.code;
         }
         return m;
     }

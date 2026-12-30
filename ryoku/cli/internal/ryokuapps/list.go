@@ -156,8 +156,15 @@ func oniInstalled() bool {
 	if err != nil {
 		return false
 	}
-	info, err := os.Lstat(filepath.Join(home, ".local/share/oni-helper/.install.json"))
-	return err == nil && info.Mode().IsRegular()
+	path := filepath.Join(home, ".local/share/oni-helper/.install.json")
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	// a first install that was cut off has written down only what it began
+	var record struct{ Files, Writing json.RawMessage }
+	data, err := os.ReadFile(path)
+	return err == nil && (json.Unmarshal(data, &record) != nil || record.Files != nil || record.Writing == nil)
 }
 
 func Main(args []string, stdout, stderr io.Writer) int {

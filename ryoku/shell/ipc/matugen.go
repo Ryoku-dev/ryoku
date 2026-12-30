@@ -7,6 +7,7 @@ import (
 	_ "image/gif"
 	_ "image/jpeg"
 	_ "image/png"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -244,7 +245,9 @@ func sunMode(img string) string {
 	if !ok {
 		return resolveMode("smart", img)
 	}
-	if isDaytime(time.Now(), sunrise, sunset) {
+	now := time.Now()
+	sunrise, sunset = currentSunWindow(now, sunrise, sunset)
+	if isDaytime(now, sunrise, sunset) {
 		return "light"
 	}
 	return "dark"
@@ -1160,10 +1163,51 @@ func expandMatugenHome(toml string) string {
 	).Replace(toml)
 }
 
+// appsPalette is what the selected subshell wants the apps to wear over the
+// desktop's palette, by the names the templates read, or nil. The shell itself
+// reads colors.json, which never holds it, so a subshell cannot hear itself.
+func appsPalette() map[string]string {
+	var worn struct {
+		Subshell string            `json:"subshell"`
+		Colors   map[string]string `json:"colors"`
+	}
+	b, err := os.ReadFile(appsPalettePath())
+	if err != nil || json.Unmarshal(b, &worn) != nil || worn.Subshell == "" {
+		return nil
+	}
+	settings, _, _ := loadSettingsFile(filepath.Join(ryokuConfigDir(), "shell.json"))
+	if settings["subshell"] != worn.Subshell {
+		return nil
+	}
+	// The values land in other programs' config files: a plain colour or nothing.
+	maps.DeleteFunc(worn.Colors, func(_, v string) bool {
+		_, ok := hexLuma(v)
+		return !ok || v[0] != '#'
+	})
+	if len(worn.Colors) == 0 {
+		return nil
+	}
+	return worn.Colors
+}
+
+// wearAppsPalette lays worn over pal. The terminal's ground and ink follow the
+// new roles; its hues stay the desktop's, or one accent would paint six of them.
+func wearAppsPalette(pal, worn map[string]string) map[string]string {
+	out := maps.Clone(pal)
+	for _, name := range []string{"foreground", "cursor", "color0", "color7", "color8", "color15"} {
+		delete(out, name)
+	}
+	maps.Copy(out, worn)
+	return matugenShellPalette(out)
+}
+
 // matugenRenderTemplates writes the core palette, with the dark and light looks
 // beside the active one, and, when the app-suite toggle is on, every enabled
 // application template.
 func matugenRenderTemplates(shell, dark, light map[string]string, mode string, k matugenKnobs) {
+	if worn := appsPalette(); worn != nil {
+		shell, dark, light = wearAppsPalette(shell, worn), wearAppsPalette(dark, worn), wearAppsPalette(light, worn)
+	}
 	dir := matugenTemplateDir()
 	matugenEnsureDirs()
 	carrierPath := filepath.Join(matugenCacheHome(), "ryoku", "matugen-carrier.json")
@@ -1369,7 +1413,9 @@ func ryokuSignatureIsLight(inactiveBg string) bool {
 		return false
 	case "sun":
 		if sunrise, sunset, ok := daySun.window(); ok {
-			return isDaytime(time.Now(), sunrise, sunset)
+			now := time.Now()
+			sunrise, sunset = currentSunWindow(now, sunrise, sunset)
+			return isDaytime(now, sunrise, sunset)
 		}
 	}
 	if l, ok := hexLuma(inactiveBg); ok {
@@ -1428,7 +1474,8 @@ func paletteBorderColors() (active, inactive string, ok bool) {
 	if c.Primary == "" && c.Background == "" {
 		return "", "", false
 	}
-	return c.Primary, c.Background, true
+	worn := appsPalette() // the border frames the apps, and hypr-colors.lua wears it too
+	return firstNonEmpty(worn["primary"], c.Primary), firstNonEmpty(worn["background"], c.Background), true
 }
 
 // matugenNudgeGtk lands gtk-theme on `want`, flipping through a placeholder first
@@ -1834,6 +1881,9 @@ func (d *daemon) kickSunMode() {
 	}
 }
 
+// currentSunWindow rolls a window that has already ended forward to the one in
+// progress or next. After a night asleep the stored pair is still yesterday's
+// until a new forecast lands.
 func currentSunWindow(now, sunrise, sunset time.Time) (time.Time, time.Time) {
 	for !sunset.After(now) {
 		sunrise = sunrise.AddDate(0, 0, 1)
@@ -1900,6 +1950,8 @@ func (d *daemon) watchMatugenKnobs() {
 	})
 }
 
+func (d *daemon) watchAppsPalette() { d.watchFile(appsPalettePath(), d.scheduleTheme) }
+
 // --- paths -----------------------------------------------------------------
 
 func matugenConfigHome() string {
@@ -1914,6 +1966,10 @@ func matugenCacheHome() string {
 		return d
 	}
 	return filepath.Join(os.Getenv("HOME"), ".cache")
+}
+
+func appsPalettePath() string {
+	return filepath.Join(matugenCacheHome(), "ryoku", "apps-palette.json")
 }
 
 func matugenDataHome() string {

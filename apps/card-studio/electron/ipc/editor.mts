@@ -14,7 +14,7 @@ import { check, Refused, type Context } from "./context.mts";
 const PLANES = ["background", "art0", "art1", "art2", "art3", "frame", "emblem"] as const;
 const MODES = ["auto", "layers", "picture"] as const;
 const DEPTH = ["cutout", "map", "parallax", "lasso"] as const;
-const PICTURE = /\.(png|jpe?g|webp|gif|bmp|ase|aseprite)$/i;
+const PICTURE = /\.(png|jpe?g|webp|gif|bmp|avif|ase|aseprite)$/i;
 const PICTURE_BYTES = 32 << 20; // what ryoku-hub reads of a picture (mediaOutputLimit)
 const SVG_BYTES = 4 << 20;      // what studio paste takes
 // the worker's own words when its Python packages are missing (studiodepth.py)
@@ -39,7 +39,7 @@ async function importFile(id: string, file: string, plane: string) {
     const text = await readFile(file, "utf8").catch(() => { throw unreadable(); });
     return { paste: await studio("paste", [id, "--plane", plane, "--mode", "picture"], { stdin: text }) };
   }
-  if (!PICTURE.test(file)) throw new Refused("Choose a picture: PNG, JPEG, WebP, GIF, BMP, SVG or Aseprite.");
+  if (!PICTURE.test(file)) throw new Refused("Choose a picture: PNG, JPEG, WebP, GIF, BMP, AVIF, SVG or Aseprite.");
   return { picture: await studio("import", [id, file, "--file-only"]) };
 }
 

@@ -128,6 +128,17 @@ class BrokenTranslationTest(unittest.TestCase):
             self.assertEqual(sync.broken(src, out), "", out)
             self.assertGreater(len(out), len(src))
 
+    def test_pseudo_rtl_stands_in_for_hebrew(self):
+        out = sync.pseudo("Ready in %1 minutes", True)
+        self.assertIn("%1", out)
+        self.assertNotRegex(out, "[A-Za-z]")
+        self.assertRegex(out, "[\u05d0-\u05ea]")
+        self.assertLessEqual(len(out), len("Ready in %1 minutes") + 2)
+        self.assertEqual(sync.pseudo("yyyy-MM-dd", True), "yyyy-MM-dd")
+        plain = sync.pseudo("Ready in %1 minutes")
+        self.assertTrue(plain.startswith("\u27e6") and plain.endswith("\u27e7"))
+        self.assertIn("lorem", plain)
+
 
 class CatalogueExtractionTest(unittest.TestCase):
     def test_command_catalogue_extracts_only_displayed_copy(self):
@@ -152,6 +163,22 @@ class CatalogueExtractionTest(unittest.TestCase):
             keys = set()
             sync._scan_launcher_actions(keys, path)
         self.assertEqual(keys, {"Lock Screen", "Locks the screen right away"})
+
+    def test_no_direction_is_named_like_a_running_server(self):
+        # Ryoport says Up and Down for a server, Russian reads online and offline
+        wrong = []
+        for root, _, files in os.walk(os.path.join(sync.REPO, "ryoku")):
+            for name in files:
+                if name.endswith((".qml", ".js")):
+                    with open(os.path.join(root, name), encoding="utf-8") as fh:
+                        if re.search(r'\btr\(\s*["\'](Up|Down)["\']', fh.read()):
+                            wrong.append(name)
+        self.assertEqual(sorted(wrong), [])
+
+    def test_gestures_and_mouse_buttons_reach_the_catalogue(self):
+        keys = sync.extract_keys()
+        for word in ("left and right", "a pinch in", "on no direction", "DPI up", "Thumb back", "Side 12"):
+            self.assertIn(word, keys)
 
     def test_translation_bridge_call_is_catalogued(self):
         calls = sync.TR_CALL.findall('text: Translation.tr("Dock settings")\n'
@@ -256,6 +283,25 @@ class CatalogueExtractionTest(unittest.TestCase):
         self.assertEqual(args, ["sync", "--engine", "llm"])
 
 
+class StoreLinesTest(unittest.TestCase):
+    def test_a_subshells_line_and_its_launchers_are_taken(self):
+        with tempfile.TemporaryDirectory() as store:
+            item = os.path.join(store, "subshells", "demo")
+            os.makedirs(item)
+            with open(os.path.join(item, "item.toml"), "w", encoding="utf-8") as fh:
+                fh.write('summary = "A bar"\ndescription = "Long words nobody sees"\n'
+                         '[[provides.launcher]]\ndescription = "A launcher"\n'
+                         '[[provides.preset]]\ndescription = "A preset"\n')
+            self.assertEqual(sync.store_lines(store), ["A bar", "A launcher"])
+
+    def test_every_kept_store_line_reads_in_every_language(self):
+        lines = sync.load_json(os.path.join(sync.APPS, "store-items.json"))
+        self.assertIn("Matugen signal bar", lines)
+        for lang in ("en", "de", "es", "fr", "hi", "it", "pt_BR", "ru"):
+            catalog = sync.load_json(os.path.join(sync.TRANS, lang + ".json"))
+            self.assertEqual([s for s in lines if not catalog.get(s)], [], lang)
+
+
 class GoExtractionTest(unittest.TestCase):
     def test_a_string_split_across_lines_is_one_key(self):
         with tempfile.TemporaryDirectory() as root:
@@ -281,6 +327,29 @@ class AppStringsTest(unittest.TestCase):
             self.assertEqual(sync.app_keys(app), {"Open folder", "Start the machine", "Play\x04game",
                                                   "Paired phones", "%1$d files"})
 
+    def test_the_phones_catalog_adds_only_the_strings_its_code_still_holds(self):
+        with tempfile.TemporaryDirectory() as app:
+            words = os.path.join(app, "app/src/main/assets/i18n")
+            os.makedirs(words)
+            with open(os.path.join(app, "Screen.kt"), "w", encoding="utf-8") as fh:
+                fh.write('said("%1\\$s is away.", " Saved %s.")')
+            sync.write_json(os.path.join(words, "es.json"), {"%1$s is away.": "a", " Saved %s.": "b", "Likes": "c"})
+            self.assertEqual(sync.app_keys(app), {"%1$s is away.", "Saved %s."})
+
+    def test_an_app_on_the_lithic_kit_gets_the_kits_words(self):
+        with tempfile.TemporaryDirectory() as app:
+            with open(os.path.join(app, "go.mod"), "w", encoding="utf-8") as fh:
+                fh.write('module ryoku.example\n\n'
+                         'require github.com/ryoku-dev/ryoku/docs/lithic/library/go v0.0.0\n')
+            keys = sync.app_keys(app)
+        self.assertIn("Home", keys)
+        self.assertIn("Reset %s", keys)
+        with tempfile.TemporaryDirectory() as app:
+            with open(os.path.join(app, "go.mod"), "w", encoding="utf-8") as fh:
+                fh.write('module ryoku.example\n')
+            keys = sync.app_keys(app)
+        self.assertNotIn("Home", keys)
+
 
 class AppExportTest(unittest.TestCase):
     def test_export_writes_only_that_apps_translations(self):
@@ -296,6 +365,48 @@ class AppExportTest(unittest.TestCase):
                     with contextlib.redirect_stdout(io.StringIO()):
                         self.assertEqual(sync.main(), 0)
             self.assertEqual(sync.load_json(os.path.join(out, "es.json")), {"Open": "Abrir"})
+
+    def test_export_keeps_the_word_the_app_already_has(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apps, trans, out = (os.path.join(tmp, d) for d in ("apps", "catalog", "out"))
+            for d in (apps, trans, out):
+                os.makedirs(d)
+            sync.write_json(os.path.join(trans, "es.json"),
+                            {"Ready": "Listo", "Open": "Abrir", "Saved %s.": "Guardado %s."})
+            sync.write_json(os.path.join(out, "es.json"),
+                            {"Ready": "Lista", " Saved %s.": " Guardado %s.", "Gone": "Ido"})
+            with open(os.path.join(apps, "phone.json"), "w", encoding="utf-8") as fh:
+                fh.write('["Open", "Ready", "Saved %s."]')
+            said = io.StringIO()
+            with mock.patch.multiple(sync, APPS=apps, TRANS=trans, OVERRIDES=os.path.join(trans, "overrides")):
+                with contextlib.redirect_stdout(said):
+                    self.assertEqual(sync.cmd_export(["phone", out, "es"]), 0)
+            self.assertEqual(sync.load_json(os.path.join(out, "es.json")),
+                             {"Ready": "Lista", " Saved %s.": " Guardado %s.", "Open": "Abrir"})
+            self.assertIn("'Ready': the app says 'Lista', the desktop 'Listo'", said.getvalue())
+            self.assertIn("kept 1 words", said.getvalue())
+            with open(os.path.join(out, "es.json"), "w", encoding="utf-8") as fh:
+                fh.write('{"Ready": "Lista"')
+            with mock.patch.multiple(sync, APPS=apps, TRANS=trans, OVERRIDES=os.path.join(trans, "overrides")):
+                with self.assertRaises(ValueError):
+                    sync.cmd_export(["phone", out, "es"])
+
+    def test_export_stops_on_an_app_it_does_not_know(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            apps, trans, out = (os.path.join(tmp, d) for d in ("apps", "catalog", "out"))
+            for d in (apps, trans, out):
+                os.makedirs(d)
+            sync.write_json(os.path.join(trans, "es.json"), {"Ready": "Listo"})
+            sync.write_json(os.path.join(out, "es.json"), {"Ready": ""})
+            with open(os.path.join(apps, "phone.json"), "w", encoding="utf-8") as fh:
+                fh.write('["Ready"]')
+            with mock.patch.multiple(sync, APPS=apps, TRANS=trans, OVERRIDES=os.path.join(trans, "overrides")):
+                with self.assertRaises(SystemExit):
+                    sync.cmd_export(["fone", out, "es"])
+                self.assertEqual(sync.load_json(os.path.join(out, "es.json")), {"Ready": ""})
+                # an empty word is no word of the app's
+                sync.cmd_export(["phone", out, "es"])
+            self.assertEqual(sync.load_json(os.path.join(out, "es.json")), {"Ready": "Listo"})
 
 
 class CardStudioExtractionTest(unittest.TestCase):
@@ -374,6 +485,29 @@ class LLMUnavailableTest(unittest.TestCase):
             self.assertEqual(result, 3)
             self.assertFalse(os.path.exists(os.path.join(trans, f"{lang}.json")))
             self.assertIn("translation provider unavailable: HTTP 402", stderr.getvalue())
+
+
+class LanguageTableTest(unittest.TestCase):
+    CODES = ["en", "de", "es", "fr", "hi", "it", "pt_BR", "ru"]
+    FORMATS = ["ar_SA", "bn_IN", "cs_CZ", "de_DE", "el_GR", "es_ES", "fa_IR", "fi_FI",
+               "fr_FR", "he_IL", "hi_IN", "hu_HU", "id_ID", "it_IT", "ja_JP", "ko_KR",
+               "ml_IN", "mr_IN", "nb_NO", "nl_NL", "pl_PL", "pt_PT", "pt_BR", "ro_RO",
+               "ru_RU", "sv_SE", "ta_IN", "te_IN", "th_TH", "tr_TR", "uk_UA", "vi_VN",
+               "zh_CN", "zh_TW"]
+
+    def test_table_and_catalogues_agree(self):
+        # every row has a catalog and every catalog has a row
+        self.assertEqual([lang["code"] for lang in sync.LANGS], self.CODES)
+        files = {n[:-5] for n in os.listdir(sync.TRANS) if n.endswith(".json")}
+        self.assertEqual(files, set(self.CODES))
+
+    def test_formats_keep_every_regional_choice(self):
+        # the removed languages' formats stay: a format needs no catalog
+        with open(sync.LANGS_FILE, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["formats"], self.FORMATS)
+        self.assertEqual(len(self.FORMATS), 34)
+        for kept in ("pl_PL", "ja_JP", "pt_PT"):
+            self.assertIn(kept, self.FORMATS)
 
 
 class GlossaryTest(unittest.TestCase):
@@ -459,10 +593,8 @@ class ShippedOverridesTest(unittest.TestCase):
             self.assertEqual(missing, [], f"{lang}: run `sync.py overrides`")
 
     def test_settings_titles_are_nouns(self):
-        wrong = {("de", "Displays"): "Zeigt an", ("pl", "Displays"): "Wyświetla",
-                 ("ar", "Displays"): "يعرض", ("bn", "Displays"): "প্রদর্শন করে",
-                 ("nl", "Updates"): "Bijwerkingen", ("de", "Look"): "Schauen Sie",
-                 ("de", "Focus"): "Konzentrieren Sie sich", ("vi", "Desktop"): "Shell"}
+        wrong = {("de", "Displays"): "Zeigt an", ("de", "Look"): "Schauen Sie",
+                 ("de", "Focus"): "Konzentrieren Sie sich"}
         for (lang, key), bad in wrong.items():
             catalog = sync.load_json(os.path.join(sync.TRANS, f"{lang}.json"))
             self.assertNotEqual(catalog.get(key), bad, f"{lang}: {key}")
@@ -478,6 +610,23 @@ class TextOutsideQmlTest(unittest.TestCase):
             self.assertIn(key, keys)
         for half in ("Niri can't set", "Not installed: the"):
             self.assertNotIn(half, keys)
+
+
+class LlmTargetTest(unittest.TestCase):
+    def test_llm_refuses_a_language_ryoku_does_not_show(self):
+        with tempfile.TemporaryDirectory() as gen:
+            written = os.path.join(gen, "pl.json")
+            with open(written, "w", encoding="utf-8") as fh:
+                fh.write("{}")
+            with mock.patch.object(sync, "GEN_DIR", gen), \
+                    mock.patch.object(sync, "LLM_CFG", os.path.join(gen, "i18n-llm.json")), \
+                    mock.patch.object(sync, "llm_translate", side_effect=AssertionError), \
+                    mock.patch("sys.stderr", io.StringIO()) as err:
+                self.assertEqual(sync.cmd_llm(["pl"]), 2)
+            with open(written, encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "{}")
+            self.assertIn('llm: Ryoku does not show "pl"', err.getvalue())
+            self.assertIn("Choose one of: de, es, fr, hi, it, pt_BR, ru.", err.getvalue())
 
 
 if __name__ == "__main__":

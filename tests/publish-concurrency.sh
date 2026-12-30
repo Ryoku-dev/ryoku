@@ -65,4 +65,26 @@ want tag "Test and publish the NixOS version" pass
 want branch "Test the NixOS install with little memory" pass
 want tag "Test the NixOS install with little memory" pass
 want branch "Desktop tests" block
+# One 503 from raw.githubusercontent.com stopped the gate twice on Dec 27, and
+# the publishes wait for the same checks: these downloads must try again.
+for name in go-unit-tests nixos-pin; do
+  raw=$(grep -E 'curl .*(raw\.githubusercontent\.com|"\$raw/)' "$root/.github/workflows/$name.yml") \
+    || { echo "FAIL: no download from raw.githubusercontent.com in $name.yml; correct this test" >&2; exit 1; }
+  ! grep -v -- '--retry 6 --retry-all-errors ' <<<"$raw" \
+    || { echo "FAIL: this download in $name.yml gives up at the first error" >&2; exit 1; }
+done
+
+# Into a pipe, "2." cut off and then "2.1.0" is version 2.2.1.0, with exit 0.
+grep -q 'curl .* -o "$RUNNER_TEMP/version" "$raw/' "$root/.github/workflows/nixos-pin.yml" \
+  || { echo "FAIL: nixos-pin.yml joins a cut version and its retry" >&2; exit 1; }
+
+# A checkout whose download stops midway sat for an hour and its retry took a
+# minute, while the pull request gate gives up at 50 (Dec 28). Git ends such a
+# download itself when told how slow is too slow.
+for wf in $(grep -l 'uses: actions/checkout@' "$root"/.github/workflows/*.yml | xargs grep -lE '^  pull_request(_target)?:|^on:.*pull_request'); do
+  sed '/^jobs:/q' "$wf" | grep -A2 '^env:$' | paste -sd' ' \
+    | grep -qx 'env:   GIT_HTTP_LOW_SPEED_LIMIT: 1000   GIT_HTTP_LOW_SPEED_TIME: 60' \
+    || { echo "FAIL: ${wf##*/} lets a stalled checkout hang" >&2; exit 1; }
+done
+
 echo "PASS: every publish runs to the end, and no refresh cancels one waiting"

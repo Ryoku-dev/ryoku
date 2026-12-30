@@ -3,6 +3,7 @@ package host
 import (
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -703,18 +704,18 @@ func TestDNFInstalledSetUsesTransactionMetadataCache(t *testing.T) {
 }
 
 const testUniversalPublicKeyPEM = "-----BEGIN PUBLIC KEY-----\n" +
-	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAwjCR4ptbhpCuu1GZmMyo\n" +
-	"MzclWiEZbriLccYfw7+O+gZ5B9nXWWJshZy6r+qDOWLkFEjAmxCR87buryavFwxG\n" +
-	"Zv48zHvfUPdm1KWe/bs4BMPpjLEPhQwPgp5F6hRF0lPK4+KhNKssnk0lf2i2MhUT\n" +
-	"yNbdgcfatU/ookvMCMyD4yVYPERV4zvlx2mEtKrwvLhJYctlCeQZI1qkexz5dKhL\n" +
-	"cY5Co59M9sxuYO1wZjpm+DxuAsrDu716aQVZ8R8dVIZLkcunJBgnxgGVnPOcBtr0\n" +
-	"6k9rvP3aFRfxgwqX4kumlL7/fyfVCtRavxkY2/1HzajjrFsZ/w8Vq4JffO70eA7a\n" +
-	"OviCzROnAb24GvMQhSUxpiJ5U0Ip7i/W3CURhvsHnQPRa01lI69UG4dYK8ZDVGId\n" +
-	"PQwpFE30MUWM2S5YlDhvcwaVKBKIafAFX/ObtN6AYTuiiiykXfmZnlLkdFZuE8PU\n" +
-	"J3Q6Xse8El8XSajSeK7A1WThG7UQPI7a1nGTuPKM0m4aCAIzbmn2LypN40GKlNRM\n" +
-	"WiQyM3ogTcpF1KrYEuyaDmXGqqMiE8QZzcJJ9nE5KhB5xN7uDK803sRq404ULGlJ\n" +
-	"jkc01pVqyKopZovmL2JI6zJd4ssCAagNQvub9qoyahny97czSoPDlqDAQpP4NvYt\n" +
-	"TUqh6nh8rmhEvmb4NnJGbBkCAwEAAQ==\n" +
+	"MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA2iVHIeiYEKOsPf9z6PrC\n" +
+	"AQ67Q9etKXZod4Z2gT2RHVJOo4/jRLetj80mRpjrYjBkkc/e/sWzg9mcWLAEexnG\n" +
+	"6CP1272zUi1/QgjTnGKbolgPsTCD2dVIDVEtK+93X1RrlJpVvH9KiBe90yongRlj\n" +
+	"CyzAJAs3gbF+zInwBTEyUexrjk8ASB6VIbXufKSoaE0B9KFd+q78t2Dtntx5AJQg\n" +
+	"vTGekcyBblJwcLr00oN7haOXe5uYzSVY2afYsLhkv72IZXbL4CG1vMWGzXwVTpSG\n" +
+	"OdWBm5Jt/pBl4Qbytcv0/SmUBTeVyz+4/iKtzOP/fS89eIa1LRTMkdACbBKOF/as\n" +
+	"OE/J2YI9SP4HQ5Trn/LuWw47EYIhoImYCEeKIahxKgTL2U3mn2dxvocW086aI3mS\n" +
+	"hrVp4NUXLEHxfSOh24AQTona42r48hVKGbtZH+7Su/wt+RVrbjKnzsAudxT8SVWD\n" +
+	"RCqqpdyCXkaUpS4nK9N9EMdv2gExg874t/SD1a9adBoo3h0IM71RBq7MhbNbZ2Ik\n" +
+	"SNrCUAtoP1MUf1warTZ0hndTupoliTlF8Q5HyWfAb30xtzcsPHYlnnzMfjf4SMmz\n" +
+	"fp6OM3MqaOYwTzdzQuHQv+GIQuT7OxtDH9+DhichChiLU/Dg+a/Hu7ALhVUuloGR\n" +
+	"7BT90tmK84oWcnvQ4oJ2tYUCAwEAAQ==\n" +
 	"-----END PUBLIC KEY-----\n"
 
 func testUniversalPlist() []byte {
@@ -936,7 +937,7 @@ func TestRepoEnableUniversalWritesOptInAndSyncs(t *testing.T) {
 					t.Fatalf("isolated key import input = %q, %v", answer, err)
 				}
 				_ = os.WriteFile(filepath.Join(root, "var", "db", "xbps", "keys", universalRepoFingerprint+".plist"), testUniversalPlist(), 0o644)
-			} else if command.Stdin != closed {
+			} else if answer, err := io.ReadAll(command.Stdin); err != nil || len(answer) != 0 {
 				t.Fatal("host sync must never answer signing key prompts automatically")
 			}
 		}
@@ -1103,6 +1104,422 @@ func TestRepoEnableUniversalRejectsWrongOrForgedKey(t *testing.T) {
 	_ = otherKey
 }
 
+// A host that trusted the retired key gets the new one before its sync, and a
+// key that does not match the pin changes nothing.
+func TestRepoSyncRenewsUniversalKey(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		enabled    bool
+		has, serve string
+		want       []string
+		probed     bool
+	}{
+		{"retired key", true, universalRepoRetiredFingerprint, universalRepoFingerprint, []string{universalRepoFingerprint}, true},
+		{"both keys", true, universalRepoRetiredFingerprint + " " + universalRepoFingerprint, "", []string{universalRepoFingerprint}, false},
+		{"unknown key served", true, universalRepoRetiredFingerprint, "00:11", []string{universalRepoRetiredFingerprint}, true},
+		{"repository not in use", false, universalRepoRetiredFingerprint, "", []string{universalRepoRetiredFingerprint}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probed, synced := false, false
+			runner := &fakeRunner{answer: func(command Command) Result {
+				if root := isolatedXBPSSyncRoot(command); root != "" {
+					probed = true
+					_ = os.WriteFile(filepath.Join(root, "var", "db", "xbps", "keys", tc.serve+".plist"), testUniversalPlist(), 0o644)
+				} else if argv(command) == "xbps-install -S" {
+					synced = true
+				}
+				return Result{}
+			}}
+			app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+			app.cfg.XBPSConfigDir, app.cfg.XBPSKeyDir = t.TempDir(), t.TempDir()
+			if tc.enabled {
+				_ = os.WriteFile(filepath.Join(app.cfg.XBPSConfigDir, universalRepoFile), []byte("repository="+universalRepoURL+"\n"), 0o644)
+			}
+			for _, name := range strings.Fields(tc.has) {
+				_ = os.WriteFile(filepath.Join(app.cfg.XBPSKeyDir, name+".plist"), []byte("key"), 0o644)
+			}
+			if err := app.RepoSync(false); err != nil || !synced {
+				t.Fatalf("sync = %v, ran %v", err, synced)
+			}
+			entries, _ := os.ReadDir(app.cfg.XBPSKeyDir)
+			var got []string
+			for _, entry := range entries {
+				got = append(got, strings.TrimSuffix(entry.Name(), ".plist"))
+			}
+			if !reflect.DeepEqual(got, tc.want) || probed != tc.probed {
+				t.Fatalf("keys = %v, want %v, probed %v", got, tc.want, probed)
+			}
+		})
+	}
+}
+
+// xbpsKeyRecord is what XBPS prints for a repository signed with a key this system
+// does not have, given no input, as recorded: the repository lines and the
+// fingerprint on stdout, the question and its failure on stderr. Two other
+// repositories are quoted in the same run, so reading the address from the wrong
+// line shows up here.
+func xbpsKeyRecord(address string) (stdout, stderr string) {
+	const newRepo = "http://127.0.0.1:8001/new"
+	out := "[*] Updating repository `" + newRepo + "/x86_64-repodata' ...\n" +
+		"[*] Updating repository `" + address + "/x86_64-repodata' ...\n" +
+		"x86_64-repodata: [1010B 100%] 161MB/s ETA: 00m00s\n" +
+		"x86_64-repodata: 1010B [avg rate: 161MB/s]\n" +
+		"[*] Updating repository `https://repo-default.voidlinux.org/current/x86_64-repodata' ...\n" +
+		"`" + address + "' repository has been RSA signed by \"third-b\"\n" +
+		"Fingerprint: c0:71:4f:d3:e8:bb:15:82:76:d9:bf:8c:be:d5:db:fe\n"
+	return out, "Do you want to import this public key? [Y/n] ERROR: Failed to import pubkey from " +
+		address + ": Resource temporarily unavailable\n"
+}
+
+// ryoku update hides XBPS's output, so a question about a new key must never
+// wait there: the sync gives XBPS no input and says what happened.
+func TestRepoSyncStopsAtUnknownKey(t *testing.T) {
+	const other = "http://127.0.0.1:8001/other"
+	record, ask := xbpsKeyRecord(other)
+	for _, tc := range []struct {
+		name    string
+		out     string
+		errs    string
+		code    int
+		address string // what the sentence must name, "" when nothing can be read
+	}{
+		{"the record", record, ask, ExitUnknownKey, other},
+		{"the question alone", "", ask, ExitUnknownKey, ""},
+		{"a repository that is only away", "", "ERROR: [reposync] failed to fetch file `https://example.org/void': Not Found", ExitFailure, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out, errs := tc.out, tc.errs
+			runner := &fakeRunner{answer: func(command Command) Result {
+				if argv(command) != "xbps-install -S" {
+					return Result{}
+				}
+				if in, err := io.ReadAll(command.Stdin); err != nil || len(in) != 0 {
+					t.Errorf("XBPS can read %q, %v", in, err)
+				}
+				fmt.Fprint(command.Stdout, out)
+				fmt.Fprint(command.Stderr, errs)
+				return Result{Code: 1}
+			}}
+			app, _, stderr := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+			app.cfg.Stdin = strings.NewReader("y\n")
+			app.cfg.XBPSConfigDir, app.cfg.XBPSKeyDir = t.TempDir(), t.TempDir()
+			isolateShipped(t, app)
+			if code := app.Repo([]string{"sync"}); code != tc.code {
+				t.Errorf("exit %d, want %d: %s", code, tc.code, stderr)
+			}
+			if tc.address == "" {
+				if named := strings.Contains(stderr.String(), "has a new signing key"); named != (tc.code == ExitUnknownKey) {
+					t.Errorf("said %q", stderr)
+				}
+				return
+			}
+			if !strings.Contains(stderr.String(), "The package repository "+tc.address+" has a new signing key") {
+				t.Errorf("said:\n%s\nwant it to name %s", stderr, tc.address)
+			}
+		})
+	}
+}
+
+// The repository line and the question do not share a stream, and the address is
+// only as trustworthy as XBPS printed it.
+func TestUnknownKeyAddress(t *testing.T) {
+	const other = "http://127.0.0.1:8001/other"
+	out, errs := xbpsKeyRecord(other)
+	for _, tc := range []struct {
+		said string
+		want string
+	}{
+		{out + errs, other},
+		{errs, ""},
+		// Only XBPS's own spelling counts: a straight quote opens the address.
+		{strings.Replace(out, "`"+other+"' repository", "'"+other+"' repository", 1) + errs, ""},
+		// A control character, a quote or a sign only a terminal acts on must not
+		// reach a person or a shell.
+		{strings.ReplaceAll(out, other, "http://x/o\"the\r\\\x01repo") + errs, "http://x/othe\\repo"},
+		{strings.ReplaceAll(out, other, "http://x/\u202e\u0085\u009b\u2066repo") + errs, "http://x/repo"},
+	} {
+		if got := UnknownKeyAddress(tc.said); got != tc.want {
+			t.Errorf("%q gives %q, want %q", tc.said, got, tc.want)
+		}
+	}
+}
+
+// Every xbps-install Ryoku runs itself takes no input, so a key this system does
+// not have stops with the sentence instead of waiting for an answer nobody sees.
+// One row per call, as in ryoku update, ryoku doctor and a deploy.
+func TestXBPSInstallNeverWaitsOnAKey(t *testing.T) {
+	const other = "http://127.0.0.1:8001/other"
+	record, ask := xbpsKeyRecord(other)
+	signed := "`" + other + "' repository has been RSA signed by \"third-b\""
+	for _, tc := range []struct {
+		name string
+		run  func(*App) int
+		argv string
+	}{
+		{"repo sync", func(a *App) int { return a.Repo([]string{"sync"}) }, "xbps-install -S"},
+		{"pkg upgrade", func(a *App) int { return a.Package([]string{"install", "--upgrade", "combo"}) }, "xbps-install -Syu void-a void-b"},
+		{"pkg install", func(a *App) int { return a.Package([]string{"install", "combo", "identity"}) }, "xbps-install -Sy void-b identity"},
+		{"enablers", func(a *App) int { return a.ensureXBPSEnablers([]string{"void-enabler"}) }, "xbps-install -Sy void-enabler"},
+		{"universal opt-in", func(a *App) int { return a.enableUniversalRepo() }, "xbps-install -S"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := &fakeRunner{answer: func(command Command) Result {
+				if argv(command) == "xbps-query void-a" {
+					return Result{}
+				}
+				if command.Name == "xbps-query" {
+					return Result{Code: 1}
+				}
+				if command.Name != "xbps-install" {
+					return Result{}
+				}
+				// The opt-in imports its own key into an empty root and answers for
+				// that root alone; it is not a call that can wait on a person.
+				if root := isolatedXBPSSyncRoot(command); root != "" {
+					_ = os.WriteFile(filepath.Join(root, "var", "db", "xbps", "keys", universalRepoFingerprint+".plist"), testUniversalPlist(), 0o644)
+					return Result{}
+				}
+				if argv(command) != tc.argv {
+					return Result{}
+				}
+				if in, err := io.ReadAll(command.Stdin); err != nil || len(in) != 0 {
+					t.Errorf("%s could read input %q, %v", argv(command), in, err)
+				}
+				// XBPS puts the line naming the repository on stdout and its question
+				// on stderr.
+				fmt.Fprint(command.Stdout, record)
+				fmt.Fprint(command.Stderr, ask)
+				return Result{Code: 1}
+			}}
+			app, stdout, stderr := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps", "RYOKU_HOST_PKG_TABLE": packageFixture(t)})
+			app.cfg.Stdin = strings.NewReader("y\n")
+			app.cfg.XBPSConfigDir, app.cfg.XBPSKeyDir = t.TempDir(), t.TempDir()
+			isolateShipped(t, app)
+			conf := filepath.Join(app.cfg.XBPSConfigDir, "99-other.conf")
+			if err := os.WriteFile(conf, []byte("repository="+other+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if code := tc.run(app); code != ExitUnknownKey {
+				t.Fatalf("exit %d, want %d: %s", code, ExitUnknownKey, stderr)
+			}
+			// One line must reach one stream, or a terminal reads it twice and an
+			// error arrives where the progress belongs.
+			if got := strings.Count(stdout.String(), signed); got != 1 {
+				t.Errorf("stdout said the repository line %d times, want once:\n%s", got, stdout)
+			}
+			if strings.Contains(stderr.String(), signed) {
+				t.Errorf("the repository line reached stderr, want it only on stdout:\n%s", stderr)
+			}
+			if got := strings.Count(stderr.String(), ask); got != 1 {
+				t.Errorf("stderr said the question %d times, want once:\n%s", got, stderr)
+			}
+			if strings.Contains(stdout.String(), ask) {
+				t.Errorf("the question reached stdout, want it only on stderr:\n%s", stdout)
+			}
+			want := "The package repository " + other + " has a new signing key, so this stopped. Run sudo xbps-install -S to see the key's fingerprint, and type y only if the repository publishes the same one. To update without this repository, remove " + conf + ", then update again."
+			if got := stderr.String(); !strings.Contains(got, want) {
+				t.Errorf("said:\n%s\nwant it to contain:\n%s", got, want)
+			}
+		})
+	}
+}
+
+// isolateShipped gives an app a shipped config folder of its own, so no test
+// reads this PC's /usr/share/xbps.d.
+func isolateShipped(t *testing.T, app *App) string {
+	t.Helper()
+	app.cfg.XBPSShippedConfig = filepath.Join(t.TempDir(), xbpsRepoConfig)
+	return app.cfg.XBPSShippedConfig
+}
+
+// The way out is only offered for a repository that is not Ryoku's own: a box
+// without it gets no updates at all, however the channel or the pin reads. Where
+// the file sits decides what a person is told to do about it.
+func TestUnknownKeyKeepsRyokuRepo(t *testing.T) {
+	const (
+		other = "http://127.0.0.1:8001/other"
+		pin   = "https://mirror.example/pin"
+		void  = "https://repo-default.voidlinux.org/current"
+		cost  = "The packages from it (Umbriel, its portal, the CachyOS kernel) then get no updates until you add it again with sudo ryoku-host repo enable universal. That command works only once Ryoku knows the new key."
+	)
+	for _, tc := range []struct {
+		name    string
+		address string
+		line    string // how the file names it, "" for the plain spelling
+		file    string // the file that names it, "" for none
+		shipped bool   // the file sits in the folder a package writes in
+		masked  bool   // an empty file of the same name stands in the other folder
+		ends    string // here, shipped or nowhere: which way out the sentence gives
+	}{
+		{"a channel of the base", XBPSRepoBase + "/channels/testing", "", "", false, false, "own"},
+		{"a pinned mirror", pin, "", xbpsRepoConfig, false, false, "own"},
+		{"Void's main, shipped", void, "", "00-repository-main.conf", true, false, "own"},
+		{"Void's nonfree, shipped", void + "/nonfree", "", "10-repository-nonfree.conf", true, false, "own"},
+		{"a person's mirror in Void's file", other, "", "00-repository-main.conf", false, false, "own"},
+		{"a Void host in a person's file", void, "", "90-mirror.conf", false, false, "own"},
+		{"a Void host no file names", void, "", "", false, false, "own"},
+		{"a host that starts like Void", "https://voidlinux.org.evil.example/x", "", "99-other.conf", false, false, "here"},
+		{"a host that ends like Void", "https://evilvoidlinux.org/x", "", "99-other.conf", false, false, "here"},
+		{"a third party here", other, "", "99-other.conf", false, false, "here"},
+		{"the universal file here", other, "", universalRepoFile, false, false, "here"},
+		{"spaces around the sign", other, "repository = " + other, "99-spaced.conf", false, false, "here"},
+		{"a third party a package shipped", other, "", "30-third.conf", true, false, "shipped"},
+		{"a shipped file masked by one here", other, "", "30-third.conf", true, true, "nowhere"},
+		{"a file XBPS does not read", other, "", "99-other.conf.bak", false, false, "nowhere"},
+		{"another .repo file here", other, "", "mine.repo", false, false, "nowhere"},
+		{"no file names it", other, "", "", false, false, "nowhere"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app, _, _ := testApp(&fakeRunner{}, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+			app.cfg.XBPSConfigDir, app.cfg.XBPSKeyDir = t.TempDir(), t.TempDir()
+			shipped := isolateShipped(t, app)
+			line := "repository=" + tc.address + "\n"
+			if tc.line != "" {
+				line = tc.line + "\n"
+			}
+			folder := app.cfg.XBPSConfigDir
+			if tc.shipped {
+				folder = filepath.Dir(shipped)
+			}
+			if tc.file != "" {
+				if err := os.WriteFile(filepath.Join(folder, tc.file), []byte(line), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.masked {
+				if err := os.WriteFile(filepath.Join(app.cfg.XBPSConfigDir, tc.file), nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			said := app.UnknownKey(tc.address).Error()
+			if !strings.Contains(said, tc.address) || !strings.Contains(said, "sudo xbps-install -S") {
+				t.Errorf("%q neither names the repository nor the command", said)
+			}
+			if !strings.HasPrefix(said, "The package repository ") {
+				t.Errorf("%q", said)
+			}
+			path := filepath.Join(folder, tc.file)
+			switch tc.ends {
+			case "own":
+				if !strings.HasSuffix(said, "publishes the same one.") {
+					t.Errorf("%q offers to remove the repository Ryoku updates from", said)
+				}
+				if strings.Contains(said, "remove") || strings.Contains(said, "empty file") || strings.Contains(said, "could not find") {
+					t.Errorf("%q gives a way out of a repository that has to stay", said)
+				}
+			case "here":
+				want := "To update without this repository, remove " + path + ", then update again."
+				if tc.file == universalRepoFile {
+					want += " " + cost
+				}
+				if !strings.HasSuffix(said, want) {
+					t.Errorf("%q does not end with %q", said, want)
+				}
+				if strings.Contains(said, "empty file") {
+					t.Errorf("%q treats a file a person can take out as packaged", said)
+				}
+			case "shipped":
+				want := "It is named in " + path + ", which belongs to a package. To update without it, put an empty file of the same name in " + app.cfg.XBPSConfigDir + ", then update again."
+				if !strings.Contains(said, want) {
+					t.Errorf("%q does not say %q", said, want)
+				}
+				if strings.Contains(said, "remove "+path) {
+					t.Errorf("%q tells a person to take out a file a package owns", said)
+				}
+			default:
+				want := "Ryoku could not find the file that names this repository. XBPS reads " + app.cfg.XBPSConfigDir + " and " + filepath.Dir(shipped) + "."
+				if !strings.Contains(said, want) {
+					t.Errorf("%q does not say %q", said, want)
+				}
+				if strings.Contains(said, "remove") || strings.Contains(said, "empty file") {
+					t.Errorf("%q gives an instruction about a file it did not find", said)
+				}
+			}
+			if tc.file != universalRepoFile && strings.Contains(said, "repo enable universal") {
+				t.Errorf("%q costs UniversalRepository for another file", said)
+			}
+		})
+	}
+}
+
+// A new key on the repository Ryoku updates from is never answered with "take it
+// out", however that repository is pinned: a box without it gets no updates at all.
+func TestUnknownKeyNeverRemovesRyokusOwnRepo(t *testing.T) {
+	const pinned = "https://mirror.example/pin"
+	for _, tc := range []struct {
+		name    string
+		address string
+		own     string // the file in the XBPS directory that names it, "" for none
+		shipped bool   // only the shipped file names it
+	}{
+		{"pinned in its own conf", pinned, xbpsRepoConfig, false},
+		{"only the shipped file", pinned, "", true},
+		{"a channel of the base", XBPSRepoBase + "/channels/testing", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			line := "repository=" + tc.address + "\n"
+			conf, keys := t.TempDir(), t.TempDir()
+			shipped := filepath.Join(t.TempDir(), xbpsRepoConfig)
+			if tc.own != "" {
+				if err := os.WriteFile(filepath.Join(conf, tc.own), []byte(line), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.shipped {
+				if err := os.WriteFile(shipped, []byte(line), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			record, ask := xbpsKeyRecord(tc.address)
+			runner := &fakeRunner{answer: func(command Command) Result {
+				if argv(command) != "xbps-install -S" {
+					return Result{}
+				}
+				fmt.Fprint(command.Stdout, record)
+				fmt.Fprint(command.Stderr, ask)
+				return Result{Code: 1}
+			}}
+			app, _, stderr := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
+			app.cfg.XBPSConfigDir, app.cfg.XBPSKeyDir = conf, keys
+			app.cfg.XBPSShippedConfig = shipped
+			if code := app.Repo([]string{"sync"}); code != ExitUnknownKey {
+				t.Fatalf("exit %d, want %d: %s", code, ExitUnknownKey, stderr)
+			}
+			said := ""
+			for _, line := range strings.Split(stderr.String(), "\n") {
+				if strings.Contains(line, "signing key") {
+					said = line
+				}
+			}
+			if !strings.Contains(said, "The package repository "+tc.address+" has a new signing key") {
+				t.Errorf("%q does not name %s", said, tc.address)
+			}
+			if strings.Contains(said, "remove") || strings.Contains(said, "empty file") || strings.Contains(said, "without this repository") {
+				t.Errorf("%q offers a way out that takes a repository away", said)
+			}
+		})
+	}
+}
+
+// The search names one .repo file because a shipped .conf includes it by that
+// name. The two have to say the same thing, or the file is never found.
+func TestUniversalRepoIncludeNamesTheSearchedFile(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "void", "packages", "srcpkgs", "ryoku", "files", "99-ryoku-universal.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "include=/etc/xbps.d/" + universalRepoFile
+	for _, line := range strings.Split(string(body), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "include=") {
+			if got := strings.TrimSpace(line); got != want {
+				t.Errorf("the shipped file says %q, want %q", got, want)
+			}
+			return
+		}
+	}
+	t.Errorf("the shipped file has no include line, want %q", want)
+}
+
 func TestUniversalRepoPreservesAdminConfig(t *testing.T) {
 	conf, keys := t.TempDir(), t.TempDir()
 	app, _, _ := testApp(&fakeRunner{}, map[string]string{"RYOKU_HOST_PKGMGR": "xbps"})
@@ -1121,5 +1538,56 @@ func TestUniversalRepoPreservesAdminConfig(t *testing.T) {
 	}
 	if body, err := os.ReadFile(path); err != nil || string(body) != disabled {
 		t.Fatalf("changed local opt-in: %q, %v", body, err)
+	}
+}
+
+// pacman gives up on every list after the first source that does not answer,
+// and [ryoku] stands last. One dead repository kept every Ryoku app old.
+func TestPacmanRepoSyncReadsItsOwnListBesideADeadOne(t *testing.T) {
+	const conf = "[options]\nRootDir = /\nSigLevel = Required\n[dead]\nServer = https://dead.example\n[ryoku]\nUsage = All\nServer = https://ryoku.example\n[last]\nServer = https://last.example\n"
+	for _, tc := range []struct {
+		name  string
+		conf  string
+		alone int // what pacman says to [ryoku] alone
+		ok    bool
+	}{
+		{"another one is dead", conf, 0, true},
+		{"ours is dead", conf, 1, false},
+		{"ours is not listed", "[options]\n[dead]\nServer = https://dead.example\n", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var used, path string
+			runner := &fakeRunner{answer: func(command Command) Result {
+				switch {
+				case command.Name == "pacman-conf":
+					return Result{Output: tc.conf}
+				case command.Args[0] == "--config":
+					path = command.Args[1]
+					body, _ := os.ReadFile(path)
+					used = string(body)
+					return Result{Code: tc.alone}
+				}
+				return Result{Code: 1}
+			}}
+			app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_PKGMGR": "pacman"})
+			if err := app.RepoSync(true); (err == nil) != tc.ok {
+				t.Fatalf("RepoSync = %v", err)
+			}
+			if !strings.Contains(tc.conf, "[ryoku]") {
+				if path != "" {
+					t.Fatalf("synced %q", used)
+				}
+				return
+			}
+			if want := "[options]\nRootDir = /\nSigLevel = Required\n[ryoku]\nUsage = All\nServer = https://ryoku.example\n"; used != want {
+				t.Errorf("config = %q, want %q", used, want)
+			}
+			if got := argv(runner.commands[len(runner.commands)-1]); got != "pacman --config "+path+" -Syy --noconfirm" {
+				t.Errorf("last call %q", got)
+			}
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Errorf("the config was left behind: %v", err)
+			}
+		})
 	}
 }

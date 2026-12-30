@@ -69,8 +69,8 @@ type daemon struct {
 	workshopProgressMu sync.Mutex
 	workshopProgress   map[string]progressEventState
 
-	scanMu   sync.Mutex // one rescan at a time; rescans are idempotent
-	scanning bool
+	scanMu     sync.Mutex  // one scan at a time, held until its result is stored
+	scanQueued atomic.Bool // at most one further scan waits behind the running one
 
 	themeMu            sync.Mutex // serializes and coalesces shell theme/colour policy writes
 	themePending       bool
@@ -186,15 +186,19 @@ func runDaemon() error {
 	// generator: doing it inside the restore goroutine races those generators
 	// and can delete a live job's temp out from under it.
 	sweepTmpFiles(cfg.cacheDir())
+	// A worker the last daemon killed left its hidden file behind; the records
+	// say which files were surely ours.
+	sweepWorkingFiles()
 	// A finished pipeline replaced sources on disk, so the catalog rescans;
 	// every pipeline event also reaches subscribed clients untouched.
 	d.optimizer = NewOptimizer(cfg.wallpaperDir(), cfg.videoDir(), func(ev string, data map[string]interface{}) {
 		d.broadcast(ev, data)
 		if strings.HasSuffix(ev, ".finished") {
-			go d.rescan(true)
+			d.requestScan()
 		}
 	})
 	d.optimizer.repoint = d.repointOptimizedWallpaper
+	d.optimizer.scans = &d.scanMu
 
 	// grade.* runs synchronously (no job), so it needs no event sink -- the RPC
 	// returns the written path. upscale.* is a cancellable job like optimize.*:
@@ -203,7 +207,7 @@ func runDaemon() error {
 	d.upscaler = NewUpscaler(stateHome(), func(ev string, data map[string]interface{}) {
 		d.broadcast(ev, data)
 		if strings.HasSuffix(ev, ".finished") {
-			go d.rescan(true)
+			d.requestScan()
 		}
 	})
 	d.warmAvailability()
@@ -250,7 +254,7 @@ func runDaemon() error {
 			}
 			d.restoreActiveWorkspaces()
 		}
-		d.rescan(false)
+		d.rescan()
 		d.playlists.resumeAll()
 		d.broadcast("ryogami.wall.scan_done", map[string]interface{}{})
 		d.runStartHooks()
@@ -587,6 +591,9 @@ func (d *daemon) dispatchJSON(cmd string, events *chan string, connectionID uint
 // mtime-gated rescan cannot mend (a thumb that failed, a clip transcoded with
 // flags livewall no longer expects, a file the watcher missed).
 func (d *daemon) resetCache() {
+	// Under the scan lock: a running scan would store rows that point at the
+	// thumbnails wiped here, and the next scan reuses them by mtime.
+	d.scanMu.Lock()
 	cfg := d.config()
 	cacheDir := cfg.cacheDir()
 	for _, sub := range []string{"wallpaper/thumbs", "wallpaper/thumbs-sm", "wallpaper/video-thumbs", "wallpaper/anim"} {
@@ -607,28 +614,67 @@ func (d *daemon) resetCache() {
 	if playing {
 		d.restoreOutputs()
 	}
-	d.rescan(true)
+	d.runScan()
 }
 
-// rescan rebuilds the catalog off the connection path; force regenerates
-// nothing extra today (thumbs are mtime-gated), it only bypasses the
-// one-at-a-time gate's early return so an explicit rebuild always runs.
-func (d *daemon) rescan(force bool) {
+// folderID tells a folder from another one at the same path (a drive mounted on
+// it, a folder put in its place), and is "" while there is none.
+func folderID(dir string) string {
+	st, err := os.Stat(dir)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d %s", st.Sys().(*syscall.Stat_t).Ino, dir)
+}
+
+// personal reports a folder whose new files are the person's own rather than
+// wallpapers: home, or Pictures, where screenshots land. Nothing rewrites those
+// unasked. Ryoni saves its screenshots under ~/Pictures in any language.
+func personal(dir string) bool {
+	return holds(dir, home()) || holds(dir, picturesRoot()) || holds(dir, filepath.Join(home(), "Pictures"))
+}
+
+// holds reports that dir is kept or has it inside. Links are resolved for this
+// comparison only.
+func holds(dir, kept string) bool {
+	resolved := func(p string) string {
+		p, _ = filepath.Abs(p)
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			return real
+		}
+		return p
+	}
+	rel, err := filepath.Rel(resolved(dir), resolved(kept))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, "../")
+}
+
+// scanTestHook lets tests hold a scan between its walk and its store.
+var scanTestHook func()
+
+// rescan returns once a scan of its own has been stored.
+func (d *daemon) rescan() {
 	d.scanMu.Lock()
-	if d.scanning && !force {
-		d.scanMu.Unlock()
+	d.runScan()
+}
+
+// requestScan returns at once. Requests made while one is already waiting fold
+// into it: it reads the folder when it starts, so it sees what they saw.
+func (d *daemon) requestScan() {
+	if !d.scanQueued.CompareAndSwap(false, true) {
 		return
 	}
-	d.scanning = true
-	d.scanMu.Unlock()
-	defer func() {
+	go func() {
 		d.scanMu.Lock()
-		d.scanning = false
-		d.scanMu.Unlock()
+		d.scanQueued.Store(false)
+		d.runScan()
 	}()
+}
 
+// runScan is entered with scanMu held and releases it.
+func (d *daemon) runScan() {
 	cfg := d.config()
 	prior := d.store.snapshotEntries()
+	folder := folderID(cfg.wallpaperDir())
 	// The chip appears only once a thumbnail is actually built, so warm rescans never flash one.
 	built := 0
 	fresh, err := ScanDirs(cfg.wallpaperDir(), cfg.videoDir(), cfg.cacheDir(), prior, func(e Entry) {
@@ -639,13 +685,27 @@ func (d *daemon) rescan(force bool) {
 		d.tasks.progress("scan", built, 0, e.Name)
 		d.broadcast("ryogami.wall.cached", e)
 	})
+	if scanTestHook != nil {
+		scanTestHook()
+	}
 	if err != nil {
+		d.scanMu.Unlock()
 		d.tasks.finish("scan", taskFailed, built, err.Error())
 		fmt.Fprintf(os.Stderr, "ryogami: scan: %v\n", err)
 		return
 	}
 	d.tasks.finish("scan", taskCompleted, built, "")
 	d.store.replaceAll(fresh)
-	d.runAfterScan(prior, fresh)
+	last, _ := d.store.stateGet("scanned_folder")
+	if folder != last {
+		d.store.stateSet("scanned_folder", &folder)
+	}
+	// The hooks run unheld: one of them asks for the next scan.
+	d.scanMu.Unlock()
+	// They write to the person's files, so pictures that already lie in a
+	// folder just picked, or just back, are not arrivals.
+	if folder != "" && folder == last && !personal(cfg.wallpaperDir()) && !personal(cfg.videoDir()) {
+		d.runAfterScan(prior, fresh)
+	}
 	d.broadcast("ryogami.wall.cache", map[string]interface{}{"status": "ready", "count": len(fresh)})
 }

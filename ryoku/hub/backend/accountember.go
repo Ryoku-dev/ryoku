@@ -51,12 +51,12 @@ func accountEmber(ctx context.Context, args []string) (any, error) {
 			}
 		}
 		var status map[string]any
-		code, e := accountEmberAsk(ctx, server, saved, &status)
+		code, e := accountEmberAsk(ctx, server, saved, "", &status)
 		if code == http.StatusUnauthorized && saved.Name == "" {
 			if saved, e = accountEmberMint(ctx, server, saved.Key); e != nil {
 				return map[string]any{"connected": false}, nil
 			}
-			code, e = accountEmberAsk(ctx, server, saved, &status)
+			code, e = accountEmberAsk(ctx, server, saved, "", &status)
 		}
 		if code == http.StatusUnauthorized {
 			// Only its owner ends a key with this computer's mark. A new one would undo that,
@@ -66,6 +66,7 @@ func accountEmber(ctx context.Context, args []string) (any, error) {
 		if e != nil {
 			return nil, e
 		}
+		status = accountEmberCounted(ctx, server, saved, status)
 		status["connected"] = true
 		return status, nil
 	}
@@ -74,7 +75,11 @@ func accountEmber(ctx context.Context, args []string) (any, error) {
 			return nil, e
 		}
 	}
-	return map[string]string{"key": saved.Key, "endpoint": server + "/v1/ember", "model": "ember"}, nil
+	out := map[string]string{"key": saved.Key, "endpoint": server + "/v1/ember", "model": "ember"}
+	if mark := accountEmberMark(); mark != "" && accountEmberCounts(server) {
+		out["computer"] = mark
+	}
+	return out, nil
 }
 
 func accountEmberSaved(ctx context.Context, server string) (accountEmberKey, bool) {
@@ -85,8 +90,47 @@ func accountEmberSaved(ctx context.Context, server string) (accountEmberKey, boo
 	return saved, true
 }
 
-func accountEmberAsk(ctx context.Context, server string, saved accountEmberKey, status *map[string]any) (int, error) {
-	return cardAccountRequest(ctx, "GET", server+"/v1/ember", saved.Key, "", nil, status)
+func accountEmberAsk(ctx context.Context, server string, saved accountEmberKey, mark string, status *map[string]any) (int, error) {
+	return cardAccountRequest(context.WithValue(ctx, accountEmberMarkKey{}, mark), "GET", server+"/v1/ember", saved.Key, "", nil, status)
+}
+
+// The stamp holds the address of the server that counts free asks, so another
+// server does not inherit it. Only while it stands does this computer's mark leave.
+const accountEmberCountsStamp = "ember-counts"
+
+func accountEmberCounts(server string) bool {
+	dir, e := cardAccountDir()
+	if e != nil {
+		return false
+	}
+	raw, e := os.ReadFile(filepath.Join(dir, accountEmberCountsStamp))
+	return e == nil && string(raw) == server
+}
+
+func accountEmberUncount() {
+	if dir, e := cardAccountDir(); e == nil {
+		_ = os.Remove(filepath.Join(dir, accountEmberCountsStamp))
+	}
+}
+
+// accountEmberCounted takes a whole status answer. When the server counts free asks and the
+// person has no plan, it asks once more with the mark and gives that answer. Only the reason
+// tells who has none: a payer on hold or with terms to accept has a null plan too.
+func accountEmberCounted(ctx context.Context, server string, saved accountEmberKey, status map[string]any) map[string]any {
+	if status["counts"] != true || status["reason"] != "not_entitled" {
+		accountEmberUncount()
+		return status
+	}
+	mark := accountEmberMark()
+	if mark == "" {
+		return status
+	}
+	var counted map[string]any
+	if _, e := accountEmberAsk(ctx, server, saved, mark, &counted); e != nil || counted == nil {
+		return status
+	}
+	_ = cardAccountWriteBytes(accountEmberCountsStamp, []byte(server))
+	return counted
 }
 
 // accountEmberReplaced reports whether the server no longer knows a key from an older desktop.
@@ -100,7 +144,7 @@ func accountEmberReplaced(ctx context.Context, server string, saved accountEmber
 	}
 	ctx, stop := context.WithTimeout(ctx, 3*time.Second)
 	defer stop()
-	if code, _ := accountEmberAsk(ctx, server, saved, nil); code == http.StatusUnauthorized {
+	if code, _ := accountEmberAsk(ctx, server, saved, "", nil); code == http.StatusUnauthorized {
 		return true
 	}
 	_ = cardAccountWriteBytes(stamp, nil)
@@ -149,6 +193,7 @@ func accountEmberMint(ctx context.Context, server, refused string) (accountEmber
 // accountEmberDrop ends this computer's key on the server, if it can be reached and knows how,
 // and always here. The caller holds ember.lock, so no key is made meanwhile.
 func accountEmberDrop(ctx context.Context, server string) error {
+	accountEmberUncount()
 	if saved, found := accountEmberSaved(ctx, server); found {
 		revokeCtx, stop := context.WithTimeout(ctx, 3*time.Second)
 		_ = cardAccountAPI(revokeCtx, server, saved.Key, "DELETE", "/v1/ember/device", nil, nil)
@@ -158,6 +203,21 @@ func accountEmberDrop(ctx context.Context, server string) error {
 }
 
 var accountEmberMachineID = "/etc/machine-id"
+
+type accountEmberMarkKey struct{}
+
+// accountEmberMark is what free asks are counted by: one value per computer, whoever signs in.
+// It is a keyed hash, so the machine id stays here. A computer without an id sends none.
+func accountEmberMark() string {
+	raw, _ := os.ReadFile(accountEmberMachineID)
+	id, e := hex.DecodeString(strings.TrimSpace(string(raw)))
+	if e != nil || len(id) != 16 {
+		return ""
+	}
+	mark := hmac.New(sha256.New, id)
+	mark.Write([]byte("ryoku ember free asks"))
+	return hex.EncodeToString(mark.Sum(nil))
+}
 
 // accountEmberName is the hostname with a short mark, "ryoku · 3f2a": the installer calls every
 // computer "ryoku", and the server keeps one key per name. It fits the server's 48 characters.

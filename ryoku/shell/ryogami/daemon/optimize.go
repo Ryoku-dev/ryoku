@@ -7,11 +7,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
+	"unsafe"
 )
 
 func init() {
@@ -41,6 +44,7 @@ type Optimizer struct {
 	videoDir string
 	emit     func(event string, data map[string]interface{})
 	repoint  func(oldPath, newPath string)
+	scans    sync.Locker // the daemon's scan lock, held across a swap
 
 	mu   sync.Mutex
 	jobs map[string]*jobState
@@ -120,6 +124,12 @@ func NewOptimizer(wallDir, videoDir string, emit func(event string, data map[str
 	}
 }
 
+func (o *Optimizer) setDirs(wall, video string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.wallDir, o.videoDir = wall, video
+}
+
 // Start validates the request, refuses a second concurrent run of the same
 // kind, then launches the pipeline in the background (mirroring the Rust
 // dispatcher's tokio::spawn). The RPC returns {started:true} on a nil error.
@@ -184,10 +194,13 @@ func (o *Optimizer) Status(kind string) map[string]interface{} {
 
 func (o *Optimizer) run(ctx context.Context, kind, preset string, res resolution, files []string) {
 	if files == nil {
+		o.mu.Lock()
+		wall, video := o.wallDir, o.videoDir
+		o.mu.Unlock()
 		if kind == kindOptimize {
-			files = scanDirByExt(o.wallDir, imageOptimizeExts)
+			files = scanDirByExt(wall, imageOptimizeExts)
 		} else {
-			files = scanDirByExt(o.videoDir, videoConvertExts)
+			files = scanDirByExt(video, videoConvertExts)
 		}
 	}
 
@@ -244,6 +257,106 @@ func (o *Optimizer) finish(kind string) {
 	o.mu.Unlock()
 }
 
+// variables so a test can act like a drive that knows neither
+var (
+	renameNoreplace = renameat2Noreplace
+	linkPath        = os.Link
+)
+
+// fails with EEXIST when new is taken, old kernels say ENOSYS and most FUSE or NFS drives EINVAL
+func renameat2Noreplace(old, new string) error {
+	var nr uintptr
+	switch runtime.GOARCH {
+	case "amd64":
+		nr = 316
+	case "arm64":
+		nr = 276
+	default:
+		return syscall.ENOSYS
+	}
+	o, err := syscall.BytePtrFromString(old)
+	if err != nil {
+		return err
+	}
+	n, err := syscall.BytePtrFromString(new)
+	if err != nil {
+		return err
+	}
+	const renameNoreplaceFlag = 1
+	// ^99 is AT_FDCWD (-100), syscall does not export it
+	const atFDCWD = ^uintptr(99)
+	_, _, errno := syscall.Syscall6(nr, atFDCWD, uintptr(unsafe.Pointer(o)),
+		atFDCWD, uintptr(unsafe.Pointer(n)), renameNoreplaceFlag, 0)
+	if errno != 0 {
+		return errno
+	}
+	return nil
+}
+
+// publishFile never replaces a file it did not make. The claim at the end can still leave an
+// empty file when a kill hits right there, but some network drives know nothing better.
+func publishFile(tmp, final string) string {
+	if f, err := os.Open(tmp); err == nil {
+		err = f.Sync()
+		f.Close()
+		if err != nil {
+			os.Remove(tmp)
+			return "fail"
+		}
+	}
+	err := renameNoreplace(tmp, final)
+	for errors.Is(err, syscall.EINTR) { // os.Rename does this on its own
+		err = renameNoreplace(tmp, final)
+	}
+	switch {
+	case err == nil:
+		return "ok"
+	case errors.Is(err, syscall.EEXIST):
+		os.Remove(tmp)
+		return "skip"
+	case errors.Is(err, syscall.EINVAL), errors.Is(err, syscall.ENOSYS), errors.Is(err, syscall.EOPNOTSUPP):
+		// this drive does not know it, try a link
+	default:
+		os.Remove(tmp)
+		return "fail"
+	}
+	switch err := linkPath(tmp, final); {
+	case err == nil:
+		os.Remove(tmp)
+		return "ok"
+	case errors.Is(err, syscall.EEXIST):
+		os.Remove(tmp)
+		return "skip"
+	default:
+		// network drives refuse links with all kinds of errors, so still try the claim
+	}
+	claim, err := os.OpenFile(final, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		os.Remove(tmp)
+		if os.IsExist(err) {
+			return "skip"
+		}
+		return "fail"
+	}
+	claim.Close()
+	if err := os.Rename(tmp, final); err != nil {
+		os.Remove(final)
+		os.Remove(tmp)
+		return "fail"
+	}
+	return "ok"
+}
+
+// holdScans waits out a running scan: it would store what it read before the
+// swap over what repoint moved, and the favourite goes with it.
+func (o *Optimizer) holdScans() (release func()) {
+	if o.scans == nil {
+		return func() {}
+	}
+	o.scans.Lock()
+	return o.scans.Unlock
+}
+
 // optimizeOne re-encodes one image to webp beside the source and moves the
 // original to the trash, as skwd does. Static images go through magick; animated
 // gifs through ffmpeg's libwebp_anim, exactly as the Rust pipeline split.
@@ -251,11 +364,19 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
 	dir := filepath.Dir(src)
 	final := filepath.Join(dir, stem+".webp")
-	tmp := filepath.Join(dir, stem+".tmp.webp")
-	os.Remove(tmp)
+	// A name another picture already holds is left alone, encoder never started.
+	if _, err := os.Lstat(final); err == nil {
+		return "skip"
+	}
+	// Hidden, so the scanners skip it, and named by luck rather than by the
+	// source, so nothing the person made can ever stand in its place.
+	tmp, release, err := ryogamiTemp(dir, "webp")
+	if err != nil {
+		return "fail"
+	}
+	defer release()
 
 	ext := strings.ToLower(strings.TrimPrefix(filepath.Ext(src), "."))
-	var err error
 	if ext == "gif" {
 		err = runCmd(ctx, gifCmdTimeout, "ffmpeg", buildGifArgs(src, tmp, quality, res)...)
 	} else {
@@ -266,25 +387,40 @@ func (o *Optimizer) optimizeOne(ctx context.Context, src string, quality int, re
 		return "fail"
 	}
 
-	// The original leaves first, so a failure never lists both copies.
-	if err := trashOriginal(src); err != nil {
-		os.Remove(tmp)
-		return "fail"
-	}
-	if err := os.Rename(tmp, final); err != nil {
-		os.Remove(tmp)
-		return "fail"
+	// The original leaves last. Until the trash takes it, the saved state
+	// already names the webp, and both files are on disk, so an interrupt or a
+	// refused trash never leaves the wallpaper pointing at a missing file.
+	defer o.holdScans()()
+	if outcome := publishFile(tmp, final); outcome != "ok" {
+		return outcome
 	}
 	if o.repoint != nil {
 		o.repoint(src, final)
+	}
+	if err := trashOriginal(src); err != nil {
+		return "fail"
 	}
 	return "ok"
 }
 
 // convertOne probes the source; a clip that is already HEVC and within the
 // target resolution is skipped. Otherwise it transcodes to HEVC/mp4 beside the
-// source under a hash-suffixed name and removes the original.
+// source under a hash-suffixed name, moves the saved state onto it, and only
+// then removes the original.
 func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, res resolution) string {
+	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
+	dir := filepath.Dir(src)
+	if len(stem) > 242 {
+		// the hash-suffixed landing name has to fit the limit too; cut between
+		// letters, because FAT and exFAT refuse a name split inside one
+		stem = strings.ToValidUTF8(stem[:242], "")
+	}
+	destName := fmt.Sprintf("%s_%s.mp4", stem, hashPrefix(src))
+	final := filepath.Join(dir, destName)
+	// A clip already holding the landing name is left alone, probe and all.
+	if _, err := os.Lstat(final); err == nil {
+		return "skip"
+	}
 	codec, w, h, err := probeVideo(ctx, src)
 	if err != nil {
 		return "fail"
@@ -293,20 +429,26 @@ func (o *Optimizer) convertOne(ctx context.Context, src string, p videoPreset, r
 		return "skip"
 	}
 
-	stem := strings.TrimSuffix(filepath.Base(src), filepath.Ext(src))
-	dir := filepath.Dir(src)
-	destName := fmt.Sprintf("%s_%s.mp4", stem, hashPrefix(src))
-	final := filepath.Join(dir, destName)
-	tmp := filepath.Join(dir, "."+destName+".part.mp4")
-	os.Remove(tmp)
+	// The part file is ours alone: a random hidden name, and ffmpeg's -y writes
+	// into the file that already exists.
+	tmp, release, err := ryogamiTemp(dir, "mp4")
+	if err != nil {
+		return "fail"
+	}
+	defer release()
 
 	if err := runCmd(ctx, videoCmdTimeout, "ffmpeg", buildConvertArgs(src, tmp, p, res)...); err != nil {
 		os.Remove(tmp)
 		return "fail"
 	}
-	if err := os.Rename(tmp, final); err != nil {
-		os.Remove(tmp)
-		return "fail"
+	// The source is deleted, not trashed, so the state moves onto the new clip
+	// while both files exist, and the claim never lands on a foreign file.
+	defer o.holdScans()()
+	if outcome := publishFile(tmp, final); outcome != "ok" {
+		return outcome
+	}
+	if o.repoint != nil {
+		o.repoint(src, final)
 	}
 	os.Remove(src)
 	return "ok"

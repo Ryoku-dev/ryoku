@@ -24,7 +24,7 @@ Item {
         id: body
         anchors.centerIn: parent
         implicitWidth: K.Style.barIcon
-            + (badge.visible ? Math.max(0, badge.implicitWidth - K.Style.s1) : 0)
+            + (badge.visible ? K.Style.s1 + badge.implicitWidth : 0)
         implicitHeight: Math.max(K.Style.barIcon, badge.implicitHeight)
         width: implicitWidth
         height: implicitHeight
@@ -43,7 +43,7 @@ Item {
         K.Badge {
             id: badge
             anchors.left: bell.right
-            anchors.leftMargin: -K.Style.s1
+            anchors.leftMargin: K.Style.s1
             anchors.verticalCenter: parent.verticalCenter
             count: root.count
         }

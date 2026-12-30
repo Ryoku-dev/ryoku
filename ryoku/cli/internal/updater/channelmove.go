@@ -57,7 +57,7 @@ var privileged = func(argv ...string) error {
 func ryokuMoveArgs(set []string) []string {
 	switch updatePackageManager() {
 	case host.XBPS:
-		args := []string{"env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-Sfy"}
+		args := []string{"env", "RYOKU_MANAGED_UPDATE=1", "xbps-install", "-fy"}
 		return append(args, set...)
 	case host.DNF:
 		args := []string{"env", "RYOKU_MANAGED_UPDATE=1", host.DNFCommand(), "distro-sync", "-y"}
@@ -102,14 +102,20 @@ func ryokuTarget(name string) string {
 // this only moves packages. Returns the set it moved so the caller can exclude
 // it from the system lane.
 func moveRyokuSetToChannel() ([]string, error) {
-	clearStalePacmanLock()
+	if err := clearStalePacmanLock(); err != nil {
+		return nil, err
+	}
 	if err := syncRepoForMove(true); err != nil {
+		if unknownKey(err) {
+			return nil, stopUnknownKey(err, "")
+		}
 		return nil, fmt.Errorf("%w: %v", errChannelUnreachable, err)
 	}
 	set, err := ryokuSetForMove()
 	if err != nil {
 		return nil, fmt.Errorf(i18n.T("cannot read the [ryoku] repository, so there is nothing safe to move: %w"), err)
 	}
+	sayAppsGoingBack()
 	for _, retired := range wm.RetiredCompositors() {
 		if !splitMetaInstalled(retired.VariantPackage) {
 			continue

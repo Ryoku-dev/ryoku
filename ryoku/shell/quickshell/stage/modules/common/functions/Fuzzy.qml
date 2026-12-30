@@ -15,6 +15,11 @@ Singleton {
         return FuzzySort.prepare(...args)
     }
 
+    // Lower case and without accents, for a list that looks for a part of a name.
+    function plain(text) {
+        return FuzzySort.remove_accents(String(text ?? "").toLowerCase())
+    }
+
     function cleanup() {
         FuzzySort.cleanup()
     }

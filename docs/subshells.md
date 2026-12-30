@@ -452,11 +452,27 @@ goes to `$XDG_STATE_HOME/ryoku/surfaces/runtime-<id>.log`. Its `[shell.env]`
 joins the shell's environment, and the active item's value wins a key both
 set. A change to that env restarts the shell on the next commit.
 
-No daemon code names an item id. Nomarchy's command links and Shima's optional
-full upstream runtime (opt-in with `RYOKU_SHIMA_UPSTREAM=1` on niri) are these
-scripts inside their items; `subshells/nomarchy/README.md` and
-`subshells/iris/README.md` in the catalogue repo cover how they work and how
-they are updated from upstream.
+### Colours for the apps
+
+A subshell with a palette of its own can dress the apps in it, over the desktop's:
+write `$XDG_CACHE_HOME/ryoku/apps-palette.json`, whole and by rename.
+
+```json
+{ "subshell": "my-shell", "colors": { "primary": "#33ff66", "surface": "#001100", "color1": "#ff5555" } }
+```
+
+The names are the ones the app templates read: Material roles in snake case and
+`color0` to `color15` for terminals. What is left out keeps the desktop's colour,
+except that a terminal's background and text follow the roles, and anything but
+`#rrggbb` is dropped. Folder icons take `primary`, window borders `primary` and
+`background`. The daemon repaints when the file changes, and lays it over only
+while `subshell` is the one selected, so nothing has to be undone on the way out.
+The shell's own `colors.json`, and Ryoku's apps that read it, keep the desktop's
+palette. Give the person a switch for it.
+
+No daemon code names an item id. Nomarchy's command links are such a script
+inside its item; `subshells/nomarchy/README.md` in the catalogue repo covers how
+they work and how they are updated from upstream.
 
 ## Settings
 
@@ -541,6 +557,14 @@ holds Wi-Fi, Bluetooth, quick toggles, volume and brightness with their own
 pages, power profiles, and hold-to-activate session actions. The other pages
 cover media, weather, notifications grouped by app, tray menus, power, system,
 and session. Right-click empty bar space to open Controls.
+
+Rail, Kairos and Orpheus share tray controls. Left-click brings the app's
+last-used window forward, or the first one listed where the window manager keeps
+no focus history. If the app already has focus or has no window, it gets the
+click and can open, hide, or toggle its window. For menu-only icons, left-click
+opens the menu instead. Right-click requests the menu.
+Middle-click and scrolling in either direction go to the app, which decides
+what they do. Hover over an icon to read its description.
 
 Orpheus also provides the default launcher (`[[provides.launcher]]` id
 `orpheus`, in `qml/launcher/`). With Orpheus as the bar, Super+Space pours it out

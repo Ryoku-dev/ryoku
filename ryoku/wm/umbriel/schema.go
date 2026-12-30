@@ -24,6 +24,10 @@ func runSchema() error {
 		return err
 	}
 	rows = wm.WithInstalledKeysounds(rows, profileRowKey, wm.KeysoundsUserDir(), wm.KeysoundsShippedDir)
+	rows, err = withInstalledEffects(rows, installedEffects(bundledEffectsDir(), userEffectsDir()), effectConfigKeys())
+	if err != nil {
+		return err
+	}
 	enc := json.NewEncoder(stdout)
 	enc.SetIndent("", "  ")
 	return enc.Encode(rows)

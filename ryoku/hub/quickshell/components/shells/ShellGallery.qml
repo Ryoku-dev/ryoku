@@ -125,7 +125,7 @@ Column {
             return "";
         var parts = [];
         if (c.summary)
-            parts.push(c.summary);
+            parts.push(I18n.tr(c.summary));
         if (c.category === "subshells")
             parts.push(I18n.tr("A complete desktop with its own component preset"));
         var blocked = root.catalog.blockedReason(c);

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import Ryoku.Ui.Singletons
 import shell.services
+import "../../components" as Shared
 
 Scope {
     id: root
@@ -105,7 +106,7 @@ Scope {
         WlrLayershell.namespace: "ryoku-corner-dismiss"
         AgentHold { name: "sidebar-" + (root.screen ? root.screen.name : ""); held: root.active }
         // Both windows must be modal for the click-away surface to receive input.
-        WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.active ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
         mask: Region {
             width: dismiss.width
             height: dismiss.height
@@ -147,7 +148,7 @@ Scope {
         implicitWidth: root.columnWidth
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ryoku-sidebar-left"
-        WlrLayershell.keyboardFocus: root.active ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+        WlrLayershell.keyboardFocus: root.active ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
 
         MouseArea {
             anchors.fill: parent
@@ -160,6 +161,14 @@ Scope {
                 }
                 Qt.callLater(() => SidebarState.close(root.screen));
             }
+        }
+
+        // The click-away area ends at this output; the grab hears a click on another.
+        Shared.FocusGrab {
+            id: focusGrab
+            active: root.active && panel.backingWindowVisible
+            windows: [panel, dismiss]
+            onCleared: SidebarState.close(root.screen)
         }
 
         Item {

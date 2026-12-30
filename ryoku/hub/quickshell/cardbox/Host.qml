@@ -16,7 +16,7 @@ Window {
 
     width: job.width
     height: job.height
-    visible: true
+    visibility: render ? Window.Windowed : Window.FullScreen // full screen of the box's own window, never of the desktop
     color: "black"
 
     // The plane pictures of a Studio card, by name, as the items a face wraps in a ShaderEffectSource.

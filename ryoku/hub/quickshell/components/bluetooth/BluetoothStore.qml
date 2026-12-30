@@ -43,13 +43,23 @@ QtObject {
     }
 
     // what WirePlumber holds now; a failed read leaves the switch off with its reason
-    function loadMic() {
+    // power follows BlueZ by itself; only the mic setting has to be asked
+    function reread(key, done) {
+        if (key === "headsetMic")
+            store.loadMic(done);
+        else
+            done(true);
+    }
+
+    function loadMic(done) {
         Changes.run(["ryoku-bt-audio", "mic"], function (ok, out) {
             var v = String(out || "").trim();
             store.micKnown = ok && (v === "on" || v === "off");
             if (store.micKnown)
                 store.micOn = v === "on";
             Changes.touch();
+            if (done)
+                done(store.micKnown);
         }, { timeout: 10000 });
     }
 

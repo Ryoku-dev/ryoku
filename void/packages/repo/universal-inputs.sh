@@ -51,10 +51,14 @@ for dep in "${!wanted[@]}"; do
 		|| { printf 'Invalid UniversalRepository result for %s: %s\n' "$dep" "$version" >&2; exit 1; }
 	file=$version.$arch.xbps
 	for suffix in '' .sig2; do
-		curl -fsSL --proto '=https' --retry 3 --connect-timeout 10 --max-time 90 \
+		curl -fsSL --proto '=https' --retry 3 --retry-all-errors --connect-timeout 10 --max-time 90 \
 			-o "$work/$file$suffix" "$url/$file$suffix"
 	done
-	openssl dgst -sha256 -verify "$dir/universal.pub" -signature "$work/$file.sig2" "$work/$file"
+	openssl dgst -sha256 -verify "$dir/universal.pub" -signature "$work/$file.sig2" "$work/$file" || {
+		printf 'UniversalRepository signed %s with another key than the pinned %s\n' "$file" \
+			"$(ssh-keygen -i -m PKCS8 -f "$dir/universal.pub" 2>/dev/null | ssh-keygen -E md5 -lf - 2>/dev/null | awk '{print $2}')" >&2
+		exit 1
+	}
 	wanted[$dep]=$version
 done
 xbps-rindex -a "$work"/*.xbps

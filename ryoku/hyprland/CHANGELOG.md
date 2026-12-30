@@ -1,6 +1,31 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Custom shortcuts work again if you had changed `hyprland.lua` yourself
+  (#1342, #1353).** Every moved or switched-off shortcut showed
+  `bind: bad argument #1` after 2.1.1 and did nothing.
+- **A Hyprdrive that stops loading after a system update no longer floods the
+  screen with "Version mismatch" (#1337).** It is tried once a session, and a
+  rebuild from Ryoku Settings is picked up right away.
+- **Bodycam no longer tears, so its picture does not freeze on laptops with
+  Intel and NVIDIA graphics (#1332).** Only this game changes. An "Allow
+  tearing" rule of your own still wins. Nobody could try it here on such a
+  laptop.
+- **Arc A-series (Alchemist) cards no longer draw to an uncompressed screen
+  buffer.** Ryoku set `AQ_NO_MODIFIERS=1` on every machine without nvidia; on an
+  Arc A380 that made the final copy to the screen 4-5x slower in an offscreen
+  benchmark. `modules/env.lua` now leaves it unset when only Alchemist cards
+  drive the connected monitors, from the next login. Every other machine keeps
+  it. It was added for a black or inverted screen after a capture, and also cures
+  some refused modes: if either shows up, set it back in `user.lua`.
+- **Spotify opens tiled like any other window.** Its float rule dated from when
+  Ryoku floated its music players; Ryotunes already chooses for itself. A window
+  rule in Ryoku Settings floats Spotify again.
+- **A monitor that reconnects while the screens are idle-off stays dark.**
+  Hyprland brings it back powered on, which lit up the lock screen every few
+  minutes with a monitor that drops its link in standby. `modules/idle.lua` runs
+  `ryoku-idle output-sync` on every hotplug. Covered by
+  `tests/hyprland-idle-hooks.lua`.
 - **Moving onto the other screen no longer focuses a hidden scrolling column
   (#1267).** The scrolling layout keeps a few pixels of the next column on the
   screen edge, and passing over them focused it, so a click on the other screen

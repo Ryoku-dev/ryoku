@@ -16,9 +16,17 @@ if not ok or type(rebinds) ~= "table" then rebinds = {} end
 
 local priority = require("modules.bind_priority")
 
+-- a hyprland.lua someone kept from before 2.1.1 never starts that wrapper
+if not priority.started then
+    local bind = hl.bind
+    hl.bind = function(key, ...)
+        if key ~= false then return bind(key, ...) end
+    end
+end
+
 return function(k)
     local v = rebinds[k]
     if v == false then return false end
-    if type(v) == "string" then return priority.rebound(v) end
+    if type(v) == "string" then return priority.started and priority.rebound(v) or v end
     return k
 end

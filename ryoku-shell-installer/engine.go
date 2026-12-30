@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"os/exec"
@@ -597,6 +598,7 @@ func newEngine(f *facts, p *plan, dry bool, ref, payloadOverride string) *engine
 		if f.prevRun.BackupDir != "" {
 			if fi, err := os.Stat(f.prevRun.BackupDir); err == nil && fi.IsDir() {
 				e.backupDir = f.prevRun.BackupDir
+				e.restorePath = filepath.Join(e.backupDir, "restore.sh")
 			}
 		}
 	}
@@ -1252,7 +1254,28 @@ var backupCopy = []string{
 	".config/fastfetch", ".config/yazi", ".config/matugen", ".config/qt6ct",
 	".config/starship.toml", ".config/mimeapps.list",
 	".config/systemd/user", // raw symlink tree, restore.sh puts wants wiring back as-was
+	".config/gtk-3.0", ".config/gtk-4.0", ".config/btop", ".config/pip", ".config/ghostty",
+	".config/bash", ".config/zsh", ".config/ryoku-terminal", ".config/starship",
+	".config/environment.d", ".config/wireplumber", ".config/xkb",
+	".config/hyprland-preview-share-picker", ".config/xfce4/helpers.rc",
+	".config/chromium-flags.conf", ".config/chrome-flags.conf",
+	// single files: a Discord client keeps its whole cache beside them
+	".config/vesktop/settings/settings.json", ".config/vesktop/themes/ryoku-discord.theme.css",
+	".config/equibop/settings/settings.json", ".config/equibop/themes/ryoku-discord.theme.css",
+	".config/ryoku/desktop.json",
+	".bashrc", ".bash_profile", ".zshrc",
+	".local/share/ryoku/assets/brand", ".local/share/applications/ryoku-nvim.desktop",
 }
+
+// restore.sh deletes nothing: what stands in the way may be newer than the
+// backup, so it moves aside.
+const restoreAside = `OLD="$DIR/replaced-$(date +%Y%m%d-%H%M%S)-$$"
+aside() {
+  [ -e "$HOME/$1" ] || [ -L "$HOME/$1" ] || return 0
+  mkdir -p "$(dirname "$OLD/$1")"
+  mv -T "$HOME/$1" "$OLD/$1"
+}
+trap '[ ! -d "$OLD" ] || echo "what was there before this restore is in $OLD"' EXIT`
 
 func stepBackup(e *engine) error {
 	root := filepath.Join(e.f.homeDir, ".local/state/ryoku/shell-install")
@@ -1284,6 +1307,10 @@ func stepBackup(e *engine) error {
 		if err := os.WriteFile(e.restorePath, []byte(hdr), 0o755); err != nil {
 			return err
 		}
+	}
+	// a resumed run may carry a restore.sh from before this helper
+	if b, _ := os.ReadFile(e.restorePath); !strings.Contains(string(b), "aside()") {
+		e.recordRestore(restoreAside)
 	}
 	// undo lines queued by steps that ran before this file existed (legacy
 	// package-source retirement runs first).
@@ -1321,8 +1348,8 @@ func stepBackup(e *engine) error {
 			}
 			e.say(i18n.Tf("backed up %s", rel))
 		}
-		e.recordRestore(fmt.Sprintf("rm -rf %q && mkdir -p %q && cp -a %q %q",
-			"$HOME/"+rel, filepath.Dir("$HOME/"+rel), "$DIR/"+rel, "$HOME/"+rel))
+		e.recordRestore(fmt.Sprintf("aside %q && mkdir -p %q && cp -a %q %q",
+			rel, filepath.Dir("$HOME/"+rel), "$DIR/"+rel, "$HOME/"+rel))
 		return nil
 	}
 	for _, rel := range backupMove {
@@ -1337,6 +1364,10 @@ func stepBackup(e *engine) error {
 	}
 	for _, rel := range backupCopy {
 		if err := saveOne(rel, false); err != nil {
+			return err
+		}
+		// systemd reads the links to its units as links
+		if err := unlinkConfig(filepath.Join(e.f.homeDir, rel), rel != ".config/systemd/user", nil); err != nil {
 			return err
 		}
 	}
@@ -1364,9 +1395,22 @@ func stepConflicts(e *engine) error {
 		for _, u := range e.f.softUnits {
 			if e.usesRunit() {
 				service := filepath.Join(e.f.homeDir, ".config/service", runitServiceName(u))
-				if err := e.cmd("", nil, "rm", "-rf", service); err != nil {
-					e.say(i18n.Tf("warning: could not disable %s", u))
+				if _, err := os.Lstat(service); err != nil {
+					continue
 				}
+				// moved, not removed: a service of one's own exists nowhere else
+				kept := filepath.Join(e.backupDir, ".config/service", runitServiceName(u))
+				err := e.cmd("", nil, "mkdir", "-p", filepath.Dir(kept))
+				if err == nil {
+					err = e.cmd("", nil, "mv", "-T", service, kept)
+				}
+				if err != nil {
+					e.say(i18n.Tf("warning: could not disable %s", u))
+					continue
+				}
+				rel := ".config/service/" + runitServiceName(u)
+				e.recordRestore(fmt.Sprintf("[ -e %q ] || { mkdir -p %q && cp -a %q %q; }",
+					"$HOME/"+rel, "$HOME/.config/service", "$DIR/"+rel, "$HOME/"+rel))
 				continue
 			}
 			if err := e.cmd("", nil, "systemctl", "--user", "disable", u); err != nil {
@@ -3656,6 +3700,94 @@ func stepVerify(e *engine) error {
 
 // ---- fs helpers ----
 
+// unlinkConfig puts a real copy in the place of every link at or under path.
+// Configs laid through a link would land in a person's dotfiles repo.
+func unlinkConfig(path string, files bool, above []string) error {
+	tmp := path + ".ryoku-tmp"
+	if _, err := os.Lstat(path); os.IsNotExist(err) {
+		_ = os.Rename(tmp, path) // a run that stopped between the two steps below
+	}
+	target, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return nil // nothing there, or a link to nowhere
+	}
+	info, err := os.Stat(target)
+	if err != nil || slices.Contains(above, target) || !info.IsDir() && !(files && info.Mode().IsRegular()) {
+		return err
+	}
+	if fi, err := os.Lstat(path); err != nil {
+		return err
+	} else if fi.Mode()&os.ModeSymlink != 0 {
+		dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+		if err != nil || strings.HasPrefix(dir+"/", strings.TrimSuffix(target, "/")+"/") {
+			return err // a link to a folder it lies in: a copy would never end
+		}
+		if err := os.RemoveAll(tmp); err != nil {
+			return err
+		}
+		defer os.RemoveAll(tmp)
+		if err := copyTree(target, tmp); err != nil {
+			return err
+		}
+		if info.IsDir() {
+			if err := ownCopy(target, tmp); err != nil {
+				return err
+			}
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, path); err != nil {
+			return err
+		}
+	}
+	if !info.IsDir() {
+		return nil
+	}
+	ents, err := os.ReadDir(path)
+	if err != nil {
+		return err
+	}
+	for _, ent := range ents {
+		if ent.IsDir() || ent.Type()&os.ModeSymlink != 0 {
+			if err := unlinkConfig(filepath.Join(path, ent.Name()), files, append(slices.Clone(above), target)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// ownCopy makes the copy of a linked folder writable, as the store of a config
+// manager is not, and keeps relative links that led out of src working.
+func ownCopy(src, dst string) error {
+	return filepath.WalkDir(dst, func(path string, d fs.DirEntry, err error) error {
+		if d != nil && d.IsDir() && err == nil {
+			fi, err := d.Info()
+			if err != nil {
+				return err
+			}
+			return os.Chmod(path, fi.Mode().Perm()|0o700)
+		}
+		if err != nil || d.Type()&os.ModeSymlink == 0 {
+			return err
+		}
+		to, err := os.Readlink(path)
+		if err != nil || filepath.IsAbs(to) {
+			return err
+		}
+		rel, _ := filepath.Rel(dst, filepath.Dir(path))
+		to = filepath.Join(src, rel, to)
+		if strings.HasPrefix(to, src+"/") {
+			return nil
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+		return os.Symlink(to, path)
+	})
+}
+
 func copyTree(src, dst string) error {
 	info, err := os.Lstat(src)
 	if err != nil {
@@ -3669,7 +3801,7 @@ func copyTree(src, dst string) error {
 		}
 		return os.Symlink(tgt, dst)
 	case info.IsDir():
-		if err := os.MkdirAll(dst, info.Mode().Perm()); err != nil {
+		if err := os.MkdirAll(dst, info.Mode().Perm()|0o700); err != nil {
 			return err
 		}
 		ents, err := os.ReadDir(src)
@@ -3681,7 +3813,12 @@ func copyTree(src, dst string) error {
 				return err
 			}
 		}
+		if info.Mode().Perm()&0o700 != 0o700 {
+			return os.Chmod(dst, info.Mode().Perm())
+		}
 		return nil
+	case !info.Mode().IsRegular():
+		return nil // a pipe or socket holds nothing, and opening a pipe waits forever
 	default:
 		in, err := os.Open(src)
 		if err != nil {

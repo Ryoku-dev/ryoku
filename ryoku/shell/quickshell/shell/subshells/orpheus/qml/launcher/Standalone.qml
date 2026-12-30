@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import Ryoku.Blobs
 import shell.services
+import "../../../../components" as Shared
 import "../kit" as K
 import "../settings" as S
 import "../Metrics.js" as M
@@ -42,7 +43,15 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "launcher"
     AgentHold { name: "launcher-" + (win.screen ? win.screen.name : ""); held: win.shown }
-    WlrLayershell.keyboardFocus: win.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: win.open ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
+
+    // The click-away area ends at this output; the grab hears a click on another.
+    Shared.FocusGrab {
+        id: focusGrab
+        active: win.open && win.backingWindowVisible
+        windows: [win]
+        onCleared: win.dismissed()
+    }
 
     Item {
         id: stage

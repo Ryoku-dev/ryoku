@@ -46,6 +46,8 @@ _i18n_code() {
   [[ -f $dir/$want.json ]] && { printf '%s\n' "$want"; return 0; }
   want=${want%%_*}
   [[ -f $dir/$want.json ]] && { printf '%s\n' "$want"; return 0; }
+  # European Portuguese has no catalog; it reads the Brazilian one.
+  [[ $want == pt && -f $dir/pt_BR.json ]] && { printf 'pt_BR\n'; return 0; }
   return 1
 }
 

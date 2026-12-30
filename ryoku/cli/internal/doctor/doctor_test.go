@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -3461,5 +3462,49 @@ func TestMissingIconFamiliesNamesEveryAbsentCut(t *testing.T) {
 	all := "Material Symbols Sharp\nMaterial Symbols Outlined\nMaterial Symbols Rounded,Material Symbols Rounded Light\n"
 	if got := missingIconFamilies(all); len(got) != 0 {
 		t.Fatalf("missing = %v, want none", got)
+	}
+}
+
+func TestAPacmanLockAProgramHoldsIsLeftAndNamed(t *testing.T) {
+	oldManager, oldHas, oldLock, oldProc := doctorPackageManager, hasPacman, sys.PacmanLock, sys.ProcDir
+	t.Cleanup(func() {
+		doctorPackageManager, hasPacman, sys.PacmanLock, sys.ProcDir = oldManager, oldHas, oldLock, oldProc
+	})
+	doctorPackageManager = func() (host.PackageManager, error) { return host.Pacman, nil }
+	hasPacman = func() bool { return true }
+	dir := t.TempDir()
+	sys.PacmanLock, sys.ProcDir = filepath.Join(dir, "db.lck"), filepath.Join(dir, "proc")
+	if err := os.MkdirAll(filepath.Join(sys.ProcDir, "7"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{
+		sys.PacmanLock:                          "",
+		filepath.Join(dir, "sudo"):              "#!/bin/sh\nexec \"$@\"\n",
+		filepath.Join(sys.ProcDir, "7", "comm"): "packagekitd\n",
+	} {
+		if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fd := filepath.Join(sys.ProcDir, "7", "fd")
+	if err := errors.Join(os.Mkdir(fd, 0o755), os.Symlink(sys.PacmanLock, filepath.Join(fd, "5"))); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+":/usr/bin:/bin")
+	for _, checkOnly := range []bool{true, false} {
+		got := reconcilePacmanLock(checkOnly)
+		if got.status != recWarn || !strings.Contains(got.detail, "packagekitd") || !sys.Exists(sys.PacmanLock) {
+			t.Fatalf("checkOnly %v: %+v, lock kept %v", checkOnly, got, sys.Exists(sys.PacmanLock))
+		}
+	}
+	// it is done now: a check only looks, the repair takes the lock away
+	if err := os.Remove(filepath.Join(fd, "5")); err != nil {
+		t.Fatal(err)
+	}
+	if got := reconcilePacmanLock(true); got.status != recWouldFix || !sys.Exists(sys.PacmanLock) || strings.Contains(got.remedy, "rm ") {
+		t.Fatalf("a check: %+v, lock kept %v", got, sys.Exists(sys.PacmanLock))
+	}
+	if got := reconcilePacmanLock(false); got.status != recFixed || sys.Exists(sys.PacmanLock) {
+		t.Fatalf("the repair: %+v, lock kept %v", got, sys.Exists(sys.PacmanLock))
 	}
 }

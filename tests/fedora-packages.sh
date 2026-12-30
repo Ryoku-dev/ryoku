@@ -519,9 +519,9 @@ STUB
 	[[ $(<"$RYOKU_FETCH_SOURCES/.version") == 2.0.0 ]] || fail "testing missed Ryoport 2"
 	rm "$RYOKU_FETCH_SOURCES/.version"
 	printf 'partial' > "$dir/$name.tar.gz"
-	if RYOKU_CHANNEL=testing bash "$SPECS/fetch/ryoport.sh" 2>/dev/null; then
-		fail "accepted a truncated Ryoport archive"
-	fi
+	rc=0
+	RYOKU_CHANNEL=testing bash "$SPECS/fetch/ryoport.sh" 2>/dev/null || rc=$?
+	[[ $rc == 65 ]] || fail "a truncated Ryoport archive must end the hook with 65, got $rc"
 	[[ ! -e $RYOKU_FETCH_SOURCES/.version ]] || fail "advanced Ryoport after a failed fetch"
 )
 
@@ -607,5 +607,25 @@ done
 for tool in udisks2 e2fsprogs btrfs-progs ntfsprogs exfatprogs dosfstools xfsprogs f2fs-tools; do
 	grep -qE "^Requires:[[:space:]]+$tool\$" "$SPECS/ryomanager.spec" || fail "ryomanager does not require $tool"
 done
+
+# Nothing else runs the suites for the extras download and the fetch hook;
+# these workflows run this script.
+run_suite() {
+	local output
+	if ! output=$(cd "$ROOT" && "$@" 2>&1); then
+		printf '%s\n' "$output" >&2
+		fail "$* failed"
+	fi
+}
+run_suite python3 fedora/tests/fedora-extras.py
+run_suite bash tests/fedora-fetch-hook-retry.sh
+
+# a hook that is called directly is never asked again
+if [[ $(grep -c 'run_fetch_hook "\$package" "\$hook"' "$SPECS/prepare-srpms.sh") != 1 ]]; then
+	fail "prepare-srpms.sh must run the fetch hook exactly once through run_fetch_hook"
+fi
+if grep -qE 'RYOKU_[A-Z_]+=.*\$hook|^[[:space:]]+"?\$\{?hook' "$SPECS/prepare-srpms.sh"; then
+	fail "prepare-srpms.sh calls the fetch hook directly; it must go through run_fetch_hook"
+fi
 
 echo "fedora-packages: package closure, translations, and RPM dependencies are complete"

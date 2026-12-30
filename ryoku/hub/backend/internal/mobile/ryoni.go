@@ -3,19 +3,24 @@ package mobile
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 func ryoniAccess(p permissions) bool { return p.Ryoni }
 
 type nativeThread struct {
 	ID, Title, Cwd, Harness string
-	Local                   bool
+	Local, Failed, Stopped  bool
 	Updated                 float64
 	Model                   *struct{ ID, Name string }
 }
@@ -24,18 +29,43 @@ type nativeTask struct {
 	ID, BotID, Title, Detail, Status, ThreadID string
 	Flow                                       *struct {
 		Stage, Question, Report string
-		Log                     []struct{ At int64 }
+		Log                     []struct {
+			At   int64
+			Kind string
+		}
 	}
+}
+
+// failed: the engine keeps a run that could not go on in stage "ask", with the error where
+// a question goes. Only its last note tells the two apart, as in Ryoni's own window.
+func (t nativeTask) failed() bool {
+	return t.Flow != nil && t.Flow.Stage == "ask" && len(t.Flow.Log) > 0 && t.Flow.Log[len(t.Flow.Log)-1].Kind == "failed"
+}
+
+// stage is what a phone is told. A failed run is no question to type into: "held" offers
+// Resume and a note, and every phone already knows it.
+func (t nativeTask) stage() string {
+	if t.failed() {
+		return "held"
+	}
+	return t.Flow.Stage
+}
+
+type nativeMessage struct {
+	ID, Role, Text, PromptID string
+	Activity                 []chatTool
+	Images                   []struct{ Name string }
+	At                       int64
+	Stopped                  bool
 }
 type nativeDetail struct {
 	chatProgress
 	Busy                   bool
 	Stream, Status, Queued string
-	Messages               []struct {
-		ID, Role, Text string
-		Activity       []chatTool
-		Images         []struct{ Name string }
-		At             int64
+	Messages               []nativeMessage
+	StreamParts            []struct {
+		Kind    string
+		Message nativeMessage
 	}
 	Dialogs        []nativeDialog
 	QueuedMessages []queuedTurn
@@ -54,6 +84,21 @@ type threadRow struct {
 	Model      string `json:"model"`
 	Permission string `json:"permission"`
 	State      string `json:"state"`
+	Failed     bool   `json:"failed,omitempty"`
+	Stopped    bool   `json:"stopped,omitempty"`
+}
+
+// nativeTrash is a thread the engine keeps out of the list until it comes back.
+type nativeTrash struct {
+	ID, Title, Cwd string
+	DeletedAt      int64
+}
+type trashResult struct{ ID, Status, Reason string }
+type trashRow struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Project string `json:"project"`
+	Deleted int64  `json:"deleted"`
 }
 type taskRow struct {
 	ID      string `json:"id"`
@@ -64,6 +109,7 @@ type taskRow struct {
 	Bot    string `json:"bot"`
 	State  string `json:"state"`
 	Detail string `json:"detail"`
+	Failed bool   `json:"failed,omitempty"`
 }
 
 func boundedText(s string, n int) string {
@@ -75,6 +121,40 @@ func boundedText(s string, n int) string {
 		return string(chars[:n]) + "…"
 	}
 	return s
+}
+
+// "~/", "~name/" and "$HOME/" are the home folder by another name.
+var homeRef = regexp.MustCompile(`(?:~(?:[A-Za-z_][\w.-]*)?|\$\{?HOME\}?)/`)
+
+// titleLabel is for a title a person wrote. A slash word such as /events is part of the
+// sentence; only what points into this computer is left out: the home folder, or a path
+// that starts in a folder which is really there.
+func titleLabel(text, fallback string) string {
+	text = strings.TrimSpace(text)
+	if text == "" || len(text) > 512 || strings.Contains(text, "LOCAL:") || strings.Contains(text, "://") ||
+		strings.IndexFunc(text, unicode.IsControl) >= 0 || homeRef.MatchString(text) {
+		return fallback
+	}
+	if home := os.Getenv("HOME"); len(home) > 1 && strings.Contains(text, home) {
+		return fallback
+	}
+	for i := range len(text) {
+		if text[i] != '/' {
+			continue
+		}
+		// A slash inside a word, as in src/home or ./run, does not start a path.
+		if before, _ := utf8.DecodeLastRuneInString(text[:i]); i > 0 && (unicode.IsLetter(before) || unicode.IsNumber(before) || strings.ContainsRune("._-/", before)) {
+			continue
+		}
+		folder, rest, more := strings.Cut(strings.TrimLeft(text[i:], "/"), "/")
+		if !more || folder == "" || rest == "" {
+			continue
+		}
+		if info, err := os.Stat("/" + folder); err == nil && info.IsDir() {
+			return fallback
+		}
+	}
+	return text
 }
 func (s *ryoniSnapshot) visible(cwd string) bool {
 	return filepath.IsAbs(cwd) && filepath.Clean(cwd) == cwd && !slices.Contains(s.Workspace.HiddenOmpProjects, cwd)
@@ -130,7 +210,12 @@ func (s *ryoniSnapshot) row(owner string, t nativeThread) threadRow {
 			model = t.Model.ID
 		}
 	}
-	return threadRow{kitID(owner, "thread", t.ID), project, musicLabel(t.Title, "Conversation"), int64(t.Updated), musicLabel(model, ""), s.Workspace.OmpChatAccess[t.ID], state}
+	title := titleLabel(t.Title, "Conversation")
+	// An error from before says nothing about a turn that runs or waits now. A stopped turn is
+	// told the same way, and an error is the better word for a thread that has both.
+	failed := t.Failed && !activity.Working && !activity.Attention
+	stopped := t.Stopped && !failed && !activity.Working && !activity.Attention
+	return threadRow{kitID(owner, "thread", t.ID), project, title, int64(t.Updated), musicLabel(model, ""), s.Workspace.OmpChatAccess[t.ID], state, failed, stopped}
 }
 func (s *ryoniSnapshot) projects(owner string) ([]projectRow, []threadRow) {
 	seen := map[string]bool{}
@@ -174,10 +259,45 @@ func ryoniIndex(ctx context.Context) (*ryoniSnapshot, error) {
 
 const ryoniUnavailable = "Couldn’t reach Ryoni. Open it on your computer and try again."
 
+const ryoniUncertain = "Ryoni couldn’t confirm that action. Check the thread before retrying."
+
+// ryoniFault answers a call that got no result. offline is what to say when the engine
+// never received the request, uncertain when it may have run. A refusal passes on the
+// engine's own sentence when that is short and names no path.
+func ryoniFault(w http.ResponseWriter, err error, offline, uncertain string) {
+	switch faultOf(err) {
+	case neverSent:
+		failCode(w, 503, offline, "offline")
+	case engineRefused:
+		var engine engineError
+		if errors.As(err, &engine) && safeSentence(engine.text) {
+			fail(w, 409, engine.text)
+			return
+		}
+		fail(w, 409, "Ryoni didn’t accept that. Check the thread on your computer.")
+	default:
+		failCode(w, 409, uncertain, "uncertain")
+	}
+}
+
+// ryoniOffline answers a read, or a step before the request that changes something. None of
+// them reached the engine's work, so the phone may ask again: a timeout here is not an
+// action whose result is unknown.
+func ryoniOffline(w http.ResponseWriter, text string) {
+	failCode(w, 503, text, "offline")
+}
+
+// An engine sentence may hold a path or a provider answer meant for the desktop, so only
+// a short plain one reaches a phone.
+func safeSentence(text string) bool {
+	text = strings.TrimSpace(text)
+	return text != "" && len([]rune(text)) <= 200 && !strings.Contains(text, "/")
+}
+
 func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id string) {
 	data, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	activity, err := ryoniRPC(r.Context(), map[string]any{"op": "omp-chat-activity"})
@@ -190,11 +310,11 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 	for _, task := range data.Workspace.Tasks {
 		label, detail := task.Status, task.Detail
 		if task.Flow != nil {
-			label = task.Flow.Stage
+			label = task.stage()
 			if task.Flow.Report != "" {
 				detail = task.Flow.Report
 			}
-			if task.Flow.Question != "" && label == "ask" {
+			if task.Flow.Question != "" && task.Flow.Stage == "ask" {
 				detail = task.Flow.Question
 			}
 		}
@@ -209,12 +329,12 @@ func (s Service) ryoniHome(w http.ResponseWriter, r *http.Request, st state, id 
 		if task.Flow != nil && len(task.Flow.Log) > 0 {
 			updated = task.Flow.Log[len(task.Flow.Log)-1].At
 		}
-		tasks = append(tasks, taskRow{taskTicket(owner, task), task.Flow != nil, updated, musicLabel(task.Title, "Task"), musicLabel(name, "Ryoni"), label, boundedText(detail, 3200)})
+		tasks = append(tasks, taskRow{taskTicket(owner, task), task.Flow != nil, updated, titleLabel(task.Title, "Task"), musicLabel(name, "Ryoni"), label, boundedText(detail, 3200), task.failed()})
 		if len(tasks) >= 100 {
 			break
 		}
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"threads": threads, "projects": projects, "tasks": tasks, "reviews": data.reviews(owner)})
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"version": 2, "threads": threads, "projects": projects, "tasks": tasks, "reviews": data.reviews(owner)})
 }
 
 // The harness list reports "omp" for both the factory default and an explicit
@@ -230,26 +350,54 @@ func noHarnessPreference() bool {
 }
 
 func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id string) {
-	var choice struct{ Model string }
-	if !decode(w, r, 128, &choice) {
+	var choice struct{ Model, Effort, Permission, Request string }
+	if !decode(w, r, 1024, &choice) {
 		return
 	}
 	data, err := ryoniIndex(r.Context())
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	op := map[string]any{"op": "omp-chat-new"}
 	owner := st.Keys[id]
-	if choice.Model != "" {
-		if !validID(choice.Model) {
-			fail(w, 400, "Choose a model.")
+	if choice.Permission != "" {
+		if !slices.Contains([]string{"default", "ask", "full"}, choice.Permission) {
+			fail(w, 400, "Choose a conversation access mode.")
+			return
+		}
+		// Only a phone that may answer approvals can change what needs one.
+		if choice.Permission != "default" && !ryoniReview(st.permissions) {
+			failCode(w, 403, approvalsOff, "approvals")
+			return
+		}
+		op["permission"] = choice.Permission
+	}
+	if choice.Model != "" || choice.Effort != "" {
+		if choice.Model == "" {
+			fail(w, 400, "Choose a model for that thinking level.")
 			return
 		}
 		options, err := ryoniRPC(r.Context(), map[string]any{"op": "harnesses"})
-		if err != nil || !options.chooseEngine(owner, choice.Model, op) {
+		if err != nil {
+			ryoniOffline(w, ryoniUnavailable)
+			return
+		}
+		picked := options.pickEngine(owner, choice.Model)
+		if picked == nil {
 			fail(w, 409, "That model is unavailable. Choose a connected model.")
 			return
+		}
+		for k, v := range picked.selection {
+			op[k] = v
+		}
+		// An effort the model does not offer is a stale picker, not a new choice.
+		if choice.Effort != "" {
+			if !slices.Contains(picked.Efforts, choice.Effort) {
+				fail(w, 400, "Choose a thinking level this model offers.")
+				return
+			}
+			op["thinkingLevel"] = choice.Effort
 		}
 	}
 	if key := r.PathValue("project"); key != "local" {
@@ -260,16 +408,14 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 		}
 		op["cwd"] = path
 	}
-	if !s.stillAllowed(r, ryoniAccess) {
-		fail(w, 403, "Ryoni paused")
+	if !s.lateAccess(w, r, ryoniRight) {
 		return
 	}
 	created, err := ryoniRPC(r.Context(), op)
 	if err == errOMPUnconfigured && choice.Model == "" && noHarnessPreference() {
 		options, loadErr := ryoniRPC(r.Context(), map[string]any{"op": "harnesses"})
 		if loadErr == nil && options.DefaultHarness == "omp" && options.chooseEngine(owner, "", op) {
-			if !s.stillAllowed(r, ryoniAccess) {
-				fail(w, 403, "Ryoni paused")
+			if !s.lateAccess(w, r, ryoniRight) {
 				return
 			}
 			created, err = ryoniRPC(r.Context(), op)
@@ -279,9 +425,13 @@ func (s Service) ryoniNew(w http.ResponseWriter, r *http.Request, st state, id s
 		fail(w, 409, "Choose a connected model or add a provider in Ryoni → OMP accounts.")
 		return
 	}
-	if err != nil || created.OmpNewChat == nil || created.OmpNewChat.ID == "" {
-		fail(w, 503, "Couldn’t start the thread. Check the project and try another connected model.")
+	if err != nil {
+		ryoniFault(w, err, "Couldn’t start the thread. Check the project and try another connected model.", ryoniUncertain)
 		return
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"thread": created.row(owner, *created.OmpNewChat)})
+	if created.OmpNewChat == nil || created.OmpNewChat.ID == "" {
+		failCode(w, 409, ryoniUncertain, "uncertain")
+		return
+	}
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"thread": created.row(owner, *created.OmpNewChat)})
 }

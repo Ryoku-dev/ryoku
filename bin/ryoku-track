@@ -55,7 +55,9 @@ case "$package_manager" in
     # from void/packages/translations.tsv, void/packages/sets/build.packages and
     # the Hyprland plugin builds.
     void_tools=(git go cmake ninja meson glm qt6-shadertools-devel wayland-devel base-devel matugen Vulkan-Headers gtk+3-devel gtk-layer-shell-devel libwebkit2gtk41-devel)
-    sudo xbps-install -Sy "${void_tools[@]}"
+    # No input: XBPS asks on its own about a signing key this system does not
+    # have, and sudo takes its password from the terminal, not from here.
+    sudo xbps-install -Sy "${void_tools[@]}" </dev/null
     ;;
   dnf)
     # system/packages/resolve cannot translate an explicit list; these names come

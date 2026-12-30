@@ -70,7 +70,7 @@ func TestMiscExclusiveRows(t *testing.T) {
 		"showCheatsheet":                       false,
 		"xwayland":                             false,
 		"overview":                             map[string]any{"zoom": 0.6, "spread": map[string]any{"allOutputs": false}},
-		"effects":                              map[string]any{"border": "pulse", "maxFps": 120.0},
+		"effects":                              map[string]any{"maxFps": 120.0},
 		"hotCorners":                           map[string]any{"topLeft": map[string]any{"enabled": true, "delayMs": 250.0, "action": "overview-toggle"}},
 		"screencastDisableDynamicConfirmation": true,
 	}}}
@@ -79,7 +79,7 @@ func TestMiscExclusiveRows(t *testing.T) {
 	for _, want := range []string{
 		"show_cheatsheet = false", "xwayland = false",
 		"zoom = 0.6", "all_outputs = false",
-		`border = "pulse"`, "max_fps = 120",
+		"max_fps = 120",
 		"enabled = true", "delay_ms = 250", `action = "overview-toggle"`,
 		"disable_dynamic_confirmation = true",
 	} {

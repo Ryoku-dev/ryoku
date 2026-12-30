@@ -639,23 +639,29 @@ Item {
                 visible: !root.preview
                 readonly property bool mediaActive: root.shown && !root.preview && root.cardView && !!cardLoader.item?.liveDesign
                     && !viewerLoader.item?.opened && !binderLoader.item?.opened
-                x: root.side + (root.hub.wide ? 0 : 40)
+                readonly property real lead: root.side + (root.hub.wide ? 0 : 40)
+                // the room before the row of buttons, on whichever side the language starts
+                readonly property real before: LayoutMirroring.enabled ? width - showCard.x - showCard.width : showCard.x
+                anchors.left: parent.left
+                anchors.leftMargin: topBar.lead
                 y: LithicTokens.space.s3
                 // the window's close control stands in the pane's top right corner
-                width: Math.max(0, plate.width - x - Lithic.style.size.iconPlaqueSmall - LithicTokens.space.s2 - LithicTokens.space.s3)
+                width: Math.max(0, plate.width - topBar.lead - Lithic.style.size.iconPlaqueSmall - LithicTokens.space.s2 - LithicTokens.space.s3)
                 height: Lithic.style.size.searchHeight
 
                 SearchDoor {
                     id: door
+                    anchors.left: parent.left
                     visible: !shareError.visible && !root.hub.wide && width >= leastWidth
-                    width: Math.max(0, Math.min(Lithic.style.size.searchWidth, showCard.x - LithicTokens.space.s2))
+                    width: Math.max(0, Math.min(Lithic.style.size.searchWidth, topBar.before - LithicTokens.space.s2))
                     onClicked: root.hub.focusSearch()
                 }
                 Plaque {
                     id: continuePlaque
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: root.continuePage !== "" && !shareError.visible && x + implicitWidth < showCard.x - LithicTokens.space.s2
-                    x: door.visible ? door.x + door.width + LithicTokens.space.s2 : 0
+                    visible: root.continuePage !== "" && !shareError.visible && anchors.leftMargin + implicitWidth < topBar.before - LithicTokens.space.s2
+                    anchors.left: parent.left
+                    anchors.leftMargin: door.visible ? door.width + LithicTokens.space.s2 : 0
                     kind: "quiet"
                     small: true
                     glyph: "arrow_forward"
@@ -681,7 +687,7 @@ Item {
                     compact: true
                     owner: true
                     activeView: topBar.mediaActive && root.videoCard && !cardLoader.item?.flipped
-                        && x > showCard.implicitWidth + LithicTokens.space.s3
+                        && (LayoutMirroring.enabled ? topBar.width - x - width : x) > showCard.implicitWidth + LithicTokens.space.s3
                 }
                 CardMusic {
                     id: homeMusic
@@ -691,7 +697,7 @@ Item {
                     compact: true
                     owner: true
                     activeView: topBar.mediaActive && !root.videoLoading && !root.videoCard
-                        && x > showCard.implicitWidth + LithicTokens.space.s3
+                        && (LayoutMirroring.enabled ? topBar.width - x - width : x) > showCard.implicitWidth + LithicTokens.space.s3
                 }
                 Plaque {
                     id: expandPlaque
@@ -743,7 +749,7 @@ Item {
                     anchors.right: showCard.left
                     anchors.rightMargin: LithicTokens.space.s3
                     anchors.verticalCenter: parent.verticalCenter
-                    width: Math.min(implicitWidth, Math.max(0, showCard.x - LithicTokens.space.s3))
+                    width: Math.min(implicitWidth, Math.max(0, topBar.before - LithicTokens.space.s3))
                     visible: shareSaid.running && homeShare.error !== ""
                     text: homeShare.error
                     typeRole: "caption"

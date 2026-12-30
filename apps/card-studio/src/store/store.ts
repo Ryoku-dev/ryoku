@@ -41,6 +41,8 @@ export interface EditorStore extends ProjectStore {
   /** change() for an answer asked of design `asked`: false, and nothing changes, once another is open. */
   changeFor(asked: string, key: string, edit: (project: Project) => Project): boolean;
   refreshVideo(): Promise<void>;
+  /** A new design starts with nothing to undo: what the studio did to make it is not the person's. */
+  forgetHistory(): void;
   dismiss(): void; // the person closed the error notice
 }
 
@@ -397,6 +399,12 @@ export function createProjectStore(deps: StoreDeps): EditorStore {
     },
     commit,
     undo() { if (!gesture && !readOnly) step(undos, redos); },
+    forgetHistory() {
+      undos = [];
+      redos = [];
+      lastKey = "";
+      emit();
+    },
     redo() { if (!gesture && !readOnly) step(redos, undos); },
     flush,
     setPreview(candidate) {

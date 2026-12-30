@@ -9,6 +9,8 @@ import (
 	"time"
 
 	i18n "ryoku-i18n"
+
+	"ryoku-cli/internal/sys"
 )
 
 func BuildPlan(m *Manifest, src Source, acct AccountTarget, sel Selection, host HostFacts, prev *SystemReceipt, res Resolver) (*Plan, error) {
@@ -206,7 +208,7 @@ func managedPayloadCount(files []FileHash, seeds []string) int {
 }
 
 func warnStaleSyncDBs(warnings *[]string) {
-	matches, _ := filepath.Glob("/var/lib/pacman/sync/*.db")
+	matches, _ := filepath.Glob(filepath.Join(sys.PacmanSyncDir, "*.db"))
 	cutoff := time.Now().Add(-7 * 24 * time.Hour)
 	var stale []string
 	for _, path := range matches {

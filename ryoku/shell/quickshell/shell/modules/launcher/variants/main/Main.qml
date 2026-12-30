@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Ryoku.Ui.Singletons
 import shell.services as Services
 import "../../shared/Singletons"
+import "../../../../components" as Shared
 import "../../shared/providers" as SharedProviders
 import "." as MainVariant
 import "../../../../services/lib/screens.js" as Screens
@@ -78,9 +79,17 @@ Scope {
             // dropping it while still mapped strands the keyboard on the dead
             // layer: the app looks focused but can't type until a real focus
             // change. unmapping with the grab held hands the keyboard back.
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+            WlrLayershell.keyboardFocus: focusGrab.keyboardFocus
 
             anchors { top: true; bottom: true; left: true; right: true }
+
+            // The click-away area ends at this output; the grab hears a click on another.
+            Shared.FocusGrab {
+                id: focusGrab
+                active: win.shown && win.backingWindowVisible
+                windows: [win]
+                onCleared: root.hide()
+            }
 
             // a brief grace so the close morph can play before the window drops.
             Timer { id: closing; interval: Motion.open; repeat: false }

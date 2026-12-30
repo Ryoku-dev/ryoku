@@ -953,7 +953,7 @@ func (w *workshopLib) watch() {
 		}
 		last = sig
 		stateMu.Unlock()
-		w.d.rescan(false)
+		w.d.rescan()
 		w.d.broadcast("ryogami.workshop.changed", map[string]interface{}{})
 	}
 	initial := false
@@ -1072,7 +1072,7 @@ func (w *workshopLib) download(id string) (status, openURL string) {
 	d := w.d
 	dir := w.workshopDir()
 	if _, err := validateProject(filepath.Join(dir, id)); err == nil {
-		go d.rescan(true)
+		d.requestScan()
 		d.emitWorkshopDownload(id, "done", 1.0, "", filepath.Join(dir, id))
 		return "exists", ""
 	}
@@ -1128,7 +1128,7 @@ func (w *workshopLib) runDownload(id string, useSteamcmd bool) {
 		return
 	}
 	d.emitWorkshopDownload(id, "done", 1.0, "", filepath.Join(w.workshopDir(), id))
-	d.rescan(true)
+	d.rescan()
 	d.broadcast("ryogami.workshop.changed", map[string]interface{}{})
 }
 

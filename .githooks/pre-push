@@ -224,6 +224,9 @@ while read -r _ local_sha _ remote_sha; do
     if command -v qs >/dev/null 2>&1; then
       "$repo_root/tests/ui/style-faults.sh" \
         || fail "a Settings page draws words over each other or outside their shape."
+      # Hebrew, not Arabic: Arabic letters bring a font whose height differs from PC to PC
+      STYLE_LANG=he "$repo_root/tests/ui/style-faults.sh" lithic material \
+        || fail "a Settings page draws words over each other when it runs from right to left."
     fi
   fi
 done <"$push_updates"

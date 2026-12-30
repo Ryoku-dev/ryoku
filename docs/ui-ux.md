@@ -542,8 +542,11 @@ below are what each surface becomes.
   GNOME's 260x44 pill 56 above the bottom. Fluent is the Windows 11 196x48
   flyout 28 above the bottom with a ringed thumb. The keyboard layout and the
   lock readout (Caps, Num, Win, Fn, Scroll) replace the ruler and figure with
-  their glyph and one line of text. A lock key with no LED or compositor flag
-  on this keyboard shows nothing rather than a guess. There is no caption: past
+  their glyph and one line of text. When the compositor does not report lock
+  state, the shell reads the keyboard LEDs without binding the keys. For Caps,
+  Num and Scroll Lock, any lit keyboard LED counts as on, and a new keyboard
+  gets a short settle window before its LEDs announce changes. A lock with no
+  reported state stays silent. There is no caption: past
   100% reads in jasper beyond a 100 mark and muted greys the level. It animates
   only while shown, holds still with reduced motion, and its window exists
   only while it is up. `bin/art/osd-previews` records each look for Settings
@@ -589,9 +592,12 @@ below are what each surface becomes.
 
 ### The desktop spectrum
 
-The audio visualiser is art on the wallpaper. It draws on a click-through
-layer-shell field per monitor (bottom layer, or top in overlay mode) and never
-takes input outside the Stage Editor. Every look is one GPU pass
+The audio visualiser is art on the wallpaper. It belongs to the desktop, drawn in
+a small click-through window over just the region it paints so that a frame of it
+never repaints the monitor (see
+[stage.md](stage.md#parts-with-a-window-of-their-own)); overlay mode is a layer-shell
+field per monitor on the top layer. It never takes input outside the Stage
+Editor. Every look is one GPU pass
 (`ryoku/ui/shaders/spectrum.frag`), and the desktop and its preview share
 `Ryoku.Ui.SpectrumField`, so they cannot drift. The placement maths (lean,
 turn, sizing a turned box from its opposite corner) lives in

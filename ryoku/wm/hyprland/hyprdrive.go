@@ -374,8 +374,7 @@ func genHyprdriveBlock(o Overrides) string {
 	b.WriteString("  end\n")
 	// A reload does not load a plugin it is missing (unloaded by hand, or still
 	// loading at login), so the settings and shortcuts above would wait for the
-	// next Save. Load it and parse once more; nothing more when it will not load,
-	// so this cannot loop.
+	// next Save. Load it and parse once more.
 	b.WriteString("else\n")
 	fmt.Fprintf(&b, "  hl.exec_cmd(%s)\n", luaStr(hyprdriveHealCmd(so)))
 	b.WriteString("end\n")
@@ -625,8 +624,13 @@ end
 }
 
 // hyprdriveHealCmd loads the plugin when the compositor does not hold it and
-// reloads once it does, so the block's guarded half runs.
+// reloads once it does, so the block's guarded half runs. A load that fails
+// makes Hyprland read its config again too, so a copy gets one try a session
 func hyprdriveHealCmd(so string) string {
 	held := `hyprctl plugin list | grep -q "^Plugin hyprdrive "`
-	return "sh -c '" + "sleep 1; " + held + " || hyprctl plugin load \"" + so + "\" >/dev/null 2>&1; " + held + " && hyprctl reload >/dev/null'"
+	tried := `"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprdrive.tried"`
+	// which file, not how old: a packaged copy keeps its build time
+	copyID := `"$(stat -c %i:%s:%Y "` + so + `")"`
+	load := "{ echo " + copyID + " >" + tried + "; hyprctl plugin load \"" + so + "\" >/dev/null 2>&1; }"
+	return "sh -c 'sleep 1; " + held + " || [ \"$(cat " + tried + " 2>/dev/null)\" = " + copyID + " ] || " + load + "; " + held + " && hyprctl reload >/dev/null'"
 }

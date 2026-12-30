@@ -10,7 +10,7 @@ func init() {
 	// Clips are skipped while previews are off, so turning them on backfills the library.
 	watchSetting("videoPreview.enabled", func(d *daemon, _ string, v interface{}) {
 		if on, ok := v.(bool); ok && on {
-			go d.rescan(false)
+			d.requestScan()
 		}
 	})
 }

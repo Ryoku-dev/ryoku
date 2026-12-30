@@ -80,6 +80,12 @@ func runUpgradeCollecting(why string, argv []string) ([]string, error) {
 	}
 	pr.Close()
 	werr := cmd.Wait()
+	if werr != nil && argv[0] != "flatpak" {
+		// pacman says it in the language of the PC, and tells people to delete the lock
+		if busy := clearStalePacmanLock(); busy != nil {
+			return conflicts, busy
+		}
+	}
 	// pacman exits 1 for every failure, so werr alone reads "exit status 1" and
 	// tells a user nothing: the reason lives in the `error:` lines it printed,
 	// and the packages it is about in the `::` lines. Carrying them into the

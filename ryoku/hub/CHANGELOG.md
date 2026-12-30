@@ -5,8 +5,91 @@
   Desktop > Game bar adds a **Voice layout** choice (`grid`, `pills`, `strip`,
   `spotlight`, `roster`) backed by `gamebar.voiceLayout` and a live preview
   stage that renders the actual widget and all five layout cards. When a
-  Discord call is active it reads the shell bridge's runtime snapshot so real
+  Discord call is active it subscribes to the daemon `discordvoice` bus topic so real
   channel names, participants, and cached avatars show live in Settings.
+- Settings lets you turn on sound for a reload video and set its volume.
+- The one line Settings shows for a subshell or a launcher design reads in your
+  language, and so does what Niri says it cannot do for one app.
+- Card Studio: a deleted design goes to the Trash, also from another disk, and can
+  be restored from there.
+- Card Studio: Designs shows your own designs first, each with its own picture, and
+  a new one gets a name of its own. A design whose project file is damaged is
+  listed too, and says where the rest of it is.
+- Fixed: Card Studio opens what is left of a design that lost a picture, as a copy.
+- Fixed: Undo on a new Card Studio design no longer takes the design itself apart.
+- Fixed: Card Studio takes BMP and AVIF pictures, links to a picture, and names with
+  a % in them. Adding a picture is several times faster and says that it is on its
+  way.
+- Fixed: a picture that cannot be read no longer leaves an empty design behind, and
+  the start page of Card Studio keeps the reason.
+- Fixed: playing a friend's card keeps its window open on systems with Weston 16.
+- Fixed: the page of a friend's playable card says how to know its window on desktops
+  that draw no title bar.
+- Card Studio's Electron window lists the installed fonts and names the one a
+  design uses.
+- **About > Credits says who makes Ryoku, at the top.** neur0map is the creator,
+  owner and lead developer, aethctl and feelyourwarmth maintain the NixOS port,
+  and dodo986 is the top contributor to the Ryostore. The Keepsake page says
+  the same of aethctl and feelyourwarmth.
+- About > Credits names Omarchy for the base of the boot splash and for the
+  Nomarchy style, no longer for the alpha versions.
+- **A phone's Home page is told when a task failed**, so it need not show it as
+  paused.
+- **Undoing a Ryoni turn from a phone says which files it changes.** With a
+  current Ryoni, files changed again since the turn stay as they are, and the
+  phone is told how many.
+- **A phone can answer the approvals of an Oh My Pi thread.** They only said to
+  continue on the computer. A request too long to show in full still does.
+- **Ryoni on a paired phone goes on while this computer is locked.** Super+K >
+  Phone > Access has a switch for each phone, Ryoni while locked. It is on for
+  phones paired from now on and off for the ones paired before.
+- **A phone can start a Ryoni thread with its own model, thinking level and
+  access.** It can also try a turn again, shorten, snooze, delete or restore a
+  thread, and see which ones still work.
+- **A message sent to Ryoni over a bad connection arrives once.** The phone gives
+  each action an id, and a repeat gets the first answer instead of a second run.
+- **A paired phone is told what really happened in Ryoni.** A step you refused no
+  longer counts as done, a stopped answer and a turn that broke are marked, a run
+  that could not start is not put as a question, and a title with a word such as
+  /events keeps its name. The words of a turn that still runs are on its page.
+- **A phone can see what a Ryoni thread changed, and commit, push, undo or redo
+  it.** Files that look like keys or passwords keep their contents on the
+  computer. A locked screen or a phone you removed stops the action.
+- **Keeping a subshell's own look is a tile beside the four styles.** On the
+  Style page, Subshell design used to be a small switch further down. Turn the
+  tile on and every bar, dock, launcher and subshell keeps the shapes and fonts
+  it was made with, while your apps keep the style you picked.
+- **Updates asks before backing up files in a checkout's way.** The prompt now
+  shows every colliding untracked path in a list before the choices to back up
+  and move or stay. An older Hub gets the paths in the prompt text instead.
+- **The Oni Helper page offers no Ryoni where there is none.** On Fedora and Void
+  Linux its button opened Ryoku apps, which does not list Ryoni there. The page
+  now says that Ryoni is not available for the system yet. A Ryoni from its own
+  installer opens as before.
+- **Undo in Settings leaves alone what another program changed since.** It reads
+  the setting again first. A value it did not write stays, and Settings says so.
+  The same goes for one line of a list, one part of the system card, several
+  Undos in a row and Card Studio.
+  Undo still writes over another program's value, without a word, on or with:
+  - pages that follow their own file: the screenshot tool, keypresses, the
+    launcher, do not disturb, performance, bar and dock items, the reload cover
+    and add-ons;
+  - pages that do not read again: accounts, colours, fonts and icons, graphics,
+    installed apps, launcher entries and shortcuts, the lock screen design,
+    mouse, night light, phone, power, quick settings, sign-in and the time zone;
+  - the Undo of a whole page's reset. The system card's reset is protected;
+  - shell settings stored as one block, such as the notification sounds;
+  - the hotspot's password;
+  - a setting that could not be read just then;
+  - a value written in the same moment as the Undo's own save;
+  - a change that takes more than two seconds to save, as behind an open password
+    prompt.
+  Undo lasts only while the window is open; after closing it there is nothing to
+  undo, and nothing says so. Copying the keyboard layout to the sign-in screen
+  cannot be undone at all.
+- **Updates shows why an update stopped, even when it stopped at once.** A run that
+  ended within its first moment was called "no longer running", and its own reason
+  was lost from the page and from the file it stood in.
 - **Unlock with your face shows on the Lock screen page even where it cannot run (#1271).**
   Search found the row but the page hid it. It now shows switched off and says it
   needs Howdy or FaceLock set up with an infrared camera.
@@ -257,6 +340,9 @@
   levels and keeps the Hyprdrive swipe on the plugin page.
 - Umbriel users can turn title bars on or off in Window Manager.
 ### Fixed
+- **Installing or removing the voice engine from Settings now asks for your
+  password.** The terminal runs the package operation with `sudo`, as the
+  Sounds page does (`quickshell/components/voice-typing/DictationStore.qml`).
 - A rice you export no longer contains your city and coordinates. The Python bar saved them there for its weather.
 - **Settings pages scroll with the mouse wheel again.** Wheel and trackpad
   steps move the page at once, and no step is lost while a search result is

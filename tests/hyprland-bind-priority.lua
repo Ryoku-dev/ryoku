@@ -41,3 +41,13 @@ assert(registered["default-in-resize"].enabled and registered["default-unrelated
 
 config.finish()
 assert(hl.bind == bind and hl.define_submap == define_submap)
+
+-- #1342, #1353: a hyprland.lua kept from before 2.1.1 never calls start()
+package.loaded["modules.rebind"], package.loaded["modules.bind_priority"], package.loaded.rebinds = nil, nil, nil
+local keys = {}
+hl = { bind = function(chord) assert(type(chord) == "string", "bind: expected string") keys[#keys + 1] = chord end }
+K = require("modules.rebind")
+hl.bind(K("F1"), "moved")
+hl.bind(K("F3"), "default")
+hl.bind(K("F4"), "disabled")
+assert(table.concat(keys, " ") == "F2 F3")

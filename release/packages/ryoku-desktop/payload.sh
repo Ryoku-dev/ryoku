@@ -289,6 +289,8 @@ EOF
     "$pkgdir/usr/share/licenses/ryoku-desktop/LICENSE.ryoku-discord"
   install -Dm644 "$_repo/ryoku/shell/quickshell/ryoshot/LICENSE" \
     "$pkgdir/usr/share/licenses/ryoku-desktop/LICENSE.ryoshot"
+  install -Dm644 -t "$pkgdir/usr/share/licenses/ryoku-desktop/" \
+    "$_repo/LICENSE" "$_repo/NOTICE" "$_repo/CREDITS.md"
 
   # neovim (LazyVim seed): the config only, not the repo docs.
   install -Dm644 "$_repo/ryoku/apps/nvim/init.lua"       "$cfg/nvim/init.lua"
@@ -329,6 +331,9 @@ EOF
   else
     install -Dm644 "$_repo/ryoku/apps/mimeapps.list" "$pkgdir/etc/xdg/mimeapps.list"
   fi
+  # Arabic letters get a plain face, in every program.
+  install -Dm644 "$_repo/ryoku/apps/fontconfig/69-ryoku-arabic.conf" \
+    "$pkgdir/etc/fonts/conf.d/69-ryoku-arabic.conf"
   # chromium reads ~/.config/chromium-flags.conf and Google Chrome reads
   # ~/.config/chrome-flags.conf; lay the one source to both so each pins the GNOME
   # keyring password store and native Wayland (screen share works, and Chrome does
@@ -386,6 +391,10 @@ EOF
     # scan after wake reaches a fresh daemon, not one holding the reset reader.
     install -Dm644 "$_repo/ryoku/lockscreen/sddm/ryoku-fprintd-sleep.service" \
       "$pkgdir/usr/lib/systemd/system/ryoku-fprintd-sleep.service"
+    # Dismissing the password window leaves its helper waiting on purpose, so the
+    # dismiss is not counted as a wrong password; this is what ends the waiter.
+    install -Dm644 "$_repo/system/policy/polkit-agent-helper-timeout.conf" \
+      "$pkgdir/usr/lib/systemd/system/polkit-agent-helper@.service.d/20-ryoku-timeout.conf"
   fi
 
   if [[ $RYOKU_INIT_MODE == systemd ]]; then
@@ -483,10 +492,9 @@ EOF
   install -m0644 "$_repo"/ryoku/i18n/catalog/*.json "$pkgdir/usr/share/ryoku/i18n/"
   install -m0644 "$_repo/ryoku/i18n/langs.json" "$pkgdir/usr/share/ryoku/i18n/langs.json"
 
-  # AI UI translation (Ryoku Settings > Global > Language > Generate with AI):
-  # the Hub button runs `ryoku-i18n llm <lang>` and Hyprland autostart runs
-  # `ryoku-i18n ensure`, which seeds ~/.config/ryoku/i18n-llm.json for the
-  # user's API key and machine-translates the UI to their language.
+  # `ryoku-i18n llm <lang>` writes a person's own translation with their key.
+  # Hyprland autostart runs `ryoku-i18n ensure`, which seeds
+  # ~/.config/ryoku/i18n-llm.json for that key.
   install -Dm755 "$_repo/ryoku/i18n/tools/sync.py" "$pkgdir/usr/bin/ryoku-i18n"
 
   # Nautilus stash actions: a nautilus-python extension that adds the deck's

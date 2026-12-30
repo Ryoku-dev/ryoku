@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -47,6 +48,10 @@ const (
 	polkitAgentIface     = "org.freedesktop.PolicyKit1.AuthenticationAgent"
 	polkitAgentPath      = "/org/freedesktop/PolicyKit1/AuthenticationAgent"
 	polkitErrorFailed    = "org.freedesktop.PolicyKit1.Error.Failed"
+	// Cancelled is what polkitd expects back when the user dismissed the window;
+	// it knows the name, so pkexec says "Request dismissed" and exits 126 instead
+	// of reporting a failure.
+	polkitErrorCancelled = "org.freedesktop.PolicyKit1.Error.Cancelled"
 
 	polkitMaxAttempts = 3
 
@@ -65,6 +70,16 @@ var (
 	polkitRegisterBackoff = 250 * time.Millisecond
 )
 
+// polkitHelperGrace bounds how long a cancelled conversation may leave a helper
+// connection open. 20-ryoku-timeout.conf ends the helper in five minutes; this is
+// the backstop for a box that has no such drop-in. Package var so tests can
+// shrink it.
+var polkitHelperGrace = 6 * time.Minute
+
+// A helper that went away without saying SUCCESS or FAILURE never let PAM check
+// anything, so it must not be counted as a wrong password.
+var errPolkitHelperGone = errors.New("polkit helper ended without an answer")
+
 // polkitHelperPath is the setuid helper; a package var so tests can substitute a
 // fake. The real path is fixed by the polkit install.
 var polkitHelperPath = "/usr/lib/polkit-1/polkit-agent-helper-1"
@@ -80,9 +95,13 @@ var polkitHelperSocket = "/run/polkit/agent-helper.socket"
 // polkitHelperIO is one helper conversation, whichever way it was opened: the
 // same line protocol either way, so converse does not care which it got.
 type polkitHelperIO struct {
-	w    io.WriteCloser
-	r    io.Reader
+	w io.WriteCloser
+	r io.Reader
+	// stop closes the transport, and kills the helper first when it may be killed.
 	stop func()
+	// killable is true only for a helper we started ourselves: a systemd-spawned
+	// socket instance cannot be signalled, so cancelling it is a different job.
+	killable bool
 }
 
 // openPolkitHelper dials the socket when systemd is listening, else runs the
@@ -113,9 +132,11 @@ func openPolkitHelper(username, cookie string) (*polkitHelperIO, string, error) 
 	if err := cmd.Start(); err != nil {
 		return nil, "", err
 	}
-	return &polkitHelperIO{w: stdin, r: stdout, stop: func() {
-		_ = stdin.Close()
+	return &polkitHelperIO{w: stdin, r: stdout, killable: true, stop: func() {
+		// Kill before the close: an end of file read first fails the PAM
+		// conversation, and pam_faillock counts that as a wrong password.
 		_ = cmd.Process.Kill()
+		_ = stdin.Close()
 		_ = cmd.Wait()
 	}}, initial, nil
 }
@@ -136,13 +157,21 @@ type polkitSubject struct {
 type polkitFrame struct {
 	Active  bool   `json:"active"`
 	Message string `json:"message"`
-	Info    string `json:"info"`
-	Error   string `json:"error"`
-	Prompt  string `json:"prompt"`
-	Echo    bool   `json:"echo"`
+	// Info holds every PAM_TEXT_INFO line of the running attempt, in the order
+	// PAM sent them, one per line, in PAM's own words.
+	Info   string `json:"info"`
+	Error  string `json:"error"`
+	Prompt string `json:"prompt"`
+	Echo   bool   `json:"echo"`
 	// Fingerprint narrates pam_fprintd's own PAM messages to the reader
 	// animation: "" none, "scanning" a finger is being read, "fail" no match.
 	Fingerprint string `json:"fingerprint"`
+	// Asked counts every new prompt and carries across windows, so QML can
+	// wake a field stuck on "Checking..." even when the retry's text repeats.
+	Asked int `json:"asked"`
+	// Refused marks the last frame of a run whose final attempt PAM said no to:
+	// the system's own lines, no field, and a way out that is not a cancel.
+	Refused bool `json:"refused"`
 }
 
 // polkitPrompt is one BeginAuthentication in flight. respCh carries the password
@@ -156,12 +185,30 @@ type polkitPrompt struct {
 
 func (p *polkitPrompt) cancel() { p.once.Do(func() { close(p.cancelCh) }) }
 
+// withdrawn reports whether polkitd has taken this request back.
+func (p *polkitPrompt) withdrawn() bool {
+	select {
+	case <-p.cancelCh:
+		return true
+	default:
+		return false
+	}
+}
+
 type polkitAgent struct {
 	conn    *dbus.Conn
 	topic   *stateTopic
 	mu      sync.Mutex
 	state   polkitFrame
 	current *polkitPrompt
+	// turn is the one window, passed as a token: it rests in the channel while no
+	// window is on screen, and the request showing one holds it. A waiting request
+	// wakes in the order it came, so windows come one after the other.
+	turn chan struct{}
+	// requests holds every request in flight, waiting ones included, so polkitd
+	// can withdraw any of them by its cookie. Built with the first request,
+	// because the agent is assembled plainly in tests too.
+	requests map[string]*polkitPrompt
 }
 
 // startPolkit registers the polkit topic and control calls unconditionally, then
@@ -223,7 +270,8 @@ func (d *daemon) startPolkit() {
 
 // keepPolkitAgent registers now and again each time polkitd comes back. polkitd
 // keeps its agents in memory only, so a restarted one knows none (#1247). A
-// prompt left open belongs to the polkitd that went away and is closed.
+// prompt left open, on screen or still waiting, belongs to the polkitd that went
+// away and is closed.
 func (d *daemon) keepPolkitAgent(conn *dbus.Conn, attempt func() error) {
 	signals := make(chan *dbus.Signal, 8)
 	conn.Signal(signals)
@@ -250,7 +298,7 @@ func (d *daemon) keepPolkitAgent(conn *dbus.Conn, attempt func() error) {
 				continue
 			}
 			if sig.Body[1] != "" {
-				d.polkit.cancelCurrent()
+				d.polkit.cancelAll()
 			}
 			if sig.Body[2] != "" {
 				d.registerPolkitAgent(attempt, transientPolkitRejection)
@@ -300,8 +348,12 @@ func transientPolkitRejection(err error) bool {
 }
 
 // BeginAuthentication is polkitd asking the user to authenticate. It blocks (in
-// its own goroutine) for the whole PAM conversation and returns nil on success or
-// a Failed error on failure/cancel, matching the reference outcome strings.
+// its own goroutine) for the whole PAM conversation, returns nil on success, a
+// Cancelled error when the user dismissed the window and a Failed error on a
+// wrong password or a broken conversation, matching the reference outcomes.
+// Only one window shows at a time: a request that arrives while one is on screen
+// waits for it to end, and answers Cancelled at once if polkitd withdraws it
+// first, without ever starting a helper.
 func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, details map[string]string, cookie string, identities []polkitIdentity) *dbus.Error {
 	username, ok := polkitPickUser(identities)
 	if !ok {
@@ -309,9 +361,15 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 	}
 
 	p := &polkitPrompt{cookie: cookie, respCh: make(chan string, 1), cancelCh: make(chan struct{})}
+	turn := a.admit(p)
+	if !a.takeTurn(turn, p) {
+		a.forget(p)
+		return dbus.NewError(polkitErrorCancelled, []interface{}{polkitCancelled})
+	}
+
 	a.mu.Lock()
 	a.current = p
-	a.state = polkitFrame{Active: true, Message: message}
+	a.state = polkitFrame{Active: true, Message: message, Asked: a.state.Asked}
 	secureSurface("polkit", true)
 	a.mu.Unlock()
 	a.publish()
@@ -320,40 +378,212 @@ func (a *polkitAgent) BeginAuthentication(actionID, message, iconName string, de
 		a.mu.Lock()
 		if a.current == p {
 			a.current = nil
-			a.state = polkitFrame{}
+			a.state = polkitFrame{Asked: a.state.Asked}
 			secureSurface("polkit", false)
 		}
 		a.mu.Unlock()
+		a.forget(p)
 		a.publish()
+		// Handed back after the window is cleared, so whoever was waiting for the
+		// turn publishes its prompt over an empty frame and not over ours.
+		turn <- struct{}{}
 	}()
 
-	for attempt := range polkitMaxAttempts {
+	refused := false
+	for attempt, vanished := 0, 0; attempt < polkitMaxAttempts; {
 		ok, cancelled, err := a.converse(username, cookie, p)
 		if cancelled {
-			return dbus.NewError(polkitErrorFailed, []interface{}{polkitCancelled})
+			return dbus.NewError(polkitErrorCancelled, []interface{}{polkitCancelled})
 		}
+		if errors.Is(err, errPolkitHelperGone) && vanished < polkitMaxAttempts {
+			// Nothing reached PAM, so the window just asks again: no failed attempt
+			// spent and no error text. Bounded, because a helper that dies on sight
+			// must not be started over for ever.
+			vanished++
+			continue
+		}
+		attempt++
 		if err != nil {
 			log.Printf("ryoku-shell: polkit conversation: %v", err)
 		}
 		if ok {
 			return nil
 		}
-		if attempt < polkitMaxAttempts-1 {
+		// Only the helper's own FAILURE counts as a refusal: a conversation that
+		// broke some other way never let PAM judge the password.
+		refused = err == nil
+		if attempt < polkitMaxAttempts {
 			a.setError(polkitRetryError)
+		}
+	}
+	if refused {
+		// pam_faillock's words arrive at the start of the next conversation, so
+		// hold the window on one more, unscored, and let the reader see why.
+		// Not where a reader or a security key was asked first: it would only be
+		// started again, before any word about a lock.
+		var notices []string
+		if !a.askedForTouch() {
+			notices = polkitListenNotices(username, cookie, p)
+		}
+		if !p.withdrawn() {
+			a.showRefused(message, p, notices)
 		}
 	}
 	return dbus.NewError(polkitErrorFailed, []interface{}{polkitFailed})
 }
 
-// CancelAuthentication is polkitd withdrawing the request for a cookie.
+// polkitListenWait bounds how long the listening conversation may hold the
+// window shut before its frame shows without lines.
+var polkitListenWait = 2 * time.Second
+
+// polkitListenNotices opens one more conversation after the last attempt was
+// refused, only to hear what PAM says before its first prompt. No answer is ever
+// written and the helper is left the way a cancel leaves it, so nothing is
+// counted. A helper that cannot be opened simply has no lines.
+func polkitListenNotices(username, cookie string, p *polkitPrompt) []string {
+	h, initial, err := openPolkitHelper(username, cookie)
+	if err != nil {
+		return nil
+	}
+	if _, err := io.WriteString(h.w, initial); err != nil {
+		h.stop()
+		return nil
+	}
+	lines := make(chan string)
+	scanErr := make(chan error, 1)
+	done := make(chan struct{})
+	go func() {
+		sc := bufio.NewScanner(h.r)
+		for sc.Scan() {
+			select {
+			case lines <- sc.Text():
+			case <-done:
+				return
+			}
+		}
+		scanErr <- sc.Err()
+		close(lines)
+	}()
+	var notices []string
+	timer := time.NewTimer(polkitListenWait)
+	defer timer.Stop()
+listen:
+	for {
+		select {
+		case line, ok := <-lines:
+			if !ok {
+				break listen
+			}
+			msg, said := strings.CutPrefix(line, "PAM_TEXT_INFO ")
+			if !said {
+				msg, said = strings.CutPrefix(line, "PAM_ERROR_MSG ")
+			}
+			if !said || mentionsTouch(msg) {
+				// A prompt, a finger or key to touch or the verdict: PAM has nothing
+				// more to tell, and nothing is answered here.
+				break listen
+			}
+			notices = append(notices, unescapeGStr(msg))
+		case <-p.cancelCh:
+			break listen
+		case <-timer.C:
+			break listen
+		}
+	}
+	if h.killable {
+		close(done)
+		h.stop()
+	} else {
+		retirePolkitHelper(h, lines, scanErr)
+	}
+	return notices
+}
+
+// showRefused holds the last frame of a refused request until the window is
+// closed, so the next waiting request takes its turn only after the reader has
+// seen what PAM said.
+func (a *polkitAgent) showRefused(message string, p *polkitPrompt, notices []string) {
+	a.mu.Lock()
+	a.state = polkitFrame{
+		Active:  true,
+		Message: message,
+		Info:    strings.Join(notices, "\n"),
+		Refused: true,
+		Asked:   a.state.Asked,
+	}
+	a.mu.Unlock()
+	a.publish()
+	<-p.cancelCh
+}
+
+// CancelAuthentication is polkitd withdrawing the request for a cookie, which may
+// still be waiting for the window rather than showing it.
 func (a *polkitAgent) CancelAuthentication(cookie string) *dbus.Error {
 	a.mu.Lock()
-	p := a.current
+	p := a.requests[cookie]
 	a.mu.Unlock()
-	if p != nil && p.cookie == cookie {
+	if p != nil {
 		p.cancel()
 	}
 	return nil
+}
+
+// admit notes a request so it can be withdrawn while it waits, and hands back the
+// token that is the single window.
+func (a *polkitAgent) admit(p *polkitPrompt) chan struct{} {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.requests == nil {
+		a.requests = make(map[string]*polkitPrompt)
+	}
+	if a.turn == nil {
+		a.turn = make(chan struct{}, 1)
+		a.turn <- struct{}{}
+	}
+	a.requests[p.cookie] = p
+	return a.turn
+}
+
+// forget drops a request that has answered.
+func (a *polkitAgent) forget(p *polkitPrompt) {
+	a.mu.Lock()
+	if a.requests[p.cookie] == p {
+		delete(a.requests, p.cookie)
+	}
+	a.mu.Unlock()
+}
+
+// takeTurn waits for the one window. It is false when the request was withdrawn
+// before its window could show; a withdrawal landing exactly as the window comes
+// free hands the turn back, so the request after it is never stuck.
+func (a *polkitAgent) takeTurn(turn chan struct{}, p *polkitPrompt) bool {
+	select {
+	case <-turn:
+		if p.withdrawn() {
+			turn <- struct{}{}
+			return false
+		}
+		return true
+	case <-p.cancelCh:
+		return false
+	}
+}
+
+// cancelAll ends every request, on screen or waiting: they all belonged to the
+// polkitd that went away.
+func (a *polkitAgent) cancelAll() {
+	a.mu.Lock()
+	all := make([]*polkitPrompt, 0, len(a.requests)+1)
+	if a.current != nil {
+		all = append(all, a.current)
+	}
+	for _, p := range a.requests {
+		all = append(all, p)
+	}
+	a.mu.Unlock()
+	for _, p := range all {
+		p.cancel()
+	}
 }
 
 // converse runs one helper attempt. Returns (gained, cancelled, err).
@@ -379,7 +609,14 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 	lines := make(chan string)
 	scanErr := make(chan error, 1)
 	done := make(chan struct{})
-	defer close(done)
+	// handing is set on the one end that leaves the transport open, so the reader
+	// below survives this return and still notices when the helper goes away.
+	handing := false
+	defer func() {
+		if !handing {
+			close(done)
+		}
+	}()
 	go func() {
 		sc := bufio.NewScanner(h.r)
 		for sc.Scan() {
@@ -395,7 +632,9 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 
 	gained := false
 	awaiting := false // a prompt is on screen, waiting for the QML response
+	answered := false // the helper said SUCCESS or FAILURE, so PAM saw the password
 	a.setFingerprint("")
+	a.clearInfo()
 	for {
 		// Only accept a QML response while a prompt is actually pending, so a
 		// queued submit is never consumed before its prompt appears.
@@ -409,7 +648,11 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 				// The helper closed its stdout: exiting 0 after a SUCCESS is a
 				// fingerprint (or password) win even with a prompt left pending.
 				h.stop()
-				return gained, false, <-scanErr
+				if answered {
+					return gained, false, <-scanErr
+				}
+				<-scanErr
+				return gained, false, errPolkitHelperGone
 			}
 			switch {
 			case strings.HasPrefix(line, "PAM_PROMPT_ECHO_OFF "):
@@ -431,9 +674,9 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 				}
 				a.setError(msg)
 			case line == "SUCCESS":
-				gained = true
+				gained, answered = true, true
 			case line == "FAILURE":
-				gained = false
+				gained, answered = false, true
 			default:
 				// Unrecognized lines are surfaced as info, matching the
 				// reference's tolerance, and logged for diagnosis.
@@ -446,10 +689,47 @@ func (a *polkitAgent) converse(username, cookie string, p *polkitPrompt) (bool, 
 			// broken pipe here is harmless, the closed stdout ends the loop.
 			_, _ = io.WriteString(stdin, pw+"\n")
 		case <-p.cancelCh:
-			h.stop()
+			a.mu.Lock()
+			scanning := a.state.Fingerprint == "scanning"
+			a.mu.Unlock()
+			if h.killable || scanning {
+				// A helper we started can be taken away before it reads the end of
+				// file, and a scan must give up the fingerprint reader now, so both
+				// close here as they always did.
+				h.stop()
+				return false, true, nil
+			}
+			// We cannot signal a socket-spawned helper, and closing hands it an end
+			// of file: pam_faillock counts that as a wrong password. Leave it open
+			// until the helper has gone, which 20-ryoku-timeout.conf arranges in
+			// five minutes, and answer polkitd at once.
+			handing = true
+			retirePolkitHelper(h, lines, scanErr)
 			return false, true, nil
 		}
 	}
+}
+
+// retirePolkitHelper keeps a cancelled helper connection open until the helper
+// has gone, then closes it, or until polkitHelperGrace and closes it then. It
+// never blocks the caller, because the cancel must answer polkitd at once.
+func retirePolkitHelper(h *polkitHelperIO, lines <-chan string, scanErr <-chan error) {
+	gone := make(chan struct{})
+	go func() {
+		for range lines {
+		}
+		<-scanErr
+		close(gone)
+		h.stop()
+	}()
+	time.AfterFunc(polkitHelperGrace, func() {
+		select {
+		case <-gone:
+		default:
+			log.Printf("ryoku-shell: polkit helper outlived its limit; is 20-ryoku-timeout.conf in place?")
+			h.stop()
+		}
+	})
 }
 
 // setPrompt publishes the prompt QML must render and answer over polkit.submit.
@@ -457,6 +737,7 @@ func (a *polkitAgent) setPrompt(prompt string, echo bool) {
 	a.mu.Lock()
 	a.state.Prompt = prompt
 	a.state.Echo = echo
+	a.state.Asked++
 	a.mu.Unlock()
 	a.publish()
 }
@@ -491,11 +772,28 @@ func (a *polkitAgent) setError(msg string) {
 	a.publish()
 }
 
+// setInfo adds a line to those of this attempt. pam_fprintd repeats itself, so a
+// finger line takes the place of the finger line before it.
 func (a *polkitAgent) setInfo(msg string) {
 	a.mu.Lock()
-	a.state.Info = msg
+	lines := strings.Split(a.state.Info, "\n")
+	last := len(lines) - 1
+	if lines[last] == "" || mentionsFinger(msg) && mentionsFinger(lines[last]) {
+		lines[last] = msg
+	} else {
+		lines = append(lines, msg)
+	}
+	a.state.Info = strings.Join(lines, "\n")
 	a.mu.Unlock()
 	a.publish()
+}
+
+// clearInfo starts an attempt without the lines of the one before. The next
+// frame carries it; one of its own would only make the window jump.
+func (a *polkitAgent) clearInfo() {
+	a.mu.Lock()
+	a.state.Info = ""
+	a.mu.Unlock()
 }
 
 func (a *polkitAgent) setFingerprint(state string) {
@@ -511,6 +809,19 @@ func (a *polkitAgent) setFingerprint(state string) {
 func mentionsFinger(msg string) bool {
 	m := strings.ToLower(msg)
 	return strings.Contains(m, "finger") || strings.Contains(m, "swipe")
+}
+
+// mentionsTouch also spots pam_u2f's cue ("Please touch the device.").
+func mentionsTouch(msg string) bool {
+	return mentionsFinger(msg) || strings.Contains(strings.ToLower(msg), "touch")
+}
+
+// askedForTouch reports whether the last attempt called on a fingerprint reader
+// or a security key.
+func (a *polkitAgent) askedForTouch() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.state.Fingerprint != "" || mentionsTouch(a.state.Info)
 }
 
 func (a *polkitAgent) publish() {

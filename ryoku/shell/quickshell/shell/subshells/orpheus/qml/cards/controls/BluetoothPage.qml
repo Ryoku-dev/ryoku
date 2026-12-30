@@ -6,6 +6,7 @@ import Quickshell.Io
 import Ryoku.Ui as RU
 import Ryoku.Ui.Singletons
 import shell.services
+import "../../../../../services/lib/btcard.js" as BtCard
 import "../../kit" as K
 import "btrows.js" as Rows
 
@@ -96,6 +97,19 @@ Item {
             : RU.BtName.saved(device) ? I18n.tr("Saved") : BtLink.typeLabel(device);
     }
 
+    function audioProfile(device, outputs) {
+        if (!device || !device.connected || !device.address)
+            return "";
+        const address = device.address.toUpperCase();
+        const sink = outputs.find(node => Audio.btMac(node) === address);
+        const profile = BtCard.profileOf(sink?.properties);
+        if (BtCard.isHeadsetProfile(profile))
+            return "HFP/HSP";
+        if (profile.startsWith("a2dp"))
+            return "A2DP";
+        return profile.startsWith("bap") ? "BAP" : "";
+    }
+
     onShownChanged: updateDiscovery()
     onPoweredChanged: updateDiscovery()
     onAdapterChanged: updateDiscovery()
@@ -172,6 +186,7 @@ Item {
                         && page.pairingAddress === address
                     readonly property string progress: pairing ? I18n.tr("Connecting…") : BtLink.progress(device)
                     readonly property int batteryLevel: BtLink.batteryLevel(device)
+                    readonly property string profile: page.audioProfile(device, Audio.outputs)
 
                     width: parent.width
                     icon: BtLink.glyphFor(device)
@@ -182,12 +197,23 @@ Item {
                     divider: index > 0
                     onClicked: page.activate(device)
 
-                    K.Label {
-                        visible: deviceRow.batteryLevel >= 0
-                        text: deviceRow.batteryLevel + "%"
-                        role: "caption"
-                        tone: deviceRow.selected ? "onBone" : "dim"
-                        numeric: true
+                    Column {
+                        visible: deviceRow.batteryLevel >= 0 || deviceRow.profile.length > 0
+
+                        K.Label {
+                            visible: deviceRow.batteryLevel >= 0
+                            text: deviceRow.batteryLevel + "%"
+                            role: "caption"
+                            tone: deviceRow.selected ? "onBone" : "dim"
+                            numeric: true
+                        }
+
+                        K.Label {
+                            visible: deviceRow.profile.length > 0
+                            text: deviceRow.profile
+                            role: "caption"
+                            tone: "onBone"
+                        }
                     }
 
                     K.Button {

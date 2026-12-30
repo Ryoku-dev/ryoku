@@ -77,8 +77,8 @@ truth for the live desktop.
   and the keybind helpers are shell verbs. It deploys to `~/.config/niri/`.
   See `docs/compositors.md`.
 - `dictation/` voice typing, Ryoku's own: `src/` is the `ryoku-dictate` daemon
-  (PipeWire capture, transcribe.cpp inference, Wayland virtual-keyboard
-  insertion), `proto/` the protocol XML it generates from, `systemd/user/` its
+  (PipeWire capture, transcribe.cpp and TinyASR inference, Wayland
+  virtual-keyboard insertion), `proto/` the protocol XML it generates from, `systemd/user/` its
   on-demand unit, and `README.md` the socket contract, the settings file and the
   model catalogue. The desktop reaches it only through `ryoku-shell`
   (`ipc/dictate.go`), and Settings through `ryoku-hub dictation`. See
@@ -156,8 +156,9 @@ truth for the live desktop.
   renderer, so the wallpaper and the Hub preview draw one geometry:
   `SpectrumField.qml` with the analytic `shaders/spectrum.frag(.qsb)` pass draws
   the boxed looks, `AuraField.qml` with `shaders/aura.frag(.qsb)` draws the edge
-  field, `Singletons/VizStyles.qml` is the single catalogue of the twelve
-  looks, and `lib/spectrum.js` (with `spectrum.test.mjs` beside it) is the pure
+  field, `Singletons/VizStyles.qml` is the single catalogue of the looks (with
+  the GPU-shader `stars` look living in
+  `shell/modules/visualizer/Starfield.qml` and `shaders/stars.frag(.qsb)`), and `lib/spectrum.js` (with `spectrum.test.mjs` beside it) is the pure
   band math, `lib/place.js` (with `place.test.mjs`) the placement math for a box that turns
   and leans, `lib/aura.js` (with `aura.test.mjs`) the sector folding for the field.
   Packages install it compiled to `/usr/lib/qt6/qml/Ryoku/Ui` (`CMakeLists.txt`
@@ -166,7 +167,7 @@ truth for the live desktop.
 - `i18n/` the translation catalog and the three runtimes that read it. English
   source strings are the keys, so a developer only ever writes English and a
   missing translation shows English rather than nothing: `langs.json` is the one
-  language table (35 languages, add one here and nowhere else),
+  language table (eight languages, add one here and nowhere else),
   `catalog/<code>.json` the generated strings, `catalog/overrides/<code>.json`
   the human fixes the generator may never overwrite, `i18n.go`/`langs.go` the Go
   runtime the CLI and both installers link (module `ryoku-i18n`), and `tools/`
@@ -380,7 +381,7 @@ built from `ryoku/cli/cmd/ryoku-host` with the backends in
 ## `fedora/` the Fedora port
 
 The mutable Fedora 44 and 45 `x86_64` editions, with DNF package translation,
-systemd, and either Hyprland or niri. Workstation, KDE Plasma, Server, and spins
+systemd, and Hyprland, niri or Umbriel. Workstation, KDE Plasma, Server, and spins
 are supported; Atomic and other rpm-ostree systems are refused.
 `fedora/README.md` is the index.
 

@@ -453,7 +453,7 @@ func (a *App) xbps(args []string) int {
 			return code
 		}
 		if upgrade {
-			return commandExit(a.run("xbps-install", append([]string{"-Syu"}, translated...)...))
+			return a.xbpsStop(a.xbpsInstall(append([]string{"-Syu"}, translated...)...))
 		}
 		missing := make([]string, 0, len(translated))
 		for _, name := range translated {
@@ -464,7 +464,7 @@ func (a *App) xbps(args []string) int {
 		if len(missing) == 0 {
 			return ExitOK
 		}
-		return commandExit(a.run("xbps-install", append([]string{"-Sy"}, missing...)...))
+		return a.xbpsStop(a.xbpsInstall(append([]string{"-Sy"}, missing...)...))
 	case "remove":
 		installed := make([]string, 0, len(translated))
 		for _, name := range translated {

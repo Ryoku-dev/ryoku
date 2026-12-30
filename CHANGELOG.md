@@ -4,6 +4,7 @@ Notable changes to the repository as a whole. Each tree keeps its own changelog
 for finer detail.
 
 ## Unreleased
+- A subshell's preset can bring its own wallpaper. Applying one straight after the download failed with "is not a file of the item", because the item was still packed.
 - The ryoku skill now points source changes at an upstream guide for the current `unstable-dev` base, the pull request template, the systemd and Hyprland dev loop, and the checkout gates.
 - The low-memory NixOS install test no longer holds back desktop publishes: it tests the NixOS port, which is outside the release (#1166).
 - The ISO installer installs the optional apps you pick, starts the desktop you chose at the first login, and opens the Formats list on one click (#1156, #1161, #1160).
@@ -12,6 +13,8 @@ for finer detail.
 - Void installs the Qt 6 build of the code highlighter. It had the Qt 5 one, which left code blocks and the AI chats of some Store subshells blank.
 
 ### Changed
+- The README is shorter and up to date, and it says who makes Ryoku. How to check
+  a download by hand moved to `docs/installation-hardware.md`.
 - The README badges are restyled into two compact dark rows (#1136).
 - The Game Bar is drawn in the desktop's design language: its strip, cards,
   controls and charts take the style and colours chosen in Settings > Appearance
@@ -19,6 +22,18 @@ for finer detail.
   rounding of their own.
 
 ### Added
+- On Umbriel, Windows > Window manager lists every effect the way it lists
+  Hyprland's plugins: each effect's state, a button to its settings, and
+  Install, Update and Remove. Effects can be added from a repository such as
+  the community collection, and on Arch and CachyOS the page can switch to and
+  rebuild the Umbriel development packages. Glass has ready-made looks and a
+  custom one, App rules can choose or turn off glass for one app, and border
+  speed and glow, pointer effect size, and the panel and scratchpad animations
+  can be set.
+- Voice typing adds all 38 TinyASR language packs, verified downloads,
+  automatic language detection, and full-context local transcription alongside
+  the existing GGUF models. Settings keeps the packs you have not installed
+  under More options.
 - Secure Boot works on installed Arch and CachyOS machines: `ryoku secureboot
   enable` signs the boot files with keys made on the machine. The installer USB
   still needs Secure Boot off. Arch and CachyOS installers can sign them during a
@@ -46,6 +61,9 @@ for finer detail.
   filters by screen. Accessible via `shell.json` (`qsbar.isolateMonitors`),
   `ryoku-shell bar set workspaces isolateMonitors on/off`, and QS Bar Settings >
   Identity > Workspaces (#767).
+- Ryoni on a paired phone keeps working while the computer is locked, when
+  Super+K > Phone > Access > Ryoni while locked is on. It is on for phones paired
+  from now on and off for phones already paired.
 
 ### Removed
 - Wayfire support is removed from the compositor choices, desktop packages,
@@ -61,6 +79,25 @@ for finer detail.
   user is no longer in a mango session.
 
 ### Fixed
+- Lyrics are found for an uploaded video named "Artist - Song (Lyrics)" on
+  somebody else's channel, and a slowed or sped up upload no longer gets the
+  original's times.
+- On Umbriel, windows set to be clear now get the blur and glass that Settings
+  asks for. Umbriel skips blur below 40% opacity unless told otherwise, and the
+  "Blur fully clear areas", "Blur menus and pop-ups" and "See through to the
+  wallpaper" switches now reach it.
+- On Umbriel, reinstalling an effect no longer replaces a different effect
+  that uses the same folder, and that downloaded effect can be removed.
+  A downloaded effect can also be updated when its preset uses a name Ryoku
+  already knows, and Check for updates compares that copy with the repository
+  it came from. A saved effect the installed build cannot run is left out of
+  the generated config.
+- On Umbriel, a feed that cannot start no longer rolls back a desktop save,
+  and turning Cache the blur off keeps the windows behind after the next
+  save. The doctor restores only the effect commits Ryoku pinned. The Audio
+  feed stops when Umbriel ends, and a later session starts it on the new
+  socket. The development-package dialog says this page has no way back to
+  the stable packages.
 - Fedora installs skip moby-engine when Docker CE or its CLI is already installed (#1101, #1102).
 - The Game Bar's Audio card grows to show every playing app (up to most of the
   screen height) and can be resized by its bottom-right grip.

@@ -978,30 +978,28 @@ policy_pid=""
 release_lid_owner
 expect_events 'shell suspend'
 
-# Unplugging AC while the lid is already shut is a fresh suspend edge, even
-# though no closed-lid event arrives from the compositor. The confirmed lock is
-# what let the lid stay shut awake in the first place.
+# Unplugging after a keep-running close must suspend even if no hardware
+# notification updated the evaluator between close and unplug.
 reset_case
 set_ac 1
 set_external disconnected
-set_lid closed
+set_lid open
 keep_running_cfg true
-printf 'locked\n' >"$keep_state"
-# shellcheck disable=SC2016
-bash -c '
-  source "$1"
+hold_lid_owner
+(
+  # shellcheck source=system/hardware/power/ryoku-clamshell
+  source "$helper"
   DAEMON_SESSION_ACTIVE=1
-  PREV_WANTED=1
-  inhibitor_active() { return 0; }
-  awake_wanted || exit 10
-  printf "0\n" >"$RYOKU_POWER_SUPPLY_DIR/AC/online"
   evaluate
-  [[ $PREV_WANTED == 0 ]]
-' _ "$helper" || {
-  printf 'unplugging AC with the lid shut did not release the keep-running hold\n' >&2
-  exit 1
-}
-expect_events 'shell suspend'
+  set_lid closed
+  run_helper policy close
+  expect_events 'shell lock'
+  set_ac 0
+  evaluate
+  evaluate
+)
+release_lid_owner
+expect_events $'shell lock\nshell suspend'
 
 
 # The login1 activity watcher keeps the daemon alive but transfers low-level

@@ -24,11 +24,11 @@ An app made for Ryoku must:
 
 ### Optional authored desktop designs
 
-Settings > Appearance > Style also offers **Desktop component design**.
-**Ryoku style** is the existing default: subshells and independent components
-follow the four styles above. **Subshell design** preserves each selected
-component's authored shapes and typography. A mixed bar, dock and launcher each
-use their own design. This is `theme.subshellDesign`: `system` or `original`.
+Beside the four styles, Settings > Appearance > Style has a fifth tile,
+**Subshell design**. Off is the default: subshells and independent components
+follow the four styles above. On, each selected component keeps its authored
+shapes and typography, so a mixed bar, dock and launcher each use their own
+design. This is `theme.subshellDesign`: `system` or `original`.
 
 This choice applies to desktop components, while Settings and other Ryoku
 applications keep `theme.design`. Both modes keep the Settings palette,

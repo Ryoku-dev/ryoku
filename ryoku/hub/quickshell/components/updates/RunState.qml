@@ -33,6 +33,7 @@ Item {
     property string promptTitle: ""
     property string promptDetail: ""
     property string promptError: ""
+    property var promptItems: []
     property var promptOptions: []
     property bool runSnapshotsKnown: false
     property bool runSnapshotsSupported: false
@@ -44,6 +45,7 @@ Item {
     readonly property string stateDir: Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")
     readonly property string statePath: run.runtimeDir + "/ryoku-update.json"
     readonly property string answerPath: run.runtimeDir + "/ryoku-update-answer"
+    readonly property string answerCapabilityPath: run.runtimeDir + "/ryoku-update-answer.capabilities"
     readonly property string defaultLogPath: run.stateDir + "/ryoku/update-log.txt"
     readonly property string shownLogPath: run.logPath !== "" ? run.logPath : run.defaultLogPath
 
@@ -122,7 +124,7 @@ Item {
         }
         if (ownerProbe.running)
             return;
-        ownerProbe.command = ["sh", "-c", "tr '\\0' ' ' < /proc/\"$1\"/cmdline 2>/dev/null", "sh", "" + run.ownerPid];
+        ownerProbe.command = ["sh", "-c", "tr '\\0\\n' '  ' < /proc/\"$1\"/cmdline 2>/dev/null; echo; cat \"$2\" 2>/dev/null", "sh", "" + run.ownerPid, run.statePath];
         ownerProbe.running = true;
     }
 
@@ -130,10 +132,15 @@ Item {
         id: ownerProbe
         stdout: StdioCollector {
             onStreamFinished: {
-                var cmd = this.text;
+                var cut = this.text.indexOf("\n");
+                var cmd = this.text.slice(0, cut);
                 if (!run.live || (/ryoku/.test(cmd) && /\bupdate\b/.test(cmd)))
                     return;
-                run.settleOrphan();
+                // a run that ended since the file was read said why itself: read that first
+                if (this.text.slice(cut + 1) === run.lastText)
+                    run.settleOrphan();
+                else
+                    stateFile.reload();
             }
         }
     }
@@ -141,6 +148,7 @@ Item {
     // a vanished run is recorded as stopped in the run-state itself, keeping
     // the steps it reached, so every reader agrees whatever ryoku the box has
     property var lastDoc: ({})
+    property string lastText: ""
     function settleOrphan() {
         var o = Object.assign({}, run.lastDoc);
         o.phase = "error";
@@ -181,6 +189,7 @@ Item {
         if (!o || typeof o !== "object")
             o = { phase: "idle" };
         run.lastDoc = o;
+        run.lastText = t;
         run.phase = o.phase || "idle";
         run.progress = typeof o.progress === "number" ? o.progress : 0;
         run.label = o.label || "";
@@ -225,6 +234,9 @@ Item {
         run.promptTitle = p.title || "";
         run.promptDetail = p.detail || "";
         run.promptError = p.error || "";
+        var its = Array.isArray(p.items) ? p.items : [];
+        if (JSON.stringify(its) !== JSON.stringify(run.promptItems))
+            run.promptItems = its;
         var opts = p.options || [];
         if (JSON.stringify(opts) !== JSON.stringify(run.promptOptions))
             run.promptOptions = opts;
@@ -244,9 +256,10 @@ Item {
         run.checkOwner();
     }
 
-    // a choice goes to the back-channel the run polls, positional so a quote in it cannot break out
+    // a choice goes to the back-channel the run polls, positional so a quote in it cannot break out;
+    // the capability marker tells a new CLI this Hub rendered the prompt items
     function answer(choice) {
-        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" > \"$2\"", "sh", String(choice), run.answerPath]);
+        Quickshell.execDetached(["sh", "-c", "umask 077; printf '%s' 'prompt-items=1' > \"$3.tmp\" && mv \"$3.tmp\" \"$3\" && printf '%s' \"$1\" > \"$2\"", "sh", String(choice), run.answerPath, run.answerCapabilityPath]);
         run.phase = "running";
     }
 

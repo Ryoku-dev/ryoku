@@ -16,7 +16,7 @@ curl -fsSL https://raw.githubusercontent.com/Ryoku-dev/ryoku/main/ryoku-shell-in
 
 ## Void Linux
 
-Ryoku 1.0 supports the `x86_64` glibc edition of Void with runit. It does not
+Ryoku supports the `x86_64` glibc edition of Void with runit. It does not
 support Void musl or another init system.
 
 ### 1. Install a stock Void base
@@ -81,8 +81,8 @@ Run the installer as your normal user.
 curl -fsSL https://raw.githubusercontent.com/Ryoku-dev/ryoku/main/ryoku-shell-installer/install.sh | bash
 ```
 
-Review the plan in the terminal UI. Void defaults to niri. The testing channel
-also offers Umbriel. Choose the browser, login shell, file manager and optional
+Review the plan in the terminal UI. Void defaults to niri and also
+offers Umbriel. Choose the browser, login shell, file manager and optional
 apps. You can resume an interrupted installation.
 
 Unattended installations accept the same `--browser`, `--shell`, `--file-manager`,
@@ -142,7 +142,7 @@ curl -fsSL https://raw.githubusercontent.com/Ryoku-dev/ryoku/main/ryoku-shell-in
 ```
 
 The installer adds the signed `[ryoku]` repository and installs the selected
-Hyprland or niri desktop package. It can also add the optional CachyOS gaming
+Hyprland, niri or Umbriel desktop package. It can also add the optional CachyOS gaming
 layer while keeping the Arch kernel as a fallback.
 
 ## Existing CachyOS
@@ -156,14 +156,14 @@ curl -fsSL https://raw.githubusercontent.com/Ryoku-dev/ryoku/main/ryoku-shell-in
 ```
 
 The pacman path keeps the CachyOS base and repositories. Ryoku adds its signed
-repository, the selected Hyprland or niri package, SDDM and the desktop
+repository, the selected window manager's package, SDDM and the desktop
 configuration.
 
 ## Existing Fedora 44 or 45
 
 Ryoku supports mutable `x86_64` Fedora 44 and 45 Workstation, KDE Plasma,
 Server and spins. Atomic and other rpm-ostree systems are not supported. Fedora
-uses Hyprland or niri.
+uses Hyprland, niri or Umbriel.
 
 Update Fedora and run the installer as a normal user with `sudo`:
 

@@ -61,26 +61,45 @@ pair inside it. What the update runs next depends on the world:
   `main`) and redeploys with `deploy.sh`. Before moving a checkout with
   tracked edits, it asks in the Hub, on the desktop or in the terminal.
   Without a private runtime directory, only a terminal can ask. A Hub
-  run declines in that case. Declining redeploys the current commit.
+  run declines in that case. A Hub too old to render a prompt list is asked
+  again with the list in the prompt text. Declining redeploys the current commit.
   If the update touches the same files, a second question lists them.
   Accepting keeps the incoming copies
   and saves your edits in the `ryoku update: tracked local edits` stash.
   Review it with `git stash list` and `git stash show -p` before restoring
   individual files. Other edits stay in the checkout, unstaged.
-  An untracked or ignored file in the way blocks the move. A file with
-  separate staged and working copies also needs your attention first.
+  An untracked or ignored file in the way is listed first and is backed up only
+  after you accept. The shell list scrolls with the arrow keys, Page Up/Down,
+  and Home/End. If you choose Stay here or do not answer, the update log lists
+  what stayed in the checkout. The backup lives in a new timestamped folder under
+  `~/.local/share/ryoku/checkout-backups/`, with a `manifest.yaml` recording
+  every original path, its backup-relative path and its type, beside a `files/`
+  tree that mirrors the checkout. Only colliding files move; other untracked
+  files stay in the checkout. The update log prints the backup folder, and
+  backups are never deleted automatically. `files/` holds the verified copy;
+  `originals/` holds each original at the same relative path, including any
+  writes made through an open file after the copy was verified. To restore by
+  hand, choose the version you want and copy it to the path in `manifest.yaml`.
+  An interrupted move resumes on the next update. Recovery verifies `files/`
+  against the recorded manifest and hashes, never moves a replacement for an
+  already archived original, and asks again about blockers that changed before
+  they could be moved. If permissions or a mount boundary prevent a safe move,
+  recovery finishes the other moves and names the file it left in place. If that
+  file still blocks the incoming update, move it out of the checkout manually
+  and retry. If the original could not be restored, recovery stops and keeps
+  its journal for inspection. Stale staging folders are cleaned up automatically.
+  A file with separate staged and working copies also needs your attention
+  first.
   The updater leaves a diverged feature branch in place.
   `--system` updates the base packages first, so the desktop is built against
   the new libraries. Without it the run names how many are waiting.
 - **Packaged install:** moves the packages the signed Ryoku repository serves,
-  by name. Pacman hosts leave Arch or CachyOS system updates to `sudo pacman
-  -Syu`. Void uses `xbps-install -Sfy`; `sudo xbps-install -Syu` remains the
-  separate system lane. Because XBPS has no snapshot hooks, use `ryoku update
-  --system` when that lane should be included in Ryoku's snapshot pair. Fedora
-  gives DNF the exact RPM versions in the selected repository, so the same
-  transaction handles upgrades and downgrades; `sudo dnf5 upgrade --refresh`
-  remains the separate Fedora lane. The run reports how many packages the
-  system lane is holding.
+  by name, and leaves the base system alone unless `--system`. Void uses
+  `xbps-install`; Fedora gives DNF the exact RPM versions in the selected
+  repository, so the same transaction handles upgrades and downgrades. The run
+  reports how many packages the system lane is holding. A bare distribution
+  upgrade also installs newer Ryoku packages but runs no doctor; see
+  [A bare distribution upgrade](updates.md#a-bare-distribution-upgrade).
 
 Fedora packages are published per release. If the running release has no Ryoku
 repository, `ryoku update` leaves the installed Ryoku RPMs in place and says
@@ -234,6 +253,10 @@ choice as any other install (`ryoku-host apps ryoku on|off ryoport`), then
 `ryoku apps apply ryoport` hides or restores its launcher. After installing a standalone package,
 `ryoku apps reconcile ryotunes` or `ryoku apps reconcile ryoport` checks
 the new binary and launcher before it retires recognized legacy files.
+
+`ryoku apps update` fetches the package list and moves the installed Ryoku apps to
+what the track has, never `ryoku-desktop` or its parts. A source checkout's
+`deploy.sh` runs it.
 
 Release lookups use the same one-hour cache as `ryoku update`.
 
@@ -563,7 +586,11 @@ The last resort when the desktop is too broken to update normally: it resets the
 checkout to `main` and redeploys, **overwriting configs**. It hands off to
 `bin/ryoku-recovery`, preferring the copy in a local checkout and otherwise
 fetching the canonical script from the repo over the network, so it still works
-when the local build is broken.
+when the local build is broken. When even the `ryoku` command is gone, run it from a TTY:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ryoku-dev/ryoku/main/bin/ryoku-recovery | bash
+```
 
 ## Self-healing
 
@@ -832,7 +859,7 @@ mouse and keyboard like a person. It is off until the owner turns it on in
 | `ryoku-hub studio mcp [--project ID] [--private] [--scope card\|selection\|ask] [--selected id,id]` | Card Studio's tools over MCP on stdio; `studio_edit` is the one write, a batch of up to 64 operations saved as one undo step. `--project` keeps a session to that one design, `--scope ask` lists only the tools that read, and `--private` is the Studio chat's mode: a snapshot without words or files, and edits only checked, never saved |
 | `ryoku agent key set\|clear\|status <typesafe\|openai\|groq\|xai\|elevenlabs> [--ask]` | API keys in the keyring; `clear all` forgets every one |
 | `ryoku agent speech transcribe <openai\|groq\|xai\|elevenlabs> <wav>` / `say <openai\|elevenlabs\|xai> <text> <out>` | Hosted speech-to-text and voices with those keys, for `stt=` and `tts=` in `dictation.conf` |
-| `ryoku agent config get\|set decide [jev\|openai]` | The decision model voice asks about other ways of saying a command |
+| `ryoku agent config get\|set decide [ember\|jev\|openai\|off]` | The decision model voice asks about other ways of saying a command. Ryoku Ember unless you choose; `off` asks no decision model until you choose something else. Once Ember is turned off in Ryoni nothing goes to it, and your own TypeSafe key answers in its place |
 | `ryoku agent config get\|set computer-use [true\|false]` | The owner's opt-in, in `~/.config/ryoku/agent.conf` |
 | `ryoku agent stop` / `resume` | Hold every input action until resumed; Super+Ctrl+Escape, or Esc twice while an agent acts, runs `stop` |
 | `ryoku agent task pause\|resume\|cancel\|yes\|no\|status` | Control Ryoni's computer task; `yes` and `no` answer the step it waits on; for a press that is yours, `yes` says you made it |

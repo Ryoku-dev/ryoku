@@ -2,6 +2,7 @@
 // Every lasting change goes through ryoku-hub; Electron only reads project.json, once per state,
 // and hands those exact bytes to `studio validate` for the project and hashes them for the base.
 import { app, BrowserWindow, clipboard, dialog, shell } from "electron";
+import { execFile } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { FILE_KINDS, fileFilter, fileFolder } from "../files.mts";
@@ -32,8 +33,8 @@ export function register(ctx: Context): void {
       fn(payload === undefined || payload === null ? {} : check.object(payload), BrowserWindow.fromWebContents(event.sender)));
 
   on("projects", async () => {
-    const list = await studio("list") as { id: string; name: string; updated: number; thumb: string }[];
-    return list.map(({ id, name, updated, thumb }) => ({ id, name, updated, thumb: !!thumb }));
+    const list = await studio("list") as { id: string; name: string; updated: number; thumb: string; damaged?: boolean }[];
+    return list.map(({ id, name, updated, thumb, damaged }) => ({ id, name, updated, thumb: !!thumb, damaged: !!damaged }));
   });
   on("create", async p => {
     const args: string[] = [];
@@ -85,7 +86,11 @@ export function register(ctx: Context): void {
   });
   on("rename", p => studio("rename", [check.id(p.id), check.text(p.name, 120)]));
   on("duplicate", p => studio("duplicate", [check.id(p.id)]));
+  on("rescue", p => studio("rescue", [check.id(p.id), check.text(p.name, 120)]));
   on("delete", p => studio("delete", [check.id(p.id)]));
+  // every family fontconfig knows, as the Qt studio lists them; "Noto Sans,Noto Sans Thin" is Noto Sans
+  on("fonts", () => new Promise<string[]>(resolve => execFile("fc-list", [":", "family"], { timeout: 10_000, maxBuffer: 4 << 20 },
+    (_error, out) => resolve([...new Set(out.split("\n").map(line => line.split(",")[0].trim()))].sort((a, b) => a.localeCompare(b))))));
   on("schema", hubSchema);
   // what this ryoku-hub can do, and why editing is off when it lacks a verb the store needs (R23)
   on("capabilities", () => hubSchema().then(access, () => access(null)));

@@ -78,6 +78,80 @@ Implemented:
 The shell, Hub, CLI and wallpaper daemon reach Umbriel only through the seam.
 No compositor name appears outside `ryoku/wm/` and the Umbriel payload.
 
+## Effects
+
+Umbriel's effects take the place of Hyprland's plugins. The provider declares
+the `plugins` capability and answers `ryoku-wm-umbriel plugins` with `list`,
+`check`, `pending`, `rebuild`, `add` and `remove`, so
+**Windows > Window manager > Effects** is the same page: a list with a status,
+a settings button, and one place to install and update.
+
+- The list holds the presets packaged with the compositor, the known ones that
+  can be downloaded, and anything added from a repository. A row is hidden when
+  the installed build has no setting for it. Glass stays and says it needs a
+  newer build.
+- Downloads go to `~/.local/share/ryoku/umbriel-effects/<kind>/<name>/`. Each
+  has a `source.json` with its repository and commit; **Check for updates**
+  compares that commit. A failed download leaves the old copy in place.
+- **Add** takes a repository with `<kind>/<name>/effect.toml` files, such as
+  the community collection. An effect that names a file outside its repository
+  is refused. A folder that already holds another effect is left as it is.
+  Reinstall fetches the copy that is installed. It does not replace that
+  folder with a known effect of the same folder name. Remove deletes that
+  installed copy. A downloaded effect can be updated from the repository it
+  came from, even when its preset uses a name Ryoku also knows. **Check for
+  updates** then compares that copy with the repository it came from.
+  `ryoku doctor` and `ryoku update` fetch a known effect again only when it
+  is behind the commit Ryoku pinned. A newer commit in someone else's
+  repository waits until Update is pressed.
+- A saved effect the installed build cannot run is left out, and apply says so.
+- On pacman systems the page can also switch to, and rebuild, the development
+  packages of Umbriel and its portal, always together and in a terminal. The
+  dialog says this page has no way back to the stable packages.
+
+The settings sit beside what they change: glass and borders in **Window
+style**, the pointer in **Mouse**, window and workspace effects in
+**Animations**. **App rules** can choose or turn off glass for one app.
+A community animation starts at the duration and linear easing it ships
+with. A Duration or Easing already saved for that animation stays.
+
+Umbriel cannot override part of an included preset. When a setting such as
+**Glass look** changes one, the provider writes the whole preset to
+`settings.toml` and leaves out its include. An effect file also loads the
+effects it names, so each of those files is included once. When one of them
+has been changed, the file that names it is written out as well, and the
+changed preset is the only definition Umbriel reads.
+
+### Blur behind clear windows
+
+Umbriel skips blur where a window is less than 40% opaque
+(`blur_ignore_alpha`), so an app configured to be clear got none. Ryoku sets
+the cutoff to 0. The neutral blur switches become window rules that match
+every window and come before all others, so an app rule or `user.toml` wins:
+
+| Setting | Umbriel rule |
+| --- | --- |
+| Blur fully clear areas | `blur_ignore_alpha` 0, or 0.01 when off |
+| Blur menus and pop-ups | `blur_popups` |
+| See through to the wallpaper | `blur_optimized` |
+
+**See through to the wallpaper** writes that rule only while **Cache the
+blur** is on. With the cache off, the rule would hide the windows behind.
+
+A window that paints itself fully opaque shows nothing behind it on any
+compositor, unless its opacity is lowered. With the cutoff at 0, a window
+that paints only part of itself, such as a round one, gets blur in the
+unpainted corners as well.
+
+### Audio border
+
+The Audio border needs a spectrum feed. **Audio spectrum feed** in the list
+installs one. It runs only while Audio is the selected border, and listens to
+playback, never the microphone. If the feed cannot start, the rest of the
+desktop settings still save, and the Audio row says the feed is missing or
+not running. The feed stops when Umbriel's socket stops answering, and a
+later Umbriel with another socket gets a new feed.
+
 ## Computer use and agents
 
 Checked on Umbriel 1.1.0 in a headless instance with its own runtime dir and
@@ -122,6 +196,11 @@ session bus (`tests/umbriel/agent-computer-use.sh`, opt-in with
   falls back to its anchor. `nestedSession` is not claimed: no caller uses
   `ryoku wm nest` today. `screenCastPixels` is not claimed: the portal's
   ScreenCast stream size on a scaled output was not measured.
+  `cachedWindowBlur` is claimed because `appearance.blur.optimized` keeps a
+  blurred copy; whether a child surface refreshes it was not measured. With
+  `blursEveryWindow` (the first window rule in `defaults.toml`), the shell takes
+  the safe side and keeps the visualizer and the all-in-one widget on the desktop
+  until blur is off.
 - A headless Umbriel started on the live session bus imports its
   `WAYLAND_DISPLAY`, `DISPLAY` and `XDG_CURRENT_DESKTOP` into the user manager
   and starts `umbriel-session.target`. Run test instances under

@@ -1,5 +1,6 @@
 module shell.services
 singleton ShellState ShellState.qml
+singleton WindowBlur WindowBlur.qml
 singleton GameBarStore GameBarStore.qml
 singleton SidebarState SidebarState.qml
 ServiceLoader ServiceLoader.qml
@@ -21,6 +22,8 @@ singleton Notifs Notifs.qml
 singleton Audio Audio.qml
 singleton Equalizer Equalizer.qml
 singleton Tray Tray.qml
+TrayPointer TrayPointer.qml
+TrayImage TrayImage.qml
 singleton Dock Dock.qml
 singleton DockPreview DockPreview.qml
 singleton MusicPreview MusicPreview.qml

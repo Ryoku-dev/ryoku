@@ -10,20 +10,40 @@ Item {
 
     required property var hub
     property bool loaded: false
-    property bool ready: false
+    property bool known: false
+    property bool ryoni: false
+    property bool helper: false
+    // the system's name where Ryoni has no package
+    property string system: ""
 
     function focusRow(id) {
         page.focusRow(id);
     }
 
-    Component.onCompleted: Changes.run(["sh", "-c", "command -v ryoku-ryoni"], function(ok) {
-        root.ready = ok;
-        root.loaded = true;
-    }, { timeout: 3000 })
+    // a look that failed says nothing about what is installed: what an earlier one
+    // found stays, and it looks again
+    function look() {
+        Changes.run(["sh", "-c", "for name in ryoku-ryoni oni-helper pacman xbps-install rpm dnf dnf5; do command -v $name; done; true"], function(ok, out) {
+            if (ok) {
+                root.ryoni = out.indexOf("/ryoku-ryoni") >= 0;
+                root.helper = out.indexOf("/oni-helper") >= 0;
+                root.system = Schema.without(out);
+                root.known = true;
+            } else {
+                again.restart();
+            }
+            root.loaded = true;
+        }, { timeout: 3000 });
+    }
+    Timer { id: again; interval: 5000; onTriggered: root.look() }
+    Component.onCompleted: root.look()
+    // back from Ryoni, where the button that installs it is
+    readonly property bool windowActive: Window.active
+    onWindowActiveChanged: if (root.windowActive) root.look()
 
     readonly property var schema: ({
         title: Schema.title, lead: Schema.lead, sections: Schema.sections, related: Schema.related,
-        rows: !root.loaded ? [] : root.ready ? Schema.rows : Schema.rows.map(r => Object.assign({}, r, Schema.missing))
+        rows: !root.loaded ? [] : Schema.rows.map(r => Object.assign({}, r, root.known ? Schema.state(root.ryoni, root.helper, root.system) : Schema.unknown))
     })
 
     SettingsPage {

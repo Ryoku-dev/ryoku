@@ -1,5 +1,6 @@
 import QtQuick
 import Lithic
+import Ryoku.Ui.Singletons
 import "../../Singletons"
 
 // Fonts & icons' preview: the interface font large and at the chosen size, and a line in the
@@ -23,7 +24,8 @@ CutRect {
 
     Text {
         id: big
-        x: 16
+        anchors.left: parent.left
+        anchors.leftMargin: 16
         y: 2
         text: "Aa"
         font.family: root.face
@@ -41,6 +43,7 @@ CutRect {
         Text {
             width: parent.width
             text: root.face
+            horizontalAlignment: Text.AlignLeft
             font.family: root.face
             font.pixelSize: 15
             font.weight: Font.DemiBold
@@ -50,6 +53,7 @@ CutRect {
         Text {
             width: parent.width
             text: root.size + " pt"
+            horizontalAlignment: Text.AlignLeft
             font.family: Lithic.font.mono
             font.pixelSize: 10
             color: Lithic.fg3

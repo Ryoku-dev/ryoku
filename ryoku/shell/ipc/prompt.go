@@ -39,19 +39,21 @@ type updatePromptWait struct {
 }
 
 type updatePromptRequest struct {
-	Eyebrow   string `json:"eyebrow,omitempty"`
-	Title     string `json:"title"`
-	Detail    string `json:"detail,omitempty"`
-	Icon      string `json:"icon,omitempty"`
-	Positive  string `json:"positive"`
-	Negative  string `json:"negative"`
-	TimeoutMs int    `json:"timeoutMs,omitempty"`
+	Eyebrow   string   `json:"eyebrow,omitempty"`
+	Title     string   `json:"title"`
+	Detail    string   `json:"detail,omitempty"`
+	Items     []string `json:"items,omitempty"`
+	Icon      string   `json:"icon,omitempty"`
+	Positive  string   `json:"positive"`
+	Negative  string   `json:"negative"`
+	TimeoutMs int      `json:"timeoutMs,omitempty"`
 }
 
 func (d *daemon) startUpdatePrompt() {
 	s := &updatePromptState{d: d, redrawGrace: 30 * time.Second}
 	d.updatePrompt = s
 	d.registerCall("prompt.confirm", s.confirm)
+	d.registerCall("prompt.confirmItems", s.confirm)
 	d.registerCall("prompt.answer", s.answer)
 	d.registerCall("prompt.cancel", s.cancel)
 	d.registerCall("prompt.state", s.state)
@@ -82,18 +84,22 @@ func (s *updatePromptState) confirm(raw json.RawMessage) (any, error) {
 	}
 	s.nextID++
 	id := strconv.Itoa(s.nextID)
+	card := map[string]any{
+		"id":       id,
+		"mon":      mon,
+		"eyebrow":  req.Eyebrow,
+		"title":    req.Title,
+		"detail":   req.Detail,
+		"icon":     req.Icon,
+		"positive": req.Positive,
+		"negative": req.Negative,
+	}
+	if len(req.Items) > 0 {
+		card["items"] = req.Items
+	}
 	w := &updatePromptWait{
-		id: id,
-		card: map[string]any{
-			"id":       id,
-			"mon":      mon,
-			"eyebrow":  req.Eyebrow,
-			"title":    req.Title,
-			"detail":   req.Detail,
-			"icon":     req.Icon,
-			"positive": req.Positive,
-			"negative": req.Negative,
-		},
+		id:     id,
+		card:   card,
 		answer: make(chan string, 1),
 	}
 	w.display.Lock()

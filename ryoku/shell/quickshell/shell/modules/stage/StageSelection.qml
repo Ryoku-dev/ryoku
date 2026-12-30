@@ -748,8 +748,11 @@ Item {
             event.accepted = true;
             if (event.isAutoRepeat)
                 return;
-            GlobalStates.editDrawerSection = "widgets";
-            GlobalStates.editDrawerPage = "";
+            // The desktop's apps have a search of their own; from anywhere else it is the widgets'.
+            if (GlobalStates.editDrawerSection !== "widgets" || GlobalStates.editDrawerPage !== "desktopApps") {
+                GlobalStates.editDrawerSection = "widgets";
+                GlobalStates.editDrawerPage = "";
+            }
             GlobalStates.editDrawerOpen = true;
             GlobalStates.editSearchFocusRequested();
             return;

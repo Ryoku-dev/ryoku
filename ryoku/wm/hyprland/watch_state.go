@@ -2,6 +2,7 @@ package main
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 
 	wm "ryoku-wm"
@@ -18,11 +19,15 @@ const (
 )
 
 type watchState struct {
-	monitors []hyprMonitor
-	windows  []wm.Window
-	last     map[wm.FrameKind]wm.Frame
-	emit     func(wm.Frame)
-	wants    func(wm.FrameKind) bool
+	session         bool
+	keyboardPending bool
+	keyboards       []keyboard
+	layoutSources   []string
+	monitors        []hyprMonitor
+	windows         []wm.Window
+	last            map[wm.FrameKind]wm.Frame
+	emit            func(wm.Frame)
+	wants           func(wm.FrameKind) bool
 }
 
 func newWatchState(emit func(wm.Frame), wants func(wm.FrameKind) bool) *watchState {
@@ -41,6 +46,9 @@ func (s *watchState) publish(f wm.Frame) {
 }
 
 func (s *watchState) refresh(dirty refreshMask) {
+	if dirty&refreshKeyboard != 0 && s.wants(wm.FrameKeyboard) {
+		s.refreshKeyboard()
+	}
 	if dirty&(refreshOutputs|refreshWorkspaces|refreshWindows) != 0 &&
 		(s.monitors == nil || dirty&refreshOutputs != 0) {
 		mons, err := readMonitors()
@@ -62,11 +70,6 @@ func (s *watchState) refresh(dirty refreshMask) {
 		if wins := readWindows(s.monitors); wins != nil {
 			s.windows = wins
 			s.publish(wm.Frame{Kind: wm.FrameWindows, Windows: wins})
-		}
-	}
-	if dirty&refreshKeyboard != 0 && s.wants(wm.FrameKeyboard) {
-		if active, all := readKeyboard(); active != "" {
-			s.publish(wm.Frame{Kind: wm.FrameKeyboard, KeyboardLayout: active, KeyboardLayouts: all})
 		}
 	}
 }
@@ -114,6 +117,18 @@ func (s *watchState) event(line string) refreshMask {
 	case "monitoradded", "monitoraddedv2", "monitorremoved", "configreloaded":
 		return refreshAll
 	case "activelayout":
+		source, _, _ := strings.Cut(data, ",")
+		// Only a known device can be the source of a group change. Keep its
+		// most recent position, even if a new device announces itself next.
+		for _, old := range s.keyboards {
+			if old.Name == source && old.usable() {
+				if i := slices.Index(s.layoutSources, source); i >= 0 {
+					s.layoutSources = slices.Delete(s.layoutSources, i, i+1)
+				}
+				s.layoutSources = append(s.layoutSources, source)
+				break
+			}
+		}
 		return refreshKeyboard
 	}
 	return 0

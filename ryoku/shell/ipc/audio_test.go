@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestAudioEventLine(t *testing.T) {
@@ -117,5 +120,64 @@ func TestAudioStateSurvivesDeadServer(t *testing.T) {
 	frame := (&audioState{}).state()
 	if frame.Volume != -1 || frame.MicVolume != -1 {
 		t.Fatalf("unreadable server must report -1 levels, not zero: %+v", frame)
+	}
+}
+
+type fakeAudioSubscribe struct{ lines chan string }
+
+func (f fakeAudioSubscribe) Lines() <-chan string { return f.lines }
+func (f fakeAudioSubscribe) Wait() error          { return nil }
+func (f fakeAudioSubscribe) Kill()                {}
+
+// The shell starts after startAudio, so a sound server that does not answer
+// yet must not hold it back, and its first answer must still arrive.
+func TestStartAudioDoesNotWaitForServer(t *testing.T) {
+	answer := make(chan struct{})
+	infos := make(chan struct{}, 8) // the volume grid and each reading ask once
+	var reads atomic.Int32
+	oldPactl, oldSubscribe := runPactl, startAudioSubscribe
+	runPactl = func(args ...string) (string, error) {
+		<-answer
+		if args[0] == "info" {
+			infos <- struct{}{}
+			return "", nil
+		}
+		// the first reading runs into its time limit, and no event follows
+		if args[0] == "get-sink-volume" && reads.Add(1) == 1 {
+			return "", errors.New("signal: killed")
+		}
+		return "Volume: 44% Mute: no\n", nil
+	}
+	startAudioSubscribe = func() (audioSubscribe, error) {
+		return fakeAudioSubscribe{lines: make(chan string)}, nil
+	}
+	t.Cleanup(func() { runPactl, startAudioSubscribe = oldPactl, oldSubscribe })
+
+	d := &daemon{quit: make(chan struct{})}
+	defer close(d.quit)
+	started := make(chan struct{})
+	go func() { d.startAudio(); close(started) }()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		close(answer)
+		<-started
+		t.Fatal("startAudio waited for the sound server")
+	}
+	sub := d.topic("audio").subscribe()
+	defer d.topic("audio").unsubscribe(sub)
+	close(answer)
+	<-infos
+	<-infos
+	limit := time.After(5 * time.Second)
+	for {
+		select {
+		case frame := <-sub.frames:
+			if strings.Contains(string(frame), `"volume":0.44`) {
+				return
+			}
+		case <-limit:
+			t.Fatal("no reading once the server answers")
+		}
 	}
 }

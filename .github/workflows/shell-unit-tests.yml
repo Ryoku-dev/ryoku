@@ -9,17 +9,11 @@ name: Shell unit tests
 
 on:
   pull_request:
+    # the tests read QML, Go, JSON, scripts and docs, not only .js
     paths:
-      - 'ryoku/shell/**/*.mjs'
-      - 'ryoku/shell/**/*.js'
-      - 'ryoku/hub/**/*.mjs'
-      - 'ryoku/hub/**/*.js'
-      - 'ryoku/apps/**/*.mjs'
-      - 'ryoku/apps/**/*.js'
-      - 'ryoku/browser/**/*.mjs'
-      - 'ryoku/browser/**/*.js'
-      - 'ryoku/shell/quickshell/plugins/discover.sh'
-      - 'ryoku/shell/quickshell/plugins/discover.test.sh'
+      - 'ryoku/**'
+      - 'docs/**'
+      - 'README.md'
       - 'system/hardware/audio/ryoku-volume'
       - 'tests/ryoku-volume.sh'
       - 'tests/shell-unit-tests.sh'
@@ -27,17 +21,11 @@ on:
   push:
     branches:
       - main
+      - unstable-dev
     paths:
-      - 'ryoku/shell/**/*.mjs'
-      - 'ryoku/shell/**/*.js'
-      - 'ryoku/hub/**/*.mjs'
-      - 'ryoku/hub/**/*.js'
-      - 'ryoku/apps/**/*.mjs'
-      - 'ryoku/apps/**/*.js'
-      - 'ryoku/browser/**/*.mjs'
-      - 'ryoku/browser/**/*.js'
-      - 'ryoku/shell/quickshell/plugins/discover.sh'
-      - 'ryoku/shell/quickshell/plugins/discover.test.sh'
+      - 'ryoku/**'
+      - 'docs/**'
+      - 'README.md'
       - 'system/hardware/audio/ryoku-volume'
       - 'tests/ryoku-volume.sh'
       - 'tests/shell-unit-tests.sh'
@@ -46,6 +34,16 @@ on:
 
 permissions:
   contents: read
+
+# A newer push to a pull request replaces its run. A push to a branch keeps its
+# own: the package gate counts a cancelled run as a failed one.
+concurrency:
+  group: shell-unit-tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
 
 jobs:
   unit:

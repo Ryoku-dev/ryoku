@@ -46,7 +46,7 @@ func (d *Disclosure) Layout(gtx layout.Context, th *theme.Theme, content layout.
 		contentGTX = contentGTX.Disabled()
 	}
 	record := op.Record(gtx.Ops)
-	semantic.DescriptionOp("Expanded content").Add(gtx.Ops)
+	semantic.DescriptionOp(word("Expanded content")).Add(gtx.Ops)
 	dimensions := content(contentGTX)
 	call := record.Stop()
 	visible := min(dimensions.Size.Y, max(0, int(float32(dimensions.Size.Y)*progress+.5)))

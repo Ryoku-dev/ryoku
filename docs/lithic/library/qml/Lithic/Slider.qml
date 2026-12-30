@@ -51,9 +51,10 @@ T.Slider {
         const minimum = Math.min(from, to);
         const maximum = Math.max(from, to);
         let next = value;
-        if (event.key === Qt.Key_Left || event.key === Qt.Key_Down)
+        // mirrored: the scale starts at the right, so Left and Right turn round like Qt's own keys
+        if (event.key === Qt.Key_Down || event.key === (root.mirrored ? Qt.Key_Right : Qt.Key_Left))
             next = value - _keyboardStep;
-        else if (event.key === Qt.Key_Right || event.key === Qt.Key_Up)
+        else if (event.key === Qt.Key_Up || event.key === (root.mirrored ? Qt.Key_Left : Qt.Key_Right))
             next = value + _keyboardStep;
         else if (event.key === Qt.Key_Home)
             next = minimum;
@@ -70,14 +71,14 @@ T.Slider {
         }
     }
 
-    Component.onCompleted: _previous = visualPosition
-    onVisualPositionChanged: Qt.callLater(root._settlePrevious)
+    Component.onCompleted: _previous = position
+    onPositionChanged: Qt.callLater(root._settlePrevious)
     function _settlePrevious() {
-        root._previous = root.visualPosition
+        root._previous = root.position
     }
 
     onMoved: {
-        const delta = visualPosition - _previous
+        const delta = position - _previous
         if (delta === 0 || Lithic.reduceMotion || !visible || _s.look.slider !== "wake")
             return
         if (!wakeFrames.running)
@@ -90,7 +91,7 @@ T.Slider {
         id: wakeFrames
         running: root._energy > 0 && root.visible
         onTriggered: {
-            const step = Spatial.wakeStep({ x: root._wakeX, energy: root._energy }, root.visualPosition,
+            const step = Spatial.wakeStep({ x: root._wakeX, energy: root._energy }, root.position,
                                           Math.min(32, frameTime * 1000),
                                           Lithic.style.motion.wakeFollow, Lithic.style.motion.wakeSettle)
             root._wakeX = step.x
@@ -101,16 +102,19 @@ T.Slider {
     HoverHandler { cursorShape: Qt.PointingHandCursor }
 
     background: Item {
+        id: face
         x: root.leftPadding
         y: root.topPadding
         width: root.availableWidth
         height: root.availableHeight
+        // drawn from the start of the scale; mirrored, the drawing turns round as the pointer already does
+        transform: Scale { origin.x: face.width / 2; xScale: root.mirrored ? -1 : 1 }
 
         FocusRing {
             readonly property bool _handle: root._s.look.slider !== "wake"
             readonly property real _wide: root._s.size.sliderHandleWidth * root._scale
             readonly property real _tall: Math.min(parent.height, root._s.size.sliderHandleHeight * root._scale)
-            x: (_handle ? root.visualPosition * (parent.width - _wide) : 0) - outset
+            x: (_handle ? root.position * (parent.width - _wide) : 0) - outset
             y: (_handle ? (parent.height - _tall) / 2 : 0) - outset
             width: (_handle ? _wide : parent.width) + outset * 2
             height: (_handle ? _tall : parent.height) + outset * 2
@@ -158,7 +162,7 @@ T.Slider {
             }
 
             Item {
-                width: root.visualPosition * parent.width
+                width: root.position * parent.width
                 height: parent.height
                 clip: true
                 // a clip of no width clips nothing in Qt
@@ -185,7 +189,7 @@ T.Slider {
         Item {
             id: bar
             readonly property real _wide: root._s.size.sliderHandleWidth * root._scale
-            readonly property real _at: _wide / 2 + root.visualPosition * Math.max(0, width - _wide)
+            readonly property real _at: _wide / 2 + root.position * Math.max(0, width - _wide)
             readonly property real _gap: _wide / 2 + root._s.size.sliderGap * root._scale
             readonly property real _thick: root._s.size.sliderTrack * root._scale
             readonly property real _stop: root._s.size.sliderStop * root._scale
@@ -240,7 +244,7 @@ T.Slider {
         Item {
             id: rail
             readonly property real _knob: root._s.size.sliderHandleWidth * root._scale
-            readonly property real _at: _knob / 2 + root.visualPosition * Math.max(0, width - _knob)
+            readonly property real _at: _knob / 2 + root.position * Math.max(0, width - _knob)
 
             CutRect {
                 anchors.verticalCenter: parent.verticalCenter

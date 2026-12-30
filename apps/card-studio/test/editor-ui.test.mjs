@@ -175,6 +175,16 @@ test("Design makes, moves, undoes, reopens, takes a GIF, meets outside edits and
   await view.click(button("Add text"));
   const text = await until(async () => (await hub("load", a)).layers.find(l => l.kind === "text" && l.text === "Your words"), "the text on disk");
 
+  // any installed font, by its name; one that is not here stays named (once all but three read "Display")
+  const FONT = `[...document.querySelectorAll(".ed-choice")].find(c => c.textContent.startsWith("Font"))?.querySelector("select")`;
+  const family = await until(() => view.evaluate(`[...${FONT}?.options ?? []].find(o => o.value.startsWith("="))?.textContent`), "the installed fonts");
+  const pickFont = value => view.evaluate(`(() => { const s = ${FONT}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+  await pickFont(`=${family}`);
+  await until(async () => (await layer(a, text.id)).family === family, "the font on disk");
+  await until(() => view.evaluate(`${FONT}.selectedOptions[0].textContent === ${JSON.stringify(family)}`), "the font's name shown");
+  await pickFont("display");
+  await until(async () => !(await layer(a, text.id)).family, "the card's lettering again");
+
   // a switch draws its knob inside its track in every style: at the start when off, the end when on
   // (the knob once had no size under a look, an empty track)
   const KNOB = `(() => {
@@ -559,6 +569,35 @@ test("quitting while a conflict is open saves the draft as a copy and leaves the
   assert.equal((await hub("load", id)).name, "Theirs");
   const copy = await hub("load", designs.find(d => d.id !== id).id);
   assert.ok(copy.layers.find(l => l.name === "Bird 1").x > bird.x, "the draft's move is in the copy");
+});
+
+test("the badge field cuts whole letters, and an input method phrase lands as one", { timeout: 300_000 }, async t => {
+  const box = await sandbox();
+  box.mockEngine();
+  t.after(() => box.close());
+  const hub = hubOf(box);
+  const id = (await hub("create", "--name", "Badge", "--template", "paper")).id;
+  const { bus, view } = await launch(t, box);
+  await view.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await until(async () => (await view.evaluate("document.body?.innerText"))?.includes("Blank canvas"), "the Create section");
+  bus.open(`design/${id}`);
+  await until(async () => (await view.evaluate(NAME)) === "Badge", "the design");
+  await view.click(button("Team badge"));
+  const FIELD = `'input[aria-label="Badge kanji, up to four"]'`;
+  const value = () => view.evaluate(`document.querySelector(${FIELD})?.value`);
+  await until(async () => (await view.evaluate(`!!document.querySelector(${FIELD})`)), "the badge field");
+  for (const [typed, kept] of [["力🇪🇸🇫🇷", "力🇪🇸"], ["力力力🇪🇸a", "力力力"], ["🔥🔥🔥🔥🔥", "🔥🔥🔥🔥"]]) {
+    await view.type("Badge kanji, up to four", typed);
+    await until(async () => (await value()) === kept, `${typed} lands as ${kept}`);
+  }
+  await view.evaluate(`(() => { const f = document.querySelector(${FIELD}); f.focus(); f.select(); })()`);
+  await view.key("Backspace");
+  await until(async () => (await value()) === "", "the field emptied");
+  await view.send("Input.imeSetComposition", { text: "chikara", selectionStart: 7, selectionEnd: 7 });
+  await until(async () => (await value()) === "chikara", "the raw phrase shown whole");
+  await view.send("Input.insertText", { text: "力" });
+  await until(async () => (await value()) === "力", "the phrase landed as one letter");
+  await until(async () => (await hub("load", id)).card.badge.kanji === "力", "the kanji on disk");
 });
 
 // A video card (G27, R40): `studio video set` touches project.json's time and leaves its bytes, and

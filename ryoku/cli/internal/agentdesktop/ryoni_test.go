@@ -235,3 +235,20 @@ func TestTaskOnOldRyoni(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+// With no Ryoni, only a system Ryoku apps offers it on is sent there.
+func TestVoiceWithoutRyoni(t *testing.T) {
+	saved := ryoniCall
+	t.Cleanup(func() { ryoniCall = saved })
+	ryoniCall = func(context.Context, any) (map[string]any, error) { return nil, errNoRyoni }
+	for manager, want := range map[string]string{
+		"pacman": "Install Ryoni from Ryoku Settings › Ryoku apps to ask anything.",
+		"dnf":    "Ryoni is not available for Fedora yet.",
+		"xbps":   "Ryoni is not available for Void Linux yet.",
+	} {
+		t.Setenv("RYOKU_HOST_PKGMGR", manager)
+		if got := ryoniAnswer(context.Background(), voiceResult{}, "hello").Reply; got != "I didn't catch a command. "+want {
+			t.Errorf("%s: %q", manager, got)
+		}
+	}
+}

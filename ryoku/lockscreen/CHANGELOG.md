@@ -1,6 +1,9 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **The lock screen checks the keyboard layout again after wake.** Keyboards
+  with the same layouts and variants switch together, including newly connected
+  keyboards. The language label clears if Ryoku cannot confirm the active layout.
 - **Signing in on Void no longer returns you to the login screen (#1253).** On a
   display that takes a moment to switch consoles, SDDM's own switch killed the
   session it had just started, and the next login screen too. Ryoku now switches

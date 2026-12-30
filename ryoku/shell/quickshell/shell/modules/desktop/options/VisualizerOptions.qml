@@ -184,7 +184,7 @@ Column {
     MenuSlider {
         id: ySld
         visible: !opts.aura
-        label: I18n.tr("Down")
+        label: opts.cap(I18n.tr("down"))
         from: 0; to: 1
         value: opts.cfg.y + opts.cfg.h / 2
         valueText: Math.round(ySld.value * 100) + "%"
@@ -448,7 +448,7 @@ Column {
         readonly property real cw: (width - 2 * columnSpacing) / 3
         MenuChip {
             width: parent.cw; height: Theme.ctlH
-            label: I18n.tr("Mirror"); selected: opts.inst.mirror
+            label: I18n.tr("Symmetric"); selected: opts.inst.mirror
             onClicked: opts.cfg.toggleMirror()
         }
         MenuChip {

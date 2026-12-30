@@ -111,6 +111,17 @@ func TestServesNoForeignShellAPIs(t *testing.T) {
 	}
 }
 
+// niri blurs live, so claiming either would keep the visualizer in the
+// full-screen window for nothing.
+func TestClaimsNoKeptPictureBlur(t *testing.T) {
+	c := wm.Caps{Supports: capsManifest}
+	for _, capability := range []wm.Capability{wm.CapCachedWindowBlur, wm.CapBlursEveryWindow} {
+		if c.Has(capability) {
+			t.Errorf("niri must not claim %q", capability)
+		}
+	}
+}
+
 // nest runs a hidden niri inside a headless weston, and niri there takes
 // virtual input and screencopy like on the desktop, so an agent can be given
 // a screen of its own.

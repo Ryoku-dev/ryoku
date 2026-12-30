@@ -1,11 +1,66 @@
 Ryoku
+Copyright (C) 2026 neur0map and the Ryoku contributors
+https://github.com/Ryoku-dev/ryoku
 
-Ryoku is distributed under the GNU General Public License version 3.
+Ryoku is distributed under the GNU General Public License version 3 (see LICENSE),
+with the additional terms below.
+
+
+Additional terms (GNU GPL version 3, section 7)
+
+These terms cover the material in this repository that neur0map wrote or may
+license. You may still run, study, change and share it under the GPL. Everybody
+else's code stays under its own terms: what other contributors wrote stays under the
+plain GNU GPL version 3, and parts from other projects keep their authors and
+licenses, which CREDITS.md and the rest of this file name. The terms begin with the
+first version that carries them. Versions released before that stay as they were
+released.
+
+1. Keep the credit (section 7(b)).
+   Every copy and every modified version keeps this NOTICE and the copyright lines.
+   A modified version also shows this line in its README, and in any about, credits
+   or welcome screen it has:
+
+     Based on Ryoku by neur0map (https://github.com/Ryoku-dev/ryoku)
+
+2. Put it at the top.
+   In the README the line stands before the title or directly under it. The plain
+   text line is always enough. The badge in CREDITS.md may stand in its place.
+
+3. Say that you changed it (section 7(c)).
+   A modified version is clearly marked as modified. It does not claim to be the
+   original Ryoku, or to be the original work of somebody else.
+
+4. The name and the logo stay with Ryoku (section 7(e)).
+   No rights are granted to use the name "Ryoku" or its logo as the branding of
+   another project. You may always say truthfully that your work is based on Ryoku,
+   and you may use the badge, with the logo in it, to say so. Neither means that
+   Ryoku endorses the project.
+
+If one of these terms should go beyond what section 7 allows, the others still hold.
+
+Terms 1 and 2 ask for the line only from works that copy or adapt the material
+above. As an exception, these need no line, but the GPL still applies to any of our
+code in them, and they keep its notices:
+
+  - using Ryoku, and showing it in pictures or videos
+  - packaging Ryoku for a distribution, with the small changes that takes
+  - a subshell, bar style, widget, plugin, theme or rice made for Ryoku, also when
+    it starts from a Ryoku template or is offered in the Ryostore
+
+
+What Ryoku is built from
 
 Ryoku's alpha series (through v0.1.1-alpha) began as a fork of Omarchy, created by
 David Heinemeier Hansson and contributors (https://github.com/basecamp/omarchy).
-The beta tree was pruned and rebuilt from an empty root; its installer, shell,
-theming, boot art, tooling and system definition are Ryoku's own.
+The beta tree was rebuilt from an empty root. Three files in it are still
+adapted from Omarchy: the boot splash script
+(system/boot/plymouth/ryoku/ryoku.script), from Omarchy's Plymouth theme,
+system/hardware/audio/ryoku-restart-audio, from omarchy-restart-audio, and
+system/hardware/bluetooth/ryoku-bluetooth-tune, from the way Omarchy sets
+AutoEnable. They are modified versions. Omarchy is Copyright (c) David
+Heinemeier Hansson and released under the MIT License, whose text is at the end
+of this file, compatible with Ryoku's GPL-3 distribution.
 
 The Ryoku shell is an original, custom shell. Its frame-blob rendering (the
 Ryoku.Blobs QML/C++ plugin) and parts of its animation and motion curves are
@@ -21,8 +76,8 @@ DankMaterialShell, created by Avenge Media LLC and contributors:
 
   https://github.com/AvengeMedia/DankMaterialShell
 
-DankMaterialShell is released under the MIT License. Copyright (c) 2025
-Avenge Media LLC.
+DankMaterialShell is released under the MIT License, whose text is at the end of
+this file. Copyright (c) 2025 Avenge Media LLC.
 
 The configurable frame-bar layout, bounded rail/widget catalogue organisation,
 and Bar Studio workflow are adapted from OkShell by John Oberhauser:
@@ -100,11 +155,11 @@ Attribution-ShareAlike; the warning, plug, unplug and device sounds
 Ivica Bukvic, Creative Commons Attribution-ShareAlike.
 
 Voice typing (`ryoku-dictation`, `ryoku/dictation/`) builds
-transcribe.cpp v0.4.2 by handy-computer
+transcribe.cpp v0.6.0 by handy-computer
 (https://github.com/handy-computer/transcribe.cpp, MIT) from a pinned release
 tarball, and runs it on ggml (MIT) with the CPU backend linked in; optional GPU
 backend packages build ggml's Vulkan module from the same source. The English
-model the package ships, parakeet-tdt_ctc-110m-Q8_0.gguf, is NVIDIA's Parakeet
+model Settings offers to download, parakeet-tdt_ctc-110m-Q8_0.gguf, is NVIDIA's Parakeet
 family converted and quantised by handy-computer
 (https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf) under
 CC-BY-4.0, derived from NVIDIA Parakeet TDT. Models a user downloads from
@@ -226,7 +281,41 @@ modified version, drawn by Ryoku's desktop widget host. iNiR is released under
 the GNU General Public License version 3 with additional terms under its
 section 7: keep this attribution in the README and any about or credits
 screen, mark modified versions as modified, and use none of the names "iNiR"
-and "iRiS", their logos or the Kira mascot as your own branding.
+and "iRiS", their logos or the Kira mascot as your own branding. iNiR's own NOTICE
+is at the end of this file, word for word.
+
+These parts are ported from iNiR too, under the same terms, and are modified
+versions: the recording island
+(ryoku/shell/quickshell/shell/modules/bar/RecordIsland.qml), the Discord-ready
+copy of a recording (ryoku/shell/scripts/ryoku-cmd-discord-compress and its
+stage in ryoku-cmd-record), and the aura visualizer (ryoku/ui/lib/aura.js and
+ryoku/ui/shaders/aura.frag).
+
+The Stage Editor's edit mode logic, widget nudging and edit card come from
+immaterial-impulse v0.32.0 by XephyLon
+(https://github.com/XephyLon/immaterial-impulse). In
+ryoku/shell/quickshell/stage/modules/, common/functions/widget_nudge.js is a
+copy with only its header added, and common/functions/edit_mode.js and
+ii/background/EditModeCard.qml are modified versions. immaterial-impulse is
+released under the GNU General Public License version 3; the ported portions
+keep that license.
+
+The Studio and Sand wallpaper transitions
+(ryoku/shell/quickshell/shell/modules/wallpaper/skwd/) are adapted from
+skwd-paper 1.0.0-beta.29 by liixini (https://github.com/liixini/skwd-paper),
+Copyright (c) 2025-2026 liixini, with work Copyright (c) 2010-2025 three.js
+authors in Studio, both released under the MIT License. The NOTICE in that
+folder has the text.
+
+Voice control's phrase tables, head tracking words and bookmarks
+(ryoku/cli/internal/agentdesktop/voice.go) follow easyspeak
+(https://github.com/ctsdownloads/easyspeak), released under the GNU General
+Public License version 3.
+
+Card Studio (apps/card-studio/) copies its button from T3 Code by T3 Tools Inc.
+(https://github.com/pingdotgg/t3code), by way of Ryoni, and follows its tooltip
+pattern and its colours. T3 Code is released under the MIT License. That text,
+the font licenses and the exact revisions are in apps/card-studio/licenses/.
 
 The Ryogami wallpaper picker (ryoku/shell/ryogami/picker/) is a port of
 skwd-wall v2 by liixini (https://github.com/liixini/skwd-wall), and Wallpaper
@@ -238,7 +327,7 @@ copying its code.
 The Hyprland animation presets (ryoku/hyprland/modules/animations/) are
 ported from dusky by dusklinux (https://github.com/dusklinux/dusky).
 Copyright (c) 2026 dusklinux, dusky. dusky is released under the MIT License,
-compatible with Ryoku's GPL-3 distribution.
+whose text is at the end of this file, compatible with Ryoku's GPL-3 distribution.
 
 The key sound profiles (ryoku-keysounds-profiles) are real switch recordings
 cut from the Mechvibes packs (https://github.com/hainguyents13/mechvibes) and
@@ -274,7 +363,10 @@ itself a port of the AndroidX shape library, released under the Apache License
 2.0, whose text ships beside them. Its fuzzy search
 (stage/modules/common/functions/fuzzysort.js) is fuzzysort by farzher
 (https://github.com/farzher/fuzzysort), Copyright (c) 2018 Stephen Kamenar,
-released under the MIT License.
+released under the MIT License, whose text is at the end of this file. It holds a
+modified copy of FastPriorityQueue.js by Daniel Lemire
+(https://github.com/lemire/FastPriorityQueue.js), released under the Apache
+License 2.0, whose text ships in stage/modules/common/widgets/shapes/.
 
 palette-bridge (ryoku/palette-bridge/), which carries wallpaper colours into
 other apps, is Copyright (c) 2026 Rayyan and released under the MIT License,
@@ -303,21 +395,28 @@ license and notices. Ryotunes (https://github.com/Ryoku-dev/ryotunes) is a
 modified work derived from LiMusic by SimoHypers
 (https://github.com/SimoHypers/limusic), released under the GNU General Public
 License version 3 or later, and its UPSTREAM.md records what it took. Hyakki,
-the optional agent app, is an unofficial fork of T3 Code
+an earlier agent app that Ryoku no longer ships, is an unofficial fork of T3 Code
 (https://github.com/pingdotgg/t3code) by T3 Tools, Inc. and the T3 Code
 contributors, released under the MIT License. Hyakki is not affiliated with or
 endorsed by T3 Tools, Inc. and uses none of its marks as its own branding.
 
-RyoStore's store app is built from https://github.com/Ryoku-dev/ryostore-attempt-3
+RyoStore's store app is built from https://github.com/Ryoku-dev/ryostore-app
 at the revision pinned in release/packages/ryoku-desktop/ryostore-source.sh. It
 descends from RyoMarket by Aether and is released under GNU GPL version 3. It
 follows Ryoku's appearance and uses the RyoStore backend. Its license ships with
 the package.
 
-Oni's pointer helper uses the wlr virtual pointer protocol
-(ryoku/oni/wayland/wlr-virtual-pointer-unstable-v1.xml), Copyright (c) 2019
-Josef Gajdusek, released under the MIT License. The license is in that file and
-ships with ryoku-shell.
+The Settings input helper (ryoku/hub/input/) uses the wlr virtual pointer
+protocol (ryoku/hub/input/wlr-virtual-pointer-unstable-v1.xml), Copyright (c)
+2019 Josef Gajdusek, released under the MIT License. The license is in that
+file.
+
+The first Oni and Ryoni lived in this repository, in ryoku/oni, until December
+2026. Ryoni now has its own repository, https://github.com/Ryoku-dev/ryoni,
+which carries its own notices in desktop/licenses. The paragraphs from here to
+the MIT License text are about that first version. Its files are no longer in
+this tree, but they are in its history, so the attributions stay. Paths and
+package names in them are as they were then.
 
 Oni's keyboard helper also uses the virtual keyboard protocol in
 ryoku/dictation/proto/virtual-keyboard-unstable-v1.xml, released under the MIT
@@ -438,3 +537,67 @@ models (Apache-2.0, ggml-org's builds on Hugging Face of Julia-1 by
 SupersonicLabs and Laya by Convai Innovations) and runs llama-server from
 llama.cpp (https://github.com/ggml-org/llama.cpp, MIT) when it is installed.
 Ryoku ships none of them; each keeps its own license.
+
+----------------------------------------------------------------------------
+
+The MIT License, for the works above that point here:
+
+  Omarchy, Copyright (c) David Heinemeier Hansson
+  DankMaterialShell, Copyright (c) 2025 Avenge Media LLC
+  dusky, Copyright (c) 2026 dusklinux, dusky
+  fuzzysort, Copyright (c) 2018 Stephen Kamenar
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+----------------------------------------------------------------------------
+
+The NOTICE of iNiR, for the parts above that come from it:
+
+iNiR
+Copyright (C) 2025-2026 snowarch
+https://github.com/snowarch/inir
+
+iNiR is free software under the GNU General Public License, version 3 (see LICENSE). It started as a
+fork of end-4's illogical-impulse (GPL-3.0). Code that came from there, and code contributors wrote
+under plain GPL-3.0, keeps its own authors and stays under plain GPL-3.0.
+
+
+Additional terms (GNU GPL version 3, section 7)
+
+These terms apply to all material in this repository authored by snowarch, including all of iRiS
+(modules/iris) and the rest of iNiR's own code, artwork and documentation. They add to the GPL; they
+take none of its freedoms away. You may still run, study, change and share this work under the GPL.
+
+1. Keep the credit (section 7(b)).
+   Every copy and every modified version must keep this NOTICE and the copyright lines, and must show
+   the attribution "Based on iNiR by snowarch (https://github.com/snowarch/inir)" in its README and in
+   any about, credits or welcome screen it has.
+
+2. Don't pass it off as yours (section 7(c)).
+   A modified version must be clearly marked as modified. It must not claim to be iNiR or iRiS, and
+   it must not present this work, or any part of it, as the original creation of anyone other than
+   its authors. Copying iRiS or other parts of iNiR into another project and calling them your own
+   work without the attribution in term 1 is not permitted.
+
+3. The names and identity are not licensed (section 7(e)).
+   No rights are granted to the names "iNiR" and "iRiS", their logos, the Kira mascot, or the
+   project's visual identity. A fork or derivative must use a different name and logo. Saying
+   truthfully that your work is "based on iNiR" is allowed and expected.
+
+Violating these terms ends your rights under the GPL for this material (GPL-3.0 section 8).

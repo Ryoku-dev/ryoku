@@ -18,7 +18,7 @@ const pluginDir = "/usr/lib/hyprland/plugins"
 // runPlugins dispatches the plugin subsystem verb.
 func runPlugins(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("plugins needs list|inspect|pending|rebuild|sync|add|remove")
+		return fmt.Errorf("plugins needs list|inspect|pending|rebuild|sync|refresh|add|remove")
 	}
 	switch args[0] {
 	case "list":
@@ -31,6 +31,14 @@ func runPlugins(args []string) error {
 		return runPluginRebuild(args[1:])
 	case "sync":
 		return runPluginSync()
+	case "refresh":
+		// only an apply rewrites the block in user.lua, and an old one can loop.
+		// A store that cannot be read would read as Hyprdrive off
+		ns, ok := readNeutralStore(desktopStorePath())
+		if !ok {
+			return nil
+		}
+		return writeHyprdriveBlock(overridesFromNeutral(ns))
 	case "add":
 		return runPluginAdd(args[1:])
 	case "remove":

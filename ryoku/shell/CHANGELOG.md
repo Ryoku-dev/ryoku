@@ -13,6 +13,167 @@
   clips with `ClippingRectangle` so profile pictures survive sparse RPC updates
   and style or layout switches, and adds five layouts (`grid`, `pills`, `strip`,
   `spotlight`, `roster`) via `gamebar.voiceLayout`.
+- **An app's name in the dock is no longer hidden behind a window.** The name
+  shown when you point at a dock icon sat below your windows, so a window near
+  the dock covered it. It now shows above them, while the dock itself still
+  stays below.
+- **The desktop's right-click menu has a "Power…" row.** It opens the power
+  menu: lock, log out, suspend, restart and power off.
+- **The Stage Editor's preview keeps the bar.** The desktop covered it while
+  editing, so the card did not show what the screen would look like.
+- **The Stage Editor shows a Wallpaper Engine wallpaper in its preview (#1340).**
+  The card was empty while the live scene stayed full screen behind it, so
+  nothing could be placed against the picture. It shows the scene's still now.
+- **Plugging in a keyboard no longer shows a false Lock Off pop-up.** When the
+  shell reads Caps, Num or Scroll Lock from keyboard LEDs, it checks every
+  matching light together, gives a newly connected keyboard a short settle
+  window, and still shows a normal lock change right away.
+- **Orpheus shows the active Bluetooth audio profile.** Look below the battery
+  percentage to see whether your headphones are in stereo or hands-free mode.
+- **The notification bell no longer has its edge clipped by the unread count.**
+  The count badge overlapped the bell by four pixels, so the icon looked
+  squeezed. It now sits beside the bell with the same small gap the other bar
+  badges use.
+- **A newly picked wallpaper folder shows its pictures at once.** The picker
+  went on showing the old folder until a restart, because Ryogami read the
+  setting back before it was saved. "Optimise" follows the new folder too.
+- **Switching folders or pressing Refresh during a scan ends right.** The older
+  scan could finish last and bring the old folder back, and Refresh could leave
+  cards without pictures. Scans now run one after the other, once per change.
+- **A wallpaper folder that is a link shows its pictures.** A Wallpapers folder
+  linked to another disk listed nothing. Ryogami now looks inside, and keeps
+  writing the path the way you picked it.
+- **The picker keeps up when your wallpaper folder is replaced.** A folder
+  deleted, renamed or on a drive that was unplugged left the list frozen until a
+  restart. It now empties, and fills again when the folder is back.
+- **Your wallpapers are found on a desktop in another language.** The picker
+  reads where your Pictures folder is even when the session does not say, and an
+  empty Wallpapers folder there no longer hides the one that has your pictures.
+- **Picking a folder no longer rewrites what is in it.** With "Auto-optimise
+  new images" on, the pictures already in a folder you chose could be re-encoded
+  as if they had just arrived. Only pictures added afterwards are now.
+- **Your home and Pictures folders are never converted on their own.** With
+  your home folder, your Pictures folder, or one that contains them, picked for
+  wallpapers, "Auto-optimise new images" would have turned every screenshot and
+  photo you saved there into WebP and moved the original to the trash. Automatic
+  optimising and recolouring now stay off there; Pictures/Wallpapers is
+  optimised as before.
+- **Changing the wallpaper folder no longer leaves the old watch behind.** The
+  picker could then miss the new folder being renamed, or leave a request
+  unanswered.
+- **A favourite stays a favourite through Optimise.** Optimising while the
+  picker was still reading the folder could drop the heart from a picture.
+- Reload videos can play sound on one display. Sound stays off by default.
+- **A subshell can dress your apps in its own colours.** Terminals, GTK and Qt
+  apps, folder icons and window borders take the palette the subshell asks for
+  while it is the one you use, and go back to the desktop's when you leave it.
+  Shima's ANSi and NiHiL do this, with a switch in their settings.
+- **The Stars visualizer now runs on the GPU, rests on silence, and stays behind desktop widgets.** It draws the whole night sky, constellations, and shooting stars in a single fragment shader (`stars.frag.qsb`) instead of a CPU Canvas, stops animating when no music plays, when the screen is locked or dark, or when the PC is idle, and sits above Stage backgrounds while staying behind the calendar, subject layers, and other desktop widgets.
+- **Sharpening a video no longer replaces another film.** The sharpened clip
+  took the name next to its own, which could be another film of yours, or the
+  clip itself, and that one was gone for good. It now takes the next free name
+  beside the clip, and what you kept stays where it was.
+- **Sharpening a video works again on systems with ffmpeg 9.** The frame step
+  asked ffmpeg for an option ffmpeg 9 no longer takes, so sharpening ended in
+  an error before a frame was read. It now asks in the wording every ffmpeg
+  since 5.1 answers to, and every frame still comes out exactly once.
+- **Ryogami's hidden working files take names of their own.** The hidden file
+  beside your picture or clip had a name anyone could guess, so a file or link
+  of yours under that name could be emptied, removed or written through, and a
+  very long file name stopped the job. Each one is now made under a name only
+  Ryogami holds, and a long name still fits.
+- **Closing Ryogami right when a picture is saved no longer leaves an empty file.**
+  Ryogami skipped that picture forever before, now it converts it next time.
+- **Stopping a video while it is being sharpened clears up after itself.**
+  The loose frames stayed on the disk when you stopped a video: about 1800
+  pictures and 700 MB for a one-minute video in our measurement. They now go
+  once the job has stopped. A video that was finished was sometimes reported
+  as an error, even though the new file was there; that no longer happens.
+- **The update confirmation card can list files.** When a checkout update names
+  the untracked files it needs to back up, the card shows the full scrollable
+  list instead of a shortened line. Scroll it with the arrow keys, Page Up,
+  Page Down, Home or End, then use Tab to choose an answer.
+- **A converted video stays your wallpaper.** Converting deleted the old file
+  while the desktop still looked for it: the next login began grey, then another
+  picture took its place, and the video was gone from your favourites.
+- **Optimising no longer replaces another picture.** A picture in the wallpaper
+  folder could be replaced by another of the same name when images were
+  optimised, and was gone for good. If the name is taken, both now stay.
+- **Stopping Ryogami while it shrinks a picture keeps your wallpaper.** The
+  old file used to go to the trash before the new one took its place in the
+  saved state, so an interrupted run could leave the desktop naming a file
+  that was gone and waking to an empty background. The state now moves
+  before the old file leaves; if the trash refuses, both pictures stay.
+- **The first switch between light and dark on a new account repaints at once.**
+  The file that holds the choice did not exist yet, and the shell did not count
+  its first appearance as a change. The look stayed as it was until the second
+  switch.
+- **The password window no longer vanishes after the last wrong password.** It
+  used to close without a word. It now stays, shows what the system says about
+  it, for example that the account is locked and for how long, and waits for you
+  to close it.
+- **The password window says when your account is locked.** The system sends two
+  lines about it, and the window showed only the second, "(10 minutes left to
+  unlock)". It now shows both, in the system's own words.
+- **A subshell's own password window says when your account is locked too.** Most
+  subshells that draw their own window left those lines out, so a locked account
+  looked like an ordinary password question. The lines now stand before the
+  request itself.
+- **Closing the password window is no longer a wrong password.** Cancelling the
+  Ryoku password prompt three times used to lock the account as if the password
+  had been wrong three times, and the right password was then refused for ten
+  minutes. A cancelled prompt now leaves its authentication helper to its own
+  five-minute timeout instead of shutting it off in the middle of a sentence,
+  and pkexec reports the request as dismissed rather than failed.
+- **Two programs can ask for your password at the same time.** The second request
+  used to replace the first one's window, so the first program waited for an
+  answer that could never come. The second window now opens when the first one
+  has ended.
+- **The password window takes a third try after two wrong passwords.** After the
+  second wrong password its field and button stayed off and only Cancel worked,
+  so even the right password could not be typed. The field now comes back each
+  time the password is asked for.
+- **Login no longer waits for the sound system (#1310).** The desktop asked for
+  the volume up to five times, two seconds each, before it started the shell, and
+  a login restart did so twice. It reads the volume in the background now,
+  asks again until the sound system answers, and that first answer shows no
+  volume pop-up.
+- **Workspace tooltips no longer linger on the Orpheus bar (#1318).** With
+  auto-hide on, a workspace tooltip and the slot's hover mark could stay on
+  screen after the pointer left the bar. The invisible strip that keeps the bar
+  open while you hover it lay over the bar and swallowed the hover ends of the
+  items under it; it now reads from the bar's own layer instead. Hovering keeps
+  the bar in view, the top edge still reveals it, and tooltips, clicks and the
+  recording bubble work as before.
+- **Peek on hover works on the Orpheus bar while auto-hide is on.** The setting
+  did nothing then: the same strip kept the pointer from the middle island, so
+  its page never opened.
+- **Lock-key pop-ups work when the compositor does not report lock state.**
+  The shell reads the keyboard LEDs without binding the keys, and only shows
+  a pop-up when a known LED changes.
+- **No duplicate notification pop-ups when the active bar style draws its own.**
+  If a bar style or subshell owns `notifications` (such as Minflair) and
+  `designs.notification` also points to a store card, Ryoku's built-in
+  notification column now stays hidden so only the active style's pop-up is
+  shown.
+- **Parallax float no longer redraws the whole shell.** Each small step of the
+  float idle motion made every shell window draw again, bars included, which cost
+  GPU time. The float alone no longer redraws the rest of the shell, and it looks
+  as before.
+- **Sun mode turns light again after a night asleep (#1291).** A computer that
+  slept past sunset and woke in daylight could stay dark, because the colours
+  were picked from yesterday's sunrise and sunset. The theme and the window
+  borders now move those times forward to today, as the sunrise timer already did.
+- **A click on another display closes an open panel and gives the keyboard back.**
+  On Hyprland a panel only noticed clicks on its own display, so a window on
+  another one took the click while the typing still went to the panel. The
+  Orpheus and Kairos cards, launchers and settings, the clipboard, Quick
+  Settings, Kit, Ask, the power menu, plugin pop-outs and the `main` and
+  `okshell` launchers now close on that click. Compositors without focus grabs
+  behave as before. A panel also closes when the only keyboard goes away
+  while it is open, since Hyprland gives the next one to the window behind.
+  Ask closes too when the lock screen or a password prompt takes the keyboard,
+  and keeps what you typed.
 - **Intel GPUs show their real load and their power draw (#1249).** An Arc card
   read a constant 100% and 0 W, and a card on the xe driver showed no load. The
   load now comes from the engine time of each program using the GPU, and the
@@ -64,6 +225,22 @@
 - **The welcome tour's colour choice lasts.** The next wallpaper put it back.
 - **The dock's first apps include a file manager.** It looked for an app name
   that does not exist, so a new dock had only a terminal and a browser.
+- **The visualizer no longer makes the whole screen redraw.** It was painted
+  inside the desktop's full-screen window, so each of its frames redrew the
+  monitor and re-blurred every glass window on it. It now has a small window over
+  just its own strip, attached to the desktop so it stays behind your apps and
+  above the wallpaper, and it looks the same. It goes back to the desktop while a
+  widget or an icon sits over it, while you edit the desktop, while niri's or
+  Umbriel's overview is open, and while windows use cached blur (xray, or
+  translucent tiles with blur on).
+- **The all-in-one widget no longer makes the whole screen redraw while music
+  plays.** Its bars glide at the monitor's refresh rate inside the desktop's
+  full-screen window, so every step redrew the monitor and re-blurred the glass
+  over it. The widget now shows in a small window of its own, like the visualizer.
+  It looks and moves the same, and comes back to the desktop while you drag or
+  resize it, edit the desktop, put something over it or open niri's or Umbriel's
+  overview, and while windows use cached blur. The Music widget still draws on
+  the desktop.
 - **The calendar widget's month no longer runs under its arrows.**
 - **The media keys, the bar and the headset follow one player.** A `media` IPC
   target runs play, pause, next and previous on the player the bar shows. A
@@ -86,6 +263,10 @@
 - **Changing a 3D wallpaper under the pointer should no longer take the shell
   down (#1224).** Qt 6.12 sends a hover event to the 3D scene after it has left
   its window; the scene no longer takes part in hover at all.
+- **Wallpapers with odd signs in the name work again.** A file named with `#`,
+  `%`, `?`, a quote, a brace and a few others could leave the background empty.
+  The desktop and the overview backdrop now show it, and the desktop's own
+  player opens clips with such names.
 - **The keyring asks for its password under every bar style (#1203).** Styles
   without frame menus, such as Orpheus and Kairos, had nowhere to show the
   prompt, so the app that asked hung. A card of its own now opens there.

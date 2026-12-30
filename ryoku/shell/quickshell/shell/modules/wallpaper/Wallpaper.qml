@@ -33,16 +33,14 @@ Item {
         id: frame
         screenName: root.screen ? root.screen.name : ""
     }
-    readonly property string wallpaperUrl: frame.path.length > 0
-        ? "file://" + frame.path + "?v=" + frame.revision : ""
+    readonly property string wallpaperUrl: frame.wallpaperUrl
     readonly property string wallpaperPath: frame.path
     readonly property string fit: frame.fit
     readonly property var layout: frame.layout
     // The reveal preset for the current revision (null = plain crossfade).
     readonly property var transition: frame.transition
     // The video clip for a live wallpaper ("" for a still).
-    readonly property string videoUrl: frame.videoPath.length > 0
-        ? "file://" + frame.videoPath : ""
+    readonly property string videoUrl: frame.videoUrl
     // The in-shell clip's audio, threaded to the backdrop's player: muted by
     // default, volume 0-100 (Backdrop scales it to 0..1).
     readonly property bool videoMuted: frame.mute

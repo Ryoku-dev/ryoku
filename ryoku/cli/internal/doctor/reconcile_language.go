@@ -13,13 +13,14 @@ import (
 // "Português (BR)") because the list was six long and written into the schema.
 // It now stores the catalog code, read from the one language table
 // (ryoku/i18n/langs.json), so a language is added in one place and the picker
-// can show 34 of them under their own names.
+// can show the shipped ones under their own names.
 //
 // The runtimes still resolve an old name (I18n.qml maps every spelling in the
-// table, and the Go runtime's match() accepts a name or a native name), so
-// nothing breaks unmigrated. This rewrites it anyway: the value a user sees in
-// their own shell.json should be the one the picker writes today, and a name
-// that leaves the table later would silently fall back to the system locale.
+// table, and the Go runtime's Match accepts a name, a native name or a row's
+// "also" spelling), so nothing breaks unmigrated. This rewrites it anyway: the
+// value a user sees in their own shell.json should be the one the picker writes
+// today, and a name that leaves the table later would silently fall back to the
+// system locale.
 func reconcileShellLanguage(checkOnly bool) recResult {
 	path := filepath.Join(sys.ConfigHome(), "ryoku", "shell.json")
 	raw, err := os.ReadFile(path)
@@ -43,10 +44,10 @@ func reconcileShellLanguage(checkOnly bool) recResult {
 	if _, isCode := i18n.Find(name); isCode {
 		return okRes(i18n.Tf("interface language is the catalog code %s", name))
 	}
-	code := i18n.Resolve(name)
-	// Resolve falls through to the environment when it cannot place the value,
-	// so only rewrite when the stored value itself named a language.
-	if code == "en" && !namesEnglish(name) {
+	// Match, not Resolve: Resolve falls through to the system locale, which
+	// would rewrite an unplaced value as some other language.
+	code := i18n.Match(name)
+	if code == "" {
 		return warnRes(i18n.Tf("shell.json language %q is not a language Ryoku ships", name)).
 			withFix(i18n.T("pick one again in Ryoku Settings > System > Time & language"))
 	}
@@ -71,11 +72,4 @@ func reconcileShellLanguage(checkOnly bool) recResult {
 		return failRes(i18n.T("could not replace %s: %v"), path, err)
 	}
 	return fixedRes(i18n.Tf("rewrote shell.json language %q as the code %q", name, code))
-}
-
-// namesEnglish tells an intentional English choice from a value Resolve could
-// not place, both of which come back as "en".
-func namesEnglish(v string) bool {
-	l, ok := i18n.Find("en")
-	return ok && (v == l.Name || v == l.Native || v == l.Code)
 }

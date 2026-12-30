@@ -138,7 +138,7 @@ export async function takeFiles(given: readonly File[], at: edits.Spec) {
   if (store.project?.face) return fail(tr("This design draws its own face. Choose the standard face before adding a picture."));
   for (const file of given) {
     if (id !== store.id) return fail(STALE());
-    if (!/\.(png|jpe?g|webp|gif|bmp|svg|ase|aseprite)$/i.test(file.name)) {
+    if (!/\.(png|jpe?g|webp|gif|bmp|avif|svg|ase|aseprite)$/i.test(file.name)) {
       fail(tr("%1 is not a picture Card Studio can add.", file.name));
       continue;
     }

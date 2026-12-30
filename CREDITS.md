@@ -4,6 +4,9 @@ Ryoku is built on a lot of other people's work. This file lists it by category: 
 projects underneath the desktop, the shells and subshells it carries or ports, the
 apps, fonts, art, models and libraries, and the people who wrote and tested it.
 
+If you like Ryoku because of one of the projects below, go there first. Support that
+project and thank its people rather than us.
+
 Each entry gives the name, a link, the licence and what it does in Ryoku. Licences
 come from the file named in this repo, the upstream's own licence file, or the
 package metadata. Anything that could not be confirmed is in
@@ -11,7 +14,27 @@ package metadata. Anything that could not be confirmed is in
 guessed. [`NOTICE`](NOTICE) holds the formal attribution for code inside this repo.
 
 Ryoku itself is released under the GNU General Public License version 3
-([`LICENSE`](LICENSE)).
+([`LICENSE`](LICENSE)), with the additional terms at the top of [`NOTICE`](NOTICE).
+
+## Credit Ryoku in your README
+
+If your project is a modified version of Ryoku or copies parts of it, put this line at
+the top of your README, before the title or directly under it:
+
+```markdown
+Based on Ryoku by neur0map (https://github.com/Ryoku-dev/ryoku)
+```
+
+Or use the badge in its place:
+
+[![Based on Ryoku by neur0map](docs/badge/based-on-ryoku.svg)](https://github.com/Ryoku-dev/ryoku)
+
+```markdown
+[![Based on Ryoku by neur0map](https://raw.githubusercontent.com/Ryoku-dev/ryoku/unstable-dev/docs/badge/based-on-ryoku.svg)](https://github.com/Ryoku-dev/ryoku)
+```
+
+A subshell, bar style, widget, plugin, theme or rice for Ryoku does not need it. The
+rule itself is at the top of [`NOTICE`](NOTICE).
 
 ## Contents
 
@@ -33,10 +56,12 @@ Ryoku itself is released under the GNU General Public License version 3
 
 ## Foundations
 
-- **Omarchy**, https://github.com/basecamp/omarchy, MIT, by David Heinemeier
-  Hansson and contributors. Ryoku's alpha series (through v0.1.1-alpha) began as a
-  fork of Omarchy. The beta tree was rebuilt from an empty root and shares no code
-  with it.
+- **Omarchy**, https://github.com/basecamp/omarchy, MIT, Copyright (c) David
+  Heinemeier Hansson, by him and the Omarchy contributors. The script of the boot
+  splash (`system/boot/plymouth/ryoku/ryoku.script`) is adapted from its Plymouth
+  theme, and `ryoku-restart-audio` and the Bluetooth setup in `ryoku-bluetooth-tune`
+  from its scripts. Its licence text is in [`NOTICE`](NOTICE). The Nomarchy subshell
+  below is its shell.
 - **Arch Linux**, https://archlinux.org. The base of the Arch edition and the
   package sets the installer pacstraps.
 - **archiso**, https://gitlab.archlinux.org/archlinux/archiso, GPL-3.0-or-later.
@@ -90,15 +115,24 @@ United States and other countries.
 - **xdg-desktop-portal-gnome**,
   https://gitlab.gnome.org/GNOME/xdg-desktop-portal-gnome, LGPL-2.1-or-later. The
   portal on niri.
-- **Umbriel**, Noctalia's compositor, https://docs.noctalia.dev/umbriel/configuration/.
-  An experimental third compositor provider, hidden and not packaged.
+- **Umbriel**, https://github.com/noctalia-dev/umbriel, MIT, by noctalia-dev and
+  contributors. The compositor of the Umbriel edition on Arch, CachyOS, Fedora and
+  Void.
+- **Umbriel's effects**, from that repo and from
+  https://github.com/noctalia-dev/community-umbriel-shaders by its contributors.
+  Window and workspace effects, downloaded when you pick one. Each comes
+  with its own licence file (Barrulus, MIT, and Noctalia, MIT).
+- **hyprland-qt-support**, https://github.com/hyprwm/hyprland-qt-support,
+  BSD-3-Clause, by hyprwm. The Qt style of Hyprland's own windows, built by Ryoku for
+  Fedora.
 - **Quickshell**, https://git.outfoxxed.me/quickshell/quickshell, LGPL-3.0-only, by
   outfoxxed and contributors. The runtime the whole desktop UI runs on.
 - **Qt 6**, https://www.qt.io, LGPL-3.0 and GPL-3.0. QML, Quick3D and the Wayland
   platform.
 - **wlr-layer-shell protocol**, Copyright © 2017 Drew DeVault, MIT-style. Used by
   the live wallpaper client in `ryoku/shell/livewall/`. The virtual-keyboard
-  protocol voice typing implements is MIT, from wlroots.
+  protocol voice typing implements is MIT, from wlroots, and so is the virtual-pointer
+  protocol, Copyright © 2019 Josef Gajdusek, used in `ryoku/hub/input/`.
 
 ## Desktop tools and daemons
 
@@ -146,18 +180,13 @@ United States and other countries.
 - **bubblewrap**, https://github.com/containers/bubblewrap. Sandboxing, and Oni's
   Shield.
 - **Orca**, https://github.com/stablyai/orca, MIT, by Stably AI (Copyright Lovecast
-  Inc.). Oni's desktop tools: the accessibility tree rendering, snapshot diff, key
+  Inc.). The first Oni's desktop tools: the accessibility tree rendering, snapshot diff, key
   table and blocked shortcuts, error recovery and wait are ported from it.
 - **typesafe-computer-use**, https://github.com/awlevin/typesafe-computer-use, MIT,
-  by Aaron Levin. The closed step set and stall rule behind Oni's typed plans, and
+  by Aaron Levin. The closed step set and stall rule behind the first Oni's typed plans, and
   the row and place that tell apart repeated labels when voice asks Jev to click.
-- **agent-browser**, https://github.com/vercel-labs/agent-browser, Apache-2.0, by
-  Vercel Labs. Drives Oni's full browser engine; shipped as `agent-browser-bin`.
-- **Obscura**, https://github.com/h4ckf0r0day/obscura, Apache-2.0, by h4ckf0r0day.
-  Oni's light browser engine and its default; shipped as `obscura-bin`.
 - **llama.cpp**, https://github.com/ggml-org/llama.cpp, MIT, by the ggml authors.
-  `llama-server` runs Oni's local decider and is a model server the Gate can use;
-  used when installed, not shipped.
+  Runs local models in Ryoni. Not shipped with Ryoku.
 - **mise**, https://github.com/jdx/mise. Developer tool versions.
 - **gamescope** (BSD-2-Clause and BSD-3-Clause), **gamemode**, **mangohud**.
   Gaming.
@@ -201,17 +230,33 @@ United States and other countries.
 
 **Voice typing**
 - **transcribe.cpp**, https://github.com/handy-computer/transcribe.cpp, MIT, by
-  handy-computer. The speech-to-text engine (v0.4.2).
+  handy-computer. The speech-to-text engine (v0.6.0).
 - **ggml**, https://github.com/ggml-org/ggml, MIT. The inference library under it,
   with the CPU backend and optional Vulkan.
+- **TinyASR**, https://github.com/dkaraush/tinyasr, Apache-2.0, by dkaraush. The
+  second voice typing engine, with its TinyLID language detector.
+- **easyspeak**, https://github.com/ctsdownloads/easyspeak, GPL-3.0, by ctsdownloads.
+  Voice control's phrase tables, head tracking words and built-in bookmarks follow it
+  (`ryoku/cli/internal/agentdesktop/voice.go`).
+- **YuNet** from **OpenCV Zoo**, https://github.com/opencv/opencv_zoo. The face
+  detector behind head tracking, downloaded when you turn it on. YuNet is MIT,
+  Copyright (c) 2020 Shiqi Yu.
+- **Piper**, https://github.com/rhasspy/piper, MIT, by rhasspy. Reads answers aloud
+  when it is installed.
 
 **Wallpaper**
 - **skwd-wall**, https://github.com/liixini/skwd-wall, by liixini. The Ryogami
   wallpaper picker is a port of skwd-wall v2: its interface, picker styles, card
   shader, motion model and settings folio. GPL-3.0-or-later as the picker's
   `NOTICE` records.
-- **skwd-paper**, by liixini, packaged as `skwd-paper-bin`. Wallpaper Engine scenes
-  and the still and video renderers.
+- **skwd-paper**, https://github.com/liixini/skwd-paper, MIT, Copyright (c) 2025-2026
+  liixini, packaged as `skwd-paper-bin`. Wallpaper Engine scenes and the still and
+  video renderers. The Studio and Sand wallpaper transitions in
+  `ryoku/shell/quickshell/shell/modules/wallpaper/skwd/` are adapted from it, and
+  Studio also carries work by the **three.js** authors (MIT). The `NOTICE` in that
+  folder has the terms.
+- **skwd-deck**, https://github.com/liixini/skwd-deck, MIT, by liixini. The reference
+  for the list of transitions.
 - **kwepaperpicker**, https://github.com/theblack-don/kwepaperpicker,
   GPL-3.0-or-later, by Black Don. The picker's Deck layout: paint-chip cards,
   spectrum ribbon, hand geometry, favourites ticks and hover glimpses.
@@ -240,6 +285,9 @@ United States and other countries.
   (EUPL-1.2), **bat** (Apache-2.0 or MIT), **btop** (Apache-2.0), **yazi** (MIT),
   **lazygit** (MIT), **neovim** (Apache-2.0 and Vim), **zsh-autosuggestions** (MIT),
   **zsh-syntax-highlighting** (BSD-3-Clause). The terminal tools Ryoku configures.
+- **zsh-history-substring-search**,
+  https://github.com/zsh-users/zsh-history-substring-search, BSD-3-Clause, by
+  zsh-users. History search in Zsh.
 - **lazy.nvim**, https://github.com/folke/lazy.nvim, Apache-2.0, by folke. Bootstraps
   the Neovim plugins.
 
@@ -256,7 +304,8 @@ United States and other countries.
   plugin) and some animation and motion curves are adapted from
   **Caelestia**, https://github.com/caelestia-dots/shell, GPL-3.0, by
   caelestia-dots. The browser theme's colour mapping is ported from
-  caelestia-firefox.
+  caelestia-firefox. The motion roles in `ryoku/ui/Anim.qml` and `Tokens.qml` are
+  ported from it.
 - **DankMaterialShell**, https://github.com/AvengeMedia/DankMaterialShell, MIT,
   Copyright (c) 2025 Avenge Media LLC. Parts of the display configuration UI.
 - **OkShell**, https://github.com/JohnOberhauser/OkShell, GPL-3.0, by John
@@ -275,9 +324,20 @@ United States and other countries.
   In the Stage Editor's lineage, the source of its symbolic icons, and the layout
   the Game Bar follows without copying code.
 - **iNiR**, https://github.com/snowarch/inir, GPL-3.0 with section 7 terms, by
-  snowarch. The Stage Editor's symbolic icons (from end-4, by way of iNiR) and the
-  Shape desktop widget (ported from iRiS). Based on iNiR by snowarch
-  (https://github.com/snowarch/inir).
+  snowarch. Based on iNiR by snowarch (https://github.com/snowarch/inir). These parts
+  come from it, each of them changed for Ryoku:
+  - the Shape desktop widget, ported from iRiS (`shell/modules/desktop/shape/`)
+  - the recording island (`shell/modules/bar/RecordIsland.qml`)
+  - the copy for Discord of a recording (`ryoku-cmd-discord-compress` and its part of
+    `ryoku-cmd-record`)
+  - the aura visualizer along the screen edges (`ryoku/ui/lib/aura.js`,
+    `ryoku/ui/shaders/aura.frag`)
+  - the Stage Editor's symbolic icons, from end-4 by way of iNiR
+  - the Shima subshell, listed below
+- **immaterial-impulse**, https://github.com/XephyLon/immaterial-impulse, GPL-3.0, by
+  XephyLon. The logic of the Stage Editor's edit mode and of nudging widgets
+  (`edit_mode.js`, changed for Ryoku, and `widget_nudge.js`, a plain copy, both from
+  v0.32.0) and its edit card (`EditModeCard.qml`, changed for Ryoku).
 - **Orpheus** and **Kairos**, Ryoku originals by the Ryoku Team, GPL-3.0. The two
   built-in subshells.
 - **rishot**, https://github.com/Gakuseei/rishot, MIT, Copyright (c) 2026 Gakuseei.
@@ -329,6 +389,8 @@ The tags each item carries today are given after its licence.
   - Ambxst's README credits outfoxxed (Quickshell), end-4, soramanew, tr1x_em,
     Darsh (its-darsh, Fabric), Mario (mariokhz), Samouly, Brys (brys0), Zen
     (wer-zen) and kh.
+- **Arcane** (`arcane`), GPL-3.0-or-later. By aethctl. A tarot-inspired rail, deck and
+  launcher.
 - **Caelestia** (`caelestia`), GPL-3.0-only, Upstream and Community.
   Based on the Caelestia shell by the caelestia-dots contributors
   (https://github.com/caelestia-dots/shell), pinned at b51fdb35, ported by lhen.
@@ -340,6 +402,9 @@ The tags each item carries today are given after its licence.
   Based on quickshell-DynamicIsland by Alan Betty
   (https://github.com/Alan-Betty/quickshell-DynamicIsland), ported by Alan-Betty
   and eduardoaugustolb.
+- **Drehzahl** (`drehzahl`), MIT. By steve
+  (https://github.com/SpaceCrafter29/ryoku-other-drehzahl). A lock screen with a rev
+  counter.
 - **end-4-PC** (`end-4-pc`), GPL-3.0-only, Upstream and Official.
   Based on end-4-PC by pc trade (https://github.com/pctrade/end4-pC), pinned at
   fdbcc083, a fork of end-4's illogical-impulse
@@ -351,7 +416,11 @@ The tags each item carries today are given after its licence.
     under OFL-1.1, and Permanent Marker under Apache-2.0.
   - The MJW desktop-widget port Ryoku shipped earlier, from end-4-PC 0ff392b,
     informed its widget host.
-- **Gokko** (`gokko`), MIT, Upstream and Official.
+- **Glasspane** (`glasspane`), GPL-3.0-or-later. By aethctl. A taskbar and Start menu
+  in the manner of Windows 11.
+  - Fluent icons by Microsoft Corporation, MIT, with their licence beside them.
+- **MacShell** (`gokko`), MIT and GPL-3.0-only, Upstream and Official. Named Gokko in
+  earlier releases.
   Based on MacShell by Rickky (0-ss) and contributors
   (https://github.com/0-ss/MacShell), pinned at a4144b3d. Earlier Gokko releases
   started from d4f8500c. Integration by aethctl and the Ryoku Team.
@@ -366,6 +435,8 @@ The tags each item carries today are given after its licence.
   mode is ported.
   - The preview and screenshots are upstream's captures, re-encoded. The bar mark
     is a Nerd Font (Material Design Icons) glyph.
+- **Hi Widgets** (`netscope`), GPL-3.0-or-later. By Himanshu Chandani
+  (https://github.com/himanshu110109/ryoku-widget-netscope). Desktop widgets.
 - **ii-p3drovfx** (`ii-p3drovfx`), GPL-3.0-only and Apache-2.0 and MIT, Upstream
   and Official.
   Based on ii-p3drovfx by P3DROVFX (https://github.com/P3DROVFX/ii-p3drovfx), with
@@ -386,12 +457,21 @@ The tags each item carries today are given after its licence.
   dock moved here from Ryoku's ii dock.
   - Google Sans Flex (OFL-1.1), JetBrains Mono Nerd Font and Material Symbols
     Rounded, each with its licence beside it.
+- **Internet Angel** (`internet-angel`), GPL-3.0-only. By dodo986. The Windose 20 desktop
+  of NEEDY STREAMER OVERDOSE.
+  - The sprites, room backgrounds, icons, stickers and the look are from NEEDY
+    STREAMER OVERDOSE by WSS playground and Xemono, and belong to them.
+  - PixelMplus10 by itouhiro and the M+ FONTS PROJECT, M+ FONT LICENSE, and Press
+    Start 2P by CodeMan38, OFL-1.1.
 - **Karuma** (`karuma`), MIT, Official.
   By feelyourwarmth, a paper-and-ink layout inspired by the original Ma layout.
   - Fraunces, Space Grotesk and Yuji Boku, each under OFL-1.1.
 - **Lumania** (`lumania`), MIT, Official.
   Based on Lumania Shell by rover (https://github.com/rover-001/lumania-shell),
   pinned at 8f1c07f7, ported by dodo986.
+- **Minecraft Clock** (`minecraft-clock`), MIT. By steve
+  (https://github.com/SpaceCrafter29/ryoku-widget-minecraft-clock). A pixel desktop
+  clock.
 - **Minflair** (`minflair`), GPL-3.0-only, Upstream and Official.
   Based on Minflair by t4lentles5 (Omar Obregon)
   (https://github.com/t4lentles5/minflair), pinned at 0410b148 (v2.4.0). Ported by
@@ -402,6 +482,9 @@ The tags each item carries today are given after its licence.
     CC0 1.0. The marks belong to their owners.
   - Upstream's Hyprland logo is replaced by the current Ryoku logo.
   - The screenshots and preview are upstream's captures, resized.
+- **Morph** (`sukunabikona`), GPL-3.0-only, Official. A Ryoku original by aethctl from
+  the 2026 showcase competition, first named Sukunabikona. No third-party artwork,
+  code or remote assets.
 - **Nomarchy** (`nomarchy`), MIT, Upstream and Official.
   Based on the Omarchy quattro shell by 37signals LLC and the Omarchy contributors
   (https://github.com/basecamp/omarchy), pinned at d9b970dd.
@@ -409,6 +492,9 @@ The tags each item carries today are given after its licence.
     (https://github.com/noctalia-dev/noctalia).
 - **Orbit** (`orbit`), GPL-3.0-only, Official.
   A Ryoku original by aethctl.
+- **Pill Dock** (`pill-dock`) and **Pill Launcher** (`pill-launcher`), MIT. By steve
+  (https://github.com/SpaceCrafter29/ryoku-other-pill-dock and
+  https://github.com/SpaceCrafter29/ryoku-other-pill-launcher).
 - **Python** (`python`), AGPL-3.0-or-later, Upstream and Official.
   Python is based on Serpantinum by ilyamiro and contributors
   (https://github.com/ilyamiro/serpantinum), tracking 3619689 (2.3.1) plus later
@@ -420,9 +506,9 @@ The tags each item carries today are given after its licence.
   Based on Quickshell Rise (quickshell-dots) by HANCORE-linux
   (https://github.com/HANCORE-linux/quickshell-dots). Ryoku integration by the
   Ryoku Team.
-- **Ricelin** (`ricelin`), MIT, Official.
-  Ricelin, Copyright (c) 2026 Gakuseei (https://github.com/Gakuseei/Ricelin),
-  listed in the store under feelyourwarmth.
+- **Ricelin** (`ricelin`), MIT, Upstream and Official. By Gakuseei, Copyright (c) 2026
+  Gakuseei (https://github.com/Gakuseei/Ricelin). Ported by feelyourwarmth and Ryoku
+  contributors.
 - **Shima** (`iris`), GPL-3.0-only with section 7 terms, Upstream and Official.
   Based on iNiR by snowarch (https://github.com/snowarch/inir). Pinned at
   48cdcecb (2.33.0), with Ryoku integration by the Ryoku Team. iNiR is
@@ -430,9 +516,11 @@ The tags each item carries today are given after its licence.
   - Shima is a modified version. It is not iNiR or iRiS and uses none of their
     names, logos or the Kira mascot as its own.
   - Inter, Montserrat and Rubik, each under OFL-1.1.
-- **Sukunabikona** (`sukunabikona`), GPL-3.0-only, Official.
-  A Ryoku original by aethctl from the 2026 showcase competition. No third-party
-  artwork, code or remote assets.
+- **SparkFrost** (`sparkfrost`), GPL-3.0-only. By BRSDaniel2
+  (https://github.com/BRSDaniel2/ryoku-subshell-sparkfrost). A bar and menus of ice,
+  gold and starlight.
+  - Bebas Neue, Bungee, Caveat Brush, Cinzel, Great Vibes, Kaushan Script, New Rocker,
+    Pixelify Sans and Tektur, with their OFL-1.1 licence beside them.
 - **Tansu** (`tansu`), GPL-3.0-only, Upstream and Official.
   Based on SekaiPop by Blapples (https://github.com/Blapples/SekaiPop), pinned at
   5234432b (1.0.0). Tansu 1 and 2 were ported by dodo986 from da96f04b, and
@@ -447,12 +535,17 @@ The tags each item carries today are given after its licence.
     Wallhaven for the wallpaper search.
   - Google Sans Flex, Copyright 2015 Google LLC, OFL-1.1.
   - Project SEKAI COLORFUL STAGE! marks, character themes and names are not shown.
+- **Valentines** (`valentines`), GPL-3.0-only. By dodo986, built on the design of
+  their music player **Valen** (https://github.com/dodo986/valen, GPL-3.0-only).
+  - Bricolage Grotesque and Inter, OFL-1.1, and Material Symbols Rounded, Apache-2.0.
+- **Waage** (`waage`), MIT. By steve
+  (https://github.com/SpaceCrafter29/ryoku-other-waage). A floating bar.
 
 ## Desktop widgets
 
-- **ii desktop widgets**, GPL-3.0, from **ii-p3drovfx** by P3DROVFX. The Stage
-  Editor's widget families (bluetooth, clock, media, photo, system, utility,
-  weather) and their faces are vendored from its registry snapshot at 70cfc1b09.
+- **ii desktop widgets**, GPL-3.0, from **ii-p3drovfx** by P3DROVFX. The widget
+  families (bluetooth, clock, media, photo, system, utility, weather) ship with the
+  store's ii-p3drovfx item, no longer with Ryoku itself.
 - **Shape**, GPL-3.0 with section 7 terms, ported from iRiS in **iNiR** by snowarch.
   Based on iNiR by snowarch (https://github.com/snowarch/inir).
 - **Calendar sync and LocalSend helpers** and the phone and device images in the
@@ -461,7 +554,9 @@ The tags each item carries today are given after its licence.
   by Knugel, a port of the AndroidX shape library. The Stage Editor's morphing
   shapes are a QML port of it.
 - **fuzzysort**, https://github.com/farzher/fuzzysort, MIT, Copyright (c) 2018
-  Stephen Kamenar. Fuzzy search in the Stage Editor.
+  Stephen Kamenar. Fuzzy search in the Stage Editor. It carries a changed copy of
+  **FastPriorityQueue.js** by Daniel Lemire,
+  https://github.com/lemire/FastPriorityQueue.js, Apache-2.0.
 
 ## Lock screen and greeter
 
@@ -484,17 +579,47 @@ The tags each item carries today are given after its licence.
   librespot-audio fork. Japanese lyrics romanize with the **mecab-ipadic** 2.7.0
   dictionary, Copyright Nara Institute of Science and Technology (NAIST), as
   compiled for vibrato by daac-tools, shipped under its own licence.
-- **Hyakki**, MIT. The optional agent app, an unofficial fork of **T3 Code** by T3
-  Tools, Inc. and the T3 Code contributors (https://github.com/pingdotgg/t3code,
-  MIT). Not affiliated with or endorsed by T3 Tools, Inc.
+- **Card Studio**, `apps/card-studio/`, GPL-3.0. The editor for system cards. Its
+  button, tooltip pattern and fallback colours come from **T3 Code** by T3 Tools, Inc.
+  (https://github.com/pingdotgg/t3code, MIT), by way of Ryoni. It is built with
+  **Electron** (https://github.com/electron/electron, MIT), **React**
+  (https://github.com/react/react, MIT), **three.js**
+  (https://github.com/mrdoob/three.js, MIT), **Base UI**
+  (https://github.com/mui/base-ui, MIT), **Radix UI**
+  (https://github.com/radix-ui/primitives, MIT), **Tailwind CSS**
+  (https://github.com/tailwindlabs/tailwindcss, MIT), **tailwind-merge**
+  (https://github.com/dcastil/tailwind-merge, MIT, by Dany Castillo), **clsx**
+  (https://github.com/lukeed/clsx, MIT, by Luke Edwards), **class-variance-authority**
+  (https://github.com/joe-bell/cva, Apache-2.0, by Joe Bell), **Phosphor Icons**
+  (https://github.com/phosphor-icons/react, MIT, by Tobias Fried) and **Vite**
+  (https://github.com/vitejs/vite, MIT, by Evan You).
+- **Hikari**, https://github.com/Ryoku-dev/hikari, GPL-3.0-or-later, by dodo986. The
+  optional game launcher. It carries the modding backend of **Amethyst Mod Manager**
+  (https://github.com/ChrisDKN/Amethyst-Mod-Manager, GPL-3.0-or-later).
+  Its `NOTICE` names that, the store engines it runs and the projects it learned from.
+- **Oni Helper**, https://github.com/Ryoku-dev/oni-helper, GPL-3.0. The assistant for
+  selected text, and its browser extension.
+- **Ryoku Hub Companion**, https://github.com/Ryoku-dev/ryoku-hub-companion. The phone
+  app.
+- **Hyakki**, MIT. An earlier agent app, no longer part of Ryoku. An unofficial fork
+  of **T3 Code** by T3 Tools, Inc. and the T3 Code contributors
+  (https://github.com/pingdotgg/t3code, MIT). Not affiliated with or endorsed by T3
+  Tools, Inc.
 - **Ryoport**, https://github.com/Ryoku-dev/ryoport, GPL-3.0-or-later. Built on
   **Gio** (https://gioui.org, Unlicense or MIT, by Elias Naur and the Gio authors).
-- **Ryomanager**, https://github.com/Ryoku-dev/ryomanager, GPL-3.0-or-later. A
-  **Tauri 2** app.
-- **Ryofiles**, https://github.com/clem612/ryofiles, by Clem. The optional,
-  experimental file manager, packaged unchanged from the Ryoku-dev fork. It does
-  not state a licence yet.
-- **RyoStore**, the store app in `ryoku/apps/ryostore/`, GPL-3.0.
+- **Ryomanager**, https://github.com/Ryoku-dev/ryomanager, GPL-3.0-or-later. The
+  system manager, in Go and Qt Quick, with **go-sqlite3**
+  (https://github.com/mattn/go-sqlite3, MIT, by Yasuhiro Matsumoto) for its history.
+- **Ryofiles**, https://github.com/clem612/ryofiles, GPL-3.0-only, by Clem and the
+  Ryofiles contributors. The optional, experimental file manager, packaged unchanged
+  from the Ryoku-dev fork.
+- **Valen**, https://github.com/dodo986/valen, GPL-3.0-only, by dodo986, and the agent
+  programs **OMP** (https://github.com/can1357/oh-my-pi, MIT), **Pi**
+  (https://github.com/earendil-works/pi, MIT) and **OpenCode**
+  (https://github.com/anomalyco/opencode, MIT). The installer downloads each from its
+  own project when you choose it, unchanged.
+- **RyoStore**, the store app, https://github.com/Ryoku-dev/ryostore-app, GPL-3.0. It
+  descends from RyoMarket by Aether.
 - **ryoku-discord**, https://github.com/niqqudim/ryoku-discord, MIT, by Ron
   (niqqudim). The default Vesktop and Equibop theme, shipped unmodified. It builds
   on **midnight** (https://github.com/refact0r/midnight-discord) and **system24**
@@ -505,9 +630,13 @@ The tags each item carries today are given after its licence.
   companion is built as a plugin for them at install time.
 - **Ryoku Browser theme extension**, `ryoku/browser/`. Its Material colour role to
   Firefox colour mapping is ported from caelestia-firefox.
-- **Ryoni**, `ryoku/oni/app`, GPL-3.0. The chat, agents and teams window with Oni
-  inside it, built on Gio. The full notices ship with it as
-  `THIRD-PARTY-NOTICES`. It carries:
+- **Ryoni**, https://github.com/Ryoku-dev/ryoni, GPL-3.0. The agent desktop, in its
+  own repo since December 2026. What today's Ryoni builds on, T3 Code, Orca,
+  Paperclip, OMP, Pi, Superpowers, Freefall and more, is credited with licence texts
+  in its
+  [`desktop/licenses`](https://github.com/Ryoku-dev/ryoni/tree/unstable-dev/desktop/licenses).
+  The first Ryoni lived in this repo, at `ryoku/oni/app`, and was built on Gio. Its
+  code is still in this repo's history, so its credits stay here:
   - **Prowl**, https://github.com/neur0map/prowl-engine, MIT, by neur0map. The code
     index Oni's Knowledge page drives, and the provider catalogue Ryoni follows.
     Ryoni carries its own copy; the `prowl-engine` package installs it alone.
@@ -588,9 +717,12 @@ The tags each item carries today are given after its licence.
 - **Material Bibata**, https://github.com/SakibShahariar/material-bibata-cursor,
   MIT, by SakibShahariar. The recipe for the optional Material cursor, built from
   rtgiskard's Bibata SVG sources.
-- **Vimix** (vinceliuice, GPL-3.0-or-later), **phinger-cursors** (phisch),
-  **catppuccin cursors** and **apple_cursor** (ful1e5). Other cursor themes in the
-  package sets.
+- **Vimix** (https://github.com/vinceliuice/Vimix-cursors, GPL-3.0-or-later, by
+  vinceliuice), **phinger-cursors** (https://github.com/phisch/phinger-cursors,
+  CC-BY-SA-4.0, by phisch), **catppuccin cursors**
+  (https://github.com/catppuccin/cursors, GPL-2.0) and **apple_cursor**
+  (https://github.com/ful1e5/apple_cursor, GPL-3.0, by ful1e5). Other cursor themes in
+  the package sets.
 - **lobe-icons**, https://github.com/lobehub/lobe-icons, MIT, by LobeHub. Provider
   logos.
 
@@ -632,8 +764,13 @@ The tags each item carries today are given after its licence.
   Miodec and contributors. The typing test's word lists and key sounds.
 - **Mechvibes** key sound recordings, see
   [Desktop tools and daemons](#desktop-tools-and-daemons).
-- **Shipped wallpapers** in `ryoku/assets/wallpapers/` and the **ryodecors** in
-  `ryoku/assets/ryodecors/`. Their sources are being traced, see
+- **Shipped wallpapers** in `ryoku/assets/wallpapers/`. They were collected from
+  Wallhaven (https://wallhaven.cc), where they are public, and some were sent in by
+  users. The rights stay with the artists.
+  `cornelius-dammrich-2003-mainshot-crop-hd-04.jpg` is by **Cornelius Dammrich**. If
+  one of them is yours and you want to be named, or want the picture taken out, please
+  open an issue: https://github.com/Ryoku-dev/ryoku/issues
+- **ryodecors** in `ryoku/assets/ryodecors/`. Their sources are being traced, see
   [Licence still to confirm](#licence-still-to-confirm).
 - The Ryoku logo and marks and the notification and OSD style previews are Ryoku's
   own work. The figures on the cards and posters are generated during development
@@ -643,10 +780,13 @@ The tags each item carries today are given after its licence.
 
 - **NVIDIA Parakeet TDT-CTC 110M**, CC-BY-4.0, converted and quantised to GGUF by
   handy-computer (https://huggingface.co/handy-computer/parakeet-tdt_ctc-110m-gguf).
-  The English voice typing model the package ships.
+  The English voice typing model, an optional download.
 - **NVIDIA Parakeet TDT 0.6B** and **Ultra** (CC-BY-4.0, NVIDIA) and **Whisper
   large-v3-turbo** (MIT, OpenAI), via handy-computer. Optional voice typing
   downloads.
+- **TinyASR language packs**, https://huggingface.co/TelegramMessenger/TinyASR,
+  Apache-2.0, and **Silero VAD**, https://github.com/snakers4/silero-vad, MIT.
+  Optional voice typing downloads.
 - **U-2-Net**, https://github.com/xuebinqin/U-2-Net, Apache-2.0, and **Silueta**,
   MIT, by xuebinqin. The fast Stage cutout models, downloaded on demand.
 - **BiRefNet**, https://github.com/ZhengPeng7/BiRefNet, MIT, by ZhengPeng7. The
@@ -659,8 +799,8 @@ The tags each item carries today are given after its licence.
 
 - **Julia-1** (SupersonicLabs) and **Laya** (Convai Innovations), Apache-2.0, as
   GGUF builds by ggml-org (https://huggingface.co/ggml-org/Julia-1-GGUF,
-  https://huggingface.co/ggml-org/Laya-GGUF). Decision models for Oni's local
-  decider, downloaded on request.
+  https://huggingface.co/ggml-org/Laya-GGUF). Decision models for the
+  first Oni's local decider.
 
 ## Libraries
 
@@ -673,7 +813,7 @@ The tags each item carries today are given after its licence.
   crypto seals Kura in Oni. The Go fonts in golang.org/x/image, by Bigelow &
   Holmes, are linked into the Ryoni app under the same licence.
 - **bbolt**, https://github.com/etcd-io/bbolt, MIT, by Ben Johnson and the etcd
-  authors. The Gate's usage ledger in Oni.
+  authors. The Gate's usage ledger in the first Oni.
 - **Bubble Tea**, **Lip Gloss**, **Harmonica**, **x/ansi** and **Ultraviolet** by
   Charm (https://github.com/charmbracelet), MIT. The installer TUI, the shell
   installer and the Lithic terminal library.
@@ -694,7 +834,7 @@ The tags each item carries today are given after its licence.
   (https://github.com/microsoft/onnxruntime, MIT). Runs the Stage cutout models,
   installed on first use.
 - **librespot**, https://github.com/librespot-org/librespot. Spotify in Ryotunes.
-- **Tauri**, https://tauri.app. Ryomanager.
+- **Tauri**, https://tauri.app. Earlier versions of Ryomanager.
 
 ## Inspirations
 
@@ -708,15 +848,20 @@ Design influences, no code taken.
 - **end-4's illogical-impulse overlay**. The Game Bar layout.
 - **auto-cpufreq**, https://github.com/AdnanHodzic/auto-cpufreq, GPL-3.0, by Adnan
   Hodzic. The usual reference for power tuning.
-- **Apple's Liquid Glass**, through MacShell. The look of Gokko.
+- **Apple's Liquid Glass**, through MacShell. The look of that subshell.
 
 ## Contributors and alpha helpers
 
-Ryoku is led and mostly written by **neur0map**.
+- **neur0map**, creator, owner and lead developer of Ryoku, makes and maintains the
+  Arch, CachyOS, Void and Fedora versions, https://github.com/neur0map
+- **aethctl** and **feelyourwarmth** maintain Ryoku on NixOS, the NixOS port,
+  https://github.com/aethctl and https://github.com/feelyourwarmth
+- **dodo986**, top contributor to the Ryostore, https://github.com/dodo986
+- **Coolguy0405**, the night sky visualizer, https://github.com/Coolguy0405
 
-**Maintainers on the Keepsake page**
-- aethctl, Lead Developer, https://github.com/aethctl
-- feelyourwarmth, Maintainer
+**The people behind Ryoku on NixOS, on the Keepsake page**
+- aethctl, Maintains the NixOS port, https://github.com/aethctl
+- feelyourwarmth, Maintains the NixOS port, https://github.com/feelyourwarmth
 - PrayToWin, Contributor, https://github.com/eximora-private
 - Mo, Tester
 
@@ -753,9 +898,12 @@ eximora-private, Satirito, 5aranx, 77Darius77, Aaron2711-lol, LangerSword, Z3dan
 ## Store authors
 
 **Subshell authors** (RyoStore, `subshells/*/item.toml`)
-- aethctl: Chroma, Orbit, Sukunabikona, and the Gokko integration
-- dodo986: Imi, the Lumania port, and Tansu 1 and 2
-- feelyourwarmth: Karuma, and Ricelin in the store
+- aethctl: Arcane, Chroma, Glasspane, Morph, Orbit, and the MacShell integration
+- dodo986: Imi, Internet Angel, Valentines, the Lumania port, and Tansu 1 and 2
+- feelyourwarmth: Karuma, and the Ricelin port
+- steve: Drehzahl, Minecraft Clock, Pill Dock, Pill Launcher and Waage
+- BRSDaniel2: SparkFrost
+- Himanshu Chandani: Hi Widgets
 - lhen: Caelestia
 - Alan-Betty and eduardoaugustolb: Dynamic Island
 - rover: Lumania
@@ -770,10 +918,10 @@ eximora-private, Satirito, 5aranx, 77Darius77, Aaron2711-lol, LangerSword, Z3dan
   contributors: end-4-PC
 - t4lentles5 (Omar Obregon): Minflair
 - Hakuimaku: HakuSpace
-- Rickky (0-ss): Gokko
+- Rickky (0-ss): MacShell
 - Blapples: Tansu
 - Gakuseei: Ricelin
-- The Ryoku Team: the ports of 0xta, end-4-PC, Gokko, HakuSpace, ii-p3drovfx,
+- The Ryoku Team: the ports of 0xta, end-4-PC, MacShell, HakuSpace, ii-p3drovfx,
   Minflair, Nomarchy, Python, QS Bar, Shima and Tansu 3
 
 **Store contributors** (https://github.com/Ryoku-dev/ryostore, the community
@@ -825,9 +973,9 @@ These are credited above, but their licence or source is not recorded yet.
 
 - **Ryoku's own licence wording.** `LICENSE` and `NOTICE` say GPL-3.0, the
   PKGBUILDs under `release/packages/` say GPL-3.0-or-later.
-- **Shipped wallpapers** (`ryoku/assets/wallpapers/`, 59 files) and the rice
-  wallpapers. File names point to wallhaven, pixiv and Reddit, and no credit file
-  exists.
+- **Shipped wallpapers.** No licence or permission from the artists is recorded, and
+  most of them are not named yet. The source of the noc rice's wallpaper is not
+  recorded.
 - **ryodecors** (`ryoku/assets/ryodecors/`). Some show classical works, and the
   source photographs are not recorded.
 - **Maintainer portraits** on the Keepsake page. Origin and rights not recorded.
@@ -835,7 +983,7 @@ These are credited above, but their licence or source is not recorded yet.
   PKGBUILD say GPL-3.0-or-later, and the upstream repos now show MIT.
 - **Hyprdrive upstream.** Ryoku's fork is BSD-3-Clause, and dragosol/Hyprdrive now
   shows GPL-3.0.
-- **Open Runde** in the Gokko store item. It ships as MacShell bundles it, under a
+- **Open Runde** in the MacShell store item. It ships as MacShell bundles it, under a
   licence separate from MIT, and no licence file ships with it.
 - **LED Dot-Matrix, Ndot57 and nagasaki** in the ii-p3drovfx store item. Upstream
   states no licence for them, and its NOTICE asks for a check before downloads are
@@ -846,9 +994,6 @@ These are credited above, but their licence or source is not recorded yet.
   text ships beside the font.
 - **Mechvibes pack authors.** The packs are MIT through Mechvibes, the individual
   recordists are not named.
-- **Ricelin.** The store's `item.toml` lists feelyourwarmth as author and
-  `ryoku-original`, while its LICENSE names Gakuseei.
-- **Umbriel.** No upstream repo or licence in the tree.
 - **matteogini/dotfiles** and **dms-discord-widget** show no licence on GitHub.
 - **caelestia-firefox.** The browser theme mapping cites it, and no repo was found.
 - **Matugen templates** in `ryoku/shell/matugen/templates/`. Origin not recorded.

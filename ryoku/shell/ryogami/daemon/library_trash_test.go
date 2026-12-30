@@ -3,8 +3,10 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestTrashOriginalKeepsARecoverableCopy(t *testing.T) {
@@ -22,6 +24,30 @@ func TestTrashOriginalKeepsARecoverableCopy(t *testing.T) {
 	items := loadTrashManifest()
 	if len(items) != 1 || items[0].OriginalPath != src {
 		t.Fatalf("manifest = %+v, want one item for %s", items, src)
+	}
+	if got, err := os.ReadFile(items[0].StoredPath); err != nil || string(got) != "image-bytes" {
+		t.Fatalf("stored copy = %q (err %v), want the original bytes", got, err)
+	}
+}
+
+// A byte cut at 235 splits the 118th two-byte u-umlaut; FAT and exFAT refuse
+// such a name, so the stored name must end between letters.
+func TestTrashCutsAUnicodeNameBetweenLetters(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	name := strings.Repeat("\u00fc", 125) + ".png" // 254 bytes
+	src := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(src, []byte("image-bytes"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := trashOriginal(src); err != nil {
+		t.Fatalf("trashOriginal: %v", err)
+	}
+	items := loadTrashManifest()
+	if len(items) != 1 || items[0].Name != name {
+		t.Fatalf("manifest = %+v, want one item for the long name", items)
+	}
+	if stored := filepath.Base(items[0].StoredPath); !utf8.ValidString(stored) {
+		t.Fatalf("stored name splits a letter: %q", stored)
 	}
 	if got, err := os.ReadFile(items[0].StoredPath); err != nil || string(got) != "image-bytes" {
 		t.Fatalf("stored copy = %q (err %v), want the original bytes", got, err)

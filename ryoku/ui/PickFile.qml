@@ -98,7 +98,7 @@ Item {
             id: fpNav
             anchors { left: parent.left; right: parent.right; top: fpTitle.bottom; leftMargin: Tokens.s5; rightMargin: Tokens.s5; topMargin: Tokens.s5 }
             spacing: Tokens.s2
-            Btn { text: I18n.tr("Up"); onAct: fp.currentFolder = fm.parentFolder }
+            Btn { text: I18n.tr("Parent folder"); onAct: fp.currentFolder = fm.parentFolder }
             Btn { text: I18n.tr("Home"); onAct: fp.goHome("") }
             Btn { text: I18n.tr("Pictures"); onAct: fp.goHome("Pictures") }
             Btn { text: I18n.tr("Downloads"); onAct: fp.goHome("Downloads") }

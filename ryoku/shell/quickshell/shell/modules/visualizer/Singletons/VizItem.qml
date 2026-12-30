@@ -26,7 +26,7 @@ QtObject {
     // whole-screen edge field drawn by its own shader rather than the SDF one.
     readonly property var knownStyles: ["bars", "split", "dots", "segments", "wave",
                                         "ribbon", "curtain", "line", "helix", "sparks",
-                                        "frame", "radial", "orb", "spiral", "petals", "aura"]
+                                        "frame", "radial", "orb", "spiral", "petals", "aura", "stars"]
 
     readonly property string rawStyle: "" + item.val("style", "bars")
     readonly property string styleId: item.knownStyles.indexOf(item.rawStyle) >= 0 ? item.rawStyle
@@ -34,9 +34,12 @@ QtObject {
     readonly property bool isPolar: item.styleId === "radial" || item.styleId === "orb"
         || item.styleId === "spiral" || item.styleId === "petals"
     readonly property bool isAura: item.styleId === "aura"
+    readonly property bool isStars: item.styleId === "stars"
+    // Whole-screen looks own the surface and have no placement box.
+    readonly property bool isField: item.isAura || item.isStars
     readonly property bool peaksApply: item.styleId === "bars" || item.styleId === "segments"
         || item.styleId === "frame"
-    readonly property bool mirrorApplies: !item.isPolar && !item.isAura && item.styleId !== "frame"
+    readonly property bool mirrorApplies: !item.isPolar && !item.isField && item.styleId !== "frame"
 
     readonly property string shape:  "" + item.val("shape", "rounded")
     // Petals may be sparse where a band look cannot: the petal count is free to
@@ -118,6 +121,21 @@ QtObject {
     readonly property real auraAccent:         item.val("auraAccent", 0.7)
     readonly property real auraSensitivity:    item.val("auraSensitivity", 0.72)
     readonly property real auraOpacity:        item.val("auraOpacity", 1.0)
+
+    // ── the stars look ────────────────────────────────────────────────────
+    // Flat `star`-prefixed keys, like every other look knob. Defaults keep the
+    // sky full-screen on any wallpaper, with a prominent music glow and random
+    // constellations; the zodiac + Ryoku catalogue is an opt-in setting.
+    readonly property real starBrightness: Math.max(0, Math.min(2, item.val("starBrightness", 1.0)))
+    readonly property real starGlow: Math.max(0, Math.min(2.5, item.val("starGlow", 1.35)))
+    readonly property string starConstellations: "" + item.val("starConstellations", "random")
+    readonly property real starHeight: Math.max(0.1, Math.min(1, item.val("starHeight", 1.0)))
+    readonly property real starY: Math.max(0, Math.min(1 - item.starHeight, item.val("starY", 0.0)))
+    readonly property real starDrift: Math.max(0, Math.min(2, item.val("starDrift", 0.6)))
+    readonly property real starShooting: Math.max(0, Math.min(1, item.val("starShooting", 0.6)))
+    readonly property real starDensity: Math.max(0.2, Math.min(2.5, item.val("starDensity", 1.0)))
+    // Off by default: no tint behind the stars, so any wallpaper shows through.
+    readonly property bool starHaze: item.val("starHaze", false) === true
 
     // The triad is the field's ramp: the shared pinned `color` is its first
     // stop, and the aura stops join it. With no complete triad pinned the

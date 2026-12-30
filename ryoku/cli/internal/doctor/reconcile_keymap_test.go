@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"ryoku-cli/internal/keyboard"
 )
 
 // kmHome writes a desktop.json carrying the given kbLayout.
@@ -38,6 +40,27 @@ func TestKeymapNoLayoutRecorded(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	if got := reconcileKeymap(true); got.status != recOK {
 		t.Errorf("a box with no desktop.json should be ok, got %v (%s)", got.status, got.detail)
+	}
+}
+
+// NixOS compiles the console keymap from the xkb layout and names it by its
+// store path, which says nothing about the layout (found with #1350).
+func TestKeymapUnreadableConsoleNameIsNotDrift(t *testing.T) {
+	kmHome(t, "cd")
+	vconsole, globs := keyboard.VconsolePath, keyboard.BootImageGlobs
+	t.Cleanup(func() { keyboard.VconsolePath, keyboard.BootImageGlobs = vconsole, globs })
+	keyboard.BootImageGlobs = nil
+	keyboard.VconsolePath = filepath.Join(t.TempDir(), "vconsole.conf")
+	for keymap, want := range map[string]recStatus{
+		"/nix/store/0123456789abcdfghijklmnpqrsvwxyz-xkb-console-keymap": recOK,
+		"us": recWouldFix,
+	} {
+		if err := os.WriteFile(keyboard.VconsolePath, []byte("KEYMAP="+keymap+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := reconcileKeymap(true); got.status != want {
+			t.Errorf("KEYMAP=%s: status %v (%s), want %v", keymap, got.status, got.detail, want)
+		}
 	}
 }
 

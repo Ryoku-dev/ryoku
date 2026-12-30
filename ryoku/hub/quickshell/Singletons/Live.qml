@@ -27,7 +27,7 @@ Singleton {
             return undefined;
         if (root.tokens[name] === undefined) {
             root.tokens[name] = 0;
-            Qt.callLater(root.listen, name);
+            Qt.callLater(() => root.listen(name)); // a function of its own, or only the last one asked for would run
         }
         return root.frames[name];
     }
@@ -62,7 +62,7 @@ Singleton {
             return undefined;
         if (root.watchers[key] === undefined) {
             root.watchers[key] = null;
-            Qt.callLater(root.watch, key, path, json);
+            Qt.callLater(() => root.watch(key, path, json));
         }
         return root.files[key];
     }

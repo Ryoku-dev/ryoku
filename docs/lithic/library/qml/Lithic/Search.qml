@@ -18,10 +18,12 @@ T.TextField {
     focusPolicy: Qt.StrongFocus
     implicitWidth: root._s.size.searchWidth
     implicitHeight: root._s.size.searchHeight
-    leftPadding: root._s.size.searchLeading
-    rightPadding: text.length > 0
+    readonly property real _trailRoom: text.length > 0
                   ? LithicTokens.size.searchClear + root._s.size.searchClearInset * 2
                   : (shortcutHint.length > 0 ? hintLabel.implicitWidth + root._s.size.searchIconInset : root._s.size.textFieldInset)
+    // LayoutMirroring never swaps paddings, so each side takes the room of whoever stands there
+    leftPadding: LayoutMirroring.enabled ? _trailRoom : root._s.size.searchLeading
+    rightPadding: LayoutMirroring.enabled ? root._s.size.searchLeading : _trailRoom
     verticalAlignment: TextInput.AlignVCenter
     color: Lithic.fg
     placeholderTextColor: _s.look.engraved ? Lithic.fg3 : Lithic.fg2
@@ -55,7 +57,8 @@ T.TextField {
     }
 
     Glyph {
-        x: root._s.size.searchIconInset
+        anchors.left: parent.left
+        anchors.leftMargin: root._s.size.searchIconInset
         anchors.verticalCenter: parent.verticalCenter
         width: root._s.size.searchIcon
         height: width
@@ -66,7 +69,8 @@ T.TextField {
 
     // the template draws no placeholder of its own
     Label {
-        x: root.leftPadding
+        anchors.left: parent.left
+        anchors.leftMargin: root._s.size.searchLeading
         width: Math.max(0, root.width - root.leftPadding - root.rightPadding)
         anchors.verticalCenter: parent.verticalCenter
         visible: root.text.length === 0 && root.preeditText.length === 0 && root.placeholderText.length > 0

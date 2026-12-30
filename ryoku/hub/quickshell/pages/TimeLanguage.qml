@@ -47,7 +47,7 @@ Item {
 
     function localeLabel(code) {
         if (code === "")
-            return I18n.tr("Match language");
+            return I18n.tr("Auto, as the system");
         var l = Qt.locale(code);
         var territory = l.nativeTerritoryName || "";
         return territory.length > 0 ? l.nativeLanguageName + " (" + territory + ")" : l.nativeLanguageName;
@@ -77,7 +77,7 @@ Item {
     readonly property string stateLine: {
         Settings.revision;
         var sample = new Date(2026, 10, 11, 18, 30);
-        var date = sample.toLocaleDateString(Qt.locale(TimeFormat.formatLocale || I18n.lang), Locale.LongFormat);
+        var date = sample.toLocaleDateString(TimeFormat.locale, Locale.LongFormat);
         var line = I18n.tr("Dates read %1, times %2").replace("%1", date).replace("%2", TimeFormat.format(sample));
         return root.zone.length > 0 ? line + "  ·  " + root.zone.replace(/_/g, " ") : line;
     }

@@ -19,12 +19,24 @@ following third-party work.
 - Used as: the tensor runtime under transcribe.cpp. The engine package includes
   the CPU and Vulkan backend modules.
 
-## Silero VAD
+## TinyASR
+
+- Upstream: https://github.com/dkaraush/tinyasr
+- Revision: `c2e03f26442ab2e4b9e14c3919a85eede2f86d84` (pinned in
+  `ryoku/dictation/CMakeLists.txt` with a SHA-256 of the source archive)
+- Licence: Apache-2.0
+- Used as: the multilingual speech inference engine, built from source and
+  linked into `ryoku-dictate`. Its language packs are separate downloads from
+  Settings, not part of the engine package.
+
+## Silero VAD and TinyLID
 
 - Upstream: https://github.com/snakers4/silero-vad
-- Licence: MIT
-- Used as: not shipped in this version. The daemon detects silence from the
-  capture stream's own level, which needs no model.
+- Silero VAD licence: MIT
+- TinyLID licence: Apache-2.0; it is part of TinyASR.
+- Used as: the first TinyASR model install downloads the shared VAD and spoken
+  language identifier data files. They are checked against pinned SHA-256
+  hashes and stored with the user's downloaded models.
 
 ## Model: Parakeet TDT-CTC 110M
 
@@ -39,8 +51,9 @@ following third-party work.
 
 Downloaded by the user from the pinned catalogue in
 `ryoku/hub/backend/dictation.go`: Parakeet 0.6B and Parakeet Ultra (NVIDIA,
-CC-BY-4.0, via handy-computer) and Whisper large-v3-turbo (OpenAI, MIT, via
-handy-computer). Each catalogue entry carries its licence and SHA-256.
+CC-BY-4.0, via handy-computer), Whisper large-v3-turbo (OpenAI, MIT, via
+handy-computer), and 38 TinyASR language packs (Apache-2.0). Each catalogue
+entry carries its licence and SHA-256.
 
 ## Protocol
 

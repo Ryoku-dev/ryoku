@@ -317,13 +317,6 @@ class RoundedPolygon {
     }
 
     static star(numVerticesPerRadius, radius = 1, innerRadius = .5, rounding = CornerRounding.Unrounded, innerRounding = null, perVertexRounding = null, centerX = 0, centerY = 0) {
-        let pvRounding = perVertexRounding
-        // If no per-vertex rounding supplied and caller asked for inner rounding,
-        // create per-vertex rounding list based on supplied outer/inner rounding parameters
-        if (pvRounding == null && innerRounding != null) {
-            pvRounding = Array.from({ length: numVerticesPerRadius * 2 }).flatMap(() => [rounding, innerRounding])
-        }
-
         return RoundedPolygon.fromVertices(RoundedPolygon.starVerticesFromNumVerts(numVerticesPerRadius, radius, innerRadius, centerX, centerY), rounding, perVertexRounding, centerX, centerY)
     }
 

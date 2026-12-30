@@ -3,6 +3,7 @@ import QtMultimedia
 import Quickshell.Widgets
 import Qt5Compat.GraphicalEffects
 import stage.modules.common.widgets as StageWidgets
+import "WallpaperUrl.js" as WallpaperUrl
 
 Item {
     id: root
@@ -19,9 +20,6 @@ Item {
         return name === "circle" ? "Circle" : name === "square" ? "Square" : name === "rounded" ? "Square" : name
     }
     readonly property alias videoOutput: centeredVideo
-    function fileUrl(path) {
-        return "file://" + encodeURI(path).replace(/#/g, "%23").replace(/\?/g, "%3F")
-    }
 
     readonly property var tiles: {
         const result = [];
@@ -98,7 +96,7 @@ Item {
             Image {
                 width: tile.width
                 height: tile.height
-                source: tile.modelData.image ? root.fileUrl(tile.modelData.image) : root.wallpaperUrl
+                source: tile.modelData.image ? WallpaperUrl.file(tile.modelData.image) : root.wallpaperUrl
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: Math.ceil(tile.width * root.dpr)
                 sourceSize.height: Math.ceil(tile.height * root.dpr)

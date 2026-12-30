@@ -12,7 +12,7 @@ separate:
 | Lane | Command | What moves |
 |---|---|---|
 | **Ryoku** | `ryoku update` | packages from Ryoku's signed pacman, XBPS, or RPM repository, then config and doctor |
-| **Your distribution** | `sudo pacman -Syu` on Arch/CachyOS; `sudo xbps-install -Syu` on Void; `sudo dnf5 upgrade --refresh` on Fedora | the base system and its kernel, from the installed distribution |
+| **Your distribution** | `sudo pacman -Syu` on Arch/CachyOS; `sudo xbps-install -Syu` on Void; `sudo dnf5 upgrade --refresh` on Fedora | the base system and its kernel, and any newer Ryoku packages the configured repository serves |
 
 On packaged Arch and CachyOS installs, `ryoku update` upgrades the installed
 `[ryoku]` packages by name (`pacman -Sy`, then `pacman -S --needed
@@ -30,18 +30,45 @@ ryoku/<pkg>...`) and never runs a system upgrade. The reasons are the design:
   mirror out of sync, a full boot partition) must still be able to take a Ryoku
   fix, and the reverse.
 
-So a plain distribution update remains supported and is the only thing that
-moves the kernel unless `ryoku update --system` is used. The direct commands are
-`sudo pacman -Syu` on Arch or CachyOS, `sudo xbps-install -Syu` on Void, and
-`sudo dnf5 upgrade --refresh` on Fedora. XBPS has no transaction snapshot
-hooks, so Void users should use `ryoku update --system` when they want a base
-update covered by Ryoku's pre/post snapshots. Fedora snapshots every dnf
-transaction through a libdnf5 actions hook; `--system` still runs the Ryoku and
-Fedora package lanes together, under one pair. On the
-packaged lane, every `ryoku update` reports what the distribution lane is
-holding (`N system package(s) waiting`) and names `ryoku update --system`, which
-also moves saved settings to their new places, `ryoku status` prints it as `system:`,
-and Ryoku Settings > Updates lists it under Waiting system updates.
+So a plain distribution update remains supported. `ryoku update --system` runs
+the same base upgrade inside one Ryoku run. On a packaged install that is the
+Ryoku set, then the base (with Flatpak apps, and yay's on Arch and CachyOS),
+then the config, the shell and the doctor, inside Ryoku's pair of snapshots
+where snapper is set up. On the packaged lane, every `ryoku update` reports what
+the distribution lane is holding (`N system package(s) waiting`) and names
+`ryoku update --system`, `ryoku status` prints it as `system:`, and Ryoku
+Settings > Updates lists it under Waiting system updates.
+
+### A bare distribution upgrade
+
+`sudo pacman -Syu`, `sudo xbps-install -Syu` and `sudo dnf5 upgrade --refresh`
+are fine for the base system. Ryoku's repository is configured too, so they
+also install a newer Ryoku, and only part of an update happens.
+
+Run `ryoku update --system` instead. If the bare command already took a new
+Ryoku, run `ryoku update` as your own user before you set anything again: it
+needs no newer release, lays the config and runs the doctor. A desktop setting
+you enter again first wins over your old one when the doctor moves it. `ryoku
+doctor` alone does not lay an existing config, and `ryoku status` compares
+package versions only, so it can say "up to date" while this is still to do.
+
+What a bare upgrade does and leaves out:
+
+- With a Ryoku session signed in, the desktop package's hook or install script
+  lays the new config and restarts the shell.
+- With none signed in (a TTY or the login screen), the old config stays. Signing
+  in does not lay the new one: the bootstrap only fills a missing config.
+- The doctor does not run either way. Settings a release moved are not carried
+  over yet, so the desktop can look reset. The upgrade itself deletes none of
+  them.
+- Ryoku's release checks, boot guard and release package list are skipped, so a
+  package a release adds may be missing.
+- Snapshots depend on the box. With snapper set up, snap-pac takes them on Arch
+  and CachyOS if it is installed (the ISO installs it, the shell installer does
+  not) and Ryoku's dnf hook takes them on Fedora. Void takes none.
+- On pacman, an unowned file that a Ryoku package now ships stops the whole
+  upgrade. `ryoku update --system` passes `--overwrite` for the paths Ryoku is
+  known to have laid.
 
 Hub > Updates > Update notifications chooses which pending updates the bar
 shows: Ryoku only (the default), System only, or Both, with separate counts.
@@ -140,18 +167,19 @@ Ryoku set without moving the Fedora base or kernel.
 
 Ryoku on NixOS lives in
 [Ryoku-dev/Ryoku-on-NixOS](https://github.com/Ryoku-dev/Ryoku-on-NixOS). It
-carries its own copy of this tree plus the NixOS module, installer and ISO, and
-installed systems follow one of its branches through their `/etc/nixos` flake:
-`unstable-dev` for unstable, `main` for stable. `ryoku update` there bumps that
-flake input, builds the new system generation and switches to it, rolling back
-the lock and the generation if any step fails.
+carries its own copy of this tree plus the NixOS module, installer and ISO. It
+has one rolling branch, `main`, and no stable and unstable channel: installed
+systems follow `main` through their `/etc/nixos` flake. Run `ryoku update`
+there as your own user. It moves that flake input forward, builds the new system
+generation and switches to it, asking for your password where it needs root, and
+puts the lock and the generation back if any step fails. `/etc/nixos` belongs to
+root, so a flake command you run by hand needs `sudo`.
 
-The port's **Sync Ryoku** workflow keeps it on the same two lanes as every
-other edition. Every 20 minutes it opens or updates one pull request per lane:
-the newest `unstable-dev` commit whose Testing gate passed, and the newest `v*`
-tag (which only exists after Stable Release). Nothing reaches NixOS users until
-a NixOS maintainer merges that pull request; after the merge, the port's cache
-workflow pushes the built system to the binary cache installed systems trust.
+The port's **Sync Ryoku** workflow follows this repository's `unstable-dev`.
+Every 20 minutes it opens or updates one pull request into `main` with the
+newest commit whose Testing gate passed. Nothing reaches NixOS users until a
+NixOS maintainer merges it; after the merge, the port's cache workflow pushes
+the built system to the binary cache installed systems trust.
 How a sync merges and how to resolve a conflicted one is in the port's
 `docs/nixos.md`.
 
@@ -747,12 +775,18 @@ second channel state to drift from it:
   than the one already deployed. `ryoku update --wait` polls a running gate,
   while `ryoku update --force` deploys the current tip without waiting.
   `testing` remains a quiet synonym for `unstable`.
+  The checkout does not build Ryofiles, Ryoni and the other Ryoku apps, so
+  `deploy.sh` points the package repository at the track (Pacman and DNF) and
+  `ryoku apps update` fetches its list and moves the installed ones. Each source
+  update does the same. It never takes `ryoku-desktop` or its parts.
 - `ryoku track stable` returns the box to signed stable packages. `ryoku track
   stable --source` follows `main` from a checkout. `ryoku track <version>`
   selects a frozen packaged release or unstable build and pins the box until it
   is tracked away. Pacman uses repo-qualified targets; XBPS force-refreshes its
   repository and uses `-f` when moving to an older frozen target; DNF installs
-  the exact RPM versions served by the selected repository.
+  the exact RPM versions served by the selected repository. Apps that are newer
+  than the stable ones go back too, and the move names each one before it starts;
+  an app that is turned off stays at its version, and the move says so.
 - The packaged testing channel still publishes every `unstable-dev` push and
   freezes the successful repository. Those builds remain available to `ryoku
   track <build>` and `ryoku rollback`, even though `ryoku track unstable` now
@@ -823,9 +857,9 @@ on one origin.
    repository variable. It posts each tag once (`refs/notify/announced/<tag>`);
    if it never arrived, dispatch it on the tag by hand, with `force` to repeat
    one that did.
-8. NixOS: within 20 minutes of the tag, Ryoku-on-NixOS opens a
-   `sync: Ryoku <version> (stable)` pull request into its `main`. Stable NixOS
-   users get the release once a NixOS maintainer merges it.
+8. NixOS needs no step of its own: Ryoku-on-NixOS is one rolling branch that
+   follows `unstable-dev`, so the released commit reaches it through its normal
+   sync pull request.
 9. Publish the script installer the site shows: upload `main`'s
    `ryoku-shell-installer/install.sh` to the `ryoku-iso` R2 bucket as
    `install.sh` (`wrangler r2 object put ryoku-iso/install.sh --remote --file

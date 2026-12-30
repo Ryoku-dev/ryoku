@@ -463,7 +463,7 @@ func (s *sources) runYoutubeDownload(ctx context.Context, id, videoDir string, m
 		return
 	}
 	s.emitDownload(downloadEvent{ID: id, Status: dlDone, Path: &file})
-	go s.d.rescan(true)
+	s.d.requestScan()
 }
 
 // Both streams are always drained so yt-dlp never blocks on a full pipe.

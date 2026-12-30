@@ -122,6 +122,17 @@ void_verify_plan "$tmp/plan"
   echo broken >"$tmp/sig"
   if (void_verify_universal_signatures) 2>/dev/null; then fail 'accepted invalid archive signature'; fi
 )
+# The image writes the key under its fingerprint; the installer must look there.
+(
+  RYOKU_REPO=$tmp/image VOID_XBPS_WORK=$tmp/work RYOKU_XBPS_KEYRING_DIR=$tmp/ring
+  bash "$repo/void/iso/universal-key.sh" "$RYOKU_REPO/void/iso/keys/universal"
+  mkdir -p "$RYOKU_XBPS_KEYRING_DIR"
+  touch "$RYOKU_XBPS_KEYRING_DIR/ryoku.plist" "$tmp/void.plist"
+  install() { command install "${@/#\/var\/db\/xbps\/keys\/*/$tmp/void.plist}"; }
+  void_uses_universal() { :; }
+  void_online_seed_keys
+  cmp "$RYOKU_REPO"/void/iso/keys/universal/*.plist "$VOID_XBPS_WORK"/universal/*.plist
+) || fail 'the installer does not find the UniversalRepository key'
 sed 's/headers-7.3.8/headers-7.3.7/' "$tmp/plan" >"$tmp/stale"
 if (void_verify_plan "$tmp/stale"); then fail 'accepted mismatched headers'; fi
 echo "extra-1_1 install x86_64 $VOID_UNIVERSAL_URL" >>"$tmp/plan"

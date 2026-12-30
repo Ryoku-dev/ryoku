@@ -43,6 +43,9 @@ wallpaper and `WidgetMenu.qml` on a widget, visualizer or store plugin. See
 
     Desktop.qml              monitor layers, every slot, addItems, the editor mount
     WidgetSlot.qml           placement, drag, scale, lock and the backing plate
+    WidgetSeat.qml           a widget whose content moves on its own, in a small window
+    SceneCover.qml           what the desktop paints over such a window, drawn again
+    attached/                the small window and the switch between it and the desktop
     PluginDesktopSlot.qml    one placed store plugin
     WidgetInspector.qml      the editor's per-widget settings panel
     DesktopPopupMenu.qml     the right-click menu host (Lithic Popover + Menu)

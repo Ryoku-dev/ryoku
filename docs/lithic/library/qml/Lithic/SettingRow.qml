@@ -257,7 +257,9 @@ T.AbstractButton {
 
         Column {
             id: copy
-            x: root._side
+            // an edge mirrors with the layout, x does not: right to left the words lay on the control
+            anchors.left: parent.left
+            anchors.leftMargin: root._side
             y: root._under || root.topAligned ? root._foot : (parent.height - implicitHeight) / 2
             width: root._textWidth
             spacing: root._s.size.settingsDetailGap
@@ -268,12 +270,15 @@ T.AbstractButton {
                 readonly property bool _dot: root._s.look.changed === "dot"
                 readonly property bool _tagInline: _dot || titleLabel.implicitWidth + LithicTokens.space.s3
                                                    + changedMark.implicitWidth <= width
+                anchors.left: parent.left
                 width: Math.max(0, parent.width - (root._under ? root._resetSlot : 0))
                 height: Math.max(titleLabel.height + (root.changed && !_tagInline ? changedMark.height : 0),
                                  root._under && root.changed ? root._s.size.iconPlaqueSmall : 0)
 
                 Label {
                     id: titleLabel
+                    anchors.left: parent.left
+                    horizontalAlignment: Text.AlignLeft
                     width: Math.min(implicitWidth, parent.width
                                     - (root.changed && parent._dot ? changedDot.width + LithicTokens.space.s2 : 0))
                     text: root.text
@@ -285,7 +290,8 @@ T.AbstractButton {
                 Notch {
                     id: changedDot
                     visible: root.changed && parent._dot
-                    x: titleLabel.contentWidth + LithicTokens.space.s2
+                    anchors.left: parent.left
+                    anchors.leftMargin: titleLabel.contentWidth + LithicTokens.space.s2
                     y: Math.round((titleLabel.implicitHeight / Math.max(1, titleLabel.lineCount) - height) / 2)
                     fill: Lithic.sel
                     Accessible.role: Accessible.StaticText
@@ -295,7 +301,8 @@ T.AbstractButton {
                 Label {
                     id: changedMark
                     visible: root.changed && !parent._dot
-                    x: parent._tagInline ? titleLabel.contentWidth + LithicTokens.space.s3 : 0
+                    anchors.left: parent.left
+                    anchors.leftMargin: parent._tagInline ? titleLabel.contentWidth + LithicTokens.space.s3 : 0
                     y: parent._tagInline ? titleLabel.baselineOffset - baselineOffset : titleLabel.height
                     text: Lithic.tr("Changed")
                     typeRole: "detail"
@@ -307,6 +314,7 @@ T.AbstractButton {
             Label {
                 width: parent.width
                 visible: text.length > 0
+                horizontalAlignment: Text.AlignLeft
                 text: root._available ? root.detail : root.unavailable
                 typeRole: "detail"
                 inkRole: root._available ? "fg2" : "fg3"
@@ -336,10 +344,9 @@ T.AbstractButton {
 
         Row {
             id: controlHost
-            anchors.right: root._under ? undefined : parent.right
-            anchors.left: root._under ? parent.left : undefined
-            anchors.rightMargin: root._side
-            anchors.leftMargin: root._side
+            // x, not anchors: swapping left and right holds both for a moment, and the row
+            // then keeps the full width for good. x does not mirror by itself, so say it
+            x: root._under || LayoutMirroring.enabled ? root._side : parent.width - root._side - width
             width: root._under ? parent.width - root._side * 2 : implicitWidth
             y: root._under ? root._foot + root._copyHeight + LithicTokens.space.s3
                 : root.topAligned ? root._foot : (parent.height - height) / 2

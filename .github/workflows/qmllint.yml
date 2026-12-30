@@ -12,6 +12,16 @@ on:
     paths:
       - '**/*.qml'
       - '**/qmldir'
+      - '**/*.js'
+      - 'ryoku/hub/quickshell/studio/editor/QtEngine.test.mjs'
+      - 'ryoku/hub/quickshell/components/about/CardFigure.test.mjs'
+      - 'ryoku/hub/quickshell/components/about/CardMusic.test.mjs'
+      - 'ryoku/hub/quickshell/shaders/plate.frag.qsb'
+      - 'ryoku/hub/quickshell/art/caracalla.png'
+      - 'ryoku/assets/ryodecors/david.png'
+      - 'tests/qml-engine-lint.sh'
+      - 'tests/qml-qt612-lint.sh'
+      - 'tests/stage-live-wallpaper.sh'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   push:
@@ -21,6 +31,16 @@ on:
     paths:
       - '**/*.qml'
       - '**/qmldir'
+      - '**/*.js'
+      - 'ryoku/hub/quickshell/studio/editor/QtEngine.test.mjs'
+      - 'ryoku/hub/quickshell/components/about/CardFigure.test.mjs'
+      - 'ryoku/hub/quickshell/components/about/CardMusic.test.mjs'
+      - 'ryoku/hub/quickshell/shaders/plate.frag.qsb'
+      - 'ryoku/hub/quickshell/art/caracalla.png'
+      - 'ryoku/assets/ryodecors/david.png'
+      - 'tests/qml-engine-lint.sh'
+      - 'tests/qml-qt612-lint.sh'
+      - 'tests/stage-live-wallpaper.sh'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   workflow_dispatch:
@@ -37,6 +57,10 @@ on:
 permissions:
   contents: read
 
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
 jobs:
   qmllint:
     name: qmllint (syntax fatal)
@@ -48,6 +72,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Refuse functions Qt's engine lacks
+        run: tests/qml-engine-lint.sh
+
+      - name: Refuse names Void's Qt does not have
+        run: tests/qml-qt612-lint.sh
+
       # bounded + retried: a stalled apt mirror held this step for over an hour.
       - name: Install Qt QML tooling
         shell: bash
@@ -58,7 +88,10 @@ jobs:
           set -euo pipefail
           for attempt in 1 2; do
             if sudo apt-get update -o Acquire::Retries=3 \
-              && sudo apt-get install -y -o Acquire::Retries=3 qt6-declarative-dev; then
+              && sudo apt-get install -y -o Acquire::Retries=3 qt6-declarative-dev qml-qt6 \
+                qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-effects \
+                qml6-module-qttest qml6-module-qtqml-workerscript \
+                qml6-module-qt-labs-platform; then
               break
             fi
             if (( attempt == 2 )); then
@@ -72,6 +105,40 @@ jobs:
           [[ -x $qmllint_bin ]] || qmllint_bin="$(command -v qmllint || true)"
           [[ -n $qmllint_bin ]] || { echo "::warning::qmllint not found; skipping."; exit 0; }
           echo "QMLLINT_BIN=$qmllint_bin" >> "$GITHUB_ENV"
+
+      # node runs code that Qt's engine does not, and the unit test job has no
+      # Qt, so it skips these. here a skip is a failure: it would guard nothing.
+      - name: Run the tests that need Qt's engine
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ryoku/hub/quickshell
+          node --test --test-reporter=tap studio/editor/QtEngine.test.mjs \
+            components/about/CardFigure.test.mjs components/about/CardMusic.test.mjs \
+            | tee "$RUNNER_TEMP/qt-tests.tap"
+          if grep -q '# SKIP' "$RUNNER_TEMP/qt-tests.tap"; then
+            echo "::error::a test that needs Qt was skipped"
+            exit 1
+          fi
+
+      - name: Run the Stage Editor live wallpaper check
+        run: tests/stage-live-wallpaper.sh
+
+      # WallpaperUrl.js encodes the wallpaper addresses, and no job but this
+      # one has Qt to load it. a run that checked nothing guards nothing, so
+      # the Totals line is the gate too, not just the runner's exit status.
+      - name: Run the wallpaper address test
+        shell: bash
+        run: |
+          set -euo pipefail
+          export TMPDIR="$(mktemp -d "$RUNNER_TEMP/wallpaper-url-XXXXXX")"
+          out="$RUNNER_TEMP/wallpaper-url.txt"
+          QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner \
+            -input tests/qml/tst_wallpaperurl.qml | tee "$out"
+          if ! grep -qE '^Totals: [1-9][0-9]* passed, 0 failed' "$out"; then
+            echo "::error::the wallpaper address test ran no clean checks"
+            exit 1
+          fi
 
       - name: Collect QML files
         id: files

@@ -70,7 +70,7 @@ var table = {
     "windowmanager|Behaviour|DESKTOP ZOOM": ["window-behaviour", "zoom"],
     "windowmanager|Behaviour|KEYBOARD": ["keyboard", "layouts"],
     "windowmanager|Behaviour|FOCUS": ["window-behaviour", "focus"],
-    "windowmanager|Behaviour|EFFECTS": ["animations", "style"],
+    "windowmanager|Behaviour|EFFECTS": ["window-manager", "effects"],
     "windowmanager|Behaviour|HOT CORNERS": ["window-behaviour", "overview"],
     "windowmanager|Layout|STACKING": ["window-behaviour", "tiling"],
 

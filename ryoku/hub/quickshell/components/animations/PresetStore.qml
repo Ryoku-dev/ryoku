@@ -44,23 +44,32 @@ QtObject {
         }, { timeout: 10000 });
     }
 
-    function reread() {
+    function reread(key, done) {
+        if (done) {
+            Changes.run(store.getProc.command, function (ok, out) {
+                done(ok && store.take(out));
+            }, { timeout: 10000 });
+            return;
+        }
         store.getProc.running = false;
         store.getProc.running = true;
+    }
+
+    function take(out) {
+        try {
+            store.preset = String(JSON.parse(out).preset || "ryoku");
+        } catch (e) {
+            store.preset = undefined;
+        }
+        Changes.touch();
+        return store.preset !== undefined;
     }
 
     property Process getProc: Process {
         command: ["ryoku-hub", "desktop", "anim-preset"]
         running: true
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    store.preset = String(JSON.parse(this.text).preset || "ryoku");
-                } catch (e) {
-                    store.preset = undefined;
-                }
-                Changes.touch();
-            }
+            onStreamFinished: store.take(this.text)
         }
     }
 

@@ -149,7 +149,7 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 	}
 	snapshot, err := ryoniRPC(r.Context(), map[string]any{"op": "omp-chats"})
 	if err != nil {
-		fail(w, 503, "Open Ryoni on your computer and try again.")
+		ryoniOffline(w, "Open Ryoni on your computer and try again.")
 		return
 	}
 	cwd := snapshot.projectPath(st.Keys[id], r.PathValue("project"))
@@ -159,8 +159,7 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 	}
 	op["cwd"] = cwd
 	run := func(request map[string]any) *ryoniSnapshot {
-		if !s.stillAllowed(r, ryoniAccess) {
-			fail(w, 403, "Sharing paused")
+		if !s.lateAccess(w, r, ryoniRight) {
 			return nil
 		}
 		reply, err := ryoniRPC(r.Context(), request)
@@ -188,15 +187,14 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 			fail(w, 404, "This item is no longer available.")
 			return
 		}
-		if !s.stillAllowed(r, ryoniAccess) {
-			fail(w, 403, "Sharing paused")
+		if !s.lateAccess(w, r, ryoniRight) {
 			return
 		}
 		data := map[string]any{"item": item.summary(kind), "repository": item.Repository.slug(), "body": forgeText(item.Body, 64000)}
 		replies, err := ryoniRPC(r.Context(), op)
 		if err != nil || replies.ForgeError != "" || replies.ForgeContent == nil || len(replies.ForgeContent.Comments) > 90 {
 			data["comments"], data["commentsError"], data["more"] = []string{}, "Couldn’t load this page.", false
-			s.kitResult(w, r, ryoniAccess, data)
+			s.ryoniResult(w, r, ryoniRight, data)
 			return
 		}
 		content := replies.ForgeContent
@@ -222,7 +220,7 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 			}
 		}
 		data["comments"], data["more"] = comments, content.More
-		s.kitResult(w, r, ryoniAccess, data)
+		s.ryoniResult(w, r, ryoniRight, data)
 		return
 	}
 	response := run(op)
@@ -238,5 +236,5 @@ func (s Service) ryoniForge(w http.ResponseWriter, r *http.Request, st state, id
 	for _, row := range page.Items {
 		items = append(items, row.summary(kind))
 	}
-	s.kitResult(w, r, ryoniAccess, map[string]any{"repository": page.Repository.slug(), "items": items, "more": page.More, "total": page.Total})
+	s.ryoniResult(w, r, ryoniRight, map[string]any{"repository": page.Repository.slug(), "items": items, "more": page.More, "total": page.Total})
 }

@@ -1,40 +1,31 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQml.Models
 import Quickshell
 import Quickshell.Io
 import Ryoku.Ui
 import Ryoku.Ui.Singletons
 import shell.services
 
-// Caps Lock and Num Lock are xkb locks. The bound key asks this service on the
-// press and it reads `ryoku wm locks`, which names every keyboard. The layout
-// keyboard is often not the one that received the key, and it can keep Num
-// Lock on forever, so reading it draws "On" for both presses. The keyboard
-// whose flag changed is the one the key actually toggled.
-// Scroll Lock, Win Lock and Fn Lock are not compositor locks at all. Their only
-// observable state is the keyboard's LED class entry, so each is read from
-// /sys/class/leds where the firmware exposes `*::scrolllock`, `*::winlock` or
-// `*::fnlock`. A keyboard with no such LED shows nothing for that key, which is
-// the honest answer rather than a pop-up that may describe the wrong state.
-//
-// The sysfs read has no wakeup: sysfs attributes do not emit inotify events, so
-// Fn and Win Lock (which usually send no key event either) are polled. With no
-// such LED the poll waits longer and looks again, so a keyboard connected later
-// is still seen. Scroll Lock does send a key, so it is read on the key instead
-// of on a timer. Each LED is kept per keyboard, so one device cannot speak for
-// another.
+// Prefer per-keyboard compositor flags on a bound Caps/Num press and an LED
+// read on Scroll. Providers without the locks verb use passive LED reads for
+// all five keys. Fn/Win always use LEDs because they may send no key event.
 Singleton {
     id: root
 
-    // key -> last announced state. A value that never appeared yet announces
-    // the first read, so a deferred probe cannot leave the OSD one press behind.
-    property var lockState: ({})
     // name -> {caps, num} from the last devices read. A press publishes the
     // keyboard whose flag flipped, then replaces this snapshot.
     property var boardState: ({})
     property var scrollState: ({})
-    property var ledState: ({})
+    property bool ledFallback: false
+    property var lastLedNotice: ({})
+    property var fallbackLedState: ({})
+    property bool rescanLeds: false
+    property double ledSettleUntil: 0
+    readonly property string ledDir: "/sys/class/leds"
+    readonly property var ledKeys: ledFallback ? ["caps", "num", "scroll", "fn", "win"] : ["fn", "win"]
     property int attempts: 0
     property int scrollAttempts: 0
     property string queued: ""
@@ -151,26 +142,13 @@ Singleton {
         OsdFeed.showLock(text, key + "-lock");
     }
 
-    // A key press always draws the state it just set. The poller is the only
-    // caller that stays quiet when nothing changed.
-    function publish(key, on) {
-        if (on === 1 || on === "true")
-            on = true;
-        else if (on === 0 || on === "false")
-            on = false;
-        if (typeof on !== "boolean")
-            return;
-        root.lockState[key] = on;
-        root.announce(key, on);
-    }
-
     // One press asks for one readout. Scroll Lock reads the LED, Caps and Num
-    // read the compositor. The bind fires on the press: Hyprland does not
-    // deliver a release for Caps Lock, so a release bind never runs. The read
-    // waits briefly so the xkb flag has flipped before it is published.
+    // read the compositor. Wait briefly for the key to change the state.
     function request(key) {
         if (key === "scroll") {
-            if (scrollProbe.running || scrollDelay.running)
+            if (root.ledFallback)
+                return;
+            if (scrollProbe.seeding || scrollProbe.running || scrollDelay.running)
                 root.queuedScroll = true;
             else {
                 root.queuedScroll = false;
@@ -195,42 +173,6 @@ Singleton {
         root.queued = "";
         if (key !== "")
             root.request(key);
-        else if (root.queuedScroll)
-            root.request("scroll");
-    }
-
-    // Seed on the first sight so a poll that starts mid-session does not pop a
-    // readout for a state the user never changed.
-    function applyLed(dev, key, on) {
-        const id = dev + " " + key;
-        const prev = root.ledState || {};
-        if (prev[id] === on)
-            return;
-        const known = id in prev;
-        const next = {};
-        for (const name in prev)
-            next[name] = prev[name];
-        next[id] = on;
-        root.ledState = next;
-        if (known)
-            root.announce(key, on);
-    }
-
-    function readLeds(text) {
-        const lines = String(text || "").trim().split("\n");
-        let found = false;
-        for (const line of lines) {
-            const parts = line.trim().split(" ");
-            if (parts.length < 3)
-                continue;
-            found = true;
-            const on = parts[parts.length - 1] === "1";
-            const key = parts[parts.length - 2];
-            const dev = parts.slice(0, parts.length - 2).join(" ");
-            root.applyLed(dev, key, on);
-        }
-        // none right now: look again later, a keyboard may be connected
-        ledTimer.interval = found ? 1000 : 30000;
     }
 
     // Caps and Num. The collector is read from the stream finish, which is the
@@ -247,26 +189,35 @@ Singleton {
     }
 
     function readBoards(text) {
-        let boards = [];
+        let boards = null;
         try {
-            const devices = JSON.parse(text);
-            boards = (devices && devices.keyboards) || [];
-        } catch (error) {
-            boards = [];
-        }
-        if (lockProbe.seeding) {
-            if (boards.length > 0)
+            boards = JSON.parse(text)?.keyboards;
+        } catch (error) {}
+        // A later bound press can re-establish native state if startup raced the provider.
+        if (lockProbe.seeding || root.ledFallback) {
+            const wasFallback = root.ledFallback;
+            root.ledFallback = !Array.isArray(boards) || !boards.some(board => board?.name
+                && (root.flag(board, "caps") !== null || root.flag(board, "num") !== null));
+            if (!root.ledFallback)
                 root.remember(boards);
+            if (wasFallback && !root.ledFallback && !scrollProbe.running) {
+                scrollProbe.seeding = true;
+                scrollProbe.running = true;
+            }
+            if (lockProbe.seeding || wasFallback !== root.ledFallback)
+                ledScan.running = true;
             lockProbe.seeding = false;
             Qt.callLater(root.next);
             return;
         }
+        if (!Array.isArray(boards))
+            boards = [];
         const hits = boards.length > 0 ? root.toggled(boards, lockProbe.key) : [];
         if (hits.length > 0) {
             if (boards.length > 0)
                 root.remember(boards, lockProbe.key, true);
             root.attempts = 0;
-            root.publish(lockProbe.key, root.choose(hits).on);
+            root.announce(lockProbe.key, root.choose(hits).on);
             Qt.callLater(root.next);
             return;
         }
@@ -284,7 +235,7 @@ Singleton {
             root.remember(boards, lockProbe.key, true);
         root.attempts = 0;
         if (fresh.length > 0)
-            root.publish(lockProbe.key, root.choose(fresh).on);
+            root.announce(lockProbe.key, root.choose(fresh).on);
         Qt.callLater(root.next);
     }
 
@@ -331,17 +282,17 @@ Singleton {
         }
         if (changed.length > 0) {
             root.scrollAttempts = 0;
-            root.publish("scroll", changed[changed.length - 1]);
+            root.announce("scroll", changed[changed.length - 1]);
         } else if (!seeded && names.length === 1) {
             root.scrollAttempts = 0;
-            root.publish("scroll", now[names[0]]);
+            root.announce("scroll", now[names[0]]);
         } else if (root.scrollAttempts < 5 && names.length > 0) {
             root.scrollAttempts += 1;
             scrollDelay.restart();
             return;
         } else if (names.length === 1) {
             root.scrollAttempts = 0;
-            root.publish("scroll", now[names[0]]);
+            root.announce("scroll", now[names[0]]);
         } else
             root.scrollAttempts = 0;
         if (root.queuedScroll) {
@@ -366,19 +317,126 @@ Singleton {
         onTriggered: if (!scrollProbe.running) scrollProbe.running = true
     }
 
-    // Fn and Win Lock: no key event on most keyboards, so watch their LEDs.
+    ListModel { id: ledNames }
     Process {
-        id: ledPoll
+        id: ledScan
+        workingDirectory: root.ledDir
         command: ["sh", "-c",
-            "for f in /sys/class/leds/*::fnlock/brightness /sys/class/leds/*::winlock/brightness; do [ -f \"$f\" ] || continue; case \"$f\" in *::fnlock*) k=fn;; *::winlock*) k=win;; esac; d=${f%/brightness}; d=${d##*/}; d=${d%%::*}; printf '%s %s %s\\n' \"$d\" \"$k\" \"$(cat \"$f\" 2>/dev/null)\"; done"]
-        stdout: StdioCollector { onStreamFinished: root.readLeds(this.text) }
+            'base=$PWD; for key do for led in *::"$key"lock; do'
+                + ' if [ -r "$led/brightness" ] && cd -P "./$led"; then'
+                + ' value=; case "$key" in caps|num|scroll) read -r value < brightness || value=;; esac;'
+                + ' printf "%s\\t%s\\t%s\\t%s\\n" "$led" "$PWD" "$key" "$value";'
+                + ' cd "$base" || exit 1; fi; done; done',
+            "lock-leds", ...root.ledKeys]
+        stdout: StdioCollector {
+            id: ledList
+            onStreamFinished: {
+                const seen = new Map();
+                const state = {};
+                const unreadable = new Set();
+                for (const line of ledList.text.split("\n").filter(Boolean)) {
+                    const [name, path, key, value] = line.split("\t");
+                    seen.set(name, path);
+                    if (!root.ledFallback || key === "fn" || key === "win")
+                        continue;
+                    if (!/^\d+$/.test(value))
+                        unreadable.add(key);
+                    else
+                        state[key] = state[key] || Number(value) > 0;
+                }
+                for (const key of unreadable)
+                    delete state[key];
+
+                // Follow the device instance, not a class link that a new device can reuse.
+                let topologyChanged = false;
+                for (let i = ledNames.count - 1; i >= 0; --i) {
+                    const led = ledNames.get(i);
+                    if (seen.get(led.fileName) !== led.devicePath) {
+                        ledNames.remove(i);
+                        topologyChanged = true;
+                    } else
+                        seen.delete(led.fileName);
+                }
+                for (const [name, path] of seen)
+                    ledNames.append({ fileName: name, devicePath: path });
+
+                const previous = root.fallbackLedState;
+                const now = Date.now();
+                if (topologyChanged || seen.size > 0) {
+                    // shortcut: allow 450 ms after a keyboard changes for its LEDs to settle; use device events if enumeration takes longer.
+                    root.ledSettleUntil = now + 450;
+                } else if (now >= root.ledSettleUntil) {
+                    for (const [key, on] of Object.entries(state)) {
+                        if (!(key in previous) || previous[key] === on)
+                            continue;
+                        root.announce(key, on);
+                    }
+                }
+                root.fallbackLedState = state;
+            }
+        }
     }
+    // shortcut: sysfs hotplug does not notify file watchers; rescan periodically until a device event feed is available here.
     Timer {
-        id: ledTimer
-        interval: 1000
+        interval: root.ledFallback ? 3000 : 30000
         repeat: true
         running: true
-        onTriggered: if (!ledPoll.running) ledPoll.running = true;
+        onTriggered: if (!ledScan.running) ledScan.running = true
+    }
+
+    Instantiator {
+        id: leds
+        model: ledNames
+        delegate: FileView {
+            id: led
+            required property string fileName
+            required property string devicePath
+            readonly property string key: fileName.split("::").pop().slice(0, -4)
+            property var previous: null
+            path: devicePath + "/brightness"
+            preload: true
+            printErrors: false
+            onLoadFailed: led.previous = null
+            onLoaded: {
+                if (!root.ledKeys.includes(led.key))
+                    return;
+                const value = led.text().trim();
+                if (!/^\d+$/.test(value))
+                    return;
+                const on = Number(value) > 0;
+                const changed = led.previous !== null && led.previous !== on;
+                led.previous = on;
+                if (!changed)
+                    return;
+                if (root.ledFallback && led.key !== "fn" && led.key !== "win") {
+                    root.rescanLeds = true;
+                    return;
+                }
+                // A seat may mirror the same lock change to several LEDs.
+                const now = Date.now();
+                const last = root.lastLedNotice[led.key];
+                if (last && last.on === on && now - last.at < 50)
+                    return;
+                root.lastLedNotice[led.key] = { on: on, at: now };
+                root.announce(led.key, on);
+            }
+        }
+    }
+    // Sysfs brightness does not emit file-change events. Read off-thread and
+    // leave the sampling timer off when there are no matching LEDs.
+    // shortcut: changes between samples can be missed; use native events if every press must be shown.
+    Timer {
+        interval: root.ledFallback ? 150 : 1000
+        repeat: true
+        running: leds.count > 0
+        onTriggered: {
+            if (!ledScan.running && root.rescanLeds) {
+                root.rescanLeds = false;
+                ledScan.running = true;
+            }
+            for (let i = 0; i < leds.count; ++i)
+                leds.objectAt(i)?.reload();
+        }
     }
 
     // The key bind calls this. A global shortcut id is captured when Hyprland

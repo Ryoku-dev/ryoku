@@ -39,7 +39,7 @@ func TestGeometryPollFollowsVisibleFloatingWindow(t *testing.T) {
 	frames := make(chan wm.Frame, 32)
 	provider, events := net.Pipe()
 	defer events.Close()
-	go consumeWithGeometryPoll(provider, func(frame wm.Frame) { frames <- frame }, func(wm.FrameKind) bool { return true }, 10*time.Millisecond)
+	go consumeWithGeometryPoll(provider, func(frame wm.Frame) { frames <- frame }, func(wm.FrameKind) bool { return true }, 10*time.Millisecond, nil)
 
 	waitWindowFloating(t, frames, false)
 	waitFrameKind(t, frames, wm.FrameReady)
@@ -131,4 +131,47 @@ func drainGeometryQueries(queries <-chan struct{}) {
 			return
 		}
 	}
+}
+
+func TestKeyboardResumeRetriesWithoutAnotherEvent(t *testing.T) {
+	var reads atomic.Int32
+	defer stubCtl(t, func(args ...string) ([]byte, error) {
+		if args[0] != "devices" {
+			return []byte("[]"), nil
+		}
+		switch reads.Add(1) {
+		case 1:
+			return []byte(`{"keyboards":[{"main":true,"name":"typing","layout":"us,ru","active_layout_index":0,"active_keymap":"English (US)"}]}`), nil
+		case 2:
+			return []byte(`{"keyboards":[{"main":true,"name":"typing","layout":"us,ru","active_keymap":"ERROR"}]}`), nil
+		default:
+			return []byte(`{"keyboards":[{"main":true,"name":"typing","layout":"us,ru","active_layout_index":1,"active_keymap":"Russian"}]}`), nil
+		}
+	})()
+	frames := make(chan wm.Frame, 8)
+	resume := make(chan struct{}, 1)
+	provider, events := net.Pipe()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		defer provider.Close()
+		consumeWithGeometryPoll(provider, func(f wm.Frame) { frames <- f }, func(k wm.FrameKind) bool { return k == wm.FrameKeyboard }, geometryPoll, resume)
+	}()
+	defer func() { events.Close(); <-done }()
+	want := func(layout string) {
+		t.Helper()
+		select {
+		case f := <-frames:
+			if f.Kind != wm.FrameKeyboard || f.KeyboardLayout != layout {
+				t.Fatalf("got %+v, want %q", f, layout)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("missing keyboard frame %q", layout)
+		}
+	}
+	want("English (US)")
+	waitFrameKind(t, frames, wm.FrameReady)
+	resume <- struct{}{}
+	want("")
+	want("Russian")
 }

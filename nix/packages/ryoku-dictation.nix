@@ -3,12 +3,23 @@
 let
   version = "1.0.0";
 
-  # The engine is a pinned download: the sandbox has no network, so the payload
-  # builds against this tree instead of fetching it.
+  # Engine sources are pinned downloads. Fetch them before the sandboxed build
+  # and pass their paths into the payload so CMake needs no network.
   engineTar = pkgs.fetchurl {
-    url = "https://github.com/handy-computer/transcribe.cpp/archive/refs/tags/v0.4.2.tar.gz";
-    hash = "sha256-VFU3Thitqg15/0gQSxMQnRXdYALt2pme2hF5qG6gnFs=";
+    url = "https://github.com/handy-computer/transcribe.cpp/archive/refs/tags/v0.6.0.tar.gz";
+    hash = "sha256-rhabafJAaHjWFAHCd597oz596TKLZwM2Kt1Kq/yyglM=";
   };
+  # The repository carries every speech pack, so its archive is over 1 GB for
+  # under 1 MB of code: take the code alone.
+  tinyasrSrc = pkgs.fetchgit {
+    url = "https://github.com/dkaraush/tinyasr";
+    rev = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84";
+    sparseCheckout = [ "src" "include" ];
+    hash = "sha256-8jUS5RIQDTKAw7uI62+yPXsKlNElJyXKREMPZa+gKt8=";
+  };
+  # nixpkgs links its own rustc to an older LLVM than the standard library's
+  # AVX-512 calls need, which TinyASR uses. The official build brings its own.
+  rust = pkgs.rust.packages.prebuilt;
 
 in
 pkgs.stdenv.mkDerivation {
@@ -19,16 +30,20 @@ pkgs.stdenv.mkDerivation {
   dontUnpack = true;
   dontConfigure = true;
 
-  nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.pkg-config pkgs.shaderc ];
+  nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.pkg-config pkgs.shaderc pkgs.wayland-scanner rust.cargo rust.rustc ];
   buildInputs = [ pkgs.pipewire pkgs.wayland pkgs.libxkbcommon pkgs.vulkan-headers pkgs.vulkan-loader pkgs.spirv-headers ];
 
   buildPhase = ''
     runHook preBuild
     mkdir -p build-root engine
     tar xzf ${engineTar} -C engine --strip-components=1
+    cp -r ${tinyasrSrc} tinyasr
+    chmod -R u+w tinyasr
+    export CARGO_HOME="$PWD/cargo-home"
     RYOKU_SRC=$src \
     RYOKU_BUILD_DIR="$PWD/build-root" \
     TRANSCRIBE_SRC="$PWD/engine" \
+    TINYASR_SRC="$PWD/tinyasr" \
       bash $src/release/packages/ryoku-dictation/payload.sh build
     runHook postBuild
   '';
@@ -46,7 +61,7 @@ pkgs.stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "Ryoku voice typing: local speech-to-text with Parakeet and Whisper";
+    description = "Ryoku voice typing: local Parakeet, Whisper and TinyASR speech-to-text";
     homepage = "https://ryoku.dev";
     license = [ pkgs.lib.licenses.gpl3Plus pkgs.lib.licenses.mit ];
     platforms = [ "x86_64-linux" ];

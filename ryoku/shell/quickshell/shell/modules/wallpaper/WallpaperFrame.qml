@@ -1,4 +1,5 @@
 import QtQuick
+import "WallpaperUrl.js" as WallpaperUrl
 
 QtObject {
     required property string screenName
@@ -23,6 +24,14 @@ QtObject {
     // A scene renderer under the desktop surface wants hover positions.
     property bool pointer: false
     property var layout: null
+
+    // The addresses the desktop paints, built from the paths the daemon sent.
+    // A still carries the revision as its only query, so repainting the same
+    // file name reloads it instead of serving the cached picture.
+    readonly property string wallpaperUrl: path.length > 0
+        ? WallpaperUrl.file(path) + "?v=" + revision : ""
+    readonly property string videoUrl: videoPath.length > 0
+        ? WallpaperUrl.file(videoPath) : ""
 
     function apply(line: string): bool {
         try {

@@ -16,6 +16,7 @@ Singleton {
     property string eyebrow: ""
     property string title: ""
     property string detail: ""
+    property var items: []
     property string icon: ""
     property string positive: ""
     property string negative: ""
@@ -41,6 +42,7 @@ Singleton {
         root.eyebrow = o.eyebrow || "";
         root.title = o.title || "";
         root.detail = o.detail || "";
+        root.items = Array.isArray(o.items) ? o.items : [];
         root.icon = o.icon || "";
         root.positive = o.positive || "";
         root.negative = o.negative || "";
@@ -68,6 +70,7 @@ Singleton {
         root.eyebrow = "";
         root.title = "";
         root.detail = "";
+        root.items = [];
         root.icon = "";
         root.positive = "";
         root.negative = "";

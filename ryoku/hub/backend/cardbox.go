@@ -32,6 +32,11 @@ var (
 const (
 	cardboxWestonConf  = "weston.ini"
 	cardboxWestonTitle = "WL Untrusted card" // weston wants output names to start with WL
+	// play: nothing but the card, which fills the window, and no shortcuts of weston's own
+	cardboxWestonIni = "[output]\nname=" + cardboxWestonTitle + "\n" +
+		"[shell]\npanel-position=none\nlocking=false\nbackground-color=0xff000000\n" +
+		"startup-animation=none\nanimation=none\nclose-animation=none\nbinding-modifier=none\n" +
+		"[input-method]\npath=\n"
 	cardboxWidth       = 315
 	cardboxHeight      = 440
 	cardboxFrames      = 24
@@ -115,8 +120,9 @@ func cardboxWestonArgs(j cardboxJob) []string {
 	args = append(args, size...)
 	if j.Mode == "play" {
 		// The outer window is titled "Weston Compositor - <output name>" by weston itself, out of
-		// the card's reach. The config names the output.
-		return append(args, "--renderer=pixman", "--shell=kiosk", "--socket=card", "--config=/sock/"+cardboxWestonConf, "--idle-time=0")
+		// the card's reach. The config names the output. Not the kiosk shell: under Weston 16 it
+		// draws before the desktop has answered, and the desktop closes the window for it.
+		return append(args, "--renderer=pixman", "--shell=desktop", "--socket=card", "--config=/sock/"+cardboxWestonConf, "--idle-time=0")
 	}
 	return append(args, "--renderer=pixman", "--shell=kiosk", "--socket=card", "--no-config", "--idle-time=0")
 }

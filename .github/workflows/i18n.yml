@@ -170,17 +170,17 @@ jobs:
 
       - name: Commit updated translations
         run: |
-          if git diff --quiet -- ryoku/i18n/catalog; then
+          if git diff --quiet -- ryoku/i18n/catalog ryoku/i18n/apps; then
             echo "Translations already current."
             exit 0
           fi
           git config user.name "ryoku-i18n"
           git config user.email "noreply@ryoku"
-          git add ryoku/i18n/catalog
+          git add ryoku/i18n/catalog ryoku/i18n/apps
           git commit -m "[ryoku] i18n: regenerate translations" -m "[skip ci]"
           # the version-bump job pushes to this same ref on every push, so our
           # push can lose the race. rebase onto whatever landed and retry; the
-          # translations commit only touches ryoku/i18n/catalog, so it never
+          # translations commit only touches ryoku/i18n, so it never
           # conflicts with the bump.
           for _ in 1 2 3; do
             git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0

@@ -24,7 +24,13 @@ Singleton {
     property string prompt: ""      // PAM_PROMPT_ECHO_OFF/ON text
     property bool echo: false       // true when the answer may be shown
     property bool busy: false       // an answer is with PAM, awaiting the verdict
+    property int asked: 0           // the daemon's ask count last drawn; a bigger one is a fresh prompt
     property string fingerprint: "" // "" none, "scanning", "fail" (pam_fprintd)
+    property bool refused: false    // the last attempt was refused; no answer is asked for
+
+    // True when the window on screen is not Ryoku's: a contribution of the
+    // polkit kind is selected, or the style draws the surface itself.
+    readonly property bool foreign: Shells.selected("polkit") !== null || Shells.owns("polkit")
 
     // Fired whenever a fresh frame arrives, so the surface clears the field and
     // takes focus again on a retry without the island closing in between.
@@ -37,25 +43,35 @@ Singleton {
             root.busy = false;
             return;
         }
-        const wasActive = root.active;
-        const hadError = root.error;
         root.active = f.active === true;
-        root.message = f.message || "";
-        root.info = f.info || "";
+        // Most windows of others show the request and not info, and some cut a
+        // long one, so PAM's lines go before the request there. Ryoku's own
+        // windows draw the two apart.
+        const note = f.info || "";
+        root.message = root.foreign
+            ? [note, f.message || ""].filter(s => s !== "").join("\n")
+            : f.message || "";
+        root.info = root.foreign ? "" : note;
         root.error = f.error || "";
         root.prompt = f.prompt || "";
         root.echo = f.echo === true;
         root.fingerprint = f.fingerprint || "";
-        // A new prompt (or a new error on a retry) means PAM answered; drop
-        // the busy state so the field is live again.
-        if (!root.active || !wasActive || root.error !== hadError)
+        root.refused = f.refused === true;
+        // The error text can repeat and the frame between two requests can be
+        // joined away, so only the daemon's count tells a fresh prompt. An info
+        // or fingerprint frame asks nothing new and leaves the wait on. A refused
+        // frame is the verdict itself, so nothing is waited for any more.
+        if (!root.active || root.refused || f.asked !== root.asked)
             root.busy = false;
+        root.asked = f.asked || 0;
         if (root.active)
             root.refreshed();
     }
 
     function submit(secret) {
-        if (!root.active || root.busy)
+        // A refused window asks nothing: the answer would count as another
+        // wrong password, so it goes nowhere.
+        if (!root.active || root.busy || root.refused)
             return;
         root.busy = true;
         root.send("polkit.submit", { password: secret });

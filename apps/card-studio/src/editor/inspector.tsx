@@ -4,6 +4,7 @@
 // CardColours, CardEffects, CardWords, CardDepth and CardOwnQml when nothing is.
 import { Menu } from "@base-ui/react/menu";
 import * as Arrange from "@hub/studio/editor/Arrange.js";
+import * as Lettering from "@hub/studio/editor/Lettering.js";
 import * as Morph from "@hub/studio/editor/Morph.js";
 import * as Motion from "@hub/studio/editor/Motion.js";
 import * as Studio from "@hub/studio/editor/Studio.js";
@@ -14,7 +15,7 @@ import {
   ArrowsInLineHorizontalIcon, ArrowsInLineVerticalIcon, CopyIcon, FlipHorizontalIcon, LockIcon, LockOpenIcon, PauseIcon, PlayIcon, SelectionPlusIcon,
   SelectionSlashIcon, StackMinusIcon, StackPlusIcon, TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon, TextItalicIcon, TrashIcon, XCircleIcon,
 } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as core from "../shared/api/core.ts";
 import { typeface } from "../render/core/raster.ts";
 import { tr } from "../shared/i18n.ts";
@@ -102,6 +103,20 @@ function quickMotion(ids: string[], look: typeof LOOKS[number] | null, reduced: 
   });
   if (store.project !== before) motionEdit = { project: store.project!, selection: ids.join(","), look: look?.title() ?? "" };
   if (look) update(reduced ? { back: false } : { back: false, playing: true });
+}
+
+// the card's three letterings, or any font on this computer. A design set in a font that is not
+// here keeps its name in the list. A picked font travels as a picture on what friends get
+let installed: Promise<string[]> | undefined;
+function FontChoice({ layers }: { layers: Layer[] }) {
+  const [families, setFamilies] = useState<string[]>([]);
+  useEffect(() => { void (installed ??= core.fonts().then(all => all.filter(Studio.fontName), () => [])).then(setFamilies); }, []);
+  const roles = [["display", tr("Display")], ["text", tr("Text")], ["mono", tr("Mono")]] as const;
+  const value = same(layers, l => l.family ? `=${l.family}` : l.font as string) ?? "";
+  const names = value.startsWith("=") && !families.includes(value.slice(1)) ? [value.slice(1), ...families] : families;
+  return <Choice label={tr("Font")} value={value}
+    options={[...value ? [] : [["", tr("Mixed")] as const], ...roles, ...names.map(name => [`=${name}`, name] as const)]}
+    onChange={next => { if (next) set(layers.map(l => l.id), next.startsWith("=") ? { family: next.slice(1) } : { font: next, family: "" }); }} />;
 }
 
 // Text on a path, or a drawing's SVG morph (MorphControls.qml): a ready shape, or another drawing's
@@ -229,8 +244,7 @@ function LayerControls() {
           <textarea data-slot="textarea-control" value={same(layers, l => l.text) ?? ""} maxLength={Studio.LIMITS.text} rows={2}
             placeholder={tr("Mixed")} onChange={event => set(ids, { text: event.target.value }, "text")} /></label>
         <p className="ed-note">{tr("Double-click the words on the card to edit them there, with more lines")}</p>
-        <Choice label={tr("Font: %1", tr("the card's"))} value={(same(layers, l => l.font) ?? "display") as string}
-          options={[["display", tr("Display")], ["text", tr("Text")], ["mono", tr("Mono")]]} onChange={font => set(ids, { font, family: "" })} />
+        <FontChoice layers={layers} />
         <Slider label={tr("Size")} value={first.h * 100} min={2} max={100} step={0.5} shown={tr("%1%", Math.round(first.h * 100))}
           onChange={v => setEach(ids, l => { const by = v / 100 / first.h; return { w: tidy(Studio.clamp(l.w * by, Studio.LIMITS.sizeMin, Studio.LIMITS.sizeMax), 4), h: tidy(Studio.clamp(l.h * by, Studio.LIMITS.sizeMin, Studio.LIMITS.sizeMax), 4) }; }, "size")} />
         <Choice label={tr("Weight")} value={String(same(layers, weightOf) ?? "")}
@@ -538,7 +552,8 @@ export function CardControls({ video }: { video: boolean }) {
         <Slider label={tr("Vertical position")} value={s.pinY ?? 0.5} min={0} max={1} onChange={pinY => setCard({ sticker: { pinY, pinMoved: true } }, "pinY")} />
       </>}
       <Field label={tr("Badge title")} value={card.badge.title} max={12} onChange={title => setCard({ badge: { title } }, "badgeTitle")} />
-      <Field label={tr("Badge kanji, up to four")} value={card.badge.kanji} max={4} onChange={kanji => setCard({ badge: { kanji } }, "kanji")} />
+      {/* the CardWords.qml rule: joiners dropped first, then whole letters to four code points */}
+      <Field label={tr("Badge kanji, up to four")} value={card.badge.kanji} fit={text => Lettering.head(text.replace(/\u200d/g, ""), 4)} onChange={kanji => setCard({ badge: { kanji } }, "kanji")} />
       <Colour label={tr("Badge colour")} value={card.badge.accent || palette.accent} swatches={swatches} onChange={accent => setCard({ badge: { accent } }, "badgeColour")} />
     </Fold>
     {Object.keys(project.qml ?? {}).length > 0 && <Fold title={tr("Your own QML")}>

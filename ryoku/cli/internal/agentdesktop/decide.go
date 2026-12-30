@@ -125,9 +125,54 @@ var emberKey = func(ctx context.Context) (string, error) {
 	return reply.Key, nil
 }
 
+var errEmberOff = errors.New("Ryoku Ember is off in Ryoni, so nothing was sent to it. Turn it on in Ryoni under Settings › Models, or add a TypeSafe key in Ryoku Settings › Voice and agents")
+
+// emberTurnedOff tells whether the person turned Ryoku Ember off. That is done in Ryoni, under
+// Settings › Models, and Ryoni writes it down in ember.json. Until they turn it on there, nothing
+// from the desktop goes to Ember either: no words, no names of buttons, no picture of the screen.
+func emberTurnedOff() bool {
+	engine := os.Getenv("RYONI_ENGINE_HOME")
+	if engine == "" {
+		state := os.Getenv("XDG_STATE_HOME")
+		if state == "" {
+			home, _ := os.UserHomeDir()
+			state = filepath.Join(home, ".local", "state")
+		}
+		engine = filepath.Join(state, "ryoku", "ryoni-engine")
+	}
+	dir := filepath.Join(engine, "harness", "ryoni")
+	body, err := os.ReadFile(filepath.Join(dir, "ember.json"))
+	if errors.Is(err, os.ErrNotExist) {
+		// a Ryoni from before that file: a list emptied again was most likely Ember's, as Ryoni reads it too
+		list, err := os.ReadFile(filepath.Join(dir, "providers.json"))
+		return err == nil && strings.TrimSpace(string(list)) == "{}"
+	}
+	// one that cannot be read counts as a no
+	var said struct{ Off *bool }
+	return err != nil || json.Unmarshal(body, &said) != nil || said.Off == nil || *said.Off
+}
+
+// ownJevKey is the person's own TypeSafe key, all that is left while Ember is off.
+func ownJevKey(ctx context.Context) (string, error) {
+	if own, err := jevKey(ctx); err == nil && !strings.HasPrefix(own, "emb_") {
+		return own, nil
+	}
+	return "", errEmberOff
+}
+
+// voiceOff tells whether the person chose Off: voice then asks nobody, whatever else is on or has
+// a key, until they choose something else.
+func voiceOff() bool { return agentSetting("decide") == "off" }
+
+var errVoiceOff = errors.New("Off is chosen for voice in Ryoku Settings › Voice and agents, so nothing was sent")
+
 // jevAccess is the key Jev questions go out with: Ryoku Ember's by default,
 // the owner's own TypeSafe key first when decide=jev, each the other's fallback.
+// Someone who turned Ember off is left with their own key.
 func jevAccess(ctx context.Context) (string, error) {
+	if emberTurnedOff() {
+		return ownJevKey(ctx)
+	}
 	first, second := emberKey, jevKey
 	if agentSetting("decide") == "jev" {
 		first, second = jevKey, emberKey
@@ -174,17 +219,23 @@ func jevDecide(ctx context.Context, key string, state any, questions map[string]
 }
 
 // jevAsk sends one System One request. A body with images carries the
-// header TypeSafe asks for while images are in preview.
+// header TypeSafe asks for while images are in preview. A question Ember
+// refuses goes to TypeSafe when the owner keeps a key of their own.
 func jevAsk(ctx context.Context, key string, request map[string]any, wait time.Duration) (map[string]jevAnswer, error) {
 	body, err := json.Marshal(request)
 	if err != nil {
 		return nil, err
 	}
+	parent := ctx
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	began := time.Now()
 	url, who := jevURL, "TypeSafe"
 	if strings.HasPrefix(key, "emb_") {
+		// the no may have come since the key was read, while the picture was taken
+		if emberTurnedOff() {
+			return nil, errEmberOff
+		}
 		url, who = emberDecideURL, "Ryoku Ember"
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
@@ -205,8 +256,16 @@ func jevAsk(ctx context.Context, key string, request map[string]any, wait time.D
 	switch {
 	case who == "Ryoku Ember" && resp.StatusCode != http.StatusOK:
 		// the account server says why: no plan, new terms, the month used up
-		var refusal struct{ Error struct{ Message string } }
+		var refusal struct {
+			Error struct{ Message, Reason string }
+		}
 		if json.Unmarshal(raw, &refusal) == nil && refusal.Error.Message != "" {
+			if refusal.Error.Reason != "" && refusal.Error.Reason != "busy" {
+				// an Ember key pasted as the own key would only be refused again, without end
+				if own, err := jevKey(parent); err == nil && !strings.HasPrefix(own, "emb_") {
+					return jevAsk(parent, own, request, wait)
+				}
+			}
 			return nil, errors.New(strings.TrimSuffix(refusal.Error.Message, "."))
 		}
 		return nil, fmt.Errorf("Ryoku Ember answered %d", resp.StatusCode)

@@ -188,7 +188,7 @@ Dialog {
                 to: 100
                 stepSize: 1
                 value: dialog.repeat
-                unit: I18n.tr("times")
+                unit: dialog.repeat === 1 ? "" : I18n.tr("times")
                 editable: true
                 accessibleName: I18n.tr("Times the sequence runs")
                 onValueModified: dialog.repeat = value

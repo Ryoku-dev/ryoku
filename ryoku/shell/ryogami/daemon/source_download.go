@@ -447,7 +447,7 @@ func (s *sources) finishDownload(id, path string, err error) {
 		return
 	}
 	s.emitDownload(downloadEvent{ID: id, Status: dlDone, Path: &path})
-	go s.d.rescan(true)
+	s.d.requestScan()
 }
 
 func (s *sources) mediaDirs(source, media string) []string {

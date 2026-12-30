@@ -79,8 +79,10 @@ case "$ACTION" in
 			fi
 		fi
 		cat <<'EOF'
-==> Run `ryoku materialize` as your user to lay the Ryoku base configs into
-    ~/.config. The next Ryoku session provisions them through its runit bootstrap.
+==> New install: sign-in lays the Ryoku configs if they are missing.
+    Upgraded with xbps-install yourself? Run `ryoku update` once, as
+    your user, not root. It lays the new configs and carries your
+    settings over.
 EOF
 		;;
 esac

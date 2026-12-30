@@ -692,6 +692,9 @@ suspend_while_closed_locked() {
     done
     if wait "$request_pid"; then
       clear_suspend_token "$request_token"
+      if keep_lock_confirmed && ! awake_wanted; then
+        clear_keep_lock
+      fi
       return 0
     fi
     clear_suspend_token "$request_token"
@@ -762,7 +765,8 @@ evaluate() {
     fi
   fi
   awake_wanted && wanted=1
-  if (( wanted == 0 && PREV_WANTED != 0 )) && close_event_current; then
+  # A close handled in another process can leave a receipt without updating PREV_WANTED.
+  if (( wanted == 0 )) && { (( PREV_WANTED != 0 )) || keep_lock_confirmed; } && close_event_current; then
     log "clamshell condition absent with the lid shut; requesting secure suspend"
     suspend_while_closed
     wanted=0

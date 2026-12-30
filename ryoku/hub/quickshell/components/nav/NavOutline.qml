@@ -99,6 +99,8 @@ Item {
                         id: title
                         wrapMode: Text.Wrap
                         maximumLineCount: 2
+                        // named, or a Latin title follows its own direction and strays from its dot when mirrored
+                        horizontalAlignment: Text.AlignLeft
                         anchors.left: parent.left
                         anchors.leftMargin: root.textStart + (Tone.engraved && line.hovered && !line.here ? 2 : 0)
                         anchors.right: parent.right

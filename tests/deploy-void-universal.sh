@@ -34,6 +34,9 @@ EOF
 cat >"$tmp/bin/xbps-install" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$STUB_INSTALL_LOG"
+# Anything an XBPS run could answer its signing-key question with. A deploy must
+# give it none, so a hidden question fails instead of waiting for nobody.
+if read -r answer; then printf '%s\n' "$answer" >>"$STUB_STDIN_LOG"; fi
 # Real xbps fails on a universal package when its repo is not configured.
 for pkg in "$@"; do
   if [[ $STUB_UNIVERSAL == *" $pkg "* ]] &&
@@ -49,13 +52,18 @@ chmod +x "$tmp/bin/xbps-query" "$tmp/bin/sudo" "$tmp/bin/xbps-install"
 
 sed -n '/^converge_void_packages()/,/^}/p' "$root/ryoku/shell/deploy.sh" >"$tmp/converge.sh"
 
+# What a terminal would offer an XBPS that asks about a key of its own.
+printf 'y\n' >"$tmp/tty"
+
 run_converge() {
   : >"$tmp/installs"
+  : >"$tmp/stdin"
   (
     export PATH="$tmp/bin:/usr/bin:/bin"
     export XDG_STATE_HOME="$tmp/state"
     export RYOKU_XBPS_CONFIG_DIR="$tmp/xbps.d"
     export STUB_INSTALL_LOG="$tmp/installs"
+    export STUB_STDIN_LOG="$tmp/stdin"
     export STUB_UNIVERSAL=" ${universal[*]} "
     # shellcheck disable=SC2329 # the sourced converge_void_packages calls say
     say() { printf '  %s\n' "$*"; }
@@ -64,7 +72,7 @@ run_converge() {
     # shellcheck source=/dev/null
     source "$tmp/converge.sh"
     converge_void_packages
-  ) >"$tmp/out" 2>&1
+  ) <"$tmp/tty" >"$tmp/out" 2>&1
 }
 
 fail() {
@@ -101,5 +109,7 @@ run_converge || rc=$?
 for pkg in "${universal[@]}"; do
   grep -q -- "$pkg" "$tmp/installs" || fail "did not install $pkg: $(cat "$tmp/installs")"
 done
+[[ ! -s $tmp/stdin ]] ||
+  fail "xbps-install was handed terminal input: $(cat "$tmp/stdin")"
 
 printf 'deploy-void-universal: universal packages skip without the repo, install with it\n'

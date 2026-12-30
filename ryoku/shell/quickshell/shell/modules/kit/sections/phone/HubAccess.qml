@@ -32,7 +32,8 @@ Column {
             { key: "downloads", label: I18n.tr("Downloads"), detail: I18n.tr("See the queue and start or pause downloads") },
             { key: "bots", label: I18n.tr("Basic bot chat"), detail: I18n.tr("All phones can chat with Ask and Read-only bots.") },
             { key: "ryoni", phone: true, label: I18n.tr("Ryoni workspace"), detail: I18n.tr("Open threads, issues and bots, including Full access. Messages can run tools.") },
-            { key: "reviews", phone: true, label: I18n.tr("Ryoni approvals"), detail: I18n.tr("Allow or deny pending actions and answer questions from this phone.") },
+            { key: "reviews", phone: true, needsRyoni: true, label: I18n.tr("Ryoni approvals"), detail: I18n.tr("Allow or deny pending actions and answer questions from this phone.") },
+            { key: "ryoniLocked", phone: true, needsRyoni: true, label: I18n.tr("Ryoni while locked"), detail: I18n.tr("Keep Ryoni working from this phone while this computer is locked. It cannot unlock it.") },
             { key: "updates", label: I18n.tr("App updates"), detail: I18n.tr("Offer a Hub APK to all paired phones. Installation needs approval on each phone.") }
         ]
     ]
@@ -87,7 +88,7 @@ Column {
                     detail: modelData.phone && !root.mirrorOnly ? (root.store.device?.name || "") + " · " + modelData.detail : modelData.detail
                     first: index === 0
                     activatable: !root.store.busy && (!modelData.phone || !!root.store.device)
-                        && (modelData.key !== "reviews" || root.store.device?.ryoni === true)
+                        && (!modelData.needsRyoni || root.store.device?.ryoni === true)
                     readonly property bool allowed: (modelData.phone ? root.store.device : root.store.state)?.[modelData.key] === true
                     function toggle() {
                         if (!activatable) return;

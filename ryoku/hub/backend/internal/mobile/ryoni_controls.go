@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-type controlRequest struct{ Action, Thread, Permission, Text string }
+type controlRequest struct{ Action, Thread, Permission, Text, Request string }
 
 func (body controlRequest) hasText() bool { return body.Text != "" && len([]rune(body.Text)) <= 4000 }
 
@@ -55,7 +55,7 @@ func (s *ryoniSnapshot) taskOp(owner, key string, body controlRequest) map[strin
 		if task.Flow == nil || task.ID == "" || key != taskTicket(owner, task) {
 			continue
 		}
-		stage := task.Flow.Stage
+		stage := task.stage()
 		op := map[string]any{"taskId": task.ID}
 		switch {
 		case body.Action == "answer" && body.hasText() && (stage == "ask" || stage == "held" || stage == "done"):
@@ -86,17 +86,17 @@ func (s Service) ryoniControl(w http.ResponseWriter, r *http.Request, st state, 
 		return
 	}
 	body.Text = strings.TrimSpace(body.Text)
-	allowed := ryoniAccess
+	right := ryoniRight
 	if body.Action == "access" || body.Action == "answer" || body.Action == "done" {
-		allowed = ryoniReview
+		right = reviewsRight
 	}
-	if !allowed(st.permissions) {
-		fail(w, 403, "Enable Ryoni reviews for this phone.")
+	if !right.may(st.permissions) {
+		failCode(w, 403, right.off, right.code)
 		return
 	}
 	snapshot, err := ryoniRPC(r.Context(), map[string]any{"op": "get"})
 	if err != nil {
-		fail(w, 503, ryoniUnavailable)
+		ryoniOffline(w, ryoniUnavailable)
 		return
 	}
 	var op map[string]any
@@ -109,12 +109,11 @@ func (s Service) ryoniControl(w http.ResponseWriter, r *http.Request, st state, 
 		fail(w, 409, "This changed in Ryoni. Refresh and try again.")
 		return
 	}
-	if !s.stillAllowed(r, allowed) {
-		fail(w, 403, "Sharing paused")
+	if !s.lateAccess(w, r, right) {
 		return
 	}
 	if _, err := ryoniRPC(r.Context(), op); err != nil {
-		fail(w, 503, "Check the result in Ryoni before trying again.")
+		ryoniFault(w, err, ryoniUnavailable, "Check the result in Ryoni before trying again.")
 		return
 	}
 	send(w, 200, struct{}{})

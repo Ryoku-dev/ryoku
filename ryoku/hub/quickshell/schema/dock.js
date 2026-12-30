@@ -19,7 +19,7 @@ var rows = [
       ], bind: s("dock.design", "ryoku"), "default": "ryoku" },
     { id: "dock-edit", section: "dock", label: "Edit the dock",
       detail: "Edge, size, apps and the design's own options, in the desktop editor",
-      keywords: ["dock edge", "dock size", "autohide", "magnify", "pinned apps", "stage editor"],
+      keywords: ["dock edge", "dock size", "autohide", "auto-hide", "hide by itself", "magnify", "pinned apps", "stage editor"],
       control: "handoff", command: editor("dock"), actionText: "Edit" },
     { id: "dock-store", section: "dock", label: "Get more docks",
       detail: "Subshells in Ryostore bring their own; each shows up here once you have it",

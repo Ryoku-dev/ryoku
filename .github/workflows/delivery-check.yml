@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
+
 jobs:
   delivery:
     runs-on: ubuntu-latest
@@ -44,6 +48,12 @@ jobs:
       - name: Verify Fedora's snapshot boot menu
         run: bash tests/snapshot-boot.sh
 
+      - name: Verify the font rule for Arabic letters
+        run: bash tests/arabic-font-rule.sh
+
+      - name: Verify the language lookups of the two catalog readers
+        run: bash tests/i18n-languages.sh
+
       - name: Verify every edition stages the same payload
         run: bash tests/payload-parity.sh
 
@@ -71,6 +81,9 @@ jobs:
 
       - name: Verify Hyprdrive follows the release track
         run: bash tests/hyprdrive-track.sh
+
+      - name: Verify a source box gets the track's Ryoku apps
+        run: bash tests/track-ryoku-apps.sh
 
       - name: Verify a v1 stable box resolves the v2 upgrade
         # pacman resolves v1's own transaction; the runner has no pacman.

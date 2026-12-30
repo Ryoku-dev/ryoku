@@ -23,7 +23,7 @@ func (d *daemon) librarySignature() uint64 {
 			continue
 		}
 		seen[root] = true
-		_ = filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
+		walkFolder(root, func(path string, e fs.DirEntry, err error) error {
 			if err != nil {
 				return nil
 			}

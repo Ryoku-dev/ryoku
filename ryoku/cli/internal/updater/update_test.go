@@ -201,6 +201,25 @@ func TestVoidSnapshotHelperUsesPackageAndServiceSeams(t *testing.T) {
 	}
 }
 
+func TestPublishPromptCarriesItems(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	progress.begin(pkgSteps)
+	t.Cleanup(progress.idle)
+	items := []string{"app/new.qml", "ignored.bin"}
+	publishPrompt("untracked-blockers", "Back up untracked files?", "detail",
+		[]string{"Back up and move", "Stay here"}, items...)
+	st := readRunState(t)
+	if st.Prompt == nil || st.Phase != "prompt" {
+		t.Fatalf("run-state prompt = %+v, phase = %q", st.Prompt, st.Phase)
+	}
+	if !reflect.DeepEqual(st.Prompt.Items, items) {
+		t.Errorf("prompt items = %q, want %q", st.Prompt.Items, items)
+	}
+	if !reflect.DeepEqual(st.Prompt.Options, []string{"Back up and move", "Stay here"}) {
+		t.Errorf("prompt options = %q", st.Prompt.Options)
+	}
+}
+
 // publishPrompt/awaitAnswer = the Hub consent back-channel. publish clears
 // stale answers, run-state carries the prompt, awaitAnswer reads + consumes.
 func TestPromptAnswerRoundTrip(t *testing.T) {
@@ -461,13 +480,13 @@ func TestRyokuInstallArgsStayInTheRyokuLane(t *testing.T) {
 func TestVoidUpdateTransactionsCarryManagedMarker(t *testing.T) {
 	t.Setenv("RYOKU_HOST_PKGMGR", "xbps")
 	set := []string{"ryoku-desktop", "ryogami"}
-	if got := strings.Join(ryokuInstallArgs(set), " "); got != "sudo env RYOKU_MANAGED_UPDATE=1 xbps-install -Syu ryoku-desktop ryogami" {
+	if got := strings.Join(ryokuInstallArgs(set), " "); got != "sudo env RYOKU_MANAGED_UPDATE=1 xbps-install -yu ryoku-desktop ryogami" {
 		t.Fatalf("Ryoku transaction = %q", got)
 	}
-	if got := strings.Join(systemUpgradeArgs(), " "); got != "sudo env RYOKU_MANAGED_UPDATE=1 xbps-install -Syu" {
+	if got := strings.Join(systemUpgradeArgs(), " "); got != "sudo env RYOKU_MANAGED_UPDATE=1 xbps-install -yu" {
 		t.Fatalf("system transaction = %q", got)
 	}
-	if got := strings.Join(ryokuMoveArgs(set), " "); got != "env RYOKU_MANAGED_UPDATE=1 xbps-install -Sfy ryoku-desktop ryogami" {
+	if got := strings.Join(ryokuMoveArgs(set), " "); got != "env RYOKU_MANAGED_UPDATE=1 xbps-install -fy ryoku-desktop ryogami" {
 		t.Fatalf("channel move = %q", got)
 	}
 }
@@ -900,6 +919,7 @@ func TestDbRejection(t *testing.T) {
 		"ryoku.db: invalid or corrupted package":                  true,
 		"signature from repository is unknown":                    true,
 		"could not read db file":                                  true,
+		"error: failed to init transaction (unable to lock database); error: could not lock database: File exists": false,
 	}
 	for msg, want := range cases {
 		if got := dbRejection(errors.New(msg)); got != want {

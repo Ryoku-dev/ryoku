@@ -59,8 +59,9 @@ export RYOKU_INSTALL_NIXPKGS_SOURCE=github:NixOS/nixpkgs/${pin[2]}
 export RYOKU_INSTALL_SOURCE=$source_ref RYOKU_INSTALL_TARGET_SOURCE=$source_ref
 export RYOKU_INSTALL_TARGET_TRACK=github:Ryoku-dev/Ryoku-on-NixOS/$track
 export NIX_REMOTE=local
-# The live Nix client can stall on multiplexed archive transfers.
-export NIX_CONFIG=$'experimental-features = nix-command flakes\nmax-jobs = 1\ncores = 2\nhttp-connections = 3\nhttp2 = false\nstalled-download-timeout = 25'
+# The live Nix client can stall on multiplexed archive transfers. One file
+# that does not arrive ends the install, so each gets ten tries, not five
+export NIX_CONFIG=$'experimental-features = nix-command flakes\nmax-jobs = 1\ncores = 2\nhttp-connections = 3\nhttp2 = false\nstalled-download-timeout = 25\ndownload-attempts = 10'
 unset RYOKU_INSTALL_TARGET_ROOT
 hash=${RYOKU_PASSWORD_HASH:-}
 unset RYOKU_PASSWORD_HASH

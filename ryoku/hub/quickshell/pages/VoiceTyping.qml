@@ -74,7 +74,9 @@ Item {
     // model rows carry the accuracy and size that decide them, in mono because
     // the characters are the data
     function modelDetail(m) {
-        var parts = [I18n.tr(m.language), m.wer];
+        var parts = [I18n.tr(m.language)];
+        if (m.wer !== "")
+            parts.push(m.wer);
         var busy = root.store.downloading === m.id;
         if (busy)
             parts.push(I18n.tr("Downloading"));
@@ -254,7 +256,9 @@ Item {
                 detail: root.modelDetail(m),
                 control: "custom",
                 activatable: true,
-                modelId: m.id
+                modelId: m.id,
+                // one pack per language would bury the page: only installed ones stand out
+                more: m.id.indexOf("tinyasr-") === 0 && m.installed !== true
             })));
         }
         return { title: Schema.title, lead: Schema.lead, sections: Schema.sections, rows: rows, related: Schema.related };

@@ -33,6 +33,8 @@ type mcpTool struct {
 	InputSchema map[string]any `json:"inputSchema"`
 	Annotations map[string]any `json:"annotations"`
 	run         func(context.Context, map[string]any) ([]map[string]any, error)
+	// answer replaces run for a tool whose result carries more than content
+	answer func(context.Context, map[string]any) (map[string]any, error)
 }
 
 func schema(required []string, props map[string]any) map[string]any {
@@ -569,7 +571,11 @@ type rpcMessage struct {
 func serveMCP(in io.Reader, out io.Writer) error {
 	session.own = true
 	defer func() { session.own, session.ui, session.shot = false, nil, nil }()
-	tools := mcpTools()
+	return serveTools(in, out, map[string]any{"name": "ryoku", "title": "Ryoku desktop", "version": "1.0.0"}, guide(), mcpTools())
+}
+
+// serveTools speaks MCP on in and out for one set of tools.
+func serveTools(in io.Reader, out io.Writer, info map[string]any, instructions string, tools []mcpTool) error {
 	encoder := json.NewEncoder(out)
 	encoder.SetEscapeHTML(false)
 	var writing, calling sync.Mutex
@@ -650,7 +656,13 @@ func serveMCP(in io.Reader, out io.Writer) error {
 		ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		content, err := []map[string]any(nil), ctx.Err()
-		if err == nil {
+		if err == nil && tool.answer != nil {
+			var result map[string]any
+			if result, err = tool.answer(ctx, args); err == nil {
+				reply(msg.ID, result)
+				return
+			}
+		} else if err == nil {
 			content, err = tool.run(ctx, args)
 		}
 		if err != nil {
@@ -676,8 +688,8 @@ func serveMCP(in io.Reader, out io.Writer) error {
 			reply(msg.ID, map[string]any{
 				"protocolVersion": version,
 				"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-				"serverInfo":      map[string]any{"name": "ryoku", "title": "Ryoku desktop", "version": "1.0.0"},
-				"instructions":    guide(),
+				"serverInfo":      info,
+				"instructions":    instructions,
 			})
 		case "ping":
 			reply(msg.ID, map[string]any{})

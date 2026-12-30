@@ -41,12 +41,15 @@ var capsManifest = []wm.Capability{
 	wm.CapSubmap,
 	wm.CapGlobalShortcuts,
 	wm.CapFocusGrab,
+	wm.CapPopupsAboveWindows,
 	wm.CapWorkspaceSlideStyle,
 	wm.CapScreenShader,
 	wm.CapPlugins,
 	wm.CapHyprdrive,
 	// xdg-desktop-portal-hyprland reports a stream's size in buffer pixels
 	wm.CapScreenCastPixels,
+	// decoration:blur:new_optimizations and xray
+	wm.CapCachedWindowBlur,
 	wm.CapLiveConfigEval,
 	wm.CapConfigReload,
 	wm.CapAnimations,

@@ -10,6 +10,7 @@ import (
 	"image/draw"
 	"image/gif"
 	"image/png"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -243,6 +244,50 @@ func TestStudioSaveCopyKeepsDraftAndAssets(t *testing.T) {
 	}
 }
 
+// one lost picture takes its own layer with it, not the design: words and other pictures stay
+func TestStudioRescueLeavesOutWhatIsMissing(t *testing.T) {
+	studioTestHome(t)
+	id, dir := studioTestCreate(t, "Hills")
+	p, _, err := studioLoad(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Assets = map[string]studioAsset{}
+	for i, name := range []string{"0123456789abcdef.png", "fedcba9876543210.png"} {
+		if err := os.WriteFile(filepath.Join(dir, "assets", name), []byte("mine"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		p.Assets[name] = studioAsset{Width: 4, Height: 4, Frames: 1, Durations: []int{0}}
+		layer := studioTestLayer(fmt.Sprintf("picture%d", i))
+		layer.Kind, layer.Src = "image", name
+		p.Layers = append(p.Layers, layer)
+	}
+	words := studioTestLayer("words")
+	words.Kind, words.Src, words.Text, words.Font = "text", "", "Mine", "display"
+	p.Layers = append(p.Layers, words)
+	if err := studioWrite(dir, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, "assets", "0123456789abcdef.png")); err != nil {
+		t.Fatal(err)
+	}
+	// the windows read these words to offer the copy
+	if _, _, err := studioLoad(id); err == nil || !strings.Contains(err.Error(), `unknown picture "`) {
+		t.Fatalf("load: %v", err)
+	}
+	out, err := studioCommand([]string{"rescue", id, "Hills 2"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := studioLoad(out.(studioRecovery).ID)
+	if err != nil || got.Name != "Hills 2" || len(got.Layers) != 2 || got.Layers[0].ID != "picture1" || got.Layers[1].Text != "Mine" {
+		t.Fatalf("copy: %+v %v", got, err)
+	}
+	if list, _ := studioList(); len(list) != 2 {
+		t.Fatal("the old design is gone")
+	}
+}
+
 func TestStudioSaveRejectsInvalidProjects(t *testing.T) {
 	studioTestHome(t)
 	id, dir := studioTestCreate(t, "Strict")
@@ -318,6 +363,96 @@ func TestStudioListNewestFirst(t *testing.T) {
 	}
 	if list, _ = studioList(); len(list) != 1 {
 		t.Fatal("deleted project still listed")
+	}
+}
+
+// a deleted design waits in the Trash with its pictures, and one restored there is a design again
+func TestStudioDeleteGoesToTrash(t *testing.T) {
+	studioTestHome(t)
+	trash := filepath.Join(dataHome(), "Trash")
+	var dirs []string
+	for range 2 {
+		id, dir := studioTestCreate(t, "Red moon / sea")
+		if err := os.WriteFile(filepath.Join(dir, "assets", "0123456789abcdef.png"), []byte("mine"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := studioDelete(id); err != nil {
+			t.Fatal(err)
+		}
+		dirs = append(dirs, dir)
+	}
+	if list, _ := studioList(); len(list) != 0 {
+		t.Fatalf("still listed: %+v", list)
+	}
+	for i, name := range []string{"Red moon _ sea", "Red moon _ sea 2"} {
+		info, err := os.ReadFile(filepath.Join(trash, "info", name+".trashinfo"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := strings.TrimPrefix(strings.Split(string(info), "\n")[1], "Path=")
+		if path, err = url.PathUnescape(path); err != nil || path != dirs[i] {
+			t.Fatalf("%s goes back to %q, want %q", name, path, dirs[i])
+		}
+		if raw, err := os.ReadFile(filepath.Join(trash, "files", name, "assets", "0123456789abcdef.png")); err != nil || string(raw) != "mine" {
+			t.Fatalf("picture: %q %v", raw, err)
+		}
+		if err := os.Rename(filepath.Join(trash, "files", name), path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if list, _ := studioList(); len(list) != 2 {
+		t.Fatalf("restored designs: %+v", list)
+	}
+}
+
+// a designs folder that is a shortcut to another disk: rename cannot reach the Trash from there
+func TestStudioDeleteGoesToTrashFromAnotherDisk(t *testing.T) {
+	studioTestHome(t)
+	var here, there syscall.Stat_t
+	away, err := os.MkdirTemp("/var/tmp", "ryoku-studio-disk-")
+	if err != nil {
+		t.Skip("no second place to write to:", err)
+	}
+	t.Cleanup(func() { os.RemoveAll(away) })
+	if err = os.MkdirAll(filepath.Join(dataHome(), "ryoku"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if syscall.Stat(dataHome(), &here) != nil || syscall.Stat(away, &there) != nil || here.Dev == there.Dev {
+		t.Skip("/var/tmp is on the same disk as the test's home")
+	}
+	if err = os.Symlink(away, filepath.Join(dataHome(), "ryoku", "card-studio")); err != nil {
+		t.Fatal(err)
+	}
+	id, dir := studioTestCreate(t, "Far")
+	picture := filepath.Join("assets", "0123456789abcdef.png")
+	if err = os.WriteFile(filepath.Join(dir, picture), []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err = studioDelete(id); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(filepath.Join(dataHome(), "Trash", "files", "Far", picture)); err != nil || string(raw) != "mine" {
+		t.Fatalf("picture in the Trash: %q %v", raw, err)
+	}
+	if _, err = os.Lstat(dir); !os.IsNotExist(err) {
+		t.Fatal("the design is still in its place", err)
+	}
+	// a copy that cannot be finished leaves the design whole and nothing half in the Trash
+	id, dir = studioTestCreate(t, "Stuck")
+	locked := filepath.Join(dir, picture)
+	if err = os.WriteFile(locked, []byte("mine"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err = studioDelete(id); err == nil {
+		t.Fatal("a picture nobody can read was deleted")
+	}
+	if _, err = os.Lstat(locked); err != nil {
+		t.Fatal("the design lost a picture:", err)
+	}
+	for _, sub := range []string{"files/Stuck", "info/Stuck.trashinfo"} {
+		if _, err = os.Lstat(filepath.Join(dataHome(), "Trash", sub)); !os.IsNotExist(err) {
+			t.Errorf("%s was left in the Trash", sub)
+		}
 	}
 }
 
@@ -546,6 +681,106 @@ func TestStudioImportAnimatedGIF(t *testing.T) {
 	}
 	if _, err = studioImport(id, video); err == nil || err.Error() != "Pick a picture or a GIF" {
 		t.Fatal("video import not refused plainly", err)
+	}
+}
+
+// a design whose project.json was cut short or emptied was left out of the list without a word
+func TestStudioListShowsDamagedDesigns(t *testing.T) {
+	studioTestHome(t)
+	good, _ := studioTestCreate(t, "Good")
+	cut, cutDir := studioTestCreate(t, "Cut \"short\"")
+	empty, emptyDir := studioTestCreate(t, "Empty")
+	path := filepath.Join(cutDir, "project.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, raw[:len(raw)/2], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(emptyDir, "project.json"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	list, err := studioList()
+	if err != nil || len(list) != 3 || list[0].ID != good || list[0].Damaged {
+		t.Fatalf("the sound design is not first: %+v, %v", list, err)
+	}
+	for _, item := range list[1:] {
+		want := map[string]string{cut: `Cut "short"`, empty: ""}[item.ID]
+		if !item.Damaged || item.Name != want {
+			t.Errorf("%+v, want damaged and named %q", item, want)
+		}
+	}
+	if err = studioDelete(empty); err != nil {
+		t.Fatal("a damaged design cannot be deleted:", err)
+	}
+}
+
+// the picture window offers BMP, and wallpapers are often AVIF or links to a file elsewhere
+func TestStudioImportTakesEveryPictureItOffers(t *testing.T) {
+	needTools(t, "ffmpeg", "ffprobe")
+	studioTestHome(t)
+	id, _ := studioTestCreate(t, "Pictures")
+	dir := t.TempDir()
+	for _, name := range []string{"a.png", "a.jpg", "a.bmp", "a.avif", "link.png"} {
+		path := filepath.Join(dir, name)
+		if name == "link.png" {
+			if err := os.Symlink(filepath.Join(dir, "a.png"), path); err != nil {
+				t.Fatal(err)
+			}
+		} else if out, err := exec.Command("ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=64x48", "-frames:v", "1", path).CombinedOutput(); err != nil {
+			if name == "a.avif" {
+				t.Logf("no AVIF encoder here: %s", out)
+				continue
+			}
+			t.Fatalf("%s: %v %s", name, err, out)
+		}
+		got, err := studioImport(id, path)
+		if err != nil || got.Width != 64 || got.Height != 48 {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
+	}
+}
+
+// a new design from a picture that cannot be read used to stay behind, empty
+func TestStudioCreateFromAPicture(t *testing.T) {
+	studioTestHome(t)
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	good := filepath.Join(dir, "100% me.png")
+	if err := studioWritePNG(good, image.NewNRGBA(image.Rect(0, 0, 64, 48)), png.BestSpeed); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{write("broken.png", "\x89PNG\r\n\x1a\nnot a picture"), write("text.jpg", "hello"), write("bad.svg", "<p>no drawing</p>"), write("bad.aseprite", "no"), filepath.Join(dir, "gone.png")} {
+		if got, err := studioCommand([]string{"create", "--name", "Mine", "--picture", bad}, nil); err == nil {
+			t.Errorf("%s made a design: %v", bad, got)
+		}
+		if left, _ := os.ReadDir(studioRoot()); len(left) != 0 {
+			t.Fatalf("%s left %v behind", bad, left)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dataHome(), "Trash")); err == nil {
+		t.Error("a design that never was went to the Trash")
+	}
+	for _, path := range []string{good, write("ok.svg", `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h9v9z"/></svg>`)} {
+		raw, err := studioCommand([]string{"create", "--picture", path}, nil)
+		if err != nil {
+			t.Fatal(path, err)
+		}
+		got := raw.(map[string]any)
+		if picture, ok := got["picture"].(studioImported); path == good && (!ok || picture.Width != 64) {
+			t.Fatalf("no picture in the answer: %+v", got)
+		} else if path == good {
+			if _, err := os.Stat(filepath.Join(got["dir"].(string), "assets", picture.Asset)); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
 

@@ -14,6 +14,7 @@ ShellRoot {
     property string page: ""
     property int pages: 0
     property int found: 0
+    property var dialog: null
 
     FloatingWindow {
         implicitWidth: Number(Quickshell.env("STYLE_FAULTS_WIDTH") || 1280)
@@ -22,6 +23,8 @@ ShellRoot {
             id: hub
             anchors.fill: parent
             focus: true
+            LayoutMirroring.enabled: I18n.rtl
+            LayoutMirroring.childrenInherit: true
         }
     }
 
@@ -64,7 +67,47 @@ ShellRoot {
                 fault.words, fault.at.join(","), fault.where].join(" | ")));
             if (report.texts < 10)
                 console.log("STYLE-FAULT " + [Lithic.design, probe.page, "drew almost nothing"].join(" | "));
+            // The Remove Ryoni dialog sits in the page's resources, not its children, so
+            // the page's own report never sees it. Open it and report it separately.
+            if (probe.page === "ryoku-apps") {
+                probe.dialog = findDialog(hub);
+                if (probe.dialog) {
+                    probe.dialog.open();
+                    dialogSettle.start();
+                    return;
+                }
+                probe.reportDialog(null);
+            }
             probe.next();
         }
+    }
+
+    Timer { id: dialogSettle; interval: 300; onTriggered: { probe.reportDialog(probe.dialog); probe.next(); } }
+
+    function reportDialog(dialog) {
+        const label = "ryoku-apps > Remove Ryoni";
+        if (!dialog || !dialog.visible) {
+            console.log("STYLE-FAULT " + [Lithic.design, label, "did not open"].join(" | "));
+            return;
+        }
+        const report = Faults.faults(dialog.contentItem.parent);
+        probe.found += report.faults.length;
+        report.faults.forEach(fault => console.log("STYLE-FAULT " + [Lithic.design, label, fault.kind,
+            fault.words, fault.at.join(","), fault.where].join(" | ")));
+        dialog.close();
+    }
+
+    function findDialog(item) {
+        if (!item)
+            return null;
+        if (typeof item.open === "function" && item.modal !== undefined
+                && item.title === I18n.tr("Remove Ryoni?"))
+            return item;
+        for (const child of [...(item.children || []), ...(item.resources || [])]) {
+            const hit = findDialog(child);
+            if (hit)
+                return hit;
+        }
+        return null;
     }
 }

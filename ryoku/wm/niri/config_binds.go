@@ -578,17 +578,17 @@ func customAction(k Keybind) (action, reason string) {
 		if n, ok := workspaceIndex(k.Value); ok {
 			return fmt.Sprintf("focus-workspace %d", n), ""
 		}
-		return "", fmt.Sprintf("Niri needs a workspace number here, not %q.", k.Value)
+		return "", "Niri needs a workspace number here."
 	case "movetoworkspace":
 		if n, ok := workspaceIndex(k.Value); ok {
 			return fmt.Sprintf("move-window-to-workspace %d", n), ""
 		}
-		return "", fmt.Sprintf("Niri needs a workspace number here, not %q.", k.Value)
+		return "", "Niri needs a workspace number here."
 	case "movetoworkspacesilent":
 		if n, ok := workspaceIndex(k.Value); ok {
 			return fmt.Sprintf("move-window-to-workspace %d focus=false", n), ""
 		}
-		return "", fmt.Sprintf("Niri needs a workspace number here, not %q.", k.Value)
+		return "", "Niri needs a workspace number here."
 	}
 	return "", "Niri can't run this action from a shortcut."
 }

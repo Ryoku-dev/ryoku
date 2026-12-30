@@ -34,7 +34,8 @@
 -- Turning them off fixes it. It is an environment variable, not a monitor rule,
 -- but it is read from here before the display server starts, so it sits with the
 -- panel quirk it cures; log out and back in for it to take. Ryoku sets this
--- already on AMD and Intel; a single-GPU nvidia box driving a TV needs it by hand:
+-- already on AMD and Intel, but not when only Intel Arc (Alchemist) cards drive
+-- the screens. There, and on a single-GPU nvidia box driving a TV, add it by hand:
 -- hl.env("AQ_NO_MODIFIERS", "1")
 
 -- Rotate (transform 1 = 90 degrees), mirror another output, or disable:

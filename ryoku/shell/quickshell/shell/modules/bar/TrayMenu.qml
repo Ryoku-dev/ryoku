@@ -84,14 +84,9 @@ Item {
             delete e[id];
         else
             e[id] = true;
+        if (e[id])
+            Tray.aboutToShow(root.service, id);
         root.expanded = e;
-    }
-
-    // dbusmenu labels carry '_' accelerators; show the plain text.
-    function cleanLabel(s) {
-        if (!s)
-            return "";
-        return String(s).replace(/_([^_])/g, "$1").replace(/__/g, "_");
     }
 
     // Flatten the visible tree into rows carrying their depth, so an expanded
@@ -103,7 +98,7 @@ Item {
             if (!c || c.visible === false)
                 continue;
             const sep = c.type === "separator";
-            const hasKids = !sep && Array.isArray(c.children) && c.children.length > 0;
+            const hasKids = Tray.submenu(c);
             out.push({ node: c, depth: depth, sep: sep, hasKids: hasKids });
             if (hasKids && root.isExpanded(c.id))
                 root.rowsFor(c, depth + 1, out);
@@ -234,7 +229,7 @@ Item {
                                 readonly property bool toggled: (row.node.toggleState || 0) === 1
                                 readonly property string iconName: row.node.iconName || ""
                                 readonly property bool hasLead: row.toggleType.length > 0 || row.iconName.length > 0
-                                readonly property string label: root.cleanLabel(row.node.label)
+                                readonly property string label: Tray.label(row.node)
                                 readonly property real indent: (10 + row.depth * 14) * root.scale
                                 readonly property real leadW: (Theme.iconSm + 8) * root.scale
                                 readonly property real chevW: (Theme.iconSm + 12) * root.scale
@@ -278,9 +273,7 @@ Item {
                                     anchors.left: parent.left
                                     anchors.leftMargin: row.indent
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: row.toggleType === "radio"
-                                        ? (row.toggled ? "radio_button_checked" : "radio_button_unchecked")
-                                        : (row.toggled ? "check_box" : "check_box_outline_blank")
+                                    text: Tray.mark(row.node)
                                     fill: row.toggled ? 1 : 0
                                     font.pixelSize: Theme.iconSm * root.scale
                                     // a checked item reads as full ink, not an accent
@@ -314,7 +307,7 @@ Item {
                                     anchors.right: parent.right
                                     anchors.rightMargin: row.hasKids ? row.chevW : 10 * root.scale
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: I18n.tr(row.label)
+                                    text: row.label
                                     elide: Text.ElideRight
                                     color: row.rowEnabled ? Theme.onSurface
                                         : Qt.rgba(Theme.onSurface.r, Theme.onSurface.g, Theme.onSurface.b, 0.38)

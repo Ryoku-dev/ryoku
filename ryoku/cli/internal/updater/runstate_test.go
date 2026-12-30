@@ -252,4 +252,13 @@ func TestUpdatePublishesWhatDoctorLeftOpen(t *testing.T) {
 	if !strings.Contains(out.String(), "1 check still needs you: ryoku doctor --ask") {
 		t.Fatalf("closing lines: %s", out.String())
 	}
+	for _, mode := range []conMode{conPlain, conVerbose} {
+		out.Reset()
+		c = &console{w: &out, mode: mode}
+		c.setIssues([]runIssue{{ID: appLeftID, Name: "Ryoni", Detail: "stays at 1-1, 2-1 could not be installed"}})
+		c.finish()
+		if !strings.Contains(out.String(), "Ryoni: stays at 1-1") || strings.Contains(out.String(), "ryoku doctor") {
+			t.Fatalf("closing lines: %s", out.String())
+		}
+	}
 }

@@ -56,17 +56,6 @@ Item {
         fallback = fallback.replace(/^org\.(kde|ayatana|freedesktop)\./i, "").replace(/[_-]+/g, " ");
         return fallback !== "" ? fallback : I18n.tr("Tray App");
     }
-    function cleanLabel(s) {
-        if (!s) return "";
-        return String(s).replace(/_([^_])/g, "$1").replace(/__/g, "_");
-    }
-    function iconSource(item) {
-        if (!item) return "";
-        if (item.iconPath) return "file://" + item.iconPath;
-        if (item.iconName) return Icons.path(item.iconName, true);
-        return "";
-    }
-
     function openMenu(service) {
         flyout.expanded = ({});
         flyout.menuService = service;
@@ -77,6 +66,7 @@ Item {
         var e = {};
         for (var k in flyout.expanded) e[k] = flyout.expanded[k];
         if (e[id]) delete e[id]; else e[id] = true;
+        if (e[id]) Tray.aboutToShow(flyout.menuService, id);
         flyout.expanded = e;
     }
     function activate(id) {
@@ -90,7 +80,7 @@ Item {
             var c = kids[i];
             if (!c || c.visible === false) continue;
             var sep = c.type === "separator";
-            var hasKids = !sep && Array.isArray(c.children) && c.children.length > 0;
+            var hasKids = Tray.submenu(c);
             out.push({ id: c.id, node: c, depth: depth, sep: sep, hasKids: hasKids });
             if (hasKids && flyout.expanded[c.id]) flyout.rowsFor(c, depth + 1, out);
         }
@@ -104,7 +94,7 @@ Item {
         path: "items"
         key: "service"
         roles: ["service", "id", "title", "status", "category", "iconName", "iconPath",
-            "tooltip", "itemIsMenu", "menu"]
+            "overlayName", "overlayPath", "attentionMovie", "tooltip", "itemIsMenu", "menu"]
     }
     BusListModel {
         id: menuRowModel
@@ -215,15 +205,13 @@ Item {
                     height: 22
                     anchors.verticalCenter: parent.verticalCenter
 
-                    Image {
+                    TrayImage {
                         anchors.centerIn: parent
-                        source: flyout.iconSource(trayIcon.modelData)
+                        entry: trayIcon.modelData
                         sourceSize.width: 16
                         sourceSize.height: 16
                         width: 16
                         height: 16
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
                     }
 
                     Rectangle {
@@ -241,17 +229,10 @@ Item {
                         color: flyout.dim(0.10)
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
+                    TrayPointer {
                         anchors.margins: -4
-                        cursorShape: Qt.PointingHandCursor
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        onClicked: (e) => {
-                            if (e.button === Qt.RightButton && trayIcon.modelData.menu)
-                                flyout.openMenu(trayIcon.modelData.service);
-                            else
-                                Tray.activate(trayIcon.modelData.service);
-                        }
+                        entry: trayIcon.modelData
+                        onMenuRequested: flyout.openMenu(trayIcon.modelData.service)
                     }
                 }
             }
@@ -343,14 +324,33 @@ Item {
                             color: (entryMa.containsMouse && entryRow.rowEnabled) ? flyout.dim(0.12) : "transparent"
                         }
 
+                        Item {
+                            id: lead
+                            anchors.left: parent.left
+                            anchors.leftMargin: 6 + entryRow.modelData.depth * 12
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: !entryRow.sep && (entryRow.node.toggleType || entryRow.node.iconName) ? 18 : 0
+                            height: width
+                            Pill.MaterialIcon {
+                                anchors.centerIn: parent
+                                text: Tray.mark(entryRow.node)
+                                color: flyout.ink
+                                font.pixelSize: 14
+                            }
+                            Image {
+                                anchors.fill: parent
+                                source: entryRow.node.toggleType ? "" : Icons.path(entryRow.node.iconName, true)
+                            }
+                        }
+
                         Text {
                             visible: !entryRow.sep
                             anchors {
-                                left: parent.left; leftMargin: 6 + entryRow.modelData.depth * 12
+                                left: lead.right
                                 right: chevron.left; rightMargin: 4
                                 verticalCenter: parent.verticalCenter
                             }
-                            text: flyout.cleanLabel(entryRow.node.label)
+                            text: Tray.label(entryRow.node)
                             color: entryRow.rowEnabled ? flyout.ink : flyout.dim(0.35)
                             font.family: Theme.fontPrimary
                             font.pixelSize: 11

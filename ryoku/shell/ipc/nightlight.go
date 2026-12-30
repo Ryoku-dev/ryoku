@@ -188,6 +188,13 @@ func (d *daemon) startNightlight() {
 		if a.On != nil {
 			return nil, n.intent("off")
 		}
+		// a warmth on its own is for the next time the light goes on, by hand or by the schedule
+		if a.Temperature > 0 {
+			if err := os.WriteFile(n.tempFile, []byte(strconv.Itoa(a.Temperature)+"\n"), 0o644); err != nil {
+				return nil, err
+			}
+			n.publish(n.running())
+		}
 		return map[string]any{"ok": true, "schedule": n.scheduleMode()}, nil
 	})
 

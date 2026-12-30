@@ -2,8 +2,11 @@ package updater
 
 import (
 	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"ryoku-cli/internal/sys"
 	"ryoku-cli/internal/testenv"
 )
 
@@ -20,10 +23,23 @@ func TestMain(m *testing.M) {
 	}
 	os.Setenv("RYOKU_SHARE_ROOT", share)
 	os.Unsetenv("RYOKU_SYSTEM_RICES_DIR")
+	// pacman may hold this PC's own lock while the tests run, and as root they
+	// would take a leftover one away.
+	sys.PacmanLock = filepath.Join(share, "db.lck")
+	sys.PacmanSyncDir = filepath.Join(share, "sync")
+	sleepInhibitOK = func() bool { return false } // never ask this PC's logind
 	accountRepo = func() string { return "" }
 	// the real hook would run the installed ryoku-hub against the session
 	reapplyIconTheme = func(string) error { return nil }
 	code := testenv.Run(m)
 	os.RemoveAll(share)
 	os.Exit(code)
+}
+
+func TestNoTestTouchesThisPCsPacmanDatabase(t *testing.T) {
+	for _, path := range []string{sys.PacmanLock, sys.PacmanSyncDir} {
+		if strings.HasPrefix(path, "/var/lib/pacman") {
+			t.Errorf("the tests would use this PC's own %s", path)
+		}
+	}
 }
