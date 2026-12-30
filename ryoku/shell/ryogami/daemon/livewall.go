@@ -175,7 +175,45 @@ func livewallSource(pic string, src liveShape, capW int, fps string) string {
 	if cache != "" && fileExists(cache) {
 		return cache
 	}
+	if copy := largerCopy(cache, capW, fps); copy != "" {
+		return copy
+	}
 	return pic
+}
+
+// largerCopy is the smallest finished copy of the clip at least as wide and as
+// fast as wanted. The cap follows the monitors connected right now and the rate
+// follows the tier, so the exact copy is often missing while a bigger one is on
+// disk, and the original never costs less to decode than any of them.
+func largerCopy(cache string, capW int, fps string) string {
+	end := "-r" + liveEncRev + ".mp4"
+	prefix, ok := strings.CutSuffix(filepath.Base(cache), strconv.Itoa(capW)+"-"+fps+end)
+	rate, err := strconv.Atoi(fps)
+	if cache == "" || !ok || err != nil {
+		return ""
+	}
+	entries, err := os.ReadDir(filepath.Dir(cache))
+	if err != nil {
+		return ""
+	}
+	best, width, speed := "", 0, 0
+	for _, e := range entries {
+		mid, ok := strings.CutPrefix(e.Name(), prefix)
+		if !ok {
+			continue
+		}
+		mid, ok = strings.CutSuffix(mid, end)
+		ws, fs, _ := strings.Cut(mid, "-")
+		w, errW := strconv.Atoi(ws)
+		f, errF := strconv.Atoi(fs)
+		if !ok || errW != nil || errF != nil || w < capW || f < rate {
+			continue
+		}
+		if best == "" || w < width || (w == width && f < speed) {
+			best, width, speed = filepath.Join(filepath.Dir(cache), e.Name()), w, f
+		}
+	}
+	return best
 }
 
 func cacheLivewallSource(ctx context.Context, pic string, src liveShape, capW int, fps string, transcode liveTranscodeFunc) string {
