@@ -504,3 +504,33 @@ func TestPluginsRefreshRewritesAnOldHyprdriveBlock(t *testing.T) {
 		t.Fatalf("block not rewritten:\n%s", s)
 	}
 }
+
+// doctor runs refresh on its own: a store it cannot read says nothing about what
+// the user turned on, so their block stays
+func TestPluginsRefreshLeavesTheBlockWithoutAStore(t *testing.T) {
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	block := hyprdriveBegin + "\nhl.exec_cmd(\"hyprctl plugin load old\")\n" + hyprdriveEnd + "\n"
+	if err := os.MkdirAll(filepath.Dir(userLuaPath()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, store := range []string{"", "{broken"} {
+		if err := os.WriteFile(userLuaPath(), []byte(block), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if store != "" {
+			if err := os.MkdirAll(filepath.Dir(desktopStorePath()), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(desktopStorePath(), []byte(store), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := runPlugins([]string{"refresh"}); err != nil {
+			t.Fatal(err)
+		}
+		if b, _ := os.ReadFile(userLuaPath()); string(b) != block {
+			t.Fatalf("store %q: block changed:\n%s", store, b)
+		}
+	}
+}
