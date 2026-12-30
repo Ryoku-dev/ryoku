@@ -2,6 +2,7 @@ import QtQuick
 import QtTest
 import Quickshell
 import Lithic
+import shell.services as Services
 import "subshells/orpheus/qml/cards" as C
 import "subshells/orpheus/qml/cards/controls" as SC
 import "subshells/orpheus/qml/components" as B
@@ -62,6 +63,23 @@ ShellRoot {
             }
             L.Engine { id: engine }
             B.Body { id: body; prefs: S.Prefs; width: 400; height: 40; visible: false }
+            Item {
+                width: 32
+                height: 32
+                x: 360
+                y: 560
+                Services.TrayImage { anchors.fill: parent; entry: pointerArea.entry }
+                Services.TrayPointer {
+                    id: pointerArea
+                    entry: ({ service: ":1.2/Item", title: "Probe" })
+                    host: QtObject {
+                        property string last: ""
+                        function send(method, args) { last = method + " " + args.service; }
+                        function scroll(service, delta, axis) { last = axis + " " + delta; }
+                    }
+                    onMenuRequested: context => host.last = context ? "context" : "primary"
+                }
+            }
             C.TrayCard {
                 id: trayCard
                 scene: QtObject {
@@ -249,6 +267,25 @@ ShellRoot {
             function test_logoCanOpenQuickSettings() {
                 compare(S.Prefs.clean("logoAction", "quicksettings"), "quicksettings");
                 compare(S.Prefs.clean("actions", ["quicksettings"]).join(), "quicksettings");
+            }
+
+            function test_trayPointer() {
+                const host = pointerArea.host;
+                mouseClick(pointerArea, 10, 10, Qt.LeftButton);
+                compare(host.last, "tray.activate :1.2/Item");
+                mouseClick(pointerArea, 10, 10, Qt.RightButton);
+                compare(host.last, "tray.contextMenu :1.2/Item");
+                mouseClick(pointerArea, 10, 10, Qt.MiddleButton);
+                compare(host.last, "tray.secondaryActivate :1.2/Item");
+                mouseWheel(pointerArea, 10, 10, 120, 0, Qt.NoButton);
+                compare(host.last, "horizontal 120");
+                mouseWheel(pointerArea, 10, 10, 0, -120, Qt.NoButton);
+                compare(host.last, "vertical -120");
+                pointerArea.entry = { service: ":1.2/Item", itemIsMenu: true, menu: { id: 0 } };
+                mouseClick(pointerArea, 10, 10, Qt.LeftButton);
+                compare(host.last, "primary");
+                mouseClick(pointerArea, 10, 10, Qt.RightButton);
+                compare(host.last, "context");
             }
 
             function test_trayPinsKeepEveryChosenApp() {

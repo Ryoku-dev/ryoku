@@ -22,17 +22,11 @@ Item {
 
     anchors.fill: parent
 
-    Rectangle {
-        anchors.fill: parent
+    PressLayer {
         visible: root.tint
         radius: root.radius
-        color: root.pressed ? Style.alpha(Style.ink, Look.pressLayer)
-            : root.hovered ? Style.alpha(Style.ink, Look.hoverLayer) : "transparent"
-
-        Behavior on color {
-            enabled: !Style.still
-            ColorAnimation { duration: Style.snap }
-        }
+        hovered: root.hovered
+        pressed: root.pressed
     }
 
     MouseArea {

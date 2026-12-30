@@ -71,6 +71,7 @@ type trayIcon struct {
 }
 
 type trayTooltip struct {
+	IconPath    string `json:"iconPath,omitempty"`
 	IconName    string `json:"iconName,omitempty"`
 	Title       string `json:"title,omitempty"`
 	Description string `json:"description,omitempty"`
@@ -84,6 +85,8 @@ type trayMenuItem struct {
 	Visible     bool           `json:"visible"`
 	ToggleType  string         `json:"toggleType,omitempty"`
 	ToggleState int            `json:"toggleState,omitempty"`
+	Submenu     bool           `json:"submenu,omitempty"`
+	Shortcut    string         `json:"shortcut,omitempty"`
 	IconName    string         `json:"iconName,omitempty"`
 	Children    []trayMenuItem `json:"children,omitempty"`
 }
@@ -91,16 +94,19 @@ type trayMenuItem struct {
 // trayItem is one tray entry. Exported fields are the QML view; the rest are the
 // D-Bus coordinates used to read and drive it.
 type trayItem struct {
-	Service    string        `json:"service"` // stable key: bus name + object path
-	ID         string        `json:"id"`
-	Title      string        `json:"title"`
-	Status     string        `json:"status"`
-	Category   string        `json:"category"`
-	IconName   string        `json:"iconName,omitempty"`
-	IconPath   string        `json:"iconPath,omitempty"`
-	Tooltip    trayTooltip   `json:"tooltip"`
-	ItemIsMenu bool          `json:"itemIsMenu"`
-	Menu       *trayMenuItem `json:"menu,omitempty"`
+	Service        string        `json:"service"` // stable key: bus name + object path
+	ID             string        `json:"id"`
+	Title          string        `json:"title"`
+	Status         string        `json:"status"`
+	Category       string        `json:"category"`
+	IconName       string        `json:"iconName,omitempty"`
+	IconPath       string        `json:"iconPath,omitempty"`
+	Tooltip        trayTooltip   `json:"tooltip"`
+	OverlayName    string        `json:"overlayName,omitempty"`
+	OverlayPath    string        `json:"overlayPath,omitempty"`
+	AttentionMovie string        `json:"attentionMovie,omitempty"`
+	ItemIsMenu     bool          `json:"itemIsMenu"`
+	Menu           *trayMenuItem `json:"menu,omitempty"`
 
 	ready     bool // first property read succeeded
 	busName   string
@@ -171,10 +177,18 @@ func (d *daemon) startTray() {
 		t.adoptExisting()
 	}
 
+	d.registerTrayCalls(t)
+	t.publish()
+}
+
+func (d *daemon) registerTrayCalls(t *trayState) {
 	d.registerCall("tray.activate", func(raw json.RawMessage) (any, error) {
 		a := trayPoint(raw)
-		if id := d.trayWindow(t.itemPid(a.Service)); id != "" {
-			return nil, d.wmc.Act(wm.ActionWindowFocus, id)
+		if d.wmc != nil {
+			if id, needsHistory := d.trayWindow(t.itemPid(a.Service)); id != "" &&
+				(!needsHistory || d.wmc.Can(wm.CapFocusHistory)) {
+				return nil, d.wmc.Act(wm.ActionWindowFocus, id)
+			}
 		}
 		return nil, t.itemCall(a.Service, itemIface+".Activate", int32(a.X), int32(a.Y))
 	})
@@ -212,15 +226,14 @@ func (d *daemon) startTray() {
 	})
 	d.registerCall("tray.aboutToShow", func(raw json.RawMessage) (any, error) {
 		var a struct {
-			Service string `json:"service"`
+			Service string
+			Item    int
 		}
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, err
 		}
-		return nil, t.aboutToShow(a.Service)
+		return nil, t.aboutToShow(a.Service, a.Item)
 	})
-
-	t.publish()
 }
 
 func trayCacheDir() string {
@@ -343,10 +356,7 @@ func (t *trayState) addItem(service, sender string) {
 		// hosts need the sender as well as the path to reach the item
 		_ = t.conn.Emit(dbus.ObjectPath(watcherPath), watcherIface+".StatusNotifierItemRegistered", key)
 	}
-	go func() {
-		t.refreshItem(it)
-		t.refreshMenu(it)
-	}()
+	go t.refreshItem(it)
 }
 
 func (t *trayState) removeItemByService(service string) {
@@ -379,6 +389,8 @@ func (t *trayState) removeRegistration(key string, expected *trayItem) {
 			it.menuTimer.Stop()
 		}
 		t.dropCachedIcon(it.IconPath, "")
+		t.dropCachedIcon(it.OverlayPath, "")
+		t.dropCachedIcon(it.Tooltip.IconPath, "")
 	}
 	t.mu.Unlock()
 	if ok {
@@ -426,18 +438,32 @@ func (t *trayState) refreshItem(it *trayItem) {
 		AttentionName:    varString(props["AttentionIconName"]),
 		AttentionPixmaps: parsePixmaps(props["AttentionIconPixmap"]),
 	}, fileExists)
-	iconPath := icon.Path
-	if icon.RGBA != nil {
-		if enc, ok := rgbaToPNG(icon.RGBA, icon.W, icon.H); ok {
-			if p, ok := t.writeIcon(it.Service, enc); ok {
-				iconPath = p
-			}
-		}
+	iconPath := t.iconFile(it.Service, icon)
+	overlay := optionalTrayIcon(trayIconInput{
+		IconName:      varString(props["OverlayIconName"]),
+		IconThemePath: varString(props["IconThemePath"]),
+		IconPixmaps:   parsePixmaps(props["OverlayIconPixmap"]),
+	}, fileExists)
+	overlayPath := t.iconFile(it.Service+"-overlay", overlay)
+	tip := parseTooltip(props["ToolTip"])
+	var tipPix []trayPixmap
+	if parts, ok := props["ToolTip"].Value().([]any); ok && len(parts) == 4 {
+		tipPix = pixmapRows(parts[1])
 	}
-	var menuPath dbus.ObjectPath
-	if mv, ok := props["Menu"]; ok {
-		if op, ok := mv.Value().(dbus.ObjectPath); ok {
-			menuPath = op
+	tipIcon := optionalTrayIcon(trayIconInput{
+		IconName:      tip.IconName,
+		IconThemePath: varString(props["IconThemePath"]),
+		IconPixmaps:   tipPix,
+	}, fileExists)
+	tip.IconPath = t.iconFile(it.Service+"-tip", tipIcon)
+	menuPath, _ := props["Menu"].Value().(dbus.ObjectPath)
+	movie := varString(props["AttentionMovieName"])
+	if dir := varString(props["IconThemePath"]); dir != "" && movie != "" && !filepath.IsAbs(movie) {
+		for _, suffix := range []string{"", ".gif", ".webp", ".mng"} {
+			if path := filepath.Join(dir, movie+suffix); fileExists(path) {
+				movie = path
+				break
+			}
 		}
 	}
 
@@ -449,14 +475,34 @@ func (t *trayState) refreshItem(it *trayItem) {
 	it.Status = varString(props["Status"])
 	it.Category = varString(props["Category"])
 	it.ItemIsMenu = varBool(props["ItemIsMenu"])
-	it.Tooltip = parseTooltip(props["ToolTip"])
+	t.dropCachedIcon(it.Tooltip.IconPath, tip.IconPath)
+	it.Tooltip = tip
 	it.IconName = icon.Name
 	it.IconPath = iconPath
-	if menuPath != "" {
+	t.dropCachedIcon(it.OverlayPath, overlayPath)
+	it.OverlayName, it.OverlayPath = overlay.Name, overlayPath
+	it.AttentionMovie = movie
+	changed := it.menuPath != menuPath
+	if changed {
 		it.menuPath = menuPath
+		it.Menu = nil
 	}
 	t.mu.Unlock()
 	t.publish()
+	if changed && menuPath != "" {
+		t.refreshMenu(it)
+	}
+}
+
+func (t *trayState) iconFile(key string, icon trayIcon) string {
+	if icon.RGBA != nil {
+		if enc, ok := rgbaToPNG(icon.RGBA, icon.W, icon.H); ok {
+			if p, ok := t.writeIcon(key, enc); ok {
+				return p
+			}
+		}
+	}
+	return icon.Path
 }
 
 // writeIcon stores a pixmap icon. The name follows the pixels: a new icon is
@@ -489,7 +535,9 @@ func (t *trayState) refreshMenu(it *trayItem) {
 	}
 	menu := parseMenuNode(layout)
 	t.mu.Lock()
-	it.Menu = menu
+	if it.menuPath == mp {
+		it.Menu = menu
+	}
 	t.mu.Unlock()
 	t.publish()
 }
@@ -535,32 +583,34 @@ func (t *trayState) dispatchSignal(sig *dbus.Signal) {
 			}
 		}
 	case strings.HasPrefix(sig.Name, itemIface+"."):
-		if it := t.itemBySender(sig.Sender); it != nil {
+		for _, it := range t.signalItems(sig, false) {
+			go t.refreshItem(it)
 			if strings.HasSuffix(sig.Name, "NewMenu") {
-				go t.scheduleMenu(it)
-			} else {
-				go t.refreshItem(it)
+				t.scheduleMenu(it)
 			}
 		}
 	case strings.HasPrefix(sig.Name, menuIface+"."):
-		if it := t.itemBySender(sig.Sender); it != nil {
-			go t.scheduleMenu(it)
+		for _, it := range t.signalItems(sig, true) {
+			t.scheduleMenu(it)
 		}
 	}
 }
 
-func (t *trayState) itemBySender(sender string) *trayItem {
+func (t *trayState) signalItems(sig *dbus.Signal, menu bool) []*trayItem {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	var matches []*trayItem
 	for _, it := range t.items {
-		if it.owner == sender || it.busName == sender {
-			return it
+		path := it.path
+		if menu {
+			path = it.menuPath
+		}
+		if path != "" && path == sig.Path && (it.owner == sig.Sender || it.busName == sig.Sender) {
+			matches = append(matches, it)
 		}
 	}
-	return nil
+	return matches
 }
-
-// --- control ---
 
 type trayPointArgs struct {
 	Service string `json:"service"`
@@ -603,28 +653,45 @@ func (t *trayState) itemPid(service string) int {
 	return int(pid)
 }
 
-// trayWindow is the unfocused window a tray click should bring forward. An app
-// cannot raise its own window without an activation token, so a window on
-// another workspace stayed hidden; a focused window keeps the app's own toggle.
-func (d *daemon) trayWindow(pid int) string {
+// Leave an app with an active window to handle the click itself. Among several
+// windows only a unique, known focus rank can pick the one used most recently.
+func (d *daemon) trayWindow(pid int) (id string, needsHistory bool) {
 	if pid <= 0 {
-		return ""
+		return "", false
 	}
 	d.wmMu.Lock()
 	defer d.wmMu.Unlock()
-	id, order := "", -1
+	var count int
+	var latest wm.Window
+	var tied bool
 	for _, w := range d.wmWindows {
 		if w.Pid != pid {
 			continue
 		}
 		if w.FocusOrder == 0 {
-			return ""
+			return "", false
 		}
-		if order < 0 || w.FocusOrder < order {
-			id, order = w.ID, w.FocusOrder
+		if w.ID == "" {
+			continue
+		}
+		count++
+		id = w.ID
+		if w.FocusOrder < 0 {
+			continue
+		}
+		if latest.ID == "" || w.FocusOrder < latest.FocusOrder {
+			latest, tied = w, false
+		} else if w.FocusOrder == latest.FocusOrder {
+			tied = true
 		}
 	}
-	return id
+	if count <= 1 {
+		return id, false
+	}
+	if tied {
+		return "", false
+	}
+	return latest.ID, latest.ID != ""
 }
 
 func (t *trayState) menuEvent(service string, id int) error {
@@ -647,7 +714,7 @@ func (t *trayState) menuEvent(service string, id int) error {
 // it, then re-reads the layout so a lazily-built menu (submenus filled only on
 // demand) is current. The AboutToShow error is ignored: menus that never
 // implement it still refresh from the last GetLayout.
-func (t *trayState) aboutToShow(service string) error {
+func (t *trayState) aboutToShow(service string, id int) error {
 	t.mu.Lock()
 	it := t.items[service]
 	var bus string
@@ -660,7 +727,7 @@ func (t *trayState) aboutToShow(service string) error {
 		return fmt.Errorf("no menu for %s", service)
 	}
 	var needUpdate bool
-	_ = t.conn.Object(bus, mp).Call(menuIface+".AboutToShow", 0, int32(0)).Store(&needUpdate)
+	_ = t.conn.Object(bus, mp).Call(menuIface+".AboutToShow", 0, int32(id)).Store(&needUpdate)
 	t.refreshMenu(it)
 	return nil
 }
@@ -703,13 +770,22 @@ func (t *trayState) nameOwner(name string) string {
 // ARGB to RGBA; failing that, a generic executable icon. When the item needs
 // attention its attention icon is preferred (the Ryoku divergence).
 func resolveTrayIcon(in trayIconInput, exists func(string) bool) trayIcon {
+	icon := optionalTrayIcon(in, exists)
+	if icon.Name == "" && icon.Path == "" && icon.RGBA == nil {
+		icon.Name = "application-x-executable-symbolic"
+	}
+	return icon
+}
+
+func optionalTrayIcon(in trayIconInput, exists func(string) bool) trayIcon {
 	name := in.IconName
 	pixmaps := in.IconPixmaps
 	if in.Status == "NeedsAttention" {
 		if in.AttentionName != "" {
 			name = in.AttentionName
 		}
-		if len(in.AttentionPixmaps) > 0 {
+		if selectBestPixmap(in.AttentionPixmaps, trayIconTarget) != nil {
+			name = in.AttentionName
 			pixmaps = in.AttentionPixmaps
 		}
 	}
@@ -727,7 +803,7 @@ func resolveTrayIcon(in trayIconInput, exists func(string) bool) trayIcon {
 	if best := selectBestPixmap(pixmaps, trayIconTarget); best != nil {
 		return trayIcon{RGBA: argbToRGBA(best.Data), W: best.W, H: best.H}
 	}
-	return trayIcon{Name: "application-x-executable-symbolic"}
+	return trayIcon{}
 }
 
 // selectBestPixmap picks the pixmap whose dimensions are closest to target,
@@ -788,10 +864,12 @@ func rgbaToPNG(rgba []byte, w, h int) ([]byte, bool) {
 	return buf.Bytes(), true
 }
 
-func parsePixmaps(v dbus.Variant) []trayPixmap {
+func parsePixmaps(v dbus.Variant) []trayPixmap { return pixmapRows(v.Value()) }
+
+func pixmapRows(value any) []trayPixmap {
 	// godbus decodes a(iiay) as [][]any; tolerate a plain []any of structs too.
 	var rows [][]any
-	switch arr := v.Value().(type) {
+	switch arr := value.(type) {
 	case [][]any:
 		rows = arr
 	case []any:
@@ -838,12 +916,16 @@ func parseMenuNode(v any) *trayMenuItem {
 	node := &trayMenuItem{
 		ID:          int(id),
 		Label:       varString(props["label"]),
+		Submenu:     varString(props["children-display"]) == "submenu",
 		Type:        varString(props["type"]),
 		ToggleType:  varString(props["toggle-type"]),
 		IconName:    varString(props["icon-name"]),
 		Enabled:     varBoolDefault(props["enabled"], true),
 		Visible:     varBoolDefault(props["visible"], true),
 		ToggleState: varInt(props["toggle-state"]),
+	}
+	if keys, ok := props["shortcut"].Value().([][]string); ok && len(keys) > 0 {
+		node.Shortcut = strings.Join(keys[0], "+")
 	}
 	for _, cv := range children {
 		if child := parseMenuNode(cv.Value()); child != nil {

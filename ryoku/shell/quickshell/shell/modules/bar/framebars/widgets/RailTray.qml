@@ -32,14 +32,6 @@ Item {
     implicitWidth: selfShown ? (horizontal ? line.implicitWidth : cross) : 0
     implicitHeight: selfShown ? (horizontal ? cross : line.implicitHeight) : 0
 
-    function itemSource(it) {
-        if (it.iconPath && it.iconPath.length > 0)
-            return it.iconPath.indexOf("/") === 0 ? ("file://" + it.iconPath) : it.iconPath;
-        if (it.iconName && it.iconName.length > 0)
-            return Icons.path(it.iconName, "application-x-executable-symbolic");
-        return Icons.path("application-x-executable-symbolic", true);
-    }
-
     Loader {
         id: line
         anchors.centerIn: parent
@@ -150,15 +142,13 @@ Item {
                 }
             }
 
-            Image {
+            TrayImage {
+                entry: cell.modelData
                 anchors.centerIn: parent
                 width: cell.iconPx
                 height: cell.iconPx
                 sourceSize.width: width
                 sourceSize.height: height
-                smooth: true
-                asynchronous: true
-                source: root.itemSource(cell.modelData)
                 // Press dip: slight scale-down on click for tactile feel.
                 scale: area.pressed ? 0.82 : 1.0
                 Behavior on scale {
@@ -170,24 +160,10 @@ Item {
                 }
             }
 
-            MouseArea {
+            TrayPointer {
                 id: area
-                anchors.fill: parent
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: event => {
-                    const it = cell.modelData;
-                    if (event.button === Qt.LeftButton) {
-                        const g = cell.mapToGlobal(0, cell.height);
-                        Tray.activate(it.service, Math.round(g.x), Math.round(g.y));
-                    } else if (it.menu) {
-                        trayMenu.openFor(it, cell);
-                    } else {
-                        const g = cell.mapToGlobal(0, cell.height);
-                        Tray.contextMenu(it.service, Math.round(g.x), Math.round(g.y));
-                    }
-                }
+                entry: cell.modelData
+                onMenuRequested: trayMenu.openFor(cell.modelData, cell)
             }
         }
     }

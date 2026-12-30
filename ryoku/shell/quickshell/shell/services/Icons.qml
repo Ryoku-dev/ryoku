@@ -41,6 +41,12 @@ Singleton {
         return root._resolve(name, fallback);
     }
 
+    function moviePath(name) {
+        if (!name || name.startsWith("/") || name.startsWith("file://"))
+            return path(name, true);
+        return path("movie:" + name.replace(/\.(gif|webp|mng)$/i, ""), true);
+    }
+
     function _resolve(name, fallback) {
         var n = (name === undefined || name === null) ? "" : String(name);
         if (n.length > 0) {

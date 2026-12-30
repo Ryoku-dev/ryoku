@@ -5,11 +5,14 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/godbus/dbus/v5"
+
+	wm "ryoku-wm"
 )
 
 // argbToRGBA rewrites each pixel from ARGB (network order) to RGBA.
@@ -77,7 +80,7 @@ func TestResolveTrayIcon(t *testing.T) {
 		t.Errorf("attention name = %+v, want Name=urgent", got)
 	}
 	apx := trayPixmap{W: 1, H: 1, Data: []byte{9, 8, 7, 6}}
-	got = resolveTrayIcon(trayIconInput{Status: "NeedsAttention", AttentionPixmaps: []trayPixmap{apx}}, none)
+	got = resolveTrayIcon(trayIconInput{Status: "NeedsAttention", IconName: "ordinary", AttentionPixmaps: []trayPixmap{apx}}, none)
 	if got.RGBA == nil || !bytes.Equal(got.RGBA, []byte{8, 7, 6, 9}) {
 		t.Errorf("attention pixmap = %+v, want converted attention rgba", got)
 	}
@@ -102,7 +105,8 @@ func TestParseTrayService(t *testing.T) {
 	}
 }
 
-func TestTrayRegisteredSignalCarriesBusName(t *testing.T) {
+func trayTestBus(t *testing.T) func() *dbus.Conn {
+	t.Helper()
 	bin, err := exec.LookPath("dbus-daemon")
 	if err != nil {
 		t.Skip("dbus-daemon not installed")
@@ -128,6 +132,11 @@ func TestTrayRegisteredSignalCarriesBusName(t *testing.T) {
 		t.Cleanup(func() { _ = c.Close() })
 		return c
 	}
+	return connect
+}
+
+func TestTrayRegisteredSignalCarriesBusName(t *testing.T) {
+	connect := trayTestBus(t)
 	watcher, host, app := connect(), connect(), connect()
 	ts := &trayState{conn: watcher, items: map[string]*trayItem{}, isWatcher: true}
 	if err := watcher.Export(ts, dbus.ObjectPath(watcherPath), watcherIface); err != nil {
@@ -265,4 +274,259 @@ func TestPixmapIconPathFollowsContent(t *testing.T) {
 		t.Fatalf("current icon removed: %v", err)
 	}
 	tr.dropCachedIcon("/usr/share/icons/x.png", "")
+}
+
+func TestTraySignalPaths(t *testing.T) {
+	a := &trayItem{owner: ":1.1", path: "/One", menuPath: "/Shared"}
+	b := &trayItem{owner: a.owner, path: "/Two", menuPath: a.menuPath}
+	state := trayState{items: map[string]*trayItem{"a": a, "b": b, "other": {owner: ":1.2", path: b.path, menuPath: a.menuPath}}}
+	sig := &dbus.Signal{Sender: a.owner, Path: b.path}
+	if got := state.signalItems(sig, false); len(got) != 1 || got[0] != b {
+		t.Fatalf("item matches %v", got)
+	}
+	if len(state.signalItems(sig, true)) != 0 {
+		t.Fatal("item path matched menu")
+	}
+	sig.Path = a.menuPath
+	if len(state.signalItems(sig, true)) != 2 {
+		t.Fatal("shared menu must refresh both items")
+	}
+}
+
+func TestTrayCalls(t *testing.T) {
+	connect := trayTestBus(t)
+	host, app := connect(), connect()
+	it := &trayItem{busName: app.Names()[0], path: "/Item", menuPath: "/Menu"}
+	state := &trayState{conn: host, items: map[string]*trayItem{"app": it}, cacheDir: t.TempDir()}
+	d := &daemon{}
+	d.registerTrayCalls(state)
+	calls := make(chan string, 8)
+	methods := map[string]any{}
+	for _, name := range []string{"Activate", "SecondaryActivate", "ContextMenu"} {
+		methods[name] = func(x, y int32) *dbus.Error {
+			if x == 12 && y == 34 {
+				calls <- name
+			}
+			return nil
+		}
+	}
+	methods["Scroll"] = func(delta int32, axis string) *dbus.Error {
+		if delta == -120 {
+			calls <- axis
+		}
+		return nil
+	}
+	if err := app.ExportMethodTable(methods, it.path, itemIface); err != nil {
+		t.Fatal(err)
+	}
+	type layout struct {
+		ID       int32
+		Props    map[string]dbus.Variant
+		Children []dbus.Variant
+	}
+	if err := app.ExportMethodTable(map[string]any{
+		"AboutToShow": func(id int32) (bool, *dbus.Error) {
+			if id == 42 {
+				calls <- "child"
+			} else if id == 0 {
+				calls <- "root"
+			}
+			return true, nil
+		},
+		"GetLayout": func(int32, int32, []string) (uint32, layout, *dbus.Error) {
+			return 1, layout{Props: map[string]dbus.Variant{
+				"children-display": dbus.MakeVariant("submenu"),
+				"shortcut":         dbus.MakeVariant([][]string{{"Control", "Q"}}),
+			}}, nil
+		},
+		"Event": func(id int32, event string, _ dbus.Variant, _ uint32) *dbus.Error {
+			if id == 7 {
+				calls <- event
+			}
+			return nil
+		},
+	}, it.menuPath, menuIface); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ method, args, want string }{
+		{"activate", `"x":12,"y":34`, "Activate"},
+		{"secondaryActivate", `"x":12,"y":34`, "SecondaryActivate"},
+		{"contextMenu", `"x":12,"y":34`, "ContextMenu"},
+		{"scroll", `"delta":-120`, "vertical"},
+		{"scroll", `"delta":-120,"orientation":"horizontal"`, "horizontal"},
+		{"aboutToShow", `"item":0`, "root"},
+		{"aboutToShow", `"item":42`, "child"},
+		{"menuEvent", `"item":7`, "clicked"},
+	} {
+		if _, err := d.calls["tray."+tc.method]([]byte(`{"service":"app",` + tc.args + "}")); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case got := <-calls:
+			if got != tc.want {
+				t.Fatalf("%s got %s", tc.method, got)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("missing %s", tc.want)
+		}
+	}
+	if it.Menu == nil || !it.Menu.Submenu || it.Menu.Shortcut != "Control+Q" {
+		t.Fatalf("layout: %+v", it.Menu)
+	}
+}
+
+func TestTrayActivatePrefersWindow(t *testing.T) {
+	connect := trayTestBus(t)
+	host, app := connect(), connect()
+	item := &trayItem{busName: app.Names()[0], path: "/Item"}
+	activations := make(chan [2]int32, 4)
+	if err := app.ExportMethodTable(map[string]any{
+		"Activate": func(x, y int32) *dbus.Error {
+			activations <- [2]int32{x, y}
+			return nil
+		},
+	}, item.path, itemIface); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	focusLog := filepath.Join(dir, "focus")
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("TRAY_TEST_FOCUS", focusLog)
+	script := `#!/bin/sh
+if [ "$1" = caps ]; then
+    printf '%s\n' "$TRAY_TEST_CAPS"
+else
+    printf '%s\n' "$*" > "$TRAY_TEST_FOCUS"
+fi
+`
+	if err := os.WriteFile(filepath.Join(dir, "ryoku-wm-testwm"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d := &daemon{}
+	d.registerTrayCalls(&trayState{conn: host, items: map[string]*trayItem{"app": item}})
+	const click = `call tray.activate {"service":"app","x":12,"y":34}`
+	window := func(id string, order int) wm.Window {
+		return wm.Window{ID: id, Pid: os.Getpid(), FocusOrder: order}
+	}
+	old, recent, active := window("old", 5), window("recent", 2), window("active", 0)
+	for _, tc := range []struct {
+		name     string
+		windows  []wm.Window
+		history  bool
+		focus    string
+		activate bool
+	}{
+		{name: "one unfocused", windows: []wm.Window{recent}, focus: "act window.focus recent\n"},
+		{name: "one focused toggles", windows: []wm.Window{active}, activate: true},
+		{name: "no window", activate: true},
+		{name: "MRU not first in frame", windows: []wm.Window{old, recent}, history: true, focus: "act window.focus recent\n"},
+		{name: "MRU still selected after reordering", windows: []wm.Window{recent, old}, history: true, focus: "act window.focus recent\n"},
+		{name: "active among several toggles", windows: []wm.Window{old, active, recent}, history: true, activate: true},
+		{name: "no focus history", windows: []wm.Window{old, recent}, activate: true},
+		{name: "tied ranks", windows: []wm.Window{recent, window("tied", 2)}, history: true, activate: true},
+		{name: "unknown ranks", windows: []wm.Window{window("first", -1), window("second", -1)}, history: true, activate: true},
+		{name: "known rank before unknown", windows: []wm.Window{window("unknown", -1), recent}, history: true, focus: "act window.focus recent\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			caps := `{"name":"testwm"}`
+			if tc.history {
+				caps = `{"name":"testwm","supports":["focusHistory"]}`
+			}
+			t.Setenv("TRAY_TEST_CAPS", caps)
+			d.wmc = wm.OpenNamed("testwm")
+			d.wmWindows = tc.windows
+			if reply := d.handleCall(click); reply != `{"ok":true}` {
+				t.Fatal(reply)
+			}
+			select {
+			case point := <-activations:
+				if !tc.activate || point != [2]int32{12, 34} || len(activations) != 0 {
+					t.Fatalf("unexpected Activate(%v)", point)
+				}
+			default:
+				if tc.activate {
+					t.Fatal("missing Activate")
+				}
+			}
+			focus, err := os.ReadFile(focusLog)
+			if tc.focus == "" && os.IsNotExist(err) {
+				return
+			}
+			if err != nil || string(focus) != tc.focus {
+				t.Fatalf("focus = %q, want %q, err = %v", focus, tc.focus, err)
+			}
+			if err := os.Remove(focusLog); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestTrayWindowMatch(t *testing.T) {
+	d := daemon{wmWindows: []wm.Window{{ID: "a", Pid: 10, FocusOrder: 1}, {ID: "b", Pid: 11, FocusOrder: 0}}}
+	if id, needsHistory := d.trayWindow(10); id != "a" || needsHistory {
+		t.Fatalf("unfocused match = %q, needs history = %t", id, needsHistory)
+	}
+	if id, _ := d.trayWindow(11); id != "" {
+		t.Fatalf("active PID should not refocus %q", id)
+	}
+	if id, _ := d.trayWindow(0); id != "" {
+		t.Fatalf("unknown PID selected %q", id)
+	}
+	d.wmWindows = append(d.wmWindows, wm.Window{ID: "c", Pid: 10, FocusOrder: 2})
+	if id, needsHistory := d.trayWindow(10); id != "a" || !needsHistory {
+		t.Fatalf("MRU match = %q, needs history = %t", id, needsHistory)
+	}
+}
+
+func TestTrayArtworkUpdates(t *testing.T) {
+	connect := trayTestBus(t)
+	host, app := connect(), connect()
+	it := &trayItem{Service: "app", busName: app.Names()[0], path: "/Item"}
+	state := trayState{conn: host, cacheDir: t.TempDir(), items: map[string]*trayItem{"app": it}}
+	type pixmap struct {
+		W, H int32
+		Data []byte
+	}
+	type tooltip struct {
+		Name               string
+		Pixels             []pixmap
+		Title, Description string
+	}
+	pixels := []pixmap{{1, 1, []byte{255, 10, 20, 30}}}
+	frames := make(chan map[string]dbus.Variant, 2)
+	frames <- map[string]dbus.Variant{
+		"IconName":            dbus.MakeVariant("ordinary"),
+		"Status":              dbus.MakeVariant("NeedsAttention"),
+		"AttentionIconPixmap": dbus.MakeVariant(pixels),
+		"AttentionMovieName":  dbus.MakeVariant("alert"),
+		"OverlayIconPixmap":   dbus.MakeVariant(pixels),
+		"ToolTip":             dbus.MakeVariant(tooltip{"", pixels, "Title", "Body"}),
+		"ItemIsMenu":          dbus.MakeVariant(true),
+	}
+	frames <- map[string]dbus.Variant{"IconName": dbus.MakeVariant("ordinary")}
+	if err := app.ExportMethodTable(map[string]any{
+		"GetAll": func(string) (map[string]dbus.Variant, *dbus.Error) { return <-frames, nil },
+	}, it.path, propsIface); err != nil {
+		t.Fatal(err)
+	}
+	state.refreshItem(it)
+	if it.IconName != "" || !it.ItemIsMenu || it.AttentionMovie != "alert" || it.Tooltip.Title != "Title" || it.Tooltip.Description != "Body" {
+		t.Fatalf("bad attention frame: %+v", it)
+	}
+	paths := []string{it.IconPath, it.OverlayPath, it.Tooltip.IconPath}
+	for _, p := range paths {
+		if !fileExists(p) {
+			t.Fatalf("missing pixmap %q: %+v", p, it)
+		}
+	}
+	state.refreshItem(it)
+	if it.IconName != "ordinary" || it.OverlayName != "" || it.AttentionMovie != "" || it.ItemIsMenu {
+		t.Fatalf("stale frame: %+v", it)
+	}
+	for _, p := range paths {
+		if fileExists(p) {
+			t.Fatalf("stale pixmap %q", p)
+		}
+	}
 }

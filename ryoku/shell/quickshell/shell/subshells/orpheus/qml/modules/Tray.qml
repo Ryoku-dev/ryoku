@@ -1,6 +1,5 @@
 pragma ComponentBehavior: Bound
 
-import shell.services as ShellIcons
 import QtQuick
 import Quickshell
 import Ryoku.Bus
@@ -25,54 +24,14 @@ Item {
     implicitWidth: present ? iconRow.implicitWidth + K.Style.hitPad * 2 : 0
     implicitHeight: K.Style.barH
 
-    function displayName(item) {
-        return TrayPins.displayName(item, I18n.tr("Tray app"));
-    }
-
     function showOnBar(item, index) {
         if (collapse)
             return TrayPins.isPinned(item, pinnedKeys);
         return index < limit;
     }
 
-    function pointFor(item) {
-        return item.mapToGlobal(item.width / 2, item.height);
-    }
-
-    function activate(item, anchor) {
-        if (!item || !item.service)
-            return;
-        if (item.itemIsMenu) {
-            scene.toggleCard("tray", anchor, { item: item.service });
-            return;
-        }
-        const point = pointFor(anchor);
-        Tray.activate(item.service, Math.round(point.x), Math.round(point.y));
-    }
-
-    function secondaryActivate(item, anchor) {
-        if (!item || !item.service)
-            return;
-        const point = pointFor(anchor);
-        Tray.send("tray.secondaryActivate", {
-            service: item.service,
-            x: Math.round(point.x),
-            y: Math.round(point.y)
-        });
-    }
-
     function openHost(anchor) {
         scene.toggleCard("tray", anchor, { overflow: true });
-    }
-
-    // Pin controls belong to the collapsed tray. Without it a right-click opens
-    // the app's own menu, as it always did.
-    function openIconActions(item, anchor) {
-        if (!item || !item.service)
-            return;
-        scene.toggleCard("tray", anchor, collapse
-            ? { actions: true, item: item.service }
-            : { item: item.service });
     }
 
     BusListModel {
@@ -81,7 +40,7 @@ Item {
         path: "items"
         key: "service"
         roles: ["service", "id", "title", "status", "category", "iconName", "iconPath",
-            "tooltip", "itemIsMenu", "menu"]
+            "overlayName", "overlayPath", "attentionMovie", "tooltip", "itemIsMenu", "menu"]
     }
 
     Row {
@@ -130,36 +89,28 @@ Item {
                 visible: root.showOnBar(trayItem.modelData, trayItem.index)
                 width: K.Style.barIcon
                 height: K.Style.barH
-                scale: itemPress.pressScale
+                scale: itemPress.pressed ? K.Look.pressShrink : 1
 
-                Image {
+                TrayImage {
                     anchors.centerIn: parent
                     width: K.Style.barIcon
                     height: K.Style.barIcon
-                    source: trayItem.modelData.iconPath
-                        ? "file://" + trayItem.modelData.iconPath
-                        : ShellIcons.Icons.path(trayItem.modelData.iconName || "", true)
+                    entry: trayItem.modelData
                     sourceSize: Qt.size(
                         Math.max(1, Math.round(width * Screen.devicePixelRatio * 2)),
                         Math.max(1, Math.round(height * Screen.devicePixelRatio * 2)))
-                    fillMode: Image.PreserveAspectFit
-                    asynchronous: true
-                    smooth: true
-                    mipmap: true
                 }
 
-                K.Press {
+                K.PressLayer {
+                    hovered: itemPress.containsMouse
+                    pressed: itemPress.pressed
+                }
+
+                TrayPointer {
                     id: itemPress
-                    radius: K.Style.radius
-                    onClicked: mouse => root.activate(trayItem.modelData, trayItem)
-                    onRightClicked: root.openIconActions(trayItem.modelData, trayItem)
-                    onMiddleClicked: root.secondaryActivate(trayItem.modelData, trayItem)
-                }
-
-                K.Hint {
-                    target: trayItem
-                    text: root.displayName(trayItem.modelData)
-                    shown: itemPress.hovered
+                    entry: trayItem.modelData
+                    onMenuRequested: context => root.scene.toggleCard("tray", trayItem,
+                        { actions: context && root.collapse, item: trayItem.modelData.service })
                 }
             }
         }

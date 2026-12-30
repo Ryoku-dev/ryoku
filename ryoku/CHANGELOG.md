@@ -1,6 +1,9 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Fixed: tray icons now respond consistently to clicks and scrolling in Rail,
+  Kairos and Orpheus. Menus load nested actions when opened, and each icon
+  updates independently when an app has several tray entries.
 - Fixed: connecting Bluetooth headphones with media controls no longer shows
   the keyboard layout pop-up on Hyprland.
 - Fixed: on Fedora and Void Linux, a voice command that was not understood no
