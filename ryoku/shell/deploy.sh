@@ -1749,6 +1749,10 @@ seed_once "$here/../apps/kitty/current-theme.conf" "$cfg/kitty/current-theme.con
 mkdir -p "$cfg/ghostty"
 seed_once "$here/../apps/ghostty/config" "$cfg/ghostty/config"
 seed_once "$here/../apps/ghostty/ryoku-colors" "$cfg/ghostty/ryoku-colors"
+# witty: config.witty is the user's (seeded once, editable); matugen owns ryoku-colors.
+mkdir -p "$cfg/witty"
+seed_once "$here/../apps/witty/config.witty" "$cfg/witty/config.witty"
+seed_once "$here/../apps/witty/ryoku-colors" "$cfg/witty/ryoku-colors"
 for discord in vesktop equibop; do
   mkdir -p "$cfg/$discord/themes" "$cfg/$discord/settings"
   cp -a "$here/../apps/vesktop/themes/ryoku-discord.theme.css" "$cfg/$discord/themes/"

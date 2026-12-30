@@ -9,6 +9,11 @@
 - **Doctor no longer tells an older NVIDIA card to turn on power saving it does
   not have (#1363).** Runtime power-down starts with Turing. On Limine the
   rebuild it names is now `limine-mkinitcpio`.
+- **Witty's config survives updates while its palette stays live-owned.**
+  Materialize seeds `witty/config.witty` and `witty/ryoku-colors` once and
+  marks `witty/ryoku-colors` live-owned so user overrides and matugen updates
+  are not overwritten (`internal/updater/materialize.go`,
+  `internal/sys/useredits.go`).
 - **Doctor no longer says the console disagrees when it cannot tell (#1350).**
   A console keymap named by a file path, as NixOS writes it, was reported as the
   wrong layout on every run.

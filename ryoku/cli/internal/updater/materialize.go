@@ -93,6 +93,8 @@ func generatedSeedSet() map[string]bool {
 		"ghostty/config":                 true,
 		"xfce4/helpers.rc":               true,
 		"ghostty/ryoku-colors":           true,
+		"witty/config.witty":             true,
+		"witty/ryoku-colors":             true,
 		"vesktop/settings/settings.json": true,
 		"equibop/settings/settings.json": true,
 	}

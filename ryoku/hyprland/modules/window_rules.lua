@@ -237,7 +237,7 @@ steam_native_rule("steam-native", { class = "^(steam|steam_app_.*|gamescope)$" }
 -- terminal started from a game is not a game either.
 local not_a_game = {
     steam = true, systemd = true,
-    kitty = true, foot = true, alacritty = true, ghostty = true, ["wezterm-gui"] = true,
+    kitty = true, foot = true, alacritty = true, ghostty = true, witty = true, ["wezterm-gui"] = true,
 }
 local process_tag = require("modules.process_tag")
 steam_native_rule("steam-native-launched", { tag = "steam-game" })

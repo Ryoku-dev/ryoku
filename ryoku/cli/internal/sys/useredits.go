@@ -63,6 +63,7 @@ func liveOwnedConfig() []string {
 		"bash/ryoku-colors.bash",
 		"zsh/ryoku-colors.zsh",
 		"ghostty/ryoku-colors",
+		"witty/ryoku-colors",
 		"vesktop/settings/settings.json",
 		"equibop/settings/settings.json",
 	}

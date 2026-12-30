@@ -67,7 +67,7 @@ local launchers = {
     sh = true, bash = true, dash = true, fish = true, zsh = true,
     systemd = true, uwsm = true, Hyprland = true, Xwayland = true,
     bwrap = true, firejail = true, ["xdg-open"] = true, gio = true,
-    kitty = true, foot = true, alacritty = true, ghostty = true, ["wezterm-gui"] = true,
+    kitty = true, foot = true, alacritty = true, ghostty = true, witty = true, ["wezterm-gui"] = true,
 }
 
 -- runs(patterns): a test for add(). True when the window's process, or any

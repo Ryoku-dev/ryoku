@@ -1365,6 +1365,7 @@ func matugenReload(mode string, emitter kdePaletteSignalEmitter) {
 		matugenNudgeGtk(name)
 	}
 	_ = runCommand("pkill", "-USR1", "-x", "kitty")
+	_ = runCommand("pkill", "-USR2", "-x", "witty")
 	nudgePalette()
 }
 
@@ -2033,6 +2034,7 @@ func matugenEnsureDirs() {
 		filepath.Join(cfg, "zsh"),
 		filepath.Join(cfg, "yazi"),
 		filepath.Join(cfg, "ghostty"),
+		filepath.Join(cfg, "witty"),
 		filepath.Join(cfg, "micro", "colorschemes"),
 		filepath.Join(cfg, "matugen", "generated"),
 		filepath.Join(cfg, "zathura"),
