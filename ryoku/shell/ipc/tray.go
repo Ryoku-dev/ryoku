@@ -184,11 +184,8 @@ func (d *daemon) startTray() {
 func (d *daemon) registerTrayCalls(t *trayState) {
 	d.registerCall("tray.activate", func(raw json.RawMessage) (any, error) {
 		a := trayPoint(raw)
-		if d.wmc != nil {
-			if id, needsHistory := d.trayWindow(t.itemPid(a.Service)); id != "" &&
-				(!needsHistory || d.wmc.Can(wm.CapFocusHistory)) {
-				return nil, d.wmc.Act(wm.ActionWindowFocus, id)
-			}
+		if id := d.trayWindow(t.itemPid(a.Service)); id != "" && d.wmc != nil {
+			return nil, d.wmc.Act(wm.ActionWindowFocus, id)
 		}
 		return nil, t.itemCall(a.Service, itemIface+".Activate", int32(a.X), int32(a.Y))
 	})
@@ -653,45 +650,27 @@ func (t *trayState) itemPid(service string) int {
 	return int(pid)
 }
 
-// Leave an app with an active window to handle the click itself. Among several
-// windows only a unique, known focus rank can pick the one used most recently.
-func (d *daemon) trayWindow(pid int) (id string, needsHistory bool) {
+// Leave an app with an active window to handle the click itself. Otherwise the
+// window used last comes up, or the first one listed where none has a rank.
+func (d *daemon) trayWindow(pid int) string {
 	if pid <= 0 {
-		return "", false
+		return ""
 	}
 	d.wmMu.Lock()
 	defer d.wmMu.Unlock()
-	var count int
-	var latest wm.Window
-	var tied bool
+	id, order := "", -1
 	for _, w := range d.wmWindows {
 		if w.Pid != pid {
 			continue
 		}
 		if w.FocusOrder == 0 {
-			return "", false
+			return ""
 		}
-		if w.ID == "" {
-			continue
-		}
-		count++
-		id = w.ID
-		if w.FocusOrder < 0 {
-			continue
-		}
-		if latest.ID == "" || w.FocusOrder < latest.FocusOrder {
-			latest, tied = w, false
-		} else if w.FocusOrder == latest.FocusOrder {
-			tied = true
+		if id == "" || (w.FocusOrder >= 0 && (order < 0 || w.FocusOrder < order)) {
+			id, order = w.ID, w.FocusOrder
 		}
 	}
-	if count <= 1 {
-		return id, false
-	}
-	if tied {
-		return "", false
-	}
-	return latest.ID, latest.ID != ""
+	return id
 }
 
 func (t *trayState) menuEvent(service string, id int) error {
