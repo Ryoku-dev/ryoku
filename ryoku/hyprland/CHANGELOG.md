@@ -4,6 +4,9 @@
 - **Custom shortcuts work again if you had changed `hyprland.lua` yourself
   (#1342, #1353).** Every moved or switched-off shortcut showed
   `bind: bad argument #1` after 2.1.1 and did nothing.
+- **A Hyprdrive that stops loading after a system update no longer floods the
+  screen with "Version mismatch" (#1337).** It is tried once a session, and a
+  rebuild from Ryoku Settings is picked up right away.
 - **Bodycam no longer tears, so its picture does not freeze on laptops with
   Intel and NVIDIA graphics (#1332).** Only this game changes. An "Allow
   tearing" rule of your own still wins. Nobody could try it here on such a

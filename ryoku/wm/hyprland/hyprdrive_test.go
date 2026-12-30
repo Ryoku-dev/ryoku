@@ -3,11 +3,13 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
 	wm "ryoku-wm"
 	"strings"
+	"time"
 )
 
 const hdBlock = hyprdriveBegin + "\nbody\n" + hyprdriveEnd + "\n"
@@ -411,5 +413,80 @@ func TestRecordedChordReplacesTheShippedOne(t *testing.T) {
 	o.Plugins.Hyprdrive.Chords = map[string]string{"layout-cycle": ""}
 	if s := genHyprdriveBlock(o); !strings.Contains(s, `hl.bind("SUPER + SHIFT + L"`) {
 		t.Fatalf("a cleared chord should give the shipped one back:\n%s", s)
+	}
+}
+
+// #1337: a failed `plugin load` makes Hyprland read its config again, which runs
+// the heal again. One try per session and per built copy, or it never ends.
+func TestHyprdriveHealTriesAStalePluginOnce(t *testing.T) {
+	bin, run := t.TempDir(), t.TempDir()
+	log := filepath.Join(bin, "calls")
+	stub := "#!/bin/sh\necho \"$*\" >> " + log + "\nexit 0\n"
+	for name, body := range map[string]string{"hyprctl": stub, "sleep": "#!/bin/sh\n"} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(run, "hypr", "sig"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	so := filepath.Join(bin, "hyprdrive.so")
+	if err := os.WriteFile(so, nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(so, past, past); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	t.Setenv("XDG_RUNTIME_DIR", run)
+	t.Setenv("HYPRLAND_INSTANCE_SIGNATURE", "sig")
+
+	loads := func() int {
+		if out, err := exec.Command("sh", "-c", hyprdriveHealCmd(so)).CombinedOutput(); err != nil && len(out) > 0 {
+			t.Fatalf("heal: %v: %s", err, out)
+		}
+		b, _ := os.ReadFile(log)
+		return strings.Count(string(b), "plugin load")
+	}
+	if n := loads(); n != 1 {
+		t.Fatalf("first heal loaded %d times", n)
+	}
+	if n := loads(); n != 1 {
+		t.Fatalf("a copy that will not load was tried again: %d loads", n)
+	}
+	// a rebuild is a new file, which gets its own try
+	next := time.Now().Add(time.Hour)
+	if err := os.Chtimes(so, next, next); err != nil {
+		t.Fatal(err)
+	}
+	if n := loads(); n != 2 {
+		t.Fatalf("a rebuilt copy was not tried: %d loads", n)
+	}
+}
+
+// #1337: doctor runs `plugins refresh` so a block an older version wrote gets
+// the one-try heal without a Save in Settings.
+func TestPluginsRefreshRewritesAnOldHyprdriveBlock(t *testing.T) {
+	withHyprdriveCopy(t)
+	cfg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", cfg)
+	for path, body := range map[string]string{
+		desktopStorePath(): `{"wm":{"hyprland":{"plugins":{"hyprdrive":{"enabled":true}}}}}`,
+		userLuaPath():      "-- mine\n" + hyprdriveBegin + "\nhl.exec_cmd(\"hyprctl plugin load old\")\n" + hyprdriveEnd + "\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := runPlugins([]string{"refresh"}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(userLuaPath())
+	if s := string(b); !strings.HasPrefix(s, "-- mine\n") || !strings.Contains(s, "hyprdrive.tried") || strings.Contains(s, "load old") {
+		t.Fatalf("block not rewritten:\n%s", s)
 	}
 }

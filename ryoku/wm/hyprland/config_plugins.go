@@ -31,6 +31,9 @@ func runPlugins(args []string) error {
 		return runPluginRebuild(args[1:])
 	case "sync":
 		return runPluginSync()
+	case "refresh":
+		// only an apply rewrites the block in user.lua, and an old one can loop
+		return writeHyprdriveBlock(loadStore(desktopStorePath()))
 	case "add":
 		return runPluginAdd(args[1:])
 	case "remove":

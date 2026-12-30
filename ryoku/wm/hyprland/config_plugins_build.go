@@ -637,6 +637,7 @@ func runPluginRebuild(args []string) error {
 		// plugin for its fresh build: the old image stays mapped until unloaded.
 		o := loadStore(desktopStorePath())
 		_ = writeOverlayLua("settings.lua", []byte(genLua(o, borderFollowsPalette(o))))
+		_ = writeHyprdriveBlock(o)
 		loaded := loadedPlugins()
 		swapped := false
 		for _, id := range res.Built {

@@ -172,6 +172,10 @@ func planPluginRebuild(s wmPluginState, checkOnly bool, repair func([]string) (m
 
 func reconcileWmPlugins(checkOnly bool) recResult {
 	s := gatherWmPlugins()
+	// the provider's plugin setup from an older version is written again (#1337)
+	if s.capable && !checkOnly {
+		_, _ = wm.Open().Plugins("refresh")
+	}
 	return planWmPlugins(s, checkOnly, func(ids []string) (map[string]string, error) {
 		return repairWmPlugins(s.effects, ids)
 	})
