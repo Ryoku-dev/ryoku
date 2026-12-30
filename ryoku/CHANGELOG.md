@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Ryotunes' Subsonic settings and long queue message are translated into all
+  eight languages.
 - Ryotunes' folders of Spotify playlists are translated into all eight
   languages.
 - Fixed: if the default look could not be applied at your first login, a later
