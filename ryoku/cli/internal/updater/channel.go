@@ -156,8 +156,10 @@ func channelUpdate() error {
 		return fmt.Errorf(i18n.T("no Ryoku checkout to update"))
 	}
 	ch := ryokuChannel()
-
 	progress.at("channel")
+	if err := recoverCheckoutBackup(); err != nil {
+		return err
+	}
 	progress.detailf(i18n.T("Fetching origin/%s"), ch)
 	gitFetch(repo, ch)
 
@@ -347,12 +349,13 @@ func readVersion(repo string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// consentStash and consentOverlap ask the person before the update moves a
-// checkout that carries tracked edits. Package vars so tests answer without a
+// consentUntracked, consentStash and consentOverlap ask the person before the
+// update moves files out of a checkout. Package vars so tests answer without a
 // desktop, a Hub or a terminal.
 var (
-	consentStash   = askStashConsent
-	consentOverlap = askOverlapConsent
+	consentUntracked = askUntrackedConsent
+	consentStash     = askStashConsent
+	consentOverlap   = askOverlapConsent
 )
 
 // syncChannel leaves an ahead checkout and a diverged development branch alone.
@@ -405,10 +408,18 @@ func previewPaths(files []string, n int) string {
 // nobody is watching declines the stash rather than stalling the update.
 const consentTimeout = 120 * time.Second
 
+func askUntrackedConsent(repo, ch string, files []string) bool {
+	return askConsent("untracked-blockers",
+		i18n.T("Back up untracked files?"),
+		i18n.Tf("Move %d untracked file(s) blocking origin/%s to a timestamped backup under %s? They are copied first and left in the backup if the update stops. The backup is not deleted automatically. In %s:",
+			len(files), ch, backupRootDir(), repo),
+		i18n.T("Back up and move"), i18n.T("Stay here"), files...)
+}
+
 func askStashConsent(repo, ch string, files []string) bool {
 	return askConsent("stash-local-edits",
 		i18n.T("Stash your local edits?"),
-		i18n.Tf("Save %d local edit(s) and move to origin/%s? Edits come back unstaged. Untracked files stay in place. In %s: %s",
+		i18n.Tf("Save %d local edit(s) and move to origin/%s? Edits come back unstaged. Other untracked files stay in place. In %s: %s",
 			len(files), ch, repo, previewPaths(files, 4)),
 		i18n.T("Stash and move"), i18n.T("Stay here"))
 }
@@ -424,21 +435,32 @@ func askOverlapConsent(repo, ch string, files []string) bool {
 // askConsent puts one yes/no in front of the person. A Hub run answers in the
 // Hub, a live desktop in the shell's confirmation card, a terminal at the
 // prompt; a run with none of those declines, which leaves the checkout alone.
-func askConsent(id, title, detail, positive, negative string) bool {
+func askConsent(id, title, detail, positive, negative string, items ...string) bool {
 	if updateUI() == "hub" {
 		if !consentRuntimeOK() {
 			return false
 		}
-		publishPrompt(id, title, detail, []string{positive, negative})
-		choice, ok := awaitAnswer(consentTimeout)
+		options := []string{positive, negative}
+		publishPrompt(id, title, detail, options, items...)
+		choice, ok, listed := awaitAnswerCapabilities(consentTimeout)
+		if ok && choice == positive && len(items) > 0 && !listed {
+			// An older Hub ignores "items" and still offers the buttons. Ask
+			// again with the paths in the detail text it does render.
+			publishPrompt(id, title, detail+"\n"+displayItems(items), options)
+			choice, ok, _ = awaitAnswerCapabilities(consentTimeout)
+		}
 		progress.resume()
 		return ok && choice == positive && consentRuntimeOK()
 	}
-	if choice, ok := askShellPrompt(title, detail, positive, negative); ok {
+	if choice, ok := askShellPromptList(title, detail, items, positive, negative); ok {
 		return choice == "positive"
 	}
 	if sys.StdinIsTTY() {
-		resp := con.ask(title + "\n" + detail + "\n" + positive + " [y/N]")
+		question := title + "\n" + detail
+		if len(items) > 0 {
+			question += "\n" + displayItems(items)
+		}
+		resp := con.ask(question + "\n" + positive + " [y/N]")
 		return resp == "y" || resp == "yes"
 	}
 	return false

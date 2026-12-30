@@ -10,8 +10,16 @@
 - **Voice control can be set to Off for matching commands Ryoku does not know.**
   No model is asked for that then, and “where is …” takes no picture. Handing
   such a command to Ryoni has its own switch.
-- **Checkout updates list blocking untracked files before asking to stash.**
-  Move those files out of the checkout, then retry the update.
+- **Checkout updates back up untracked or ignored files that block the move.**
+  After you accept, only the listed colliding files are copied to a timestamped
+  folder under `~/.local/share/ryoku/checkout-backups/` with a `manifest.yaml`,
+  and the update continues; other untracked files stay. Backups are never
+  deleted automatically. Recovery retries interrupted moves and asks again for
+  files that changed before the move. The backup keeps both the verified copy
+  and the moved original, so a save through an open file is not lost. If a
+  file cannot be moved safely, recovery leaves it in place, names it, and lets
+  updates through when it no longer blocks them. Staying on the current
+  checkout still lists the files in the update log.
 - **Void with Umbriel or the CachyOS kernel gets updates from UniversalRepository
   again.** They sign with a new key since 25 December, and `ryoku update` on an
   installed PC stops at 25 % on XBPS's hidden question about it. Run

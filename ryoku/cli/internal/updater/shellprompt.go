@@ -35,19 +35,27 @@ var dialShellPrompt = func() (net.Conn, error) {
 }
 
 type shellPromptRequest struct {
-	Eyebrow   string `json:"eyebrow,omitempty"`
-	Title     string `json:"title"`
-	Detail    string `json:"detail,omitempty"`
-	Icon      string `json:"icon,omitempty"`
-	Positive  string `json:"positive"`
-	Negative  string `json:"negative"`
-	TimeoutMs int    `json:"timeoutMs,omitempty"`
+	Eyebrow   string   `json:"eyebrow,omitempty"`
+	Title     string   `json:"title"`
+	Detail    string   `json:"detail,omitempty"`
+	Items     []string `json:"items,omitempty"`
+	Icon      string   `json:"icon,omitempty"`
+	Positive  string   `json:"positive"`
+	Negative  string   `json:"negative"`
+	TimeoutMs int      `json:"timeoutMs,omitempty"`
 }
 
 // askShellPrompt shows the confirmation card and returns "positive" or
 // "negative". ok is false when no desktop answered, so the caller can ask in
 // the terminal instead.
 func askShellPrompt(title, detail, positive, negative string) (string, bool) {
+	return askShellPromptList(title, detail, nil, positive, negative)
+}
+
+// askShellPromptList carries a scrollable list with the question. An older
+// daemon does not know prompt.confirmItems, so the caller falls back to a
+// surface that can show every item instead of a card missing the list.
+func askShellPromptList(title, detail string, items []string, positive, negative string) (string, bool) {
 	// Without a display there is no shell to draw a card; skip the round trip
 	// entirely so an SSH session does not wait on a socket it cannot use.
 	// A shared runtime directory cannot establish who answers the socket.
@@ -64,6 +72,7 @@ func askShellPrompt(title, detail, positive, negative string) (string, bool) {
 		Eyebrow:   "Update",
 		Title:     title,
 		Detail:    detail,
+		Items:     items,
 		Icon:      "system_update",
 		Positive:  positive,
 		Negative:  negative,
@@ -74,7 +83,11 @@ func askShellPrompt(title, detail, positive, negative string) (string, bool) {
 		return "", false
 	}
 	_ = conn.SetDeadline(time.Now().Add(consentTimeout + shellPromptGrace))
-	if _, err := fmt.Fprintf(conn, "call prompt.confirm %s\n", b); err != nil {
+	call := "prompt.confirm"
+	if len(items) > 0 {
+		call = "prompt.confirmItems"
+	}
+	if _, err := fmt.Fprintf(conn, "call %s %s\n", call, b); err != nil {
 		return "", false
 	}
 	line, err := bufio.NewReader(conn).ReadString('\n')

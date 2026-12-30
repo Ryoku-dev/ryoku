@@ -50,6 +50,9 @@
   Style page, Subshell design used to be a small switch further down. Turn the
   tile on and every bar, dock, launcher and subshell keeps the shapes and fonts
   it was made with, while your apps keep the style you picked.
+- **Updates asks before backing up files in a checkout's way.** The prompt now
+  shows every colliding untracked path in a list before the choices to back up
+  and move or stay. An older Hub gets the paths in the prompt text instead.
 - **The Oni Helper page offers no Ryoni where there is none.** On Fedora and Void
   Linux its button opened Ryoku apps, which does not list Ryoni there. The page
   now says that Ryoni is not available for the system yet. A Ryoni from its own

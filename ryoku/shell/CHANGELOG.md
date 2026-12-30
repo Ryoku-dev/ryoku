@@ -54,6 +54,10 @@
   pictures and 700 MB for a one-minute video in our measurement. They now go
   once the job has stopped. A video that was finished was sometimes reported
   as an error, even though the new file was there; that no longer happens.
+- **The update confirmation card can list files.** When a checkout update names
+  the untracked files it needs to back up, the card shows the full scrollable
+  list instead of a shortened line. Scroll it with the arrow keys, Page Up,
+  Page Down, Home or End, then use Tab to choose an answer.
 - **A converted video stays your wallpaper.** Converting deleted the old file
   while the desktop still looked for it: the next login began grey, then another
   picture took its place, and the video was gone from your favourites.

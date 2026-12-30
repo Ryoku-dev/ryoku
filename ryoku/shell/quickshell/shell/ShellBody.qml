@@ -674,6 +674,7 @@ Scope {
                     title: UpdatePrompt.title
                     icon: UpdatePrompt.icon !== "" ? UpdatePrompt.icon : "system_update"
                     message: UpdatePrompt.detail
+                    items: UpdatePrompt.items
                     positiveLabel: UpdatePrompt.positive
                     negativeLabel: UpdatePrompt.negative !== "" ? UpdatePrompt.negative : I18n.tr("Cancel")
                     onConfirmed: UpdatePrompt.answer("positive")

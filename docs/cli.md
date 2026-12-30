@@ -61,15 +61,35 @@ pair inside it. What the update runs next depends on the world:
   `main`) and redeploys with `deploy.sh`. Before moving a checkout with
   tracked edits, it asks in the Hub, on the desktop or in the terminal.
   Without a private runtime directory, only a terminal can ask. A Hub
-  run declines in that case. Declining redeploys the current commit.
+  run declines in that case. A Hub too old to render a prompt list is asked
+  again with the list in the prompt text. Declining redeploys the current commit.
   If the update touches the same files, a second question lists them.
   Accepting keeps the incoming copies
   and saves your edits in the `ryoku update: tracked local edits` stash.
   Review it with `git stash list` and `git stash show -p` before restoring
   individual files. Other edits stay in the checkout, unstaged.
-  An untracked or ignored file in the way blocks the move before the stash
-  question. Move the listed files out of the checkout and try again. A file with
-  separate staged and working copies also needs your attention first.
+  An untracked or ignored file in the way is listed first and is backed up only
+  after you accept. The shell list scrolls with the arrow keys, Page Up/Down,
+  and Home/End. If you choose Stay here or do not answer, the update log lists
+  what stayed in the checkout. The backup lives in a new timestamped folder under
+  `~/.local/share/ryoku/checkout-backups/`, with a `manifest.yaml` recording
+  every original path, its backup-relative path and its type, beside a `files/`
+  tree that mirrors the checkout. Only colliding files move; other untracked
+  files stay in the checkout. The update log prints the backup folder, and
+  backups are never deleted automatically. `files/` holds the verified copy;
+  `originals/` holds each original at the same relative path, including any
+  writes made through an open file after the copy was verified. To restore by
+  hand, choose the version you want and copy it to the path in `manifest.yaml`.
+  An interrupted move resumes on the next update. Recovery verifies `files/`
+  against the recorded manifest and hashes, never moves a replacement for an
+  already archived original, and asks again about blockers that changed before
+  they could be moved. If permissions or a mount boundary prevent a safe move,
+  recovery finishes the other moves and names the file it left in place. If that
+  file still blocks the incoming update, move it out of the checkout manually
+  and retry. If the original could not be restored, recovery stops and keeps
+  its journal for inspection. Stale staging folders are cleaned up automatically.
+  A file with separate staged and working copies also needs your attention
+  first.
   The updater leaves a diverged feature branch in place.
   `--system` updates the base packages first, so the desktop is built against
   the new libraries. Without it the run names how many are waiting.
