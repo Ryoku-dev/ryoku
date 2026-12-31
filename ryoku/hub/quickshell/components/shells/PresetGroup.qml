@@ -177,8 +177,9 @@ Column {
             return;
         // a switch of subshells leaves the last one first, taking its look back,
         // then writes as below so Undo still covers it
+        var kept = !root.look || root.look.present;
         if (!root.isWhole(p)) {
-            root.write(p, pl, false);
+            root.write(p, pl, false, kept);
             return;
         }
         root.busyId = p.id;
@@ -191,12 +192,12 @@ Column {
                 root.error = String(err || "").trim() || I18n.tr("The look of this preset could not be applied.");
                 return;
             }
-            root.write(p, pl, true);
+            root.write(p, pl, true, kept);
         }, { timeout: 120000 });
     }
 
     // The preset's parts as one change, then its system look.
-    function write(p, pl, whole) {
+    function write(p, pl, whole, kept) {
         var system = whole || Presets.systemParts(p).length > 0;
         // after a leave the values in hand are stale, so a switch writes every part
         var parts = whole ? pl.parts.slice() : pl.parts.filter(part => !Changes.same(Changes.value(part.bind), part.after));
@@ -213,7 +214,7 @@ Column {
         var switched = Presets.switchesSubshell(whole, Changes.value({ store: "settings", key: "subshell" }), root.item.id);
         // Undo leaves what was changed by hand since, so it commits by itself
         if (Changes.setMany(parts, root.pageId, p.name || p.id, I18n.tr("Now using %1").arg(p.name || p.id), undefined, true, whole))
-            Changes.undoStack[0].then = root.undoer(switched || !system, root.look);
+            Changes.undoStack[0].then = root.undoer(switched || !system, root.look, kept || !system);
         if (!system)
             return;
         root.busyId = p.id;
@@ -239,17 +240,20 @@ Column {
     }
 
     // holds no reference to the page, which may be gone by the time of an Undo
-    function undoer(noLook, look) {
-        return () => {
+    function undoer(noLook, look, kept) {
+        return restored => {
             var done = function () {
                 Changes.reloadDesktop();
                 Changes.touch();
                 if (look)
                     look.reload();
             };
-            var commit = () => Bus.run("shells commit", done);
+            // a look first kept by this apply has nothing to offer once Undo put it back,
+            // and its Restore would take what was changed by hand since
+            var forget = () => kept ? done() : Changes.run(["ryostore", "internal", "look-forget"], done, { timeout: 60000 });
+            var commit = ok => Bus.run("shells commit", ok ? forget : done);
             Settings.flushWrites();
-            Settings.afterWrites(() => noLook ? commit() : Changes.run(["ryostore", "internal", "look-undo"], commit, { timeout: 120000 }));
+            Settings.afterWrites(() => noLook ? commit(restored) : Changes.run(["ryostore", "internal", "look-undo"], ok => commit(ok && restored), { timeout: 120000 }));
         };
     }
 

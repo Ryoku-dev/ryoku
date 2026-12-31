@@ -438,3 +438,18 @@ test("a whole apply writes every part, and its undo resets the unset, spares han
     assert.equal(values.gaps, 11);
     assert.equal(then, 1);
 });
+
+test("Undo drops the look the apply first kept, only when everything went back", () => {
+    const ran = (noLook, kept, restored, lookUndo) => {
+        const calls = [];
+        const Changes = { reloadDesktop() {}, touch() {}, run: (argv, done) => { calls.push(argv[2]); done(argv[2] === "look-undo" ? lookUndo : true); } };
+        const scope = context({ Changes, Bus: { run: (line, done) => done() }, Settings: { flushWrites() {}, afterWrites: f => f() } });
+        vm.runInContext(body("../components/shells/PresetGroup.qml", "undoer"), scope)(noLook, null, kept)(restored);
+        return calls.join(" ");
+    };
+    assert.equal(ran(false, false, true, true), "look-undo look-forget");
+    assert.equal(ran(true, false, true, true), "look-forget");
+    assert.equal(ran(false, true, true, true), "look-undo", "an earlier apply's kept look stays");
+    assert.equal(ran(false, false, true, false), "look-undo", "a failed Undo keeps it");
+    assert.equal(ran(true, false, false, true), "", "so does a setting that did not go back");
+});

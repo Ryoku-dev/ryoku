@@ -608,7 +608,7 @@ Singleton {
             // then: what the change did besides its settings, undone once they are back
             var then = entry.then;
             var ended = root.after(parts.length, then ? () => {
-                then();
+                then(parts.every(p => !root.error(p.bind)));
                 if (settled)
                     settled();
             } : settled);
