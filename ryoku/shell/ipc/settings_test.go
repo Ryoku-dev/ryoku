@@ -1490,3 +1490,28 @@ func TestAudioPatchKeepsUnknownKeys(t *testing.T) {
 		t.Fatalf("audio.volumeStep after reset = %v, want 5", got)
 	}
 }
+
+// The Store puts a theme back by editing shell.json itself: the palette the
+// last theme left there must not stay.
+func TestReloadDropsTheOldThemesPalette(t *testing.T) {
+	s := newTestStore(t)
+	for theme, want := range map[string]any{"Default": nil, "Dracula": themePalettes["Dracula"]["primary"]} {
+		if err := os.WriteFile(s.path, []byte(`{"theme":{"theme":"`+theme+`"},"themePalette":{"primary":"#f0e608"}}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s.reload()
+		b, err := os.ReadFile(s.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var disk struct {
+			Palette map[string]any `json:"themePalette"`
+		}
+		if err := json.Unmarshal(b, &disk); err != nil {
+			t.Fatal(err)
+		}
+		if disk.Palette["primary"] != want {
+			t.Fatalf("%s: palette on disk = %v, want primary %v", theme, disk.Palette["primary"], want)
+		}
+	}
+}
