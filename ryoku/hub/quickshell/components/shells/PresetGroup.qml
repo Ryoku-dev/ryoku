@@ -250,7 +250,7 @@ Column {
             };
             // a look first kept by this apply has nothing to offer once Undo put it back,
             // and its Restore would take what was changed by hand since
-            var forget = () => kept ? done() : Changes.run(["ryostore", "internal", "look-forget"], done, { timeout: 60000 });
+            var forget = committed => kept || !committed ? done() : Changes.run(["ryostore", "internal", "look-forget"], done, { timeout: 60000 });
             var commit = ok => Bus.run("shells commit", ok ? forget : done);
             Settings.flushWrites();
             Settings.afterWrites(() => noLook ? commit(restored) : Changes.run(["ryostore", "internal", "look-undo"], ok => commit(ok && restored), { timeout: 120000 }));
