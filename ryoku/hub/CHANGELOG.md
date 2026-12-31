@@ -1,6 +1,12 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Game bar adds five Discord voice layouts with live previews.** Settings >
+  Desktop > Game bar adds a **Voice layout** choice (`grid`, `pills`, `strip`,
+  `spotlight`, `roster`) backed by `gamebar.voiceLayout` and a live preview
+  stage that renders the actual widget and all five layout cards. When a
+  Discord call is active it subscribes to the daemon `discordvoice` bus topic so real
+  channel names, participants, and cached avatars show live in Settings.
 - Settings lets you turn on sound for a reload video and set its volume.
 - The one line Settings shows for a subshell or a launcher design reads in your
   language, and so does what Niri says it cannot do for one app.

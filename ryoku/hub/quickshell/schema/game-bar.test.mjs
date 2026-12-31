@@ -15,7 +15,7 @@ const daemon = {
     enabled: [true], dim: [0.62, 0, 1], fade: [200, 0, 2000], scale: [1, 0.5, 2],
     snap: [true], snapReach: [9, 0, 64], snapGrid: [24, 4, 128], guideGrid: [true], gridStep: [48, 8, 256],
     gridAlpha: [0.28, 0, 1], spring: [3.2, 0.5, 20], damping: [0.58, 0.05, 1], mass: [1, 0.1, 10],
-    voiceAvatars: [8, 1, 8], voiceVertical: [false], voiceAlign: ["left"],
+    voiceAvatars: [8, 1, 8], voiceLayout: ["grid"], voiceVertical: [false], voiceAlign: ["left"],
     voiceNameChars: [12, 4, 32], voiceDim: [true], voiceDimOpacity: [0.5, 0.2, 1], voiceAvatarSize: [52, 32, 72],
     voiceNames: [true], voiceControls: [true], voiceBgOpacity: [0.72, 0, 1]
 };
@@ -39,6 +39,12 @@ test("one row per gamebar key, with the daemon's default and range", () => {
 });
 
 test("the voice layout choice offers horizontal and vertical", () => {
+    const mode = S.row("voice-layout");
+    assert.equal(mode.label, "Voice layout");
+    assert.equal(mode.control, "segmented");
+    assert.equal(JSON.stringify(mode.options.map(o => [o.label, o.value])),
+        JSON.stringify([["Grid", "grid"], ["Pills", "pills"], ["Strip", "strip"], ["Spotlight", "spotlight"], ["Roster", "roster"]]));
+
     const row = S.row("voice-vertical");
     assert.equal(row.label, "Avatar layout");
     assert.equal(row.control, "segmented");
@@ -84,6 +90,9 @@ test("rows wait on the outermost switch that is off", () => {
 test("alignment is hidden in a horizontal layout", () => {
     assert.ok(!shown({ voiceVertical: false }).includes("voice-align"));
     assert.ok(shown({ voiceVertical: true }).includes("voice-align"));
+    assert.ok(!shown({ voiceLayout: "strip", voiceVertical: true }).includes("voice-vertical"));
+    assert.ok(!shown({ voiceLayout: "strip", voiceVertical: true }).includes("voice-align"));
+    assert.ok(shown({ voiceLayout: "pills", voiceVertical: true }).includes("voice-align"));
 });
 
 test("the names row follows the avatar layout", () => {

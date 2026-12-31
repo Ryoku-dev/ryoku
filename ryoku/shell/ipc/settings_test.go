@@ -1447,6 +1447,23 @@ func TestGameBarVoiceAlign(t *testing.T) {
 	}
 }
 
+func TestGameBarVoiceLayout(t *testing.T) {
+	store := newTestStore(t)
+	if got := frameGet(t, store.frameLocked(), "gamebar.voiceLayout"); got != "grid" {
+		t.Fatalf("voiceLayout default = %v, want grid", got)
+	}
+	for _, value := range []string{`"grid"`, `"pills"`, `"strip"`, `"spotlight"`, `"roster"`} {
+		if err := store.patch("gamebar.voiceLayout", rm(value)); err != nil {
+			t.Fatalf("patch voiceLayout %s: %v", value, err)
+		}
+	}
+	for _, value := range []string{`"carousel"`, `""`} {
+		if err := store.patch("gamebar.voiceLayout", rm(value)); err == nil {
+			t.Fatalf("voiceLayout accepted %s", value)
+		}
+	}
+}
+
 // The audio object is shared: a step change keeps the keys the schema does not
 // model, such as audio.boost, and they can be written through the daemon too.
 func TestAudioPatchKeepsUnknownKeys(t *testing.T) {

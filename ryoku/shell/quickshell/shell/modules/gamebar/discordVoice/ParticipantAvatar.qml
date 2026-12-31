@@ -8,6 +8,7 @@ import Lithic
 import "../look"
 import "layout.js" as VoiceLayout
 
+// keeps the last good avatar url around when speaking updates fire
 Item {
     id: root
 
@@ -18,8 +19,6 @@ Item {
     property string namePosition: "below"
     property real nameGap: 1
     property int nameChars: 12
-    property real nameShift: 0
-    property bool nameShiftMirrored: false
     property bool dimOthers: true
     property real dimOpacity: 0.5
 
@@ -40,9 +39,26 @@ Item {
     readonly property bool beside: root.showName && VoiceLayout.beside(root.namePosition)
     readonly property real gap: root.nameGap * root._scale
     readonly property bool nameOnLeft: root.beside && root.namePosition === "left"
-    // A left-side name gives up width to the gap, so the avatar never shifts.
     readonly property real nameWidth: (VoiceLayout.nameWidth(root.nameChars)
         - (root.nameOnLeft ? root.nameGap : 0)) * root._scale
+
+    readonly property string userId: root.participant && root.participant.id ? String(root.participant.id) : ""
+    readonly property string computedAvatar: DiscordVoice.avatarUrl(root.participant, 128)
+    // sticky url so speaking updates don't flash the letter placeholder
+    property string _lastUserId: ""
+    property url stableAvatar: ""
+    function syncAvatar() {
+        if (root.userId !== root._lastUserId) {
+            root._lastUserId = root.userId;
+            root.stableAvatar = root.computedAvatar;
+            return;
+        }
+        if (root.computedAvatar.length > 0 && String(root.stableAvatar) !== root.computedAvatar)
+            root.stableAvatar = root.computedAvatar;
+    }
+    onUserIdChanged: root.syncAvatar()
+    onComputedAvatarChanged: root.syncAvatar()
+    Component.onCompleted: root.syncAvatar()
 
     implicitWidth: root.beside ? root.avatarSize + root.nameWidth + (root.nameOnLeft ? 0 : root.gap)
         : root.showName ? Math.max(root.avatarSize, 58 * root._scale) : root.avatarSize
@@ -53,38 +69,48 @@ Item {
         ? root.dimOpacity : 1
 
     Behavior on opacity {
-        NumberAnimation { duration: Lithic.duration(140) }
+        NumberAnimation { duration: GameBarTone.dur(140) }
     }
 
     Item {
         id: plate
         x: root.beside ? (root.nameOnLeft ? root.nameWidth + root.gap : 0)
-            : (root.width - root.avatarSize) / 2
+            : Math.round((root.width - root.avatarSize) / 2)
+        y: 0
         width: root.avatarSize
         height: root.avatarSize
+        scale: root.active && !GameBarTone.reduceMotion ? 1.04 : 1
+
+        Behavior on scale {
+            NumberAnimation {
+                duration: GameBarTone.dur(200)
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: GameBarTone.material ? GameBarTone.springFast : Lithic.curveMark
+            }
+        }
 
         CutRect {
             anchors.fill: parent
-            anchors.margins: -3 * root._scale
+            anchors.margins: -Math.round(3 * root._scale)
             visible: root.active
             fill: "transparent"
-            strokeColor: GameBarTone.select
-            strokeWidth: 2 * root._scale
+            strokeColor: GameBarTone.jade
+            strokeWidth: Math.max(2, Math.round(2 * root._scale))
             cut: LithicTokens.cut.small + 3
         }
 
         GameBarPlate {
             anchors.fill: parent
             cut: LithicTokens.cut.small
-            source: DiscordVoice.avatarUrl(root.participant, 128)
+            source: root.stableAvatar
             placeholder: root.initial
             decodeSize: 128
         }
 
         CutRect {
             visible: root.muted || root.deafened
-            width: 16 * root._scale
-            height: 16 * root._scale
+            width: Math.round(16 * root._scale)
+            height: width
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             fill: GameBarTone.danger
@@ -92,7 +118,7 @@ Item {
 
             Glyph {
                 anchors.centerIn: parent
-                name: root.deafened ? "headphones" : "mic_off"
+                name: root.deafened ? "headset_off" : "mic_off"
                 size: 10
                 ink: GameBarTone.dangerInk
             }
@@ -101,15 +127,15 @@ Item {
 
     Label {
         id: label
-        x: root.beside ? (root.namePosition === "left" ? 0 : root.avatarSize + root.gap)
-            : (root.nameShiftMirrored ? 0 : root.nameShift)
-        y: root.beside ? (root.avatarSize - label.implicitHeight) / 2
+        x: root.beside ? (root.namePosition === "left" ? 0 : root.avatarSize + root.gap) : 0
+        y: root.beside ? Math.round((root.avatarSize - label.implicitHeight) / 2)
             : plate.y + plate.height + root.gap
-        width: root.beside ? root.nameWidth : root.width - root.nameShift
+        width: root.beside ? root.nameWidth : root.width
         visible: root.showName
         text: root.displayName
         elide: Text.ElideRight
         typeRole: "caption"
+        font.weight: root.active ? Font.DemiBold : Font.Normal
         ink: root.active ? GameBarTone.ink : GameBarTone.ink2
         horizontalAlignment: root.beside
             ? (root.namePosition === "left" ? Text.AlignRight : Text.AlignLeft)
