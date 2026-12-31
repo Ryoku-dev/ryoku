@@ -374,6 +374,10 @@ func (d *daemon) applyShellIndex(next *shellIndex) {
 	d.shellIndexMu.Unlock()
 	d.noteShellsInUse(next)
 	d.reconcilePartRuntimes(next)
+	if next != nil {
+		// "" keeps nothing: Ryoku's own desktop has no homes
+		d.dropHomes(next.Subshell)
+	}
 }
 
 // noteShellsInUse adds the in-use entries of a freshly loaded index to the set

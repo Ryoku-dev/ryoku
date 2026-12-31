@@ -53,6 +53,14 @@ require("modules.record")
 require("modules.ryoshot")
 require("modules.lid")
 require("modules.idle")
+-- where the subshell in use puts its own apps (ryoku-shell subshell homes), before
+-- every rule of the person's so theirs win
+local homes = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/ryoku/subshell-homes.lua"
+local homes_file = io.open(homes, "r")
+if homes_file then
+    homes_file:close()
+    pcall(dofile, homes)
+end
 require("modules.window_rules")
 require("modules.autostart")
 -- temporary until Hyprland ignores hover on a parked scrolling column

@@ -7,6 +7,7 @@ for finer detail.
 - A subshell that cannot start no longer leaves you without a desktop: after three quick failures Ryoku switches back to its own.
 - A subshell can bring its own apps. They appear in the launcher and open without switching to it.
 - A subshell can draw its own wallpaper change over the desktop's picture. With none set, the picture changes as before.
+- A subshell can say which workspace and screen its own apps open on. Hyprland only, and your own window rules win.
 - Leaving a subshell takes its theme, fonts, window look, light or dark and dock switch with it, and coming back brings them again, unless an update changed them. Anything you changed by hand since stays yours, and Undo after applying a subshell puts back what the apply changed.
 - The preset card of a subshell now switches to it as Use does. Using only its bar stays under Mix its parts.
 - A subshell's preset can bring its own wallpaper. Applying one straight after the download failed with "is not a file of the item", because the item was still packed.

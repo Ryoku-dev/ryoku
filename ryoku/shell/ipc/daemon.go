@@ -1415,6 +1415,8 @@ func (d *daemon) dispatch(line string) string {
 	switch cmd {
 	case "voice":
 		return d.voice()
+	case "subshell":
+		return d.subshellCommand(args)
 	case "shells":
 		if len(args) > 0 && args[0] == "apply" {
 			return d.applySubshell(args[1:])
