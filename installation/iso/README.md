@@ -77,7 +77,7 @@ The other targets retain their own partitioning and account options.
 
 A testing image asks `iso.ryoku.dev` which Ryoku-on-NixOS version to install, so a
 fix there also reaches images that are already on a USB stick. `nixos-pin.yml`
-installs each new `unstable-dev` commit in a VM from the newest universal
+installs each new commit of its `main` in a VM from the newest universal
 image, boots the result, then signs and publishes
 `stable/nixos-testing-1.pin.asc`. A commit that fails is not published, and the
 CI channel gets a message. The image checks the signature against the Ryoku

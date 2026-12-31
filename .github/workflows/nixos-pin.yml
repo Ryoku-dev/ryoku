@@ -3,10 +3,11 @@ name: Test and publish the NixOS version
 # The universal image installs the NixOS version named by a signed file on
 # iso.ryoku.dev. When Ryoku-on-NixOS moves, this installs its new commit in a
 # VM and publishes that file only if the result boots. A failure leaves the old
-# version in place and tells the CI channel. Testing images follow unstable-dev
-# there. Stable images follow main once it carries 2.0, and offer NixOS from
-# the first version published here. The schedule and the manual run start
-# working once this file is on the default branch; until then pushes do it.
+# version in place and tells the CI channel. Testing and stable images both
+# follow main there, the port's one rolling branch, once it carries 2.0, and
+# stable images offer NixOS from the first version published here. The schedule
+# and the manual run start working once this file is on the default branch;
+# until then pushes do it.
 on:
   push:
     branches: [unstable-dev]
@@ -51,11 +52,12 @@ jobs:
           set -euo pipefail
           ./bin/ryoku-r2-config
           raw=https://raw.githubusercontent.com/$PORT
-          versions=()
-          for pair in testing:unstable-dev stable:main; do
+          versions=() failed=0
+          for pair in testing:main stable:main; do
             channel=${pair%:*} branch=${pair#*:}
             revision=$(git ls-remote "https://github.com/$PORT" "refs/heads/$branch" | cut -f1)
-            [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the newest $branch commit of $PORT"; exit 1; }
+            # A branch that is gone turns the run red, and the other channel is still tested.
+            [[ $revision =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Could not read the newest $branch commit of $PORT"; failed=1; continue; }
             # to a file: into a pipe, a retry adds to what a cut answer left there
             curl -fsS --retry 6 --retry-all-errors -o "$RUNNER_TEMP/version" "$raw/$revision/VERSION"
             version=$(<"$RUNNER_TEMP/version")
@@ -72,11 +74,12 @@ jobs:
             fi
           done
           echo "versions=$(printf '%s\n' "${versions[@]}" | jq -cs .)" >>"$GITHUB_OUTPUT"
+          exit $failed
 
   install:
     name: Install the ${{ matrix.channel }} version in a VM
     needs: check
-    if: needs.check.outputs.versions != '[]'
+    if: ${{ !cancelled() && needs.check.outputs.versions != '' && needs.check.outputs.versions != '[]' }}
     strategy:
       fail-fast: false
       matrix:

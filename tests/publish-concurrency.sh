@@ -74,6 +74,24 @@ for name in go-unit-tests nixos-pin; do
     || { echo "FAIL: this download in $name.yml gives up at the first error" >&2; exit 1; }
 done
 
+# The NixOS port lost its unstable-dev and every run of the pin stopped at its
+# first step: a branch that cannot be read must not stop the other channel.
+pin="$root/.github/workflows/nixos-pin.yml"
+run=$(awk '/id: find/{f=1} f && /run: \|/{r=1; next} r && /^  [a-z]/{exit} r' "$pin" | sed 's/^          //; s|\./bin/ryoku-r2-config|:|')
+stub=$work/pin-stub; mkdir -p "$stub"
+printf '#!/bin/sh\n[ -e "$STUB/asked" ] || { : >"$STUB/asked"; exit 0; }\nprintf "%%040d\\trefs/heads/main\\n" 1\n' >"$stub/git"
+printf '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done; echo 2.1.2 >"$2"\n' >"$stub/curl"
+printf '#!/bin/sh\nexit 0\n' >"$stub/rclone"
+chmod +x "$stub"/git "$stub"/curl "$stub"/rclone
+status=0
+STUB=$stub PATH="$stub:$PATH" PORT=o/p R2_BUCKET=b GITHUB_EVENT_NAME=schedule RUNNER_TEMP=$stub GITHUB_OUTPUT=$stub/out \
+  bash -c "$run" >"$stub/log" 2>&1 || status=$?
+{ ((status == 1)) && grep -q '"channel":"stable"' "$stub/out"; } \
+  || { echo "FAIL: nixos-pin.yml: a missing branch of one channel stops the other (exit $status)" >&2; cat "$stub/log" >&2; exit 1; }
+grep -qF "if: \${{ !cancelled() && needs.check.outputs.versions != ''" "$pin" \
+  || { echo "FAIL: nixos-pin.yml skips the install after one unreadable branch" >&2; exit 1; }
+! grep -q ':unstable-dev' "$pin" || { echo "FAIL: nixos-pin.yml asks the port for a branch it no longer has" >&2; exit 1; }
+
 # Into a pipe, "2." cut off and then "2.1.0" is version 2.2.1.0, with exit 0.
 grep -q 'curl .* -o "$RUNNER_TEMP/version" "$raw/' "$root/.github/workflows/nixos-pin.yml" \
   || { echo "FAIL: nixos-pin.yml joins a cut version and its retry" >&2; exit 1; }
