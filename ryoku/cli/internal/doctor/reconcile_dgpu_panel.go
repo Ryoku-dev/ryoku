@@ -384,10 +384,17 @@ func parseRuntimeD3(body string) string {
 	return ""
 }
 
+// rtd3Unsupported reports whether the NVIDIA driver says this GPU does not
+// support runtime D3 (for example, pre-Turing cards report "Not supported"),
+// so NVreg_DynamicPowerManagement cannot help it power down.
+func rtd3Unsupported(v string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(v)), "not supported")
+}
+
 // rtd3Off reports whether the driver says runtime D3 is off for this card. An
-// unreadable status is not treated as off: we do not invent a fault we cannot see.
+// unreadable or unsupported status is not treated as switched off.
 func rtd3Off(v string) bool {
-	return v != "" && !strings.HasPrefix(v, "Enabled")
+	return v != "" && !strings.HasPrefix(v, "Enabled") && !rtd3Unsupported(v)
 }
 
 // dgpuMuxFix is the one remedy: route the panel through the iGPU by switching the
@@ -480,6 +487,9 @@ func planDgpuPanel(s dgpuState) recResult {
 		// The MUX is already right, so the panel is not what pins the card. Left
 		// unreported, a box that switched the MUX and gained nothing would look
 		// clean while still paying the full idle draw.
+		if rtd3Unsupported(s.rtd3) {
+			return okRes(i18n.Tf("the discrete GPU does not support runtime D3 power management (driver reports %q), so idle-drain advice does not apply", s.rtd3))
+		}
 		detail := dgpuNeverSuspendedDetail(s)
 		if rtd3Off(s.rtd3) {
 			return noteRes(detail).withFix(dgpuRtd3OffFix())

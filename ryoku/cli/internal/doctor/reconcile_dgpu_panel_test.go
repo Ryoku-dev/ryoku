@@ -92,6 +92,12 @@ func TestDgpuPanelReconcile(t *testing.T) {
 			fires:     true,
 			remedyHas: "CUDA",
 		},
+		{
+			// Pre-Turing cards (e.g. Pascal) report "Not supported", so
+			// NVreg_DynamicPowerManagement cannot help and no hint is shown.
+			name:  "hybrid laptop whose GPU does not support runtime D3 stays silent",
+			state: dgpuState{laptop: true, present: true, slot: "0000:01:00.0", panelOnDgpu: false, status: "active", suspended: 0, watts: 5.0, rtd3: "Not supported"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
