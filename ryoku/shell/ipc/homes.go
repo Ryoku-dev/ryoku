@@ -72,6 +72,9 @@ func homesRules(subshell string, homes []workspaceHome, outputs []string) (strin
 }
 
 // subshellCommand is `ryoku-shell subshell homes set <json> | clear`.
+// <json> is [{"appid":"org.example.App","workspace":3,"output":"DP-1"}], output
+// optional. A person's own rule for the app wins the workspace but not the screen:
+// a workspace that does not exist yet can still come up on the home's screen.
 func (d *daemon) subshellCommand(args []string) string {
 	const usage = "err subshell: expected homes set <json> or homes clear"
 	if len(args) < 2 || args[0] != "homes" {
