@@ -1244,8 +1244,10 @@ func updateStage2(pre string, withSystem bool) (err error) {
 	}
 	// Either the foreground shell owns the normal sleep block, or every
 	// inactive graphical session is qylock-secured and observed while logind
-	// owns the sessionless lid fallback. Release only after proving that state.
-	// The helper cannot check a session login1 has no desktop name for.
+	// owns the sessionless lid fallback. The helper cannot check a session
+	// login1 has no desktop name for. A failed reload or check releases the
+	// guard below all the same, as the deferred release does for any run that
+	// stops: a guard left held denies every suspend until logout (#282, #285).
 	if shellExpected && graphicalPresent && reloadErr == nil {
 		reloadErr = runPowerHelper("ryoku-power-cutover", "session-check")
 	}
