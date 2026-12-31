@@ -160,7 +160,8 @@ func (m Manifest) DeliverableOnce() []string { return m.Provisioned }
 // machine with a fingerprint reader (reconcileFingerprintModule);
 // limine-snapper-sync and limine-mkinitcpio-hook belong to a Limine box whose
 // boot Ryoku manages (the snapshot offer and the doctor's limine reconcilers);
-// ryoku-palette-bridge is a Ryogami setting the user turns on.
+// ryoku-palette-bridge is a Ryogami setting the user turns on, and
+// ryoku-keysounds-niri is the sound engine niri's and Umbriel's settings install.
 // The hook is one of three conflicting builds of limine-entry-tool (CachyOS
 // ships the plain tool, dracut boxes carry limine-dracut-support), so pushing
 // it at a box that boots through another build fails the update every time.
@@ -175,6 +176,7 @@ var OptIn = []string{
 	"limine-snapper-sync",
 	"limine-mkinitcpio-hook",
 	"ryoku-palette-bridge",
+	"ryoku-keysounds-niri",
 	"ryoku-rashin",
 	"ryoku-desktop-wayfire",
 }
