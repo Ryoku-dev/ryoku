@@ -1091,8 +1091,8 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		progress.fail(err)
 		return err
 	}
-	shellExpected = restartsShell(graphicalPresent, shellExpected, localGraphicalPresent,
-		service("--user", "is-active", "ryoku-shell.service") == host.ExitOK)
+	shellRunning := service("--user", "is-active", "ryoku-shell.service") == host.ExitOK
+	shellExpected = restartsShell(graphicalPresent, shellExpected, localGraphicalPresent, shellRunning)
 	wallpaperWasActive := shellExpected &&
 		service("--user", "is-active", "ryogami.service") == host.ExitOK
 	powerCutoverLock, err := acquirePowerCutoverLock()
@@ -1105,11 +1105,11 @@ func updateStage2(pre string, withSystem bool) (err error) {
 			_ = powerCutoverLock.Close()
 		}
 	}()
-	cutoverGuard, err := acquireUpdateSleepGuard(
-		needsUpdateSleepGuard(
-			updatePackageManager(), updateInitSystem(), graphicalPresent, localGraphicalPresent,
-		),
-	)
+	desktop := needsUpdateSleepGuard(graphicalPresent, localGraphicalPresent, shellRunning)
+	if !desktop {
+		progress.logf(i18n.T("No desktop is logged in: going on without the sleep guard"))
+	}
+	cutoverGuard, err := acquireUpdateSleepGuard(desktop)
 	if err != nil {
 		progress.fail(err)
 		return err
@@ -1389,25 +1389,20 @@ func hasUpdateSleepGuard(inhibitors []login1Inhibitor, uid uint32) bool {
 	return false
 }
 
-func needsUpdateSleepGuard(
-	manager host.PackageManager,
-	init host.InitSystem,
-	graphicalPresent, localGraphicalPresent bool,
-) bool {
-	if manager == host.DNF {
-		return graphicalPresent || localGraphicalPresent
-	}
-	return init != host.Runit || graphicalPresent || localGraphicalPresent
+// needsUpdateSleepGuard says whether there is a desktop whose lock and lid
+// handling the update replaces. A compositor started from a TTY is not a
+// graphical login1 session, so a running shell counts too.
+func needsUpdateSleepGuard(named, local, running bool) bool {
+	return named || local || running
 }
 
 func acquireUpdateSleepGuard(sessionGuardRequired bool) (*updateSleepGuard, error) {
-	init := updateInitSystem()
-	// SSH-only updates have no local suspend owners to replace. elogind denies
-	// inactive remote runit sessions a block inhibitor, while Fedora's login1
-	// asks polkit for an interactive password.
-	if !sessionGuardRequired && (init == host.Runit || updatePackageManager() == host.DNF) {
+	// An update with nobody logged in has no local suspend owners to replace,
+	// and elogind and login1 both refuse a remote session the block inhibitor.
+	if !sessionGuardRequired {
 		return &updateSleepGuard{}, nil
 	}
+	init := updateInitSystem()
 	if init == host.Systemd {
 		for _, command := range []string{"systemctl", "systemd-run"} {
 			if _, err := exec.LookPath(command); err != nil {

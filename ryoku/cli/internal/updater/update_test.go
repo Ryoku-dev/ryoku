@@ -690,67 +690,30 @@ func TestLogin1LocalGraphicalUserProperties(t *testing.T) {
 	}
 }
 
-func TestNeedsUpdateSleepGuard(t *testing.T) {
-	for _, tc := range []struct {
-		name             string
-		manager          host.PackageManager
-		init             host.InitSystem
-		graphicalPresent bool
-		localPresent     bool
-		want             bool
-	}{
-		{"runit SSH only", host.XBPS, host.Runit, false, false, false},
-		{"runit unnamed local desktop", host.XBPS, host.Runit, false, true, true},
-		{"runit known desktop", host.XBPS, host.Runit, true, true, true},
-		{"Fedora SSH only", host.DNF, host.Systemd, false, false, false},
-		{"Fedora local desktop", host.DNF, host.Systemd, false, true, true},
-		{"Arch SSH only", host.Pacman, host.Systemd, false, false, true},
+// With nobody logged in there is no sleep owner to replace, and login1 refuses
+// a block to a remote session, which stopped the update on Arch (systemd).
+func TestUpdateSleepGuardSkippedWithoutGraphicalSession(t *testing.T) {
+	for _, tc := range []struct{ name, manager, init string }{
+		{"Arch", "pacman", "systemd"},
+		{"Fedora", "dnf", "systemd"},
+		{"Void", "xbps", "runit"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := needsUpdateSleepGuard(
-				tc.manager, tc.init, tc.graphicalPresent, tc.localPresent,
-			); got != tc.want {
-				t.Fatalf("needsUpdateSleepGuard() = %v, want %v", got, tc.want)
+			t.Setenv("RYOKU_HOST_PKGMGR", tc.manager)
+			t.Setenv("RYOKU_HOST_INIT", tc.init)
+			t.Setenv("PATH", t.TempDir())
+
+			guard, err := acquireUpdateSleepGuard(false)
+			if err != nil {
+				t.Fatalf("SSH-only guard acquisition failed: %v", err)
+			}
+			if guard == nil || guard.conn != nil || guard.transient {
+				t.Fatalf("SSH-only guard = %#v, want inert guard", guard)
+			}
+			if err := guard.Release(); err != nil {
+				t.Fatalf("release inert guard: %v", err)
 			}
 		})
-	}
-}
-
-func TestRunitUpdateSleepGuardSkippedWithoutGraphicalSession(t *testing.T) {
-	t.Setenv("RYOKU_HOST_INIT", "runit")
-	t.Setenv("PATH", t.TempDir())
-
-	guard, err := acquireUpdateSleepGuard(false)
-	if err != nil {
-		t.Fatalf("SSH-only guard acquisition failed: %v", err)
-	}
-	if guard == nil || guard.conn != nil || guard.transient {
-		t.Fatalf("SSH-only guard = %#v, want inert guard", guard)
-	}
-	if err := guard.Release(); err != nil {
-		t.Fatalf("release inert guard: %v", err)
-	}
-	t.Setenv("RYOKU_HOST_INIT", "systemd")
-	if _, err := acquireUpdateSleepGuard(false); err == nil ||
-		!strings.Contains(err.Error(), "systemctl is required") {
-		t.Fatalf("systemd SSH guard error = %v, want missing systemctl", err)
-	}
-}
-
-func TestDNFUpdateSleepGuardSkippedWithoutGraphicalSession(t *testing.T) {
-	t.Setenv("RYOKU_HOST_PKGMGR", "dnf")
-	t.Setenv("RYOKU_HOST_INIT", "systemd")
-	t.Setenv("PATH", t.TempDir())
-
-	guard, err := acquireUpdateSleepGuard(false)
-	if err != nil {
-		t.Fatalf("SSH-only Fedora guard acquisition failed: %v", err)
-	}
-	if guard == nil || guard.conn != nil || guard.transient {
-		t.Fatalf("SSH-only Fedora guard = %#v, want inert guard", guard)
-	}
-	if err := guard.Release(); err != nil {
-		t.Fatalf("release inert Fedora guard: %v", err)
 	}
 }
 
@@ -1055,5 +1018,24 @@ func TestDoctorBinFollowsWhatTheUpdateMoved(t *testing.T) {
 	}
 	if got := doctorBin(false); got == built {
 		t.Errorf("packaged: doctorBin ran the stale home build %q", got)
+	}
+}
+
+// A compositor started by hand from a TTY is a login1 session of type tty, so
+// only its running shell says there is a desktop to protect.
+func TestSleepGuardCoversADesktopLogin1DoesNotName(t *testing.T) {
+	for _, c := range []struct {
+		name                  string
+		named, local, running bool
+		want                  bool
+	}{
+		{"nobody logged in", false, false, false, false},
+		{"started from a TTY", false, false, true, true},
+		{"display manager", true, false, true, true},
+		{"unnamed graphical session", false, true, false, true},
+	} {
+		if got := needsUpdateSleepGuard(c.named, c.local, c.running); got != c.want {
+			t.Errorf("%s: guard = %v, want %v", c.name, got, c.want)
+		}
 	}
 }
