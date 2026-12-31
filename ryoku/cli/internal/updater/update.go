@@ -1227,38 +1227,16 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		}
 	}
 
+	// A failed reload does not end the run: the packages are already in place,
+	// and doctor and the post-update snapshot still have to happen.
+	var reloadErr error
 	if shellExpected {
 		progress.at("reload")
 		progress.detailf(i18n.T("Reloading the desktop"))
-		// One clean reload picks up the new config and restores auto-reload. The
-		// lid owner comes back as soon as the new shell answers sleep-ready;
-		// long-running reindex, doctor, and snapshot work starts only afterward.
-		if err := reloadConfig(); err != nil {
-			restartWallpaper(wallpaperWasActive)
-			progress.fail(err)
-			return fmt.Errorf("reload compositor power bindings: %w", err)
-		}
 		shellStarted := time.Now()
-		if err := startShell(); err != nil {
-			restartWallpaper(wallpaperWasActive)
-			progress.fail(err)
-			return err
-		}
-		ready, err := waitForShellReady(true)
-		if err != nil {
-			restartWallpaper(wallpaperWasActive)
-			progress.fail(err)
-			return err
-		}
-		if ready {
-			if err := activatePowerPolicy(); err != nil {
-				restartWallpaper(wallpaperWasActive)
-				progress.fail(err)
-				return err
-			}
-		}
+		reloadErr = reloadDesktop()
 		restartWallpaper(wallpaperWasActive)
-		if !waitForDesktopLoaded(shellStarted) {
+		if reloadErr == nil && !waitForDesktopLoaded(shellStarted) {
 			progress.logf(i18n.T("the desktop has not reported a finished load yet; `ryoku doctor` says why"))
 		}
 		dropAbort("shell")
@@ -1268,11 +1246,11 @@ func updateStage2(pre string, withSystem bool) (err error) {
 	// inactive graphical session is qylock-secured and observed while logind
 	// owns the sessionless lid fallback. Release only after proving that state.
 	// The helper cannot check a session login1 has no desktop name for.
-	if shellExpected && graphicalPresent {
-		if err := runPowerHelper("ryoku-power-cutover", "session-check"); err != nil {
-			progress.fail(err)
-			return err
-		}
+	if shellExpected && graphicalPresent && reloadErr == nil {
+		reloadErr = runPowerHelper("ryoku-power-cutover", "session-check")
+	}
+	if reloadErr != nil {
+		progress.logf(i18n.Tf("the desktop did not reload: %v", reloadErr))
 	}
 	if graphicalPresent {
 		if err := runPowerHelper("ryoku-power-cutover", "generation-guard-stop"); err != nil {
@@ -1297,6 +1275,9 @@ func updateStage2(pre string, withSystem bool) (err error) {
 
 	progress.at("finalize")
 	snapperPost(pre, "ryoku-update")
+	if reloadErr != nil {
+		progress.logf(i18n.Tf("the update is in, but the desktop did not reload (%v). Log out and back in", reloadErr))
+	}
 	return finishRun()
 }
 
@@ -1569,6 +1550,23 @@ func resetUserUnitStartLimits(units ...string) {
 		return
 	}
 	_ = service(append([]string{"--user", "reset-failed"}, units...)...)
+}
+
+// reloadDesktop brings the new config, shell and power policy up. One clean
+// reload picks up the new config and restores auto-reload, and the lid owner
+// comes back as soon as the new shell answers sleep-ready.
+func reloadDesktop() error {
+	if err := reloadConfig(); err != nil {
+		return fmt.Errorf("reload compositor power bindings: %w", err)
+	}
+	if err := startShell(); err != nil {
+		return err
+	}
+	ready, err := waitForShellReady(true)
+	if err != nil || !ready {
+		return err
+	}
+	return activatePowerPolicy()
 }
 
 // activatePowerPolicy starts both policy owners as session services only after

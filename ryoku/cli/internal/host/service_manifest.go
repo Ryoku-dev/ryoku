@@ -460,8 +460,8 @@ func (a *App) reconcileRunitUserServices(entries []serviceManifestEntry, checkOn
 			return a.failf(i18n.T("unpark %s: %v"), name, err)
 		}
 		if isSupervised(service) {
-			if result := a.run("sv", "up", service); result.Code != 0 {
-				return commandExit(result)
+			if code := a.runitRun("up", service); code != ExitOK {
+				return code
 			}
 		}
 	}

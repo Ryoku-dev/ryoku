@@ -397,6 +397,20 @@ func (a *App) runitStatus(path string) (bool, int) {
 	return strings.HasPrefix(result.Output, "run:"), ExitOK
 }
 
+// runitRun sends sv a command. sv waits for "run:" after up and restart, so a
+// service with nothing to do, whose finish script parks it, reads as a timeout.
+// That is a clean run, as systemd reports it: down and not wanted up.
+func (a *App) runitRun(command, path string) int {
+	result := a.run("sv", command, path)
+	if result.Code != 0 && (command == "up" || command == "restart") {
+		status := a.query("sv", "status", path)
+		if status.Code == 0 && strings.HasPrefix(status.Output, "down:") && !strings.Contains(status.Output, "want up") {
+			return ExitOK
+		}
+	}
+	return commandExit(result)
+}
+
 func (a *App) runitUserOne(path, verb string, now bool) int {
 	switch verb {
 	case "is-active":
@@ -422,7 +436,7 @@ func (a *App) runitUserOne(path, verb string, now bool) int {
 		if !now {
 			return ExitOK
 		}
-		return commandExit(a.run("sv", "up", path))
+		return a.runitRun("up", path)
 	case "disable":
 		if err := os.WriteFile(filepath.Join(path, "down"), nil, 0o644); err != nil {
 			return ExitFailure
@@ -442,13 +456,13 @@ func (a *App) runitUserOne(path, verb string, now bool) int {
 		if !running {
 			return ExitOK
 		}
-		return commandExit(a.run("sv", "restart", path))
+		return a.runitRun("restart", path)
 	}
 	command := map[string]string{"start": "up", "stop": "down", "restart": "restart", "reload": "hup", "kill": "kill"}[verb]
 	if command == "" {
 		return ExitUsage
 	}
-	return commandExit(a.run("sv", command, path))
+	return a.runitRun(command, path)
 }
 
 func (a *App) runitSystemOne(name, definition, verb string, now bool) int {
@@ -470,7 +484,7 @@ func (a *App) runitSystemOne(name, definition, verb string, now bool) int {
 		if err := ensureLink(definition, live); err != nil {
 			return ExitFailure
 		}
-		return commandExit(a.run("sv", "up", live))
+		return a.runitRun("up", live)
 	case "disable":
 		if now && isSupervised(live) {
 			if code := commandExit(a.run("sv", "down", live)); code != ExitOK {
@@ -505,13 +519,13 @@ func (a *App) runitSystemOne(name, definition, verb string, now bool) int {
 		if !running {
 			return ExitOK
 		}
-		return commandExit(a.run("sv", "restart", live))
+		return a.runitRun("restart", live)
 	}
 	command := map[string]string{"start": "up", "stop": "down", "restart": "restart", "reload": "hup", "kill": "kill"}[verb]
 	if command == "" {
 		return ExitUsage
 	}
-	return commandExit(a.run("sv", command, live))
+	return a.runitRun(command, live)
 }
 
 func isDir(path string) bool {

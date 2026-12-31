@@ -281,3 +281,39 @@ func writeSuperviseState(t *testing.T, service, state string, want byte, changed
 		t.Fatal(err)
 	}
 }
+
+// A policy with nothing to do (the idle and lid services on a desktop PC) exits 0
+// and its finish script parks it. sv waits for "run:" and reports a timeout,
+// which stopped `ryoku update` on Void at "Reloading the desktop".
+func TestRunitRestartOfAServiceThatParkedItself(t *testing.T) {
+	dir := t.TempDir()
+	service := filepath.Join(dir, "service", "ryoku-idle")
+	if err := os.MkdirAll(filepath.Join(service, "supervise"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(service, "supervise", "stat"), []byte("down\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		status string
+		want   int
+	}{
+		{"down: ryoku-idle: 7s\n", ExitOK},
+		{"down: ryoku-idle: 1s, normally up, want up\n", ExitFailure},
+		{"run: ryoku-idle: (pid 12) 0s\n", ExitFailure},
+	} {
+		for _, verb := range []string{"start", "restart"} {
+			runner := &fakeRunner{answer: func(command Command) Result {
+				if command.Args[0] == "status" {
+					return Result{Output: tc.status}
+				}
+				return Result{Code: 1}
+			}}
+			app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_INIT": "runit"})
+			app.cfg.UserServiceDir = filepath.Join(dir, "service")
+			if code := app.Service([]string{"--user", verb, "ryoku-idle.service"}); code != tc.want {
+				t.Errorf("%s with %q: exit = %d, want %d", verb, tc.status, code, tc.want)
+			}
+		}
+	}
+}
