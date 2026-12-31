@@ -19,10 +19,11 @@ var legendCopy = map[string]struct{ label, hint string }{
 	"workspace.overviewDesktops": {"Next scratchpad window", "Focus the next window the scratchpad shows"},
 }
 
-// unboundReasons name what does the job of a row Umbriel registers no chord for.
+// unboundReasons say why Umbriel registers no chord for a row.
 var unboundReasons = map[string]string{
-	"mouse.move":   "Umbriel moves a window when you hold the main modifier key and drag.",
-	"mouse.resize": "Umbriel resizes a window when you hold the main modifier key and drag with the right button.",
+	"mouse.move":        "Umbriel moves a window when you hold the main modifier key and drag.",
+	"mouse.resize":      "Umbriel resizes a window when you hold the main modifier key and drag with the right button.",
+	"workspace.desktop": "Umbriel has no groups of workspaces to switch between.",
 }
 
 // runBinds prints the effective keybind legend: every catalogue row with its

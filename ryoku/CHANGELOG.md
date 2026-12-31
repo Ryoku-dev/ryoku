@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- On Hyprland, Super+Ctrl+1 to 0 switch desktops, the blocks of ten workspaces
+  in the overview. Change the keys in Settings > Windows > Keyboard shortcuts.
 - Ryotunes' folders of Spotify playlists are translated into all eight
   languages.
 - Fixed: if the default look could not be applied at your first login, a later

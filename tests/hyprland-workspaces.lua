@@ -68,6 +68,21 @@ case("desktop 2 movesilent slot 3", { active = { id = 11 }, window = win }, func
     { 'move{follow=false,window="address:0xa",workspace="13"}' })
 case("movesilent with no window does nothing", { active = ws1 }, function() grid.movesilent(3) end, {})
 
+case("an empty desktop opens on its first workspace", { active = ws1 }, function() grid.enter(2) end,
+    { "focus{workspace=11}" })
+case("a desktop opens on the workspace last used there", { active = ws1, windows = {
+    [1] = { { focus_history_id = 0, workspace = ws1 } },
+    [13] = { { focus_history_id = 4, workspace = ws13 }, { focus_history_id = 9, workspace = ws13 } },
+    [20] = { { focus_history_id = 2, workspace = { id = 20 } } },
+    [21] = { { focus_history_id = 1, workspace = { id = 21 } } },
+} }, function() grid.enter(2) end, { "focus{workspace=20}" })
+case("desktop 10 ends at ws100", { active = ws13, windows = {
+    [100] = { { focus_history_id = 1, workspace = { id = 100 } } },
+} }, function() grid.enter(10) end, { "focus{workspace=100}" })
+case("entering the current desktop stays put", { active = ws13, windows = {
+    [11] = { { focus_history_id = 1, workspace = { id = 11 } } },
+} }, function() grid.enter(2) end, {})
+
 case("hide stashes, closes the scratchpad it dragged open, hands focus back",
     { active = ws13, window = win, drags = true },
     function() grid.hide() end,

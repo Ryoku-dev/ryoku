@@ -226,6 +226,7 @@ var catalogue = []CatalogBind{
 	{ID: "workspace.focus", Category: "Workspaces", Label: "Workspace 1 to 10", Hint: "Focus that workspace on this screen", Chord: "SUPER + {n}", Kind: BindWM, Family: true},
 	{ID: "workspace.moveWindow", Category: "Workspaces", Label: "Send window to workspace", Hint: "Move the window to that workspace and follow it", Chord: "SUPER + ALT + {n}", Kind: BindWM, Family: true},
 	{ID: "workspace.moveWindowSilent", Category: "Workspaces", Label: "Send window quietly", Hint: "Move the window there and stay here", Chord: "SUPER + SHIFT + {n}", Kind: BindWM, Family: true},
+	{ID: "workspace.desktop", Category: "Workspaces", Label: "Desktop 1 to 10", Hint: "Switch to that block of ten workspaces, where you left off", Chord: "SUPER + CTRL + {n}", Kind: BindWM, Family: true},
 	{ID: "workspace.focus.numpad", Category: "Workspaces", Label: "Workspace 1 to 10, number pad", Hint: "Focus that workspace from the number pad", Chord: "SUPER + KP_{n}", Kind: BindWM, Family: true, Numpad: true},
 	{ID: "workspace.moveWindow.numpad", Category: "Workspaces", Label: "Send window, number pad", Chord: "SUPER + ALT + KP_{n}", Kind: BindWM, Family: true, Numpad: true},
 	{ID: "workspace.moveWindowSilent.numpad", Category: "Workspaces", Label: "Send window quietly, number pad", Chord: "SUPER + SHIFT + KP_{n}", Kind: BindWM, Family: true, Numpad: true},

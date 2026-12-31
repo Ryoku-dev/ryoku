@@ -129,8 +129,8 @@ func TestLegendAgreesWithTheGeneratedTable(t *testing.T) {
 	}
 }
 
-// Every shortcut the other window managers ship works here too, but for the two
-// pointer drags Umbriel does by itself.
+// Every shortcut the other window managers ship works here too, but for the rows
+// unboundReasons accounts for.
 func TestEveryShippedShortcutIsBound(t *testing.T) {
 	rows := legendRows(t, `{}`)
 	for _, b := range wm.ShippedBinds() {
