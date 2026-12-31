@@ -220,10 +220,11 @@ Singleton {
     }
 
     // several settings written as one change: one notice, and one Ctrl+Z puts every one back.
-    // parts: [{ bind, after, label }]; a part already at its value is left out.
+    // parts: [{ bind, after, label }]; a part already at its value is left out,
+    // unless every: the values in hand may be stale
     // settled() comes once every write has ended: error() then tells which failed.
     // apart: the parts do not need one another, so Undo leaves one that changed again since
-    function setMany(parts, pageId, label, notice, settled, apart) {
+    function setMany(parts, pageId, label, notice, settled, apart, every) {
         var out = [];
         for (var i = 0; i < parts.length; i++) {
             var p = parts[i];
@@ -231,7 +232,7 @@ Singleton {
                 continue;
             var before = root.clone(root.changeValue(p.bind, root.value(p.bind), true));
             var after = root.clone(root.changeValue(p.bind, p.after, false));
-            if (!root.same(before, after))
+            if (every || !root.same(before, after))
                 out.push({ bind: p.bind, before: root.beforeOf(p.bind), after: after, label: String(p.label || "") });
         }
         if (out.length === 0)
@@ -604,11 +605,18 @@ Singleton {
         if (entry.parts) {
             var spared = entry.apart ? entry.parts.filter(root.changedSince) : [];
             var parts = entry.parts.filter(p => spared.indexOf(p) < 0);
-            var ended = root.after(parts.length, settled);
+            // then: what the change did besides its settings, undone once they are back
+            var then = entry.then;
+            var ended = root.after(parts.length, then ? () => {
+                then();
+                if (settled)
+                    settled();
+            } : settled);
             parts.forEach(function (p) {
                 root.relist(e => root.sameSetting(e, p));
                 var back = root.reverted(p);
-                if (back !== undefined || p.bind.store !== "settings")
+                // with then, a setting that had no value is reset to having none
+                if (back !== undefined || p.bind.store !== "settings" || then)
                     root.write(p.bind, back, p.label, entry.page, ended);
                 else if (ended)
                     ended();

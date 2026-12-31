@@ -202,14 +202,20 @@ Column {
         var parts = whole ? pl.parts.slice() : pl.parts.filter(part => !Changes.same(Changes.value(part.bind), part.after));
         // the last shell setting commits the desktop once every write has landed, and so does its Undo
         for (var i = parts.length - 1; i >= 0; i--) {
-            if (parts[i].bind.store === "settings") {
+            // one with nothing to put back is not written by Undo, so it cannot carry it
+            if (parts[i].bind.store === "settings" && Changes.value(parts[i].bind) !== undefined) {
                 parts[i] = Object.assign({}, parts[i], { bind: Object.assign({}, parts[i].bind, { after: "shells commit" }) });
                 break;
             }
         }
-        Changes.setMany(parts, root.pageId, p.name || p.id, I18n.tr("Now using %1").arg(p.name || p.id));
+        // a switch of subshells brings the last one's look back as it commits; within
+        // one, Undo has ryostore put back what the apply wrote over
+        var switched = String(Changes.value({ store: "settings", key: "subshell" }) || "") !== String(root.item.id);
+        var changed = Changes.setMany(parts, root.pageId, p.name || p.id, I18n.tr("Now using %1").arg(p.name || p.id), undefined, whole, whole);
         if (!system)
             return;
+        if (changed)
+            Changes.undoStack[0].then = root.undoer(switched, root.look);
         root.busyId = p.id;
         var life = root.life;
         var look = root.look;
@@ -230,6 +236,21 @@ Column {
                 root.note = ok ? String(out || "").trim() : "";
             }, { timeout: 120000 });
         });
+    }
+
+    // holds no reference to the page, which may be gone by the time of an Undo
+    function undoer(switched, look) {
+        return () => {
+            var done = function () {
+                Changes.reloadDesktop();
+                Changes.touch();
+                if (look)
+                    look.reload();
+            };
+            var commit = () => Bus.run("shells commit", done);
+            Settings.flushWrites();
+            Settings.afterWrites(() => switched ? commit() : Changes.run(["ryostore", "internal", "look-undo"], commit, { timeout: 120000 }));
+        };
     }
 
     function screenshots(p) {

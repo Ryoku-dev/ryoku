@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -164,6 +166,106 @@ func TestSwitchLookFromSettings(t *testing.T) {
 		if dock() != nil {
 			t.Fatalf("demo off %v: dock %v after leaving, want their own", firstDock, dock())
 		}
+	}
+}
+
+// Undo of a switch in Settings writes the old subshell's values and commits.
+// They stay while it is back, and leaving it still returns the person's own.
+func TestSwitchLookUndo(t *testing.T) {
+	for _, otherDock := range []bool{true, false} {
+		f, _ := lookFixture(t, `{"windows":{"gapsIn":2},"mode":"oled"}`)
+		f.addShipped("other", defaultPresetTOML("other", ""))
+		writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "other", "data", "presets", "other-default.json"),
+			fmt.Sprintf(`{"components":{},"settings":{"dock.enabled":%v}}`, otherDock), 0o644)
+		writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-default.json"),
+			`{"components":{},"settings":{"dock.enabled":false},"system":{"windows":{"gapsIn":2},"mode":"oled"}}`, 0o644)
+		run := func(args ...string) {
+			t.Helper()
+			if err := runInternal(args); err != nil {
+				t.Fatal(args, err)
+			}
+		}
+		choose := func(id string, dock bool) {
+			t.Helper()
+			if err := mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+				state["subshell"], state["barStyle"] = id, id
+				setDottedConfig(state, "dock.enabled", dock)
+				return true
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		dock := func() any { return getDottedConfig(f.readConfig("shell.json"), "dock.enabled") }
+		run("shells-sync")
+		run("shells-apply", "demo")
+		run("look-leave", "other", "other-default")
+		choose("other", otherDock)
+		run("shells-sync")
+		run("look-apply", "other", "other-default")
+		choose("demo", false) // Undo
+		run("shells-sync")
+		if dock() != false {
+			t.Fatalf("other dock %v: dock %v after Undo, want demo's", otherDock, dock())
+		}
+		run("shells-apply", "orpheus")
+		if dock() != nil {
+			t.Fatalf("other dock %v: dock %v after leaving, want their own", otherDock, dock())
+		}
+	}
+}
+
+// A subshell updated while in use comes back as the update has it, not as it
+// was left.
+func TestSwitchLookUpdatedInUse(t *testing.T) {
+	f, _ := lookFixture(t, `{"windows":{"gapsIn":2},"mode":"oled"}`)
+	run := func(args ...string) {
+		t.Helper()
+		if err := runInternal(args); err != nil {
+			t.Fatal(args, err)
+		}
+	}
+	run("shells-sync")
+	run("shells-apply", "demo")
+	writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-default.json"),
+		`{"components":{},"settings":{},"system":{"windows":{"gapsIn":7},"mode":"light"}}`, 0o644)
+	run("shells-apply", "orpheus")
+	run("shells-apply", "demo")
+	if gaps := lookAppearance(f)["gapsIn"]; gaps != float64(7) {
+		t.Fatalf("gaps %v after the update, want the new preset's", gaps)
+	}
+}
+
+// Settings' Undo of the same preset applied again over a changed setup puts
+// the changes back, and leaving still returns the person's own.
+func TestSwitchLookApplyUndo(t *testing.T) {
+	f, fake := lookFixture(t, `{"windows":{"gapsIn":2},"mode":"oled"}`)
+	run := func(args ...string) {
+		t.Helper()
+		if err := runInternal(args); err != nil {
+			t.Fatal(args, err)
+		}
+	}
+	run("shells-sync")
+	run("shells-apply", "demo")
+	if err := writeLookValues(map[string]json.RawMessage{"desktop.appearance.gapsIn": []byte("11"), "mode": []byte(`"light"`)}); err != nil {
+		t.Fatal(err)
+	}
+	run("look-apply", "demo", "demo-default")
+	run("look-undo")
+	if gaps := lookAppearance(f)["gapsIn"]; gaps != float64(11) || fake.mode != "light" {
+		t.Fatalf("after Undo gaps %v mode %s, want the changed setup", gaps, fake.mode)
+	}
+	run("look-apply", "demo", "demo-default")
+	if err := writeLookValues(map[string]json.RawMessage{"desktop.appearance.gapsIn": []byte("13")}); err != nil {
+		t.Fatal(err)
+	}
+	run("look-undo")
+	if gaps := lookAppearance(f)["gapsIn"]; gaps != float64(13) || fake.mode != "light" {
+		t.Fatalf("Undo after a change by hand: gaps %v mode %s, want 13 and light", gaps, fake.mode)
+	}
+	run("shells-apply", "orpheus")
+	if gaps := lookAppearance(f)["gapsIn"]; gaps != float64(13) {
+		t.Fatalf("after leaving gaps %v, want what was set by hand", gaps)
 	}
 }
 

@@ -760,6 +760,11 @@ func runInternal(args []string) error {
 			return fmt.Errorf("internal look-leave needs <item> <preset>")
 		}
 		return leaveForSettings(args[1], args[2])
+	case "look-undo":
+		if len(args) != 1 {
+			return fmt.Errorf("internal look-undo takes no arguments")
+		}
+		return undoSwitchLook()
 	case "look-apply":
 		if len(args) != 3 {
 			return fmt.Errorf("internal look-apply needs <item> <preset>")

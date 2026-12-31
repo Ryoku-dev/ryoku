@@ -2,12 +2,15 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -20,6 +23,34 @@ type switchLook struct {
 	Own     map[string]json.RawMessage            `json:"own"`     // the person's values from before it
 	Applied map[string]json.RawMessage            `json:"applied"` // what it set
 	Kept    map[string]map[string]json.RawMessage `json:"kept"`    // what each subshell had when left
+	Stamp   string                                `json:"stamp"`   // the look Of's preset had when it was applied
+	KeptFor map[string]string                     `json:"keptFor"` // and the one each Kept belongs to
+	// what the last apply wrote over, for Settings' Undo
+	Before        map[string]json.RawMessage `json:"before,omitempty"`
+	BeforeApplied map[string]json.RawMessage `json:"beforeApplied,omitempty"`
+	// and what stood right after it: anything else now was done by hand since
+	After map[string]json.RawMessage `json:"after,omitempty"`
+}
+
+// lookStamp is what an item's own desktop sets now. An update that changes it
+// drops what was kept from the old one; empty when the item cannot say.
+func lookStamp(itemID string) string {
+	item, err := installedPresetItem(itemID)
+	if err != nil {
+		return ""
+	}
+	preset, err := itemPreset(item, itemID+"-default")
+	if err != nil {
+		return ""
+	}
+	var plan lookPlan
+	if preset.System != nil {
+		if plan, err = planLookSystem(item, *preset.System); err != nil {
+			return ""
+		}
+	}
+	raw, _ := json.Marshal(plannedLook(preset, plan))
+	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
 func switchLookPath() string { return filepath.Join(storeStateDir(), "switch-look.json") }
@@ -43,6 +74,9 @@ func readSwitchLook() (switchLook, error) {
 	}
 	if state.Kept == nil {
 		state.Kept = map[string]map[string]json.RawMessage{}
+	}
+	if state.KeptFor == nil {
+		state.KeptFor = map[string]string{}
 	}
 	return state, err
 }
@@ -193,7 +227,7 @@ func leaveSwitchLook(arriving string) error {
 			return err
 		}
 	}
-	state.Kept[state.Of] = kept
+	state.Kept[state.Of], state.KeptFor[state.Of] = kept, state.Stamp
 	state.Of, state.Own, state.Applied = "", map[string]json.RawMessage{}, map[string]json.RawMessage{}
 	return writeSwitchLook(state)
 }
@@ -240,10 +274,70 @@ func leaveSwitchedAway() error {
 		}
 		return writeSwitchLook(state)
 	}
-	if in := currentSubshell(); state.Of != "" && state.Of != in {
-		return leaveSwitchLook(in)
+	in := currentSubshell()
+	// values held with no subshell are a switch Settings has not finished
+	if state.Of == in || state.Of == "" && len(state.Own) > 0 {
+		return nil
 	}
-	return nil
+	// Undo of a switch writes the arriving subshell's values before this commit,
+	// so they are read before the last one takes its own back
+	held := switchLook{Own: map[string]json.RawMessage{}, Applied: map[string]json.RawMessage{}}
+	if err := adoptSwitchLook(&held); err != nil {
+		return err
+	}
+	left := state
+	now, err := readLookValues(slices.Collect(maps.Keys(state.After)))
+	if err != nil {
+		return err
+	}
+	byHand := func(key string) bool {
+		return left.After[key] != nil && !bytes.Equal(now[key], compactJSON(left.After[key]))
+	}
+	if state.Of != "" {
+		if err := leaveSwitchLook(in); err != nil {
+			return err
+		}
+	}
+	// one switched back to (Undo) returns as it was left; an apply that follows
+	// this commit writes the same again, so Kept stays for it
+	if kept := state.Kept[in]; len(kept) > 0 && state.KeptFor[in] == lookStamp(in) {
+		for key, value := range kept {
+			if !byHand(key) {
+				held.Of, held.Applied[key] = in, value
+			}
+		}
+	}
+	if held.Of == "" {
+		return nil
+	}
+	keys := make([]string, 0, len(held.Applied))
+	for key := range held.Applied {
+		keys = append(keys, key)
+	}
+	own, err := readLookValues(keys)
+	if err != nil {
+		return err
+	}
+	again := map[string]json.RawMessage{}
+	for key, value := range held.Applied {
+		if !bytes.Equal(own[key], compactJSON(value)) {
+			again[key] = value
+		}
+	}
+	if err := writeLookValues(again); err != nil {
+		return err
+	}
+	if state, err = readSwitchLook(); err != nil {
+		return err
+	}
+	// the person's own is what the subshell just left was holding, where it held one
+	for key := range held.Applied {
+		if value, ok := left.Own[key]; ok {
+			own[key] = value
+		}
+	}
+	state.Of, state.Own, state.Applied, state.Stamp = held.Of, own, held.Applied, lookStamp(held.Of)
+	return writeSwitchLook(state)
 }
 
 // adoptSwitchLook covers a subshell applied before there was a ledger. Only a
@@ -302,6 +396,9 @@ func adoptSwitchLook(state *switchLook) error {
 		}
 		state.Applied[key], state.Of = value, in
 	}
+	if state.Of == in {
+		state.Stamp = lookStamp(in)
+	}
 	return nil
 }
 
@@ -326,7 +423,7 @@ func intendSwitchLook(item string, prior, planned map[string]json.RawMessage) er
 			return err
 		}
 	}
-	state.Of = item
+	state.Of, state.Stamp = item, lookStamp(item)
 	for key, value := range planned {
 		if _, known := state.Own[key]; !known && prior[key] != nil {
 			state.Own[key] = prior[key]
@@ -344,8 +441,14 @@ func recordSwitchLook(item string, whole bool, prior map[string]json.RawMessage)
 	if err != nil {
 		return err
 	}
+	if err := noteAfter(&state); err != nil {
+		return err
+	}
 	if currentSubshell() != item {
-		return nil
+		if len(state.After) == 0 {
+			return nil
+		}
+		return writeSwitchLook(state)
 	}
 	state.Of = item
 	note := func(values map[string]json.RawMessage) error {
@@ -364,6 +467,10 @@ func recordSwitchLook(item string, whole bool, prior map[string]json.RawMessage)
 	}
 	if err := note(prior); err != nil {
 		return err
+	}
+	state.Stamp = lookStamp(item)
+	if whole && state.KeptFor[item] != state.Stamp {
+		delete(state.Kept, item)
 	}
 	if kept := state.Kept[item]; whole && len(kept) > 0 {
 		keys := make([]string, 0, len(kept))
@@ -431,6 +538,9 @@ func beginSwitchLook(item string, whole bool, preset subshellPreset, plan lookPl
 		keys = append(keys, key)
 	}
 	prior, err := readLookValues(keys)
+	if err == nil && len(planned) > 0 {
+		err = holdForUndo(prior)
+	}
 	if err == nil && len(planned) > 0 && (whole || currentSubshell() == item) {
 		err = intendSwitchLook(item, prior, planned)
 	}
@@ -438,4 +548,60 @@ func beginSwitchLook(item string, whole bool, preset subshellPreset, plan lookPl
 		fmt.Fprintln(os.Stderr, "switch look:", err)
 	}
 	return prior
+}
+
+// holdForUndo keeps what an apply is about to write over.
+// ponytail: one level, as a second Undo finds nothing held; a stack if asked.
+func holdForUndo(prior map[string]json.RawMessage) error {
+	state, err := readSwitchLook()
+	if err != nil || !isRegularFile(switchLookPath()) {
+		return err
+	}
+	state.Before, state.BeforeApplied, state.After = prior, maps.Clone(state.Applied), nil
+	return writeSwitchLook(state)
+}
+
+// noteAfter reads what stands now an apply has written, of everything an Undo
+// of it could touch: what it set and what a subshell left earlier would bring.
+func noteAfter(state *switchLook) error {
+	if len(state.Before) == 0 {
+		return nil
+	}
+	keys := slices.Collect(maps.Keys(state.Before))
+	for _, kept := range state.Kept {
+		keys = slices.AppendSeq(keys, maps.Keys(kept))
+	}
+	after, err := readLookValues(keys)
+	state.After = after
+	return err
+}
+
+// undoSwitchLook puts back what the last apply wrote over: Settings' Undo of an
+// apply that did not change subshells, where no switch brings the look back.
+// A value changed by hand since the apply stays.
+func undoSwitchLook() error {
+	state, err := readSwitchLook()
+	if err != nil || len(state.Before) == 0 {
+		return err
+	}
+	now, err := readLookValues(slices.Collect(maps.Keys(state.Before)))
+	if err != nil {
+		return err
+	}
+	back := map[string]json.RawMessage{}
+	for key, before := range state.Before {
+		if state.After[key] != nil && bytes.Equal(now[key], compactJSON(state.After[key])) && !bytes.Equal(now[key], compactJSON(before)) {
+			back[key] = before
+			if applied, ok := state.BeforeApplied[key]; ok {
+				state.Applied[key] = applied
+			} else {
+				delete(state.Applied, key)
+			}
+		}
+	}
+	if err := writeLookValues(back); err != nil {
+		return err
+	}
+	state.Before, state.BeforeApplied = nil, nil
+	return writeSwitchLook(state)
 }
