@@ -63,7 +63,8 @@ func homesRules(subshell string, homes []workspaceHome, outputs []string) (strin
 		fmt.Fprintf(&out, "hl.window_rule({ name = %q, match = { class = %q }, workspace = \"%d silent\"",
 			"subshell-home-"+home.AppID, "^"+regexp.QuoteMeta(home.AppID)+"$", home.Workspace)
 		if home.Output != "" {
-			fmt.Fprintf(&out, ", monitor = %q", home.Output)
+			// without "silent" the screen takes the focus along
+			fmt.Fprintf(&out, ", monitor = %q", home.Output+" silent")
 		}
 		out.WriteString(" })\n")
 	}

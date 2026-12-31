@@ -40,7 +40,7 @@ func TestWorkspaceHomes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `-- demo
-hl.window_rule({ name = "subshell-home-org.demo.Chat", match = { class = "^org\\.demo\\.Chat$" }, workspace = "3 silent", monitor = "DP-1" })
+hl.window_rule({ name = "subshell-home-org.demo.Chat", match = { class = "^org\\.demo\\.Chat$" }, workspace = "3 silent", monitor = "DP-1 silent" })
 hl.window_rule({ name = "subshell-home-demo", match = { class = "^demo$" }, workspace = "1 silent" })
 `
 	if string(body) != want {
