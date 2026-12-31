@@ -792,8 +792,9 @@ func pruneShellUnpacked(items []shellInventoryItem, result *shellsSyncResult) er
 	return nil
 }
 
-// removeShellItemArtifacts deletes the unpacked folders of a removed item and
-// every module link that points into them.
+// removeShellItemArtifacts deletes the unpacked folders of a removed item,
+// every module link that points into them, and the plugins a subshell let the
+// person install.
 func removeShellItemArtifacts(category, id string) error {
 	if !shellCategory(category) || !productIDPattern.MatchString(id) {
 		return fmt.Errorf("invalid shell item %s/%s", category, id)
@@ -816,6 +817,12 @@ func removeShellItemArtifacts(category, id string) error {
 			if err := os.Remove(link); err != nil {
 				return err
 			}
+		}
+	}
+	// Kept beside the item's folder, not in it: an update swaps that folder whole.
+	if category == "subshells" {
+		if err := os.RemoveAll(filepath.Join(dataHome(), "ryoku", "community-parts", id)); err != nil {
+			return err
 		}
 	}
 	return os.RemoveAll(itemRoot)

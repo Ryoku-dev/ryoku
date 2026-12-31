@@ -108,8 +108,19 @@ func TestRemoveSubshellClearsItsBundleAndPartsButKeepsMixedBar(t *testing.T) {
 	}
 	f.writeConfig("shell.json", map[string]any{"subshell": "demo", "barStyle": "orpheus", "dock": map[string]any{"design": "demo-dock"}})
 	f.writeConfig("launcher.json", map[string]any{"variant": "demo-search", "keep": true})
+	// A plugin the person installed from inside the subshell goes with it; another
+	// subshell's stay.
+	community := filepath.Join(dataHome(), "ryoku", "community-parts")
+	writeShellTestFile(t, filepath.Join(community, "demo", "parts", "x", "Widget.qml"), "Item {}\n", 0o644)
+	writeShellTestFile(t, filepath.Join(community, "other", "index.json"), "{}\n", 0o644)
 	if err := provider.Remove(context.Background(), "demo"); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(community, "demo")); !os.IsNotExist(err) {
+		t.Fatalf("community parts left behind: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(community, "other")); err != nil {
+		t.Fatalf("another subshell's community parts went too: %v", err)
 	}
 	got := f.readConfig("shell.json")
 	if got["subshell"] != "" || got["barStyle"] != "orpheus" || got["dock"].(map[string]any)["design"] != "ryoku" {
