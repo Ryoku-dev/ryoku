@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -176,6 +177,17 @@ func (index *shellIndex) item(id string) *shellItem {
 		}
 	}
 	return nil
+}
+
+// storeParts names the Store items with something chosen.
+func (index *shellIndex) storeParts() []string {
+	var names []string
+	for _, item := range index.Items {
+		if item.InUse && item.Source == "store" {
+			names = append(names, cmp.Or(item.Name, item.ID))
+		}
+	}
+	return names
 }
 
 func shellItemKey(item *shellItem) string {

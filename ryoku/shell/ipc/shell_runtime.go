@@ -243,6 +243,8 @@ const (
 type deadShell struct {
 	id string
 	n  int
+	// off: its Store parts were turned off, and that is tried once
+	off bool
 }
 
 // compositorAnswers is false while the compositor is gone or restarting: the
@@ -256,7 +258,8 @@ var compositorAnswers = func(d *daemon) bool {
 }
 
 // leaveDeadSubshell counts quick deaths of the resident shell and, on the third
-// in a row, switches to Ryoku's own. A run that stayed up ends the row however
+// in a row, switches to Ryoku's own; on Ryoku's own it turns off the Store parts
+// in use instead. A run that stayed up ends the row however
 // it ended; a reload's signal and a clean exit are not deaths.
 func (d *daemon) leaveDeadSubshell(dead deadShell, clean bool, uptime time.Duration) deadShell {
 	index := d.currentShellIndex()
@@ -267,9 +270,13 @@ func (d *daemon) leaveDeadSubshell(dead deadShell, clean bool, uptime time.Durat
 		}
 	}
 	if uptime >= residentDeathUptime {
-		return deadShell{id: dead.id}
+		return deadShell{id: dead.id, off: dead.off}
 	}
-	if clean || index == nil || index.Fallback == "" || index.Active == index.Fallback || index.item(index.Active) == nil || !compositorAnswers(d) {
+	var parts []string
+	if index != nil && index.Active == index.Fallback && !dead.off {
+		parts = index.storeParts()
+	}
+	if clean || index == nil || index.Fallback == "" || (index.Active == index.Fallback && parts == nil) || index.item(index.Active) == nil || !compositorAnswers(d) {
 		return dead
 	}
 	if dead.n++; dead.n < residentDeathLimit {
@@ -281,14 +288,21 @@ func (d *daemon) leaveDeadSubshell(dead deadShell, clean bool, uptime time.Durat
 	if name == "" {
 		name = index.Active
 	}
+	notice := name + " could not start, so Ryoku switched back to its own desktop"
+	if parts != nil {
+		notice = "The desktop kept stopping, so Ryoku turned off the parts from " + strings.Join(parts, ", ") + ". You can choose them again in Settings."
+	}
 	go func() {
 		// the notice comes after the switch: the shell that died serves notifications
 		if reply := d.applySubshell([]string{index.Fallback}); reply != "ok" {
 			fmt.Fprintln(os.Stderr, reply)
 			return
 		}
-		studioNotify(name + " could not start, so Ryoku switched back to its own desktop")
+		studioNotify(notice)
 	}()
+	if parts != nil {
+		return deadShell{id: index.Active, off: true}
+	}
 	return deadShell{}
 }
 
