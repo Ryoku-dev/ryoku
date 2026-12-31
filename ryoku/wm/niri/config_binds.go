@@ -139,6 +139,7 @@ func shippedBinds() map[string]niriBind {
 		"workspace.hideWindow":              {reason: "Niri has no scratchpad."},
 		"workspace.scratchpad":              {reason: "Niri has no scratchpad."},
 		"workspace.overview":                {action: spawnArgs("ryoku-shell", "overview")},
+		"workspace.desktop":                 {reason: "Niri has no groups of workspaces to switch between."},
 		"workspace.overviewDesktops":        {reason: "Niri has no groups of workspaces to step through, so this would only open the overview."},
 
 		// Displays

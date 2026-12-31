@@ -17,6 +17,18 @@ local function open_special()
     return ws and ws.name or nil
 end
 
+local function recent_window(first, last)
+    local recent = nil
+    for id = first, last do
+        for _, w in ipairs(hl.get_workspace_windows(id) or {}) do
+            if recent == nil or w.focus_history_id < recent.focus_history_id then
+                recent = w
+            end
+        end
+    end
+    return recent
+end
+
 function M.desktop()
     local a = active_id()
     if a < 1 then
@@ -32,6 +44,16 @@ end
 -- focusing a workspace already moves to the monitor that owns it
 function M.focus(slot)
     hl.dispatch(hl.dsp.focus({ workspace = M.target(slot) }))
+end
+
+-- counts from 1 like the keys do, desktop() counts from 0
+function M.enter(n)
+    if M.desktop() == n - 1 then
+        return
+    end
+    local first = (n - 1) * M.PER + 1
+    local recent = recent_window(first, first + M.PER - 1)
+    hl.dispatch(hl.dsp.focus({ workspace = recent and recent.workspace.id or first }))
 end
 
 function M.move(slot)
@@ -82,12 +104,7 @@ function M.scratch()
     if open_special() ~= nil or back < 1 then
         return
     end
-    local recent = nil
-    for _, w in ipairs(hl.get_workspace_windows(back) or {}) do
-        if recent == nil or w.focus_history_id < recent.focus_history_id then
-            recent = w
-        end
-    end
+    local recent = recent_window(back, back)
     if recent then
         hl.dispatch(hl.dsp.focus({ window = "address:" .. recent.address }))
     end

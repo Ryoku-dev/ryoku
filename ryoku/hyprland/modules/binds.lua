@@ -158,7 +158,7 @@ hl.bind(K(mod .. " + mouse:273"), hl.dsp.window.resize(), { mouse = true })
 -- Workspaces. Super+N focuses the Nth workspace OF THE CURRENT DESKTOP (a
 -- desktop is a block of 10 workspace ids; see modules/workspaces.lua and the
 -- overview). On desktop 2, Super+3 -> ws13, never ws3, so each desktop keeps its
--- own 1..10 and windows never jump desktops.
+-- own 1..10 and windows never jump desktops. Super+Ctrl+N switches desktops.
 local grid = require("modules.workspaces")
 
 hl.bind(K(mod .. " + H"),          function() grid.hide() end)                      -- hide the focused window in the scratchpad (press again on it to bring it back)
@@ -179,6 +179,7 @@ for i = 1, 10 do
     hl.bind(K(mod .. " + " .. key),             function() grid.focus(i) end)        -- focus workspace 1-10 on this desktop
     hl.bind(K(mod .. " + ALT + " .. key),       function() grid.move(i) end)         -- move window to workspace 1-10 on this desktop
     hl.bind(K(mod .. " + SHIFT + " .. key),     function() grid.movesilent(i) end)   -- move window silently to workspace 1-10 on this desktop
+    hl.bind(K(mod .. " + CTRL + " .. key),      function() grid.enter(i) end)        -- go to desktop 1-10, on the workspace last used there
     hl.bind(K(mod .. " + KP_" .. key),          function() grid.focus(i) end)        -- focus workspace 1-10, number pad
     hl.bind(K(mod .. " + ALT + KP_" .. key),    function() grid.move(i) end)         -- move window to workspace 1-10, number pad
     hl.bind(K(mod .. " + SHIFT + KP_" .. key),  function() grid.movesilent(i) end)   -- move window quietly to workspace 1-10, number pad
