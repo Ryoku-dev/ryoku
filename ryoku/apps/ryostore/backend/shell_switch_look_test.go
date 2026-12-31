@@ -1,0 +1,167 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"testing"
+)
+
+// Leaving a subshell puts the person's own look back, coming back brings the
+// subshell's, and what they changed by hand stays.
+func TestSwitchingSubshellsIsASwitch(t *testing.T) {
+	f, fake := lookFixture(t, `{"windows":{"gapsIn":2,"rounding":16},"mode":"oled","colorscheme":"demo-dusk","fonts":{"ui":"Roboto Condensed"}}`)
+	apply := func(id string) {
+		t.Helper()
+		if err := runInternal([]string{"shells-apply", id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	look := func() []any {
+		shell := f.readConfig("shell.json")
+		return []any{shell["fontFamily"], getDottedConfig(shell, "theme.theme"), lookAppearance(f)["gapsIn"], lookAppearance(f)["rounding"], fake.mode}
+	}
+	own := look()
+	theirs := []any{"Roboto Condensed", "demo-dusk", float64(2), float64(16), "dark"}
+
+	apply("demo")
+	if got := look(); !reflect.DeepEqual(got, theirs) {
+		t.Fatalf("after switching to demo: %v", got)
+	}
+	apply("orpheus")
+	if got := look(); !reflect.DeepEqual(got, own) {
+		t.Fatalf("after leaving demo: %v, want %v", got, own)
+	}
+	apply("demo")
+	// picking the named preset inside the subshell counts as the subshell's
+	if err := runInternal([]string{"shells-apply", "demo", "demo-night"}); err != nil {
+		t.Fatal(err)
+	}
+	// a font changed by hand is the person's
+	if err := mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+		state["fontFamily"] = "Inter"
+		return true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	apply("orpheus")
+	want := []any{"Inter", own[1], own[2], own[3], own[4]}
+	if got := look(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("after leaving demo again: %v, want %v", got, want)
+	}
+	apply("demo")
+	got := look()
+	if got[2] != float64(9) || got[4] != "light" || got[1] != "demo-dusk" {
+		t.Fatalf("coming back lost the preset picked inside: %v", got)
+	}
+}
+
+// Someone already inside a subshell when the ledger arrives: with the snapshot
+// their own look comes back, without it only what still holds the preset's
+// values goes to Ryoku's default.
+func TestSwitchLookArrivesInsideASubshell(t *testing.T) {
+	for _, snapshot := range []bool{true, false} {
+		f, fake := lookFixture(t, `{"windows":{"gapsIn":2,"rounding":16},"mode":"dark"}`)
+		own := lookAppearance(f)["gapsIn"]
+		apply := func(id string) {
+			t.Helper()
+			if err := runInternal([]string{"shells-apply", id}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		apply("demo")
+		if err := os.Remove(switchLookPath()); err != nil {
+			t.Fatal(err)
+		}
+		if !snapshot {
+			if err := os.Remove(lookRestorePath()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// picked by hand before the update
+		if err := saveLookDesktop(map[string]any{"desktop.appearance.rounding": 3}); err != nil {
+			t.Fatal(err)
+		}
+		if err := runInternal([]string{"shells-sync"}); err != nil {
+			t.Fatal(err)
+		}
+		apply("orpheus")
+		gaps, rounding := lookAppearance(f)["gapsIn"], lookAppearance(f)["rounding"]
+		if rounding != float64(3) || fake.mode != "smart" && !snapshot {
+			t.Fatalf("snapshot %v: rounding %v, mode %s", snapshot, rounding, fake.mode)
+		}
+		if snapshot && gaps != own || !snapshot && gaps != nil {
+			t.Fatalf("snapshot %v: gaps %v, own %v", snapshot, gaps, own)
+		}
+	}
+}
+
+// From one subshell to the next, the saved look stays the person's, also when
+// the first one is removed while in use, the ledger is broken, or a switch was
+// cut off before it wrote everything.
+func TestSwitchLookKeepsTheirOwn(t *testing.T) {
+	f, fake := lookFixture(t, `{"windows":{"gapsIn":2},"mode":"dark"}`)
+	own := lookAppearance(f)["gapsIn"]
+	run := func(args ...string) {
+		t.Helper()
+		if err := runInternal(args); err != nil {
+			t.Fatal(err)
+		}
+	}
+	back := func(what string) {
+		t.Helper()
+		if got := lookAppearance(f)["gapsIn"]; got != own || fake.mode != "smart" {
+			t.Fatalf("%s: gaps %v mode %s, want %v smart", what, got, fake.mode, own)
+		}
+	}
+	run("shells-apply", "demo")
+	run("shells-apply", "demo")
+	run("shells-apply", "orpheus")
+	back("twice")
+
+	// cut off after the ledger, before the writes finished
+	preset := subshellPreset{}
+	beginSwitchLook("demo", true, preset, lookPlan{desktop: map[string]any{"gapsIn": 2}})
+	run("shells-sync")
+	back("cut off")
+
+	run("shells-apply", "demo")
+	if err := os.RemoveAll(filepath.Join(dataHome(), "ryoku", "subshells", "demo")); err != nil {
+		t.Fatal(err)
+	}
+	if err := mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+		state["subshell"] = ""
+		return true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	run("shells-sync")
+	back("removed while in use")
+
+	if err := atomicWrite(switchLookPath(), []byte("{half"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	run("shells-sync")
+	run("shells-apply", "orpheus")
+	back("broken ledger")
+}
+
+// Settings' preset page writes the selection itself and only commits.
+func TestCommittingAnotherSubshellLeavesTheLast(t *testing.T) {
+	f, fake := lookFixture(t, `{"windows":{"gapsIn":2},"mode":"dark"}`)
+	if err := runInternal([]string{"shells-apply", "demo"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+		state["subshell"] = "orpheus"
+		return true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := runInternal([]string{"shells-sync"}); err != nil {
+		t.Fatal(err)
+	}
+	if lookAppearance(f)["gapsIn"] != float64(5) || fake.mode != "smart" || lookRestoreExists() {
+		t.Fatalf("gaps %v, mode %s, snapshot %v", lookAppearance(f)["gapsIn"], fake.mode, lookRestoreExists())
+	}
+}

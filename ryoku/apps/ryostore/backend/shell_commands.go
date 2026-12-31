@@ -13,6 +13,9 @@ func runShellsSyncCommand(w io.Writer, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := leaveSwitchedAway(); err != nil {
+		fmt.Fprintln(w, err)
+	}
 	result, err := runShellsSync(flags["--prune"])
 	if flags["--json"] {
 		if encodeErr := json.NewEncoder(w).Encode(result); encodeErr != nil && err == nil {

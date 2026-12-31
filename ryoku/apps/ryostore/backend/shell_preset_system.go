@@ -752,7 +752,11 @@ func applyLookPreset(itemID, presetID string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return applyLookPlan(item, presetID, plan, out)
+	prior := beginSwitchLook(item.ID, false, preset, plan)
+	if err := applyLookPlan(item, presetID, plan, out); err != nil {
+		return err
+	}
+	return recordSwitchLook(item.ID, presetID == item.ID+"-default", prior)
 }
 
 // restoreLook writes the snapshot back through the same writers and deletes
@@ -765,6 +769,18 @@ func restoreLook() error {
 	if !exists {
 		return fmt.Errorf("there is no previous look to restore")
 	}
+	if err := writeLookValues(snapshot.Values); err != nil {
+		return err
+	}
+	if err := os.Remove(lookRestorePath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	_, err = runShellsSync(false)
+	return err
+}
+
+// writeLookValues writes remembered look values back through Ryoku's writers.
+func writeLookValues(values map[string]json.RawMessage) error {
 	decode := func(raw json.RawMessage) (any, error) {
 		var value any
 		err := json.Unmarshal(raw, &value)
@@ -772,15 +788,15 @@ func restoreLook() error {
 	}
 	desktop := map[string]any{}
 	shell := map[string]any{}
-	keys := make([]string, 0, len(snapshot.Values))
-	for key := range snapshot.Values {
+	keys := make([]string, 0, len(values))
+	for key := range values {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
 	for _, key := range keys {
-		value, err := decode(snapshot.Values[key])
+		value, err := decode(values[key])
 		if err != nil {
-			return fmt.Errorf("look-restore.json %s: %w", key, err)
+			return fmt.Errorf("look %s: %w", key, err)
 		}
 		if rest, ok := strings.CutPrefix(key, "shell."); ok {
 			shell[rest] = value
@@ -788,19 +804,19 @@ func restoreLook() error {
 			desktop[key] = value
 		}
 	}
-	if raw, ok := snapshot.Values["mode"]; ok {
+	if raw, ok := values["mode"]; ok {
 		var mode string
 		if err := json.Unmarshal(raw, &mode); err != nil {
-			return fmt.Errorf("look-restore.json mode: %w", err)
+			return fmt.Errorf("look mode: %w", err)
 		}
 		if _, err := lookRun("ryogami", "settings", "set", "theme.mode", mode); err != nil {
 			return err
 		}
 	}
-	if raw, ok := snapshot.Values["wallpaper"]; ok {
+	if raw, ok := values["wallpaper"]; ok {
 		var walls map[string]string
 		if err := json.Unmarshal(raw, &walls); err != nil {
-			return fmt.Errorf("look-restore.json wallpaper: %w", err)
+			return fmt.Errorf("look wallpaper: %w", err)
 		}
 		screens := make([]string, 0, len(walls))
 		for screen := range walls {
@@ -842,11 +858,7 @@ func restoreLook() error {
 			return err
 		}
 	}
-	if err := os.Remove(lookRestorePath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	_, err = runShellsSync(false)
-	return err
+	return nil
 }
 
 // forgetLook drops the snapshot without restoring it: the user picked their own
