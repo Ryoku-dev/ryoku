@@ -71,10 +71,11 @@ Scope {
 
     // Stage z-ordering (docs/stage.md): behind-layers sit below the widgets
     // while front layers and explicit lifts sit above; video and live walls have no artifacts.
-    readonly property string stageMode: (root.videoUrl === "" && !root.wallpaperLive
-        && (!root.wallpaperLayout || root.wallpaperLayout.mode === "off"
-            || (root.wallpaperLayout.mode === "centered" && root.wallpaperLayout.onlyWhenLocked
-                && !Services.Presence.locked)))
+    // one picture fills this screen: no collage and no centred layout drawn over it
+    readonly property bool wallpaperWhole: !root.wallpaperLayout || root.wallpaperLayout.mode === "off"
+        || (root.wallpaperLayout.mode === "centered" && root.wallpaperLayout.onlyWhenLocked
+            && !Services.Presence.locked)
+    readonly property string stageMode: (root.videoUrl === "" && !root.wallpaperLive && root.wallpaperWhole)
         ? StageCfg.StageBackend.effectFor(root.wallpaperPath) : "off"
     readonly property bool stageOn: root.stageMode !== "off"
     readonly property bool stageCut: root.stageMode === "depth"
@@ -861,6 +862,14 @@ Scope {
             videoMuted: root.videoMuted
             videoVolume: root.videoVolume
             videoPaused: root.videoPaused
+        }
+        WallpaperOverlay {
+            anchors.fill: backdrop
+            overlay: Services.Shells.wallpaperOverlay
+            url: root.wallpaperUrl
+            fit: root.wallpaperFit
+            screenName: root.monitorName
+            allowed: root.videoUrl === "" && !root.wallpaperLive && !root.stageOn && root.wallpaperWhole
         }
         WallpaperMod.ScenePointer {
             anchors.fill: parent

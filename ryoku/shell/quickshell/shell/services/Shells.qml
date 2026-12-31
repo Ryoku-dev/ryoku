@@ -153,6 +153,10 @@ Singleton {
     // they return to these defaults when it unloads.
     // desktopCanvas: an item that owns "widgets" gives the Desktop one canvas.
     property var desktopCanvas: null
+    // wallpaperOverlay: the item's own wallpaper change, see modules/desktop/WallpaperOverlay.qml.
+    // A destroyed Binding leaves its value behind: declare the Component inside the item, so it
+    // resets when the item unloads, and clear it with the Binding's `when`, not by unloading that.
+    property Component wallpaperOverlay: null
     // notificationMs: how long the active item's banners stay up (0 = Ryoku's).
     property int notificationMs: 0
     // osdScale: the active item's size for Ryoku's shipped OSD panel.
