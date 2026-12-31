@@ -718,8 +718,8 @@ rm -f "$bindir"/ryoku-{depth,parallax-engine}
 rm -f "$bindir"/stash-{cobalt,cobalt-server,download}.sh "$bindir"/ryoku-docker
 
 # Build ryogami-live, the software-decode video-wallpaper daemon the shell drives
-# for live wallpapers. Needs wayland-scanner + a C toolchain + ffmpeg/libva/wayland
-# dev libs (build-time only); skip cleanly when absent so a plain config deploy still
+# for live wallpapers. Needs wayland-scanner + a C toolchain + ffmpeg/wayland dev
+# libs (build-time only); skip cleanly when absent so a plain config deploy still
 # works (it ships prebuilt on installs, and a missing daemon just leaves the clip's
 # still frame as the wallpaper).
 piece livewall "ryogami-live, the video wallpaper engine"
@@ -728,7 +728,7 @@ if command -v wayland-scanner >/dev/null 2>&1 && command -v cc >/dev/null 2>&1 &
   say "installed $bindir/ryogami-live"
   piece_end
 else
-  say "skipped ryogami-live (toolchain or ffmpeg/libva/wayland dev libs absent; live falls back to the still)"
+  say "skipped ryogami-live (toolchain or ffmpeg/wayland dev libs absent; live falls back to the still)"
   piece_end skipped
 fi
 
