@@ -389,7 +389,13 @@ Scope {
             }
             // The controls tree is expensive to construct; keep it across ordinary
             // toggles while its active-gated probes and surfaces remain stopped.
-            Timer { id: controlsHold; interval: 15000 }
+            // and past that while the sidebar item's own window is still up
+            Timer {
+                id: controlsHold
+                interval: 15000
+                repeat: true
+                onTriggered: if (!(controlsLoader.item?.holdsWindow ?? false)) stop()
+            }
 
 
             LazyLoader {

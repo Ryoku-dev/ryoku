@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Internet Angel's quick settings stay open under another bar (#1369).** On
+  Hyprland the panel showed for a moment and closed again. The same goes for
+  other sidebars that open a window of their own.
 - **A click on empty desktop now lets a selected icon go (#1372).** Outside the
   editor the highlight stayed until the icon was opened.
 - **An app you do not have no longer reads as "Enabled".** In the list of apps

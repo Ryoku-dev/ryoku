@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Ryoku.Ui.Singletons
 import shell.services
 import "../../components" as Shared
+import "ItemWindow.js" as ItemWindow
 
 Scope {
     id: root
@@ -58,6 +59,18 @@ Scope {
         ? Math.max(gap, Math.round((workHeight - wantedHeight) / 2)) : gap
     readonly property int origin: placement === "center" ? Item.Center
         : rightEdge ? Item.TopRight : leftEdge ? Item.TopLeft : Item.Top
+    // Such an item's window is not one of ours: a grab listing our two surfaces
+    // drops when it takes the focus and closed the sidebar with it (#1369), and
+    // ours can land above it. So under a grab they take no input at all.
+    readonly property bool ownWindow: focusGrab.available && ItemWindow.drawsItself(storeItem)
+    // no grab until a store item is there to be asked
+    readonly property bool grabs: active && !ownWindow
+        && (!focusGrab.available || !storeRuns || storeItem !== null)
+    // the item's window is up, so a closed sidebar must not unload it
+    readonly property bool holdsWindow: ItemWindow.drawsItself(storeItem) && storeItem.open === true
+    Region {
+        id: noInput
+    }
     property real reveal: active ? 1 : 0
 
     function normalizedPlacement(value, fallback) {
@@ -106,8 +119,10 @@ Scope {
         WlrLayershell.namespace: "ryoku-corner-dismiss"
         AgentHold { name: "sidebar-" + (root.screen ? root.screen.name : ""); held: root.active }
         // Both windows must be modal for the click-away surface to receive input.
-        WlrLayershell.keyboardFocus: root.active ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
-        mask: Region {
+        WlrLayershell.keyboardFocus: root.grabs ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
+        mask: root.ownWindow ? noInput : clickAway
+        Region {
+            id: clickAway
             width: dismiss.width
             height: dismiss.height
             Region {
@@ -148,7 +163,8 @@ Scope {
         implicitWidth: root.columnWidth
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "ryoku-sidebar-left"
-        WlrLayershell.keyboardFocus: root.active ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
+        mask: root.ownWindow ? noInput : null
+        WlrLayershell.keyboardFocus: root.grabs ? focusGrab.keyboardFocus : WlrKeyboardFocus.None
 
         MouseArea {
             anchors.fill: parent
@@ -166,7 +182,7 @@ Scope {
         // The click-away area ends at this output; the grab hears a click on another.
         Shared.FocusGrab {
             id: focusGrab
-            active: root.active && panel.backingWindowVisible
+            active: root.grabs && panel.backingWindowVisible
             windows: [panel, dismiss]
             onCleared: SidebarState.close(root.screen)
         }

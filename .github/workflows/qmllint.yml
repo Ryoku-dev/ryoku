@@ -24,6 +24,7 @@ on:
       - 'tests/stage-live-wallpaper.sh'
       - 'tests/ryogami-app-theme-row.sh'
       - 'tests/wallpaper-overlay.*'
+      - 'tests/sidebar-own-window.*'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   push:
@@ -45,6 +46,7 @@ on:
       - 'tests/stage-live-wallpaper.sh'
       - 'tests/ryogami-app-theme-row.sh'
       - 'tests/wallpaper-overlay.*'
+      - 'tests/sidebar-own-window.*'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   workflow_dispatch:
@@ -133,6 +135,9 @@ jobs:
 
       - name: Run the wallpaper overlay test
         run: tests/wallpaper-overlay.sh
+
+      - name: Run the sidebar own window test
+        run: tests/sidebar-own-window.sh
 
       # WallpaperUrl.js encodes the wallpaper addresses, and no job but this
       # one has Qt to load it. a run that checked nothing guards nothing, so
