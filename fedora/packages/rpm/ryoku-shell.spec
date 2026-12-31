@@ -16,8 +16,10 @@ BuildRequires:  pkgconf-pkg-config
 BuildRequires:  wayland-devel
 BuildRequires:  wayland-protocols-devel
 BuildRequires:  ffmpeg-free-devel
+BuildRequires:  libva-devel
 Requires:       quickshell >= 0.3.0
 Requires:       /usr/bin/ffmpeg
+Requires:       libva
 Requires:       libwayland-client
 Requires:       libwayland-cursor
 Requires:       libwayland-egl

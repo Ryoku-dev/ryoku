@@ -33,6 +33,11 @@
 - **A video wallpaper no longer falls back to the full-size original after a
   monitor is replugged.** If the exact smaller copy is missing but a bigger one
   exists, that one plays.
+- **Video wallpapers use much less of your CPU and GPU.** Each frame now stays
+  on the graphics card from decoding to the screen instead of being copied out
+  and back. The old way still plays the video where the card or the compositor
+  cannot share frames, and for a wallpaper set to Fit. A video that can no
+  longer be decoded or shown is restarted instead of staying frozen.
 - **Plugging in a keyboard no longer shows a false Lock Off pop-up.** When the
   shell reads Caps, Num or Scroll Lock from keyboard LEDs, it checks every
   matching light together, gives a newly connected keyboard a short settle
