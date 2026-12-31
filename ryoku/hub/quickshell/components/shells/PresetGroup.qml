@@ -91,6 +91,10 @@ Column {
         return !!root.item && p.id === root.item.id + "-default";
     }
 
+    function isWhole(p) {
+        return root.isDefault(p) && !root.item.componentsOnly && !root.item.standaloneBar;
+    }
+
     function kind(id) {
         var kinds = Array.isArray(root.index.kinds) ? root.index.kinds : [];
         return kinds.find(k => k && k.id === id) || null;
@@ -122,7 +126,7 @@ Column {
         var components = p.data.components && typeof p.data.components === "object" ? p.data.components : {};
         var settings = p.data.settings && typeof p.data.settings === "object" ? p.data.settings : {};
         var parts = [], missing = [], left = [];
-        var whole = root.isDefault(p) && !root.item.componentsOnly && !root.item.standaloneBar;
+        var whole = root.isWhole(p);
         if (whole)
             parts.push({ bind: { store: "settings", key: "subshell" }, after: root.item.id, label: "Subshell" });
         Object.keys(components).forEach(kindId => {
@@ -171,6 +175,24 @@ Column {
         var pl = root.plan(p);
         if (pl.missing.length > 0)
             return;
+        // switching subshells is one apply by ryostore: it takes the last one's
+        // look back before anything new is written
+        if (root.isWhole(p)) {
+            root.busyId = p.id;
+            var alive = root.life;
+            var snapshot = root.look;
+            Changes.run(["ryoku-shell", "shells", "apply", String(root.item.id), String(p.id)], function (ok, out, err) {
+                Changes.reloadDesktop();
+                Changes.touch();
+                if (snapshot)
+                    snapshot.reload();
+                if (!alive.alive)
+                    return;
+                root.busyId = "";
+                root.error = ok ? "" : String(err || out || "").trim() || I18n.tr("The look of this preset could not be applied.");
+            }, { timeout: 180000 });
+            return;
+        }
         var system = Presets.systemParts(p).length > 0;
         var parts = pl.parts.filter(part => !Changes.same(Changes.value(part.bind), part.after));
         // the last shell setting commits the desktop once every write has landed, and so does its Undo

@@ -151,6 +151,9 @@ func leaveSwitchLook(arriving string) error {
 		if err := adoptSwitchLook(&state); err != nil {
 			return err
 		}
+		if err := writeSwitchLook(state); err != nil {
+			return err
+		}
 	}
 	if state.Of == "" || state.Of == arriving {
 		return nil
@@ -177,7 +180,7 @@ func leaveSwitchLook(arriving string) error {
 	}
 	// the snapshot's look is back, so there is nothing left for it to offer
 	if snapshot, exists, err := readLookSnapshot(); err == nil && exists && snapshot.Current != nil &&
-		snapshot.Current.Item == state.Of && snapshot.Values["wallpaper"] == nil {
+		snapshot.Current.Item == state.Of && snapshot.Values["wallpaper"] == nil && lookIsBack(snapshot) {
 		if err := os.Remove(lookRestorePath()); err != nil {
 			return err
 		}
@@ -185,6 +188,23 @@ func leaveSwitchLook(arriving string) error {
 	state.Kept[state.Of] = kept
 	state.Of, state.Own, state.Applied = "", map[string]json.RawMessage{}, map[string]json.RawMessage{}
 	return writeSwitchLook(state)
+}
+
+func lookIsBack(snapshot lookSnapshot) bool {
+	keys := make([]string, 0, len(snapshot.Values))
+	for key := range snapshot.Values {
+		keys = append(keys, key)
+	}
+	now, err := readLookValues(keys)
+	if err != nil {
+		return false
+	}
+	for key, value := range snapshot.Values {
+		if !bytes.Equal(now[key], compactJSON(value)) {
+			return false
+		}
+	}
+	return true
 }
 
 // currentSubshell is shell.json's choice.
@@ -250,8 +270,13 @@ func adoptSwitchLook(state *switchLook) error {
 		}
 	}
 	planned := plannedLook(preset, plan)
-	// there is no default wallpaper to go back to
+	// there is no default wallpaper, only the person's own in the snapshot
 	delete(planned, "wallpaper")
+	if walls := currentWallpapers(); own["wallpaper"] != nil && plan.wallpaper != "" && allShow(walls, plan.wallpaper) {
+		if raw, err := json.Marshal(walls); err == nil {
+			state.Own["wallpaper"], state.Applied["wallpaper"], state.Of = own["wallpaper"], raw, in
+		}
+	}
 	keys := make([]string, 0, len(planned))
 	for key := range planned {
 		keys = append(keys, key)
@@ -272,12 +297,26 @@ func adoptSwitchLook(state *switchLook) error {
 	return nil
 }
 
+func allShow(walls map[string]string, path string) bool {
+	for _, shown := range walls {
+		if shown != path {
+			return false
+		}
+	}
+	return len(walls) > 0
+}
+
 // intendSwitchLook is written before the apply, so a switch cut off halfway
 // still knows the person's own values.
 func intendSwitchLook(item string, prior, planned map[string]json.RawMessage) error {
 	state, err := readSwitchLook()
 	if err != nil {
 		return err
+	}
+	if !isRegularFile(switchLookPath()) {
+		if err := adoptSwitchLook(&state); err != nil {
+			return err
+		}
 	}
 	state.Of = item
 	for key, value := range planned {

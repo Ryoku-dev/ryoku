@@ -96,6 +96,35 @@ func TestSwitchLookArrivesInsideASubshell(t *testing.T) {
 	}
 }
 
+// The first thing after the update can be an apply, before any sync has
+// recorded the subshell in use: the person's own look must survive it.
+func TestSwitchLookApplyBeforeFirstSync(t *testing.T) {
+	for _, first := range [][]string{{"shells-apply", "demo"}, {"look-apply", "demo", "demo-night"}} {
+		f, fake := lookFixture(t, `{"windows":{"gapsIn":2},"mode":"oled","wallpaper":"data/wallpapers/night.png"}`)
+		own, walls := lookAppearance(f)["gapsIn"], currentWallpapers()
+		run := func(args ...string) {
+			t.Helper()
+			if err := runInternal(args); err != nil {
+				t.Fatal(args, err)
+			}
+		}
+		run("shells-apply", "demo")
+		if err := os.Remove(switchLookPath()); err != nil {
+			t.Fatal(err)
+		}
+		run(first...)
+		run("shells-sync")
+		run("shells-apply", "orpheus")
+		if got := lookAppearance(f)["gapsIn"]; got != own || fake.mode != "smart" {
+			t.Fatalf("%v first: gaps %v mode %s, want %v smart", first, got, fake.mode, own)
+		}
+		// the fake keeps the all-screens record beside the screen's own
+		if got := currentWallpapers()["DP-1"]; first[0] == "shells-apply" && got != walls["DP-1"] {
+			t.Fatalf("wallpaper %v, want %v", got, walls["DP-1"])
+		}
+	}
+}
+
 // From one subshell to the next, the saved look stays the person's, also when
 // the first one is removed while in use, the ledger is broken, or a switch was
 // cut off before it wrote everything.
