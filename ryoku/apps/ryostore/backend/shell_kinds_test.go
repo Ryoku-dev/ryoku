@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -315,5 +316,24 @@ func TestSubshellColorschemesFollowInstallAndRemove(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(library, "mine", "scheme.json")); err != nil {
 		t.Fatalf("removal touched a scheme the item did not write: %v", err)
+	}
+}
+
+// A subshell whose bar also stands alone is still a complete desktop: its
+// default preset records the subshell, as Use does.
+func TestStandaloneBarDefaultPresetSwitches(t *testing.T) {
+	f := newShellFixture(t)
+	f.addShipped("orpheus", shippedTOML("orpheus"))
+	f.addShipped("demo", strings.Replace(defaultPresetTOML("demo", ""), "[shell]\n", "[shell]\nstandaloneBar = true\n", 1))
+	writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-default.json"),
+		`{"components":{"bar":"demo","launcher":"demo-search"}}`, 0o644)
+	f.writeConfig("shell.json", map[string]any{"subshell": "orpheus", "barStyle": "orpheus"})
+	f.writeConfig("launcher.json", map[string]any{"variant": "orpheus"})
+
+	if err := applyItemPreset("demo", "demo-default", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.readConfig("shell.json")["subshell"]; got != "demo" {
+		t.Fatalf("subshell after the default preset = %v, want demo", got)
 	}
 }

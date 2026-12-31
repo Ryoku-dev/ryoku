@@ -92,7 +92,7 @@ Column {
     }
 
     function isWhole(p) {
-        return root.isDefault(p) && !root.item.componentsOnly && !root.item.standaloneBar;
+        return Presets.isWhole(root.item, p);
     }
 
     function kind(id) {

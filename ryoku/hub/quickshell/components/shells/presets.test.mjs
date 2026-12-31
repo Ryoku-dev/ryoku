@@ -195,6 +195,10 @@ test('a complete subshell hands back what another store subshell left chosen, an
 });
 
 test('only a whole desktop card switches subshells, so its Undo is not the only way back', () => {
+    // a subshell whose bar also stands alone is still a complete desktop
+    assert.equal(presets.isWhole({ id: 'stoa', standaloneBar: true }, { id: 'stoa-default' }), true);
+    assert.equal(presets.isWhole({ id: 'obi', standaloneBar: true, componentsOnly: true }, { id: 'obi-default' }), false);
+    assert.equal(presets.isWhole({ id: 'stoa', standaloneBar: true }, { id: 'stoa-ink' }), false);
     assert.equal(presets.switchesSubshell(true, 'orpheus', 'demo'), true);
     assert.equal(presets.switchesSubshell(true, 'demo', 'demo'), false);
     assert.equal(presets.switchesSubshell(false, 'orpheus', 'stoa'), false);

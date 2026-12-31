@@ -236,8 +236,14 @@ function leftoverKinds(index, itemId, components, value) {
     });
 }
 
+// the card of a complete desktop, which switches as its Use button does; a
+// subshell that only brings parts has none
+function isWhole(item, preset) {
+    return !!item && !!preset && preset.id === item.id + "-default" && !item.componentsOnly;
+}
+
 // whether applying a card leaves one subshell for another: only a whole desktop
-// sets the subshell, a standalone bar's card changes the parts and leaves it
+// sets the subshell, any other preset changes the parts and leaves it
 function switchesSubshell(whole, current, itemId) {
     return !!whole && String(current || "") !== String(itemId);
 }

@@ -161,7 +161,7 @@ func applyItemPreset(itemID, presetID string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if presetID == item.ID+"-default" && item.Category == "subshells" && !item.Shell.ComponentsOnly && !item.Shell.StandaloneBar {
+	if presetID == item.ID+"-default" && item.Category == "subshells" && !item.Shell.ComponentsOnly {
 		return applySubshellPreset(item.ID)
 	}
 	if err := validateShellManifest(item.Category+"/"+item.ID, item.Shell); err != nil {

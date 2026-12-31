@@ -8,6 +8,7 @@ for finer detail.
 - A subshell can bring its own apps. They appear in the launcher and open without switching to it.
 - A subshell can draw its own wallpaper change over the desktop's picture. With none set, the picture changes as before.
 - Leaving a subshell takes its theme, fonts, window look, light or dark and dock switch with it, and coming back brings them again, unless an update changed them. Anything you changed by hand since stays yours, and Undo after applying a subshell puts back what the apply changed.
+- The preset card of a complete desktop with its own bar, such as Stoa, Eridu or Oxta, now switches to it as Use does. Using only its bar stays under Mix its parts.
 - A subshell's preset can bring its own wallpaper. Applying one straight after the download failed with "is not a file of the item", because the item was still packed.
 - The ryoku skill now points source changes at an upstream guide for the current `unstable-dev` base, the pull request template, the systemd and Hyprland dev loop, and the checkout gates.
 - The low-memory NixOS install test no longer holds back desktop publishes: it tests the NixOS port, which is outside the release (#1166).
