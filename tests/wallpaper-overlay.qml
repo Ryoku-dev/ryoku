@@ -64,6 +64,11 @@ Item {
             o.allowed = true;
             o.url = "file:///five.png";
             test.check(o.item !== null, "the next change plays again");
+            o.url = "file:///six.png?v=1";
+            const playing = o.item;
+            o.url = "file:///six.png?v=2";
+            test.check(playing !== null && o.item === playing && String(o.from) === "file:///five.png",
+                       "a new revision of the same file is not a new change: from " + o.from);
             test.subshell.destroy();
             unloaded.start();
         }

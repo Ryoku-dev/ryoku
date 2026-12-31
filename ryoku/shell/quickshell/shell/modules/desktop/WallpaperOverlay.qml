@@ -31,9 +31,17 @@ Loader {
     enabled: false
     sourceComponent: overlay
 
+    // The address is "file://…?v=revision", and one new picture changes it twice (the path, then the
+    // revision): only another file is a change, or the overlay would start over from the new picture.
+    function file(address: url): string {
+        return String(address).replace(/\?.*$/, "");
+    }
+
     onUrlChanged: {
-        if (String(url) === String(to))
+        if (file(url) === file(to)) {
+            to = url;
             return;
+        }
         root.active = false;
         from = to;
         to = url;
