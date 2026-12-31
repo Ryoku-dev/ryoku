@@ -5,6 +5,7 @@ for finer detail.
 
 ## Unreleased
 - Messages from the desktop itself now come in your language, not only in English.
+- A reload that fails at the end of an update keeps the lock before sleep.
 - A subshell that cannot start no longer leaves you without a desktop: after three quick failures Ryoku switches back to its own.
 - If Ryoku's own desktop keeps stopping while parts from the Store are chosen, those parts are turned off and named on screen. You can choose them again in Settings.
 - A subshell can bring its own apps. They appear in the launcher and open without switching to it.

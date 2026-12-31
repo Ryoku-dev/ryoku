@@ -1115,6 +1115,11 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		return err
 	}
 	onAbort("sleep-guard", func() { _ = cutoverGuard.Release() })
+	// The cutover stops the idle and lid owners. A run that ends without them,
+	// however it ends, brings them back while the guard is still held, to keep
+	// the lock before sleep.
+	owners := &sleepOwners{restore: restoreSleepOwners}
+	onAbort("sleep-owners", func() { owners.giveBack() })
 	// Every later failure used to return with the durable block still live:
 	// the leaked guard denies every suspend with logind's "Operation denied
 	// due to active block inhibitor" until logout (#282, #285). The explicit
@@ -1126,6 +1131,7 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		}
 	}()
 	defer cutoverGuard.Disconnect()
+	defer owners.giveBack()
 	// Activate logind's sessionless fallback while every old owner and the
 	// durable block are still live. Only after that succeeds may the old
 	// direct-suspend hooks and clamshell process be quiesced.
@@ -1133,7 +1139,7 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		progress.fail(err)
 		return err
 	}
-	if err := preparePowerPolicyUpdate(); err != nil {
+	if err := owners.stop(shellExpected, preparePowerPolicyUpdate); err != nil {
 		progress.fail(err)
 		return err
 	}
@@ -1142,14 +1148,6 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		// this boundary; already-loaded wrappers can still use the old daemon to
 		// complete their ordered unlock.
 		if err := runPowerHelper("ryoku-power-cutover", "generation-guard-start"); err != nil {
-			// Nothing has been replaced and the old shell is still up, so hand
-			// the idle and lid owners back instead of leaving the session with
-			// no idle lock until the next login.
-			if shellExpected {
-				if activateErr := activatePowerPolicy(); activateErr != nil {
-					fmt.Fprintf(os.Stderr, i18n.Tf("warning: could not restore the lid policy: %v\n", activateErr))
-				}
-			}
 			progress.fail(err)
 			return err
 		}
@@ -1201,13 +1199,6 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		if shellExpected {
 			_ = reloadConfig()
 			_ = startShell()
-			if ready, readyErr := waitForShellReady(true); readyErr == nil && ready {
-				if activateErr := activatePowerPolicy(); activateErr != nil {
-					fmt.Fprintf(os.Stderr, i18n.Tf("warning: could not restore the lid policy: %v\n", activateErr))
-				}
-			} else if readyErr != nil {
-				fmt.Fprintf(os.Stderr, i18n.Tf("warning: could not restore the shell sleep guard: %v\n", readyErr))
-			}
 			restartWallpaper(false)
 		}
 		progress.fail(err)
@@ -1236,6 +1227,9 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		progress.detailf(i18n.T("Reloading the desktop"))
 		shellStarted := time.Now()
 		reloadErr = reloadDesktop()
+		if reloadErr == nil {
+			owners.back()
+		}
 		restartWallpaper(wallpaperWasActive)
 		if reloadErr == nil && !waitForDesktopLoaded(shellStarted) {
 			progress.logf(i18n.T("the desktop has not reported a finished load yet; `ryoku doctor` says why"))
@@ -1262,6 +1256,8 @@ func updateStage2(pre string, withSystem bool) (err error) {
 		}
 		dropAbort("generation-guard")
 	}
+	// after the generation guard: a lock cannot start while it is held
+	held := !owners.giveBack()
 	if err := cutoverGuard.Release(); err != nil {
 		progress.fail(err)
 		return err
@@ -1278,7 +1274,10 @@ func updateStage2(pre string, withSystem bool) (err error) {
 
 	progress.at("finalize")
 	snapperPost(pre, "ryoku-update")
-	if reloadErr != nil {
+	switch {
+	case held:
+		progress.notice(i18n.T("Updated, but the screen cannot lock yet, so the lid and sleep are off. Log out and in once."))
+	case reloadErr != nil:
 		progress.notice(i18n.T("Updated. Log out and in once to use the new desktop."))
 	}
 	return finishRun()
@@ -2856,6 +2855,12 @@ func regenerateConfig() error {
 	return err
 }
 
+// Vars so tests stand in their own binaries and do not wait out a dead shell.
+var (
+	pkgBinDir      = "/usr/bin/"
+	shellReadyWait = 15 * time.Second
+)
+
 // pkgBin resolves a Ryoku binary an update drives. The packaged /usr/bin copy
 // is preferred over a bare PATH lookup: a past `ryoku recovery` or dev deploy
 // leaves builds in ~/.local/bin that outrank /usr/bin, and driving those runs
@@ -2865,7 +2870,7 @@ func regenerateConfig() error {
 // reconcilers this release ships. A box without the package (a pure checkout)
 // falls back to PATH, where the just-deployed build is the right one.
 func pkgBin(name string) string {
-	if p := "/usr/bin/" + name; sys.Exists(p) {
+	if p := pkgBinDir + name; sys.Exists(p) {
 		return p
 	}
 	return name
@@ -3129,7 +3134,7 @@ func waitForShellReady(expected bool) (bool, error) {
 	if !expected {
 		return false, nil
 	}
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(shellReadyWait)
 	for time.Now().Before(deadline) {
 		time.Sleep(100 * time.Millisecond)
 		if exec.Command(shell, "sleep-ready").Run() == nil {
