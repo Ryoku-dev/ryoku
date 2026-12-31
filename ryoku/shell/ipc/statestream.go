@@ -208,9 +208,17 @@ func (t *stateTopic) replayLocked(sub *topicSubscriber) {
 }
 
 func (t *stateTopic) publish(frame []byte) {
+	t.publishFrame(frame, false)
+}
+
+func (t *stateTopic) publishFresh(frame []byte) {
+	t.publishFrame(frame, true)
+}
+
+func (t *stateTopic) publishFrame(frame []byte, force bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if !t.ordered && bytes.Equal(frame, t.last) {
+	if !t.ordered && !force && bytes.Equal(frame, t.last) {
 		return
 	}
 	prev := t.last

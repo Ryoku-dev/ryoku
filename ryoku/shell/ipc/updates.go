@@ -129,7 +129,7 @@ func (s *updatesState) runStatus() {
 		return
 	}
 	writeUpdateCache(frame.Bytes())
-	s.topic.publish(frame.Bytes())
+	s.topic.publishFresh(frame.Bytes())
 }
 
 func updateCheckInterval() time.Duration {
