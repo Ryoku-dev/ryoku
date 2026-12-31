@@ -876,6 +876,8 @@ func TestSleepSignalsRetryProtectionAfterResumeRace(t *testing.T) {
 		select {
 		case event := <-events:
 			got[event]++
+		// the fake reports an acquire before it holds, so look again without one
+		case <-time.After(time.Millisecond):
 		case <-deadline:
 			t.Fatalf("resume recovery events = %#v, delay attempts=%d protected=%v", got, delay.attemptCount(), cycle.protected())
 		}
