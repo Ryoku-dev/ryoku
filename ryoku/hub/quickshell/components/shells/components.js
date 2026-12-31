@@ -93,6 +93,8 @@ function cards(items, installed, kind) {
             if (!local) return;
             var preview = previews.find(function(p) { return p.id === id; });
             var shots = preview && Array.isArray(preview.screenshots) ? preview.screenshots : [];
+            // a part with no picture of its own shows its item
+            if (!shots.length) shots = (owner.screenshots || []).slice(0, 1);
             var key = kind + "/" + id;
             var part = owner.parts && owner.parts[key] ? owner.parts[key] : null;
             var card = gated(Object.assign({}, owner, {

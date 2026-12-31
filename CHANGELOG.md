@@ -9,6 +9,7 @@ for finer detail.
 - `ryoku update` over SSH with nobody logged in on the PC no longer stops while applying the new configuration.
 - An update no longer installs niri's keyboard sound engine on every PC. Settings still installs it when you ask.
 - A question during an update in Settings now starts on the answer that changes nothing, such as Skip, so Enter no longer installs.
+- A part with no picture of its own now shows its subshell's picture in Settings.
 - A subshell that cannot start no longer leaves you without a desktop: after three quick failures Ryoku switches back to its own.
 - If Ryoku's own desktop keeps stopping while parts from the Store are chosen, those parts are turned off and named on screen. You can choose them again in Settings.
 - A subshell can bring its own apps. They appear in the launcher and open without switching to it.

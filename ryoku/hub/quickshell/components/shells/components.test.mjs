@@ -20,6 +20,14 @@ test("a component keeps its package identity and its own screenshots", () => {
     assert.deepEqual(Array.from(cards[0].screenshots), ["dock.png"]);
 });
 
+test("a part with no picture of its own shows its item's first one", () => {
+    const item = {id:"pill-dock", category:"subshells", installed:true, provides:{dock:["pill-dock"]},
+        screenshots:["names.webp","left.webp"], previews:[{kind:"dock",id:"pill-dock",name:"Pill Dock",screenshots:[]}]};
+    const card = context.cards([item], [{id:"pill-dock",itemId:"pill-dock"}], "dock")[0];
+    assert.deepEqual(Array.from(card.screenshots), ["names.webp"]);
+    assert.equal(card.art, "names.webp");
+});
+
 test("a part this computer does not have is not listed, whatever the catalogue offers", () => {
     const item = {id:"paper",category:"subshells",name:"Paper",installed:true,provides:{launcher:["paper-search"]}};
     assert.equal(context.cards([item], [], "launcher").length, 0);
