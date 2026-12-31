@@ -18,7 +18,7 @@ Item {
         && moduleLoader.item !== null && !failed
     readonly property var moduleItem: ready ? moduleLoader.item : null
     readonly property bool present: ready && moduleLoader.item.present !== false
-    readonly property real naturalWidth: ready
+    readonly property real naturalWidth: moduleLoader.item
         ? Math.max(0, Number(moduleLoader.item.implicitWidth) || 0) : 0
     readonly property real targetWidth: present ? naturalWidth : 0
     readonly property real reveal: Math.max(0, Math.min(1, appear))

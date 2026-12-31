@@ -25,6 +25,10 @@
   The count badge overlapped the bell by four pixels, so the icon looked
   squeezed. It now sits beside the bell with the same small gap the other bar
   badges use.
+- **The notification count stays visible after the bar is rebuilt.** When the
+  bar loaded while notifications were already waiting, its notification slot
+  kept the width it had without a badge and clipped the badge. The slot now
+  follows the loaded module's width from the start.
 - **A newly picked wallpaper folder shows its pictures at once.** The picker
   went on showing the old folder until a restart, because Ryogami read the
   setting back before it was saved. "Optimise" follows the new folder too.

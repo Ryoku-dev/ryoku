@@ -119,6 +119,21 @@ ShellRoot {
             }
         }
 
+        QtObject {
+            id: slotScene
+            function toggleCard() { }
+            function hoverCard() { }
+        }
+        Component {
+            id: notificationSlot
+            B.Slot {
+                scene: slotScene
+                lane: "right"
+                moduleId: "notifications"
+                file: "Notifications.qml"
+            }
+        }
+
         component Fake: QtObject {
             property string providerId: "probe"
             property string prefix: "~"
@@ -354,6 +369,18 @@ ShellRoot {
                 compare(icon.toggled, true);
                 mouseClick(icon);
                 compare(fakeAudio.muted, false);
+            }
+
+            function test_notificationWidthFollowsLoadedCount() {
+                const saved = Services.Notifs.kept;
+                Services.Notifs.kept = Array.from({ length: 42 }, (_, i) => ({ id: -(9000 + i) }));
+                const slot = notificationSlot.createObject(stage);
+                tryCompare(slot, "ready", true, 2000);
+                compare(slot.naturalWidth, slot.moduleItem.implicitWidth);
+                verify(slot.naturalWidth > K.Style.barIcon + 2 * K.Style.hitPad);
+                tryVerify(() => Math.abs(slot.width - slot.moduleItem.implicitWidth) <= 0.5, 2000);
+                slot.destroy();
+                Services.Notifs.kept = saved;
             }
 
             function cleanup() {
