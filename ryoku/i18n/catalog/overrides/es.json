@@ -901,5 +901,7 @@
   "· TAB": "· TAB",
   "ΛVΛLON": "ΛVΛLON",
   "⏎  ENTER": "⏎  ENTER",
-  "❯ fastfetch": "❯ fastfetch"
+  "❯ fastfetch": "❯ fastfetch",
+  "%s could not start, so Ryoku switched back to its own desktop": "%s no pudo iniciarse, así que Ryoku volvió a su propio escritorio",
+  "The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.": "El escritorio se detenía una y otra vez, así que Ryoku desactivó las partes de %s. Puedes volver a elegirlas en Ajustes."
 }

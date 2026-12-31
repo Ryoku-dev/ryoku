@@ -2328,5 +2328,7 @@
   "Delete / Reset (curve)": "Elimina o ripristina una curva",
   "Delete a custom curve, or drop a built-in's override": "Elimina una curva creata da te o annulla le modifiche a una predefinita",
   "Drop a widget here": "Trascina qui un widget",
-  "Take off the bar": "Togli dalla barra"
+  "Take off the bar": "Togli dalla barra",
+  "%s could not start, so Ryoku switched back to its own desktop": "%s non è riuscito ad avviarsi, quindi Ryoku è tornato al proprio desktop",
+  "The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.": "Il desktop continuava a chiudersi, quindi Ryoku ha disattivato le parti di %s. Puoi sceglierle di nuovo nelle Impostazioni."
 }

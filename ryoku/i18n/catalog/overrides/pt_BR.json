@@ -316,5 +316,7 @@
   "Fog": "Nevoeiro",
   "Thunderstorm": "Tempestade",
   "Snow": "Neve",
-  "Rain": "Chuva"
+  "Rain": "Chuva",
+  "%s could not start, so Ryoku switched back to its own desktop": "%s não conseguiu iniciar, então o Ryoku voltou à própria área de trabalho",
+  "The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.": "A área de trabalho parava repetidamente, então o Ryoku desativou as partes de %s. Você pode escolhê-las novamente nas Configurações."
 }

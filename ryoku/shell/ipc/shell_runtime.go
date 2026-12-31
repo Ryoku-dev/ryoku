@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	i18n "ryoku-i18n"
 	"sort"
 	"strconv"
 	"strings"
@@ -288,9 +289,9 @@ func (d *daemon) leaveDeadSubshell(dead deadShell, clean bool, uptime time.Durat
 	if name == "" {
 		name = index.Active
 	}
-	notice := name + " could not start, so Ryoku switched back to its own desktop"
+	notice := i18n.Tf("%s could not start, so Ryoku switched back to its own desktop", name)
 	if parts != nil {
-		notice = "The desktop kept stopping, so Ryoku turned off the parts from " + strings.Join(parts, ", ") + ". You can choose them again in Settings."
+		notice = i18n.Tf("The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.", strings.Join(parts, ", "))
 	}
 	go func() {
 		// the notice comes after the switch: the shell that died serves notifications
