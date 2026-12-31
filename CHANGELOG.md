@@ -16,6 +16,10 @@ for finer detail.
 - A subshell can say which workspace and screen its own apps open on. Hyprland only, and your own window rules win.
 - Leaving a subshell takes its theme, fonts, window look, light or dark and dock switch with it, and coming back brings them again, unless an update changed them. Anything you changed by hand since stays yours, and Undo after applying a subshell puts back what the apply changed.
 - The preset card of a subshell now switches to it as Use does. Using only its bar stays under Mix its parts.
+- `ryoku update` no longer stops at "Reloading the desktop" on a Void PC with idle left off.
+- Doctor no longer puts boot packages on a system you converted with the shell installer.
+- On Hyprland, Super+Ctrl+1 to 0 switch desktops.
+- A video wallpaper keeps its smaller copy on every monitor, also after one is plugged in again.
 - A subshell's preset can bring its own wallpaper. Applying one straight after the download failed with "is not a file of the item", because the item was still packed.
 - The ryoku skill now points source changes at an upstream guide for the current `unstable-dev` base, the pull request template, the systemd and Hyprland dev loop, and the checkout gates.
 - The low-memory NixOS install test no longer holds back desktop publishes: it tests the NixOS port, which is outside the release (#1166).
