@@ -5,6 +5,7 @@ for finer detail.
 
 ## Unreleased
 - A subshell that cannot start no longer leaves you without a desktop: after three quick failures Ryoku switches back to its own.
+- If Ryoku's own desktop keeps stopping while parts from the Store are chosen, those parts are turned off and named on screen. You can choose them again in Settings.
 - A subshell can bring its own apps. They appear in the launcher and open without switching to it.
 - A subshell can draw its own wallpaper change over the desktop's picture. With none set, the picture changes as before.
 - A subshell can say which workspace and screen its own apps open on. Hyprland only, and your own window rules win.
