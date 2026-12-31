@@ -136,7 +136,7 @@ func (p *videoPlayer) Play(outputs []string, path, fit, tier string, onLive func
 			}
 		}
 		p.mu.Unlock()
-		if cache != "" && file == path {
+		if cache != "" {
 			cacheLivewallSource(transcodeCtx, path, src, capW, fps, p.transcode)
 		}
 	}()

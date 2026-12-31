@@ -87,6 +87,39 @@ func TestLivewallSourceStartsFromOriginalUntilCacheExists(t *testing.T) {
 	}
 }
 
+func TestLivewallSourcePrefersWiderCopyOverOriginal(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	src := filepath.Join(t.TempDir(), "four-k [loop].mp4")
+	if err := os.WriteFile(src, []byte("video"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	shape := liveShape{codec: "av1", pixFmt: "yuv420p", width: 3840, fps: 60}
+	write := func(capW int, fps string) string {
+		out := livewallCachePath(src, shape, capW, fps)
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(out, []byte("cache"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	write(1280, "24")
+	write(3840, "20")
+	if got := livewallSource(src, shape, 1440, "24"); got != src {
+		t.Fatalf("source = %q, want the original: nothing wide and fast enough", got)
+	}
+	faster := write(2560, "30")
+	if got := livewallSource(src, shape, 1440, "24"); got != faster {
+		t.Fatalf("source = %q, want the faster copy %q", got, faster)
+	}
+	write(2560, "24")
+	wide := write(1920, "24")
+	if got := livewallSource(src, shape, 1440, "24"); got != wide {
+		t.Fatalf("source = %q, want the smallest wider copy %q", got, wide)
+	}
+}
+
 func TestLiveFit(t *testing.T) {
 	if got := liveFit("Contain"); got != "fit" {
 		t.Fatalf("Contain = %q, want fit", got)
@@ -247,6 +280,60 @@ func TestVideoPlayStartsBeforeUncachedTranscode(t *testing.T) {
 	close(release)
 	if !waitFor(t, func() bool { return fileExists(cache) }) {
 		t.Fatal("completed transcode did not populate the cache")
+	}
+}
+
+func TestVideoPlayStillCopiesExactWidthWhileBiggerCopyPlays(t *testing.T) {
+	noTranscodeSettle(t)
+	marker := filepath.Join(t.TempDir(), "argv")
+	fakeLiveToolsShape(t, marker, false,
+		"codec_name=av1\npix_fmt=yuv420p\nwidth=3840\nr_frame_rate=30/1\n")
+	p := newVideoPlayer()
+	defer p.Stop()
+	src := clip(t)
+	shape := liveShape{codec: "av1", pixFmt: "yuv420p", width: 3840, fps: 30}
+	bigger := livewallCachePath(src, shape, 3840, "30")
+	exact := livewallCachePath(src, shape, 2560, "30")
+	if err := os.MkdirAll(filepath.Dir(bigger), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// The second file is an unfinished exact copy: it must not count as one.
+	for _, path := range []string{bigger, exact + ".tmp.1-1.mp4"} {
+		if err := os.WriteFile(path, []byte("cache"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	specs := make(chan transcodeSpec, 2)
+	p.transcode = func(ctx context.Context, spec transcodeSpec) error {
+		specs <- spec
+		return os.WriteFile(spec.dst, []byte("cache"), 0o644)
+	}
+
+	p.Play([]string{"DP-1"}, src, "fill", "medium", nil)
+	if !waitFor(t, func() bool { return len(readMarker(t, marker)) == 1 }) {
+		t.Fatal("player never spawned")
+	}
+	if got, want := readMarker(t, marker)[0], bigger+" 2560 fill DP-1"; got != want {
+		t.Fatalf("player argv = %q, want the bigger copy %q", got, want)
+	}
+	select {
+	case spec := <-specs:
+		if spec.src != src || spec.maxWidth != 2560 || spec.fps != 30 {
+			t.Fatalf("transcode = %+v, want %q at 2560 wide, 30 fps", spec, src)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the exact-width copy was never made")
+	}
+	if !waitFor(t, func() bool { return fileExists(exact) }) {
+		t.Fatal("completed transcode did not populate the exact-width copy")
+	}
+
+	p.Play([]string{"DP-1"}, src, "fill", "medium", nil)
+	if !waitFor(t, func() bool { return len(readMarker(t, marker)) == 2 }) {
+		t.Fatal("second player never spawned")
+	}
+	if got, want := readMarker(t, marker)[1], exact+" 2560 fill DP-1"; got != want {
+		t.Fatalf("next player argv = %q, want the exact copy %q", got, want)
 	}
 }
 
