@@ -209,13 +209,13 @@ Column {
             }
         }
         // a switch of subshells brings the last one's look back as it commits; within
-        // one, Undo has ryostore put back what the apply wrote over
+        // one, Undo has ryostore put back what a system apply wrote over
         var switched = String(Changes.value({ store: "settings", key: "subshell" }) || "") !== String(root.item.id);
-        var changed = Changes.setMany(parts, root.pageId, p.name || p.id, I18n.tr("Now using %1").arg(p.name || p.id), undefined, whole, whole);
+        // Undo leaves what was changed by hand since, so it commits by itself
+        if (Changes.setMany(parts, root.pageId, p.name || p.id, I18n.tr("Now using %1").arg(p.name || p.id), undefined, true, whole))
+            Changes.undoStack[0].then = root.undoer(switched || !system, root.look);
         if (!system)
             return;
-        if (changed)
-            Changes.undoStack[0].then = root.undoer(switched, root.look);
         root.busyId = p.id;
         var life = root.life;
         var look = root.look;
@@ -239,7 +239,7 @@ Column {
     }
 
     // holds no reference to the page, which may be gone by the time of an Undo
-    function undoer(switched, look) {
+    function undoer(noLook, look) {
         return () => {
             var done = function () {
                 Changes.reloadDesktop();
@@ -249,7 +249,7 @@ Column {
             };
             var commit = () => Bus.run("shells commit", done);
             Settings.flushWrites();
-            Settings.afterWrites(() => switched ? commit() : Changes.run(["ryostore", "internal", "look-undo"], commit, { timeout: 120000 }));
+            Settings.afterWrites(() => noLook ? commit() : Changes.run(["ryostore", "internal", "look-undo"], commit, { timeout: 120000 }));
         };
     }
 
