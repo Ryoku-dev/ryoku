@@ -745,8 +745,13 @@ func applyLookPreset(itemID, presetID string, out io.Writer) error {
 		return err
 	}
 	preset, err := itemPreset(item, presetID)
-	if err != nil || preset.System == nil {
+	if err != nil {
 		return err
+	}
+	if preset.System == nil {
+		// nothing of the look to write, but its dock switch is still the subshell's
+		prior := beginSwitchLook(item.ID, false, preset, lookPlan{})
+		return recordSwitchLook(item.ID, presetID == item.ID+"-default", prior)
 	}
 	plan, err := planLookSystem(item, *preset.System)
 	if err != nil {

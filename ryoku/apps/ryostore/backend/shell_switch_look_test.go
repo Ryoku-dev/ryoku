@@ -125,6 +125,48 @@ func TestSwitchLookApplyBeforeFirstSync(t *testing.T) {
 	}
 }
 
+// Settings leaves first, writes the selection and the preset's settings itself,
+// commits and then asks for the look: both directions of the dock switch.
+func TestSwitchLookFromSettings(t *testing.T) {
+	for _, firstDock := range []bool{false, true} {
+		f, fake := lookFixture(t, `{"windows":{"gapsIn":2},"mode":"oled"}`)
+		f.addShipped("other", defaultPresetTOML("other", ""))
+		writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "other", "data", "presets", "other-default.json"),
+			`{"components":{},"settings":{"dock.enabled":false}}`, 0o644)
+		if firstDock {
+			writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "demo", "data", "presets", "demo-default.json"),
+				`{"components":{},"settings":{"dock.enabled":false},"system":{"windows":{"gapsIn":2},"mode":"oled"}}`, 0o644)
+		}
+		own := lookAppearance(f)["gapsIn"]
+		run := func(args ...string) {
+			t.Helper()
+			if err := runInternal(args); err != nil {
+				t.Fatal(args, err)
+			}
+		}
+		dock := func() any { return getDottedConfig(f.readConfig("shell.json"), "dock.enabled") }
+		run("shells-sync")
+		run("shells-apply", "demo")
+		run("look-leave", "other", "other-default")
+		if err := mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+			state["subshell"], state["barStyle"] = "other", "other"
+			setDottedConfig(state, "dock.enabled", false)
+			return true
+		}); err != nil {
+			t.Fatal(err)
+		}
+		run("shells-sync")
+		run("look-apply", "other", "other-default")
+		if dock() != false || lookAppearance(f)["gapsIn"] != own || fake.mode != "smart" {
+			t.Fatalf("demo off %v: in other dock %v gaps %v mode %s", firstDock, dock(), lookAppearance(f)["gapsIn"], fake.mode)
+		}
+		run("shells-apply", "orpheus")
+		if dock() != nil {
+			t.Fatalf("demo off %v: dock %v after leaving, want their own", firstDock, dock())
+		}
+	}
+}
+
 // From one subshell to the next, the saved look stays the person's, also when
 // the first one is removed while in use, the ledger is broken, or a switch was
 // cut off before it wrote everything.

@@ -755,6 +755,11 @@ func runInternal(args []string) error {
 			return applyItemPreset(args[1], args[2], os.Stdout)
 		}
 		return fmt.Errorf("internal shells-apply needs <id> [preset]")
+	case "look-leave":
+		if len(args) != 3 {
+			return fmt.Errorf("internal look-leave needs <item> <preset>")
+		}
+		return leaveForSettings(args[1], args[2])
 	case "look-apply":
 		if len(args) != 3 {
 			return fmt.Errorf("internal look-apply needs <item> <preset>")

@@ -175,26 +175,31 @@ Column {
         var pl = root.plan(p);
         if (pl.missing.length > 0)
             return;
-        // switching subshells is one apply by ryostore: it takes the last one's
-        // look back before anything new is written
-        if (root.isWhole(p)) {
-            root.busyId = p.id;
-            var alive = root.life;
-            var snapshot = root.look;
-            Changes.run(["ryoku-shell", "shells", "apply", String(root.item.id), String(p.id)], function (ok, out, err) {
-                Changes.reloadDesktop();
-                Changes.touch();
-                if (snapshot)
-                    snapshot.reload();
-                if (!alive.alive)
-                    return;
-                root.busyId = "";
-                root.error = ok ? "" : String(err || out || "").trim() || I18n.tr("The look of this preset could not be applied.");
-            }, { timeout: 180000 });
+        // a switch of subshells leaves the last one first, taking its look back,
+        // then writes as below so Undo still covers it
+        if (!root.isWhole(p)) {
+            root.write(p, pl, false);
             return;
         }
-        var system = Presets.systemParts(p).length > 0;
-        var parts = pl.parts.filter(part => !Changes.same(Changes.value(part.bind), part.after));
+        root.busyId = p.id;
+        var alive = root.life;
+        Changes.run(["ryostore", "internal", "look-leave", String(root.item.id), String(p.id)], function (ok, out, err) {
+            if (!alive.alive)
+                return;
+            root.busyId = "";
+            if (!ok) {
+                root.error = String(err || "").trim() || I18n.tr("The look of this preset could not be applied.");
+                return;
+            }
+            root.write(p, pl, true);
+        }, { timeout: 120000 });
+    }
+
+    // The preset's parts as one change, then its system look.
+    function write(p, pl, whole) {
+        var system = whole || Presets.systemParts(p).length > 0;
+        // after a leave the values in hand are stale, so a switch writes every part
+        var parts = whole ? pl.parts.slice() : pl.parts.filter(part => !Changes.same(Changes.value(part.bind), part.after));
         // the last shell setting commits the desktop once every write has landed, and so does its Undo
         for (var i = parts.length - 1; i >= 0; i--) {
             if (parts[i].bind.store === "settings") {

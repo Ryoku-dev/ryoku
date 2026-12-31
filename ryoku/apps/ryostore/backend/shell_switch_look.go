@@ -155,7 +155,15 @@ func leaveSwitchLook(arriving string) error {
 			return err
 		}
 	}
-	if state.Of == "" || state.Of == arriving {
+	if state.Of == "" {
+		// values held for a switch Settings never finished
+		if len(state.Own) > 0 {
+			state.Own = map[string]json.RawMessage{}
+			return writeSwitchLook(state)
+		}
+		return nil
+	}
+	if state.Of == arriving {
 		return nil
 	}
 	keys := make([]string, 0, len(state.Applied))
@@ -373,6 +381,42 @@ func recordSwitchLook(item string, whole bool, prior map[string]json.RawMessage)
 			return err
 		}
 		delete(state.Kept, item)
+	}
+	return writeSwitchLook(state)
+}
+
+// leaveForSettings is for Settings, which writes a switch itself so it can undo
+// it: the last subshell is left first, and the person's values for what the new
+// preset sets are held until look-apply records it.
+func leaveForSettings(itemID, presetID string) error {
+	item, err := installedPresetItem(itemID)
+	if err != nil {
+		return err
+	}
+	preset, err := itemPreset(item, presetID)
+	if err != nil {
+		return err
+	}
+	var plan lookPlan
+	if preset.System != nil {
+		if plan, err = planLookSystem(item, *preset.System); err != nil {
+			return err
+		}
+	}
+	if err := leaveSwitchLook(itemID); err != nil {
+		return err
+	}
+	state, err := readSwitchLook()
+	if err != nil || state.Of != "" {
+		return err
+	}
+	planned := plannedLook(preset, plan)
+	keys := make([]string, 0, len(planned))
+	for key := range planned {
+		keys = append(keys, key)
+	}
+	if state.Own, err = readLookValues(keys); err != nil {
+		return err
 	}
 	return writeSwitchLook(state)
 }
