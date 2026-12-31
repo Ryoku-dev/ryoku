@@ -1276,7 +1276,7 @@ func updateStage2(pre string, withSystem bool) (err error) {
 	progress.at("finalize")
 	snapperPost(pre, "ryoku-update")
 	if reloadErr != nil {
-		progress.logf(i18n.Tf("the update is in, but the desktop did not reload (%v). Log out and back in", reloadErr))
+		progress.notice(i18n.T("Updated. Log out and in once to use the new desktop."))
 	}
 	return finishRun()
 }

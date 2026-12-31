@@ -401,6 +401,17 @@ Column {
         }
     }
 
+    // the update landed and the person has one more thing to do
+    Label {
+        width: view.width
+        visible: view.run.phase === "done" && view.run.notice !== ""
+        text: view.run.notice
+        typeRole: "row"
+        ink: Lithic.amber
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+    }
+
     // the update landed, and its own health check still found something
     Column {
         width: view.width

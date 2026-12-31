@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"strings"
 	"testing"
 )
 
@@ -55,4 +56,27 @@ func TestAFailedReloadDoesNotEndTheUpdate(t *testing.T) {
 		}
 		return true
 	})
+}
+
+// A desktop that did not reload still ends the run as done, so the person is
+// told on screen and in the Hub's window, not only in the log.
+func TestTheClosingNoticeReachesTheCardAndTheHub(t *testing.T) {
+	const line = "Updated. Log out and in once to use the new desktop."
+	p := &publisher{}
+	p.begin(pkgSteps)
+	t.Cleanup(p.idle)
+	p.notice(line)
+	p.finish()
+	if st := readRunState(t); st.Phase != "done" || st.Notice != line {
+		t.Fatalf("published %q %q", st.Phase, st.Notice)
+	}
+	for _, mode := range []conMode{conPlain, conVerbose, conLive} {
+		var out strings.Builder
+		c := &console{w: &out, mode: mode}
+		c.setNotice(line)
+		c.finish()
+		if !strings.Contains(out.String(), line) {
+			t.Errorf("mode %v closing lines: %s", mode, out.String())
+		}
+	}
 }

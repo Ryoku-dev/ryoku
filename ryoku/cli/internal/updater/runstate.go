@@ -87,6 +87,7 @@ type runState struct {
 	LogPath            string      `json:"logPath,omitempty"`
 	Prompt             *promptSpec `json:"prompt,omitempty"`
 	Issues             []runIssue  `json:"issues,omitempty"` // what doctor could not settle
+	Notice             string      `json:"notice,omitempty"` // what the person has to do now
 }
 
 // runIssue is a check still open after the update's own doctor run. It never
@@ -130,6 +131,7 @@ type publisher struct {
 	lastWrite          time.Time
 	stopBeat           chan struct{}
 	issues             []runIssue
+	closing            string
 }
 
 func runtimeDir() string {
@@ -524,7 +526,7 @@ func (p *publisher) write() {
 		Log: p.log, Snapshot: p.snapshot, Error: p.errMsg,
 		SnapshotsSupported: p.snapshotsSupported, SnapshotReason: p.snapshotReason,
 		Activity: p.activity, ActivityAt: p.activityAt, Prompt: p.prompt,
-		LogPath: updateLogPath(), Progress: p.fraction(), Issues: p.issues,
+		LogPath: updateLogPath(), Progress: p.fraction(), Issues: p.issues, Notice: p.closing,
 	}
 	if p.phase == "running" {
 		st.Watch = p.watch
@@ -572,6 +574,19 @@ func (p *publisher) stopHeartbeat() {
 	if p.stopBeat != nil {
 		close(p.stopBeat)
 		p.stopBeat = nil
+	}
+}
+
+// notice is a closing line the person has to act on: the terminal card and the
+// Hub's finished view both end with it.
+func (p *publisher) notice(text string) {
+	p.logf("%s", text)
+	p.mu.Lock()
+	p.closing = text
+	p.write()
+	p.mu.Unlock()
+	if con != nil {
+		con.setNotice(text)
 	}
 }
 

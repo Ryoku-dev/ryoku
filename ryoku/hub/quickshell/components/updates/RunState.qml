@@ -24,6 +24,7 @@ Item {
     property var logLines: []
     // checks doctor left open at the end of this run: { id, name, detail }
     property var issues: []
+    property string notice: ""
     property string activity: ""
     property var watch: ({})
     property string errorMsg: ""
@@ -225,6 +226,7 @@ Item {
             run.logLines = o.log || [];
         }
         run.issues = Array.isArray(o.issues) ? o.issues : [];
+        run.notice = typeof o.notice === "string" ? o.notice : "";
         var p = o.prompt || {};
         // a fresh question: the last answer was judged
         if ((p.id || "") !== run.promptId) {

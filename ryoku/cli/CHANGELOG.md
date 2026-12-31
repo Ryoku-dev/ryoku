@@ -1,11 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
-- Fixed: on a Void desktop PC with idle left off, `ryoku update` stopped at
-  "Reloading the desktop". A service with nothing to do exits and parks itself,
-  which `sv restart` reports as a timeout, so `ryoku-host svc` now counts that as
-  done. A reload that does fail no longer ends the run: doctor and the
-  post-update snapshot still happen and the reason is said at the end.
+- **`ryoku update` no longer stops at "Reloading the desktop" on a Void desktop
+  PC with idle left off.** A service with nothing to do parks itself, which
+  `sv restart` reported as a timeout. If the desktop really does not reload, the
+  update still finishes, with doctor and the snapshot, and ends by telling you
+  to log out and in once.
 - **Doctor no longer tells an older NVIDIA card to turn on power saving it does
   not have (#1363).** Runtime power-down starts with Turing. On Limine the
   rebuild it names is now `limine-mkinitcpio`.
