@@ -3,8 +3,9 @@
 ## Unreleased
 - **Super+Ctrl+1 to 0 switch desktops.** A desktop is the block of ten
   workspaces Super+N works in, and getting to another one took the overview or
-  stepping through with Super+Page Down. The shortcut lands on the workspace you
-  last used there, or on the first one when the desktop is empty.
+  stepping through with Super+Page Down. The shortcut goes back to the window you
+  last used there, or to the first workspace when the desktop is empty. An empty
+  workspace is not remembered.
 - **Custom shortcuts work again if you had changed `hyprland.lua` yourself
   (#1342, #1353).** Every moved or switched-off shortcut showed
   `bind: bad argument #1` after 2.1.1 and did nothing.
