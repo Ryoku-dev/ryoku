@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -109,6 +110,28 @@ var runRyostoreShellPreset = func(args ...string) error {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
+}
+
+var runRyostoreStorePartsOff = func() error {
+	out, err := exec.Command(ryostoreCommand(), "internal", "store-parts-off").CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+	}
+	return nil
+}
+
+// dropStoreParts takes every Store part off the desktop and names those that
+// went.
+func (d *daemon) dropStoreParts(before []string) ([]string, error) {
+	if err := runRyostoreStorePartsOff(); err != nil {
+		return nil, err
+	}
+	d.settings.reload()
+	if reply := d.commitShells(); reply != "ok" {
+		return nil, errors.New(reply)
+	}
+	stayed := d.currentShellIndex().storeParts()
+	return slices.DeleteFunc(before, func(name string) bool { return slices.Contains(stayed, name) }), nil
 }
 
 // applySubshell is `shells apply <item> [preset]`: the item's complete

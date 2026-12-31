@@ -780,6 +780,11 @@ func runInternal(args []string) error {
 			return fmt.Errorf("internal look-forget takes no arguments")
 		}
 		return forgetLook()
+	case "store-parts-off":
+		if len(args) != 1 {
+			return fmt.Errorf("internal store-parts-off takes no arguments")
+		}
+		return storePartsOff()
 	case "shells-require":
 		return runShellsRequireCommand(os.Stdout, args[1:])
 	default:

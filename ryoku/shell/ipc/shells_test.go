@@ -542,21 +542,27 @@ func TestDeadResidentSubshellIsLeft(t *testing.T) {
 // it can still be what stops it: the parts go once, and are named.
 func TestDeadFallbackDropsItsStoreParts(t *testing.T) {
 	applied := make(chan []string, 4)
-	oldPreset, oldNotify, oldSync, oldReload, answers := runRyostoreShellPreset, studioNotify, runRyostoreShellsSync, commitReload, compositorAnswers
+	oldPreset, oldNotify, oldSync, oldReload, answers := runRyostoreStorePartsOff, studioNotify, runRyostoreShellsSync, commitReload, compositorAnswers
 	t.Cleanup(func() {
-		runRyostoreShellPreset, studioNotify, runRyostoreShellsSync, commitReload, compositorAnswers = oldPreset, oldNotify, oldSync, oldReload, answers
+		runRyostoreStorePartsOff, studioNotify, runRyostoreShellsSync, commitReload, compositorAnswers = oldPreset, oldNotify, oldSync, oldReload, answers
 	})
-	runRyostoreShellPreset = func(args ...string) error { applied <- args; return nil }
+	var index shellIndex
+	runRyostoreStorePartsOff = func() error {
+		applied <- nil
+		index.Items[1].InUse = false // Eridu's went, Netscope's could not
+		return nil
+	}
 	said := make(chan string, 4)
 	studioNotify = func(text string) { said <- text }
 	compositorAnswers = func(*daemon) bool { return true }
 	commitReload = func(*daemon) string { return "ok" }
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	// still in use after the switch: it must not be tried again and again
-	index := shellIndex{Schema: 1, Active: "orpheus", Fallback: "orpheus", Items: []shellItem{
+	// one stays in use: it must not be tried again and again, nor named as gone
+	index = shellIndex{Schema: 1, Active: "orpheus", Fallback: "orpheus", Items: []shellItem{
 		{ID: "orpheus", Source: "shipped", InUse: true},
 		{ID: "eridu", Name: "Eridu", Source: "store", InUse: true},
 		{ID: "stoa", Name: "Stoa", Source: "store"},
+		{ID: "netscope", Name: "Netscope", Source: "store", InUse: true},
 	}}
 	runRyostoreShellsSync = func(bool) error {
 		body, _ := json.Marshal(index)
@@ -579,12 +585,9 @@ func TestDeadFallbackDropsItsStoreParts(t *testing.T) {
 		t.Fatal("said nothing")
 	}
 	select {
-	case args := <-applied:
-		if len(args) != 1 || args[0] != "orpheus" {
-			t.Fatalf("applied %v", args)
-		}
+	case <-applied:
 	default:
-		t.Fatal("never applied Ryoku's own")
+		t.Fatal("never took the parts off")
 	}
 	time.Sleep(200 * time.Millisecond)
 	if len(applied) != 0 {

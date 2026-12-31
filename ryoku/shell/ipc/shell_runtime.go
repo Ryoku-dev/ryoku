@@ -283,23 +283,28 @@ func (d *daemon) leaveDeadSubshell(dead deadShell, clean bool, uptime time.Durat
 	if dead.n++; dead.n < residentDeathLimit {
 		return dead
 	}
-	fmt.Fprintf(os.Stderr, "%s did not stay up; switching to %s\n", index.Active, index.Fallback)
-	// apart from this goroutine: the switch waits for the shell it supervises
+	fmt.Fprintf(os.Stderr, "%s did not stay up\n", index.Active)
 	name := index.item(index.Active).Name
 	if name == "" {
 		name = index.Active
 	}
-	notice := i18n.Tf("%s could not start, so Ryoku switched back to its own desktop", name)
-	if parts != nil {
-		notice = i18n.Tf("The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.", strings.Join(parts, ", "))
-	}
+	// apart from this goroutine: the switch waits for the shell it supervises, and
+	// the notice comes after it, as the shell that died serves notifications
 	go func() {
-		// the notice comes after the switch: the shell that died serves notifications
+		if parts != nil {
+			gone, err := d.dropStoreParts(parts)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "store parts:", err)
+			} else if len(gone) > 0 {
+				studioNotify(i18n.Tf("The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.", strings.Join(gone, ", ")))
+			}
+			return
+		}
 		if reply := d.applySubshell([]string{index.Fallback}); reply != "ok" {
 			fmt.Fprintln(os.Stderr, reply)
 			return
 		}
-		studioNotify(notice)
+		studioNotify(i18n.Tf("%s could not start, so Ryoku switched back to its own desktop", name))
 	}()
 	if parts != nil {
 		return deadShell{id: index.Active, off: true}

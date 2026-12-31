@@ -441,3 +441,23 @@ func shellPartGates(id string, shell ShellManifest) []PartGate {
 	}
 	return gates
 }
+
+// storePartsOff hands every choice a Store item holds back to Ryoku's own, its
+// widgets off: what the daemon does when the plain desktop keeps dying. Nothing
+// is uninstalled, so each can be chosen again.
+func storePartsOff() error {
+	items, _, err := shellInventory()
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if item.Source != "store" {
+			continue
+		}
+		if err := fallBackRemovedParts(item.Category, item.ID, Receipt{Shell: &item.Shell}, []string{}); err != nil {
+			return fmt.Errorf("%s/%s: %w", item.Category, item.ID, err)
+		}
+	}
+	_, err = runShellsSync(false)
+	return err
+}
