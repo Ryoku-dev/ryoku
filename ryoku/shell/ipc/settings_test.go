@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	i18n "ryoku-i18n"
 	"slices"
 	"strings"
 	"testing"
@@ -1538,5 +1539,25 @@ func TestReloadAdoptsAWriteMadeWhileItMends(t *testing.T) {
 	if got := s.themeName(); got != "Default" || s.settingsChanged() {
 		b, _ := os.ReadFile(s.path)
 		t.Fatalf("daemon holds %q, watcher sees a change = %v, disk:\n%.200s", got, s.settingsChanged(), b)
+	}
+}
+
+// The daemon sends its own notices, so it has to load the desktop's language.
+func TestTheDaemonSpeaksTheDesktopsLanguage(t *testing.T) {
+	config := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("RYOKU_LANG", "")
+	t.Setenv("RYOKU_I18N_DIR", "../../i18n/catalog")
+	t.Cleanup(func() { i18n.Use("en") })
+	path := filepath.Join(config, "ryoku", "shell.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"language":"es"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	newSettingsStore(path)
+	if got := i18n.Lang(); got != "es" {
+		t.Fatalf("language %q, want es", got)
 	}
 }

@@ -15,6 +15,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	i18n "ryoku-i18n"
 	wm "ryoku-wm"
 )
 
@@ -1220,6 +1221,8 @@ func newSettingsStore(path string) *settingsStore {
 	if fi, err := os.Stat(path); err == nil {
 		s.inode = settingsInode(fi)
 	}
+	// the daemon's own messages speak the desktop's language
+	i18n.Use("")
 	return s
 }
 
@@ -1630,6 +1633,7 @@ func (s *settingsStore) reload() {
 	s.raw, s.cur = raw, cur
 	frame := s.frameLocked()
 	s.mu.Unlock()
+	i18n.Use("")
 	s.notify(frame)
 }
 
