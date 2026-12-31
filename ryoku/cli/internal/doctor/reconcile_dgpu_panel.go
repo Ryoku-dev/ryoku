@@ -5,12 +5,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"ryoku-cli/internal/host"
+	"ryoku-cli/internal/keyboard"
 
 	i18n "ryoku-i18n"
 )
@@ -61,6 +63,7 @@ type dgpuState struct {
 	watts       float64  // measured idle draw in W, -1 when unknown
 	rtd3        string   // NVIDIA's own "Runtime D3 status" line, "" when absent
 	holders     []string // processes with the dGPU's device nodes open (context only)
+	preTuring   bool     // NVIDIA driver on a card it cannot runtime-suspend
 }
 
 // cardInfo is one DRM card's identity from its device uevent.
@@ -90,6 +93,7 @@ var gatherDgpuState = func() dgpuState {
 	}
 	s.present = true
 	s.slot = info.slot
+	s.preTuring = info.driver == "nvidia" && preTuringNvidia(nvidiaPCIOutput())
 	connectors := connectedConnectors()
 	s.panelOnDgpu = allConnectorsOnDgpu(dcard, connectors)
 	s.dgpuOutputs = outputsOnCard(dcard, connectors)
@@ -106,6 +110,14 @@ var gatherDgpuState = func() dgpuState {
 	}
 	return s
 }
+
+// preTuringNvidia: a Kepler, Maxwell, Pascal or Volta chip code in lspci.
+// NVIDIA's runtime D3 starts at Turing, so nothing here can help them (#1363).
+var preTuringChip = regexp.MustCompile(`(?im)nvidia.*\bG[KMPV][0-9]{3}`)
+
+func preTuringNvidia(lspci string) bool { return preTuringChip.MatchString(lspci) }
+
+var bootImageRebuildHint = keyboard.BootImageRebuildHint
 
 // drmCards maps each real DRM card (cardN, not its cardN-CONNECTOR subdevices)
 // to its driver and PCI slot from the device uevent.
@@ -396,7 +408,9 @@ func dgpuRtd3OffFix() string {
 	if manager == host.XBPS {
 		return i18n.T("the NVIDIA driver reports runtime D3 power management off for this card, so it can never power down. Enable fine-grained control with `NVreg_DynamicPowerManagement=0x02` in a /etc/modprobe.d/nvidia.conf `options nvidia` line, then rebuild the dracut initramfs with XBPS (`sudo xbps-reconfigure -f <kernel package>`) or directly (`sudo dracut --regenerate-all --force`), and reboot.")
 	}
-	return i18n.T("the NVIDIA driver reports runtime D3 power management off for this card, so it can never power down. Enable fine-grained control with `NVreg_DynamicPowerManagement=0x02` in a /etc/modprobe.d/nvidia.conf `options nvidia` line, rebuild the initramfs (`sudo mkinitcpio -P`), and reboot.")
+	// replaced after translating, so every language keeps its sentence
+	return strings.ReplaceAll(i18n.T("the NVIDIA driver reports runtime D3 power management off for this card, so it can never power down. Enable fine-grained control with `NVreg_DynamicPowerManagement=0x02` in a /etc/modprobe.d/nvidia.conf `options nvidia` line, rebuild the initramfs (`sudo mkinitcpio -P`), and reboot."),
+		"sudo mkinitcpio -P", bootImageRebuildHint())
 }
 
 // dgpuHeldFix applies when the driver says runtime D3 is on yet the card has still
@@ -452,6 +466,9 @@ func planDgpuPanel(s dgpuState) recResult {
 	}
 	if !s.present {
 		return okRes(i18n.T("single-GPU laptop: no discrete GPU to idle"))
+	}
+	if s.preTuring {
+		return okRes(i18n.T("this NVIDIA card is older than Turing, so the driver cannot power it down when idle"))
 	}
 	if !s.panelOnDgpu {
 		if dgpuCanSuspend(s.status, s.suspended) {

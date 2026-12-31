@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Doctor no longer tells an older NVIDIA card to turn on power saving it does
+  not have (#1363).** Runtime power-down starts with Turing. On Limine the
+  rebuild it names is now `limine-mkinitcpio`.
 - **Doctor no longer says the console disagrees when it cannot tell (#1350).**
   A console keymap named by a file path, as NixOS writes it, was reported as the
   wrong layout on every run.

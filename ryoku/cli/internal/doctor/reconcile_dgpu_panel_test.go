@@ -145,10 +145,13 @@ func TestDgpuExternalOutputExplainsNeverSuspendedCard(t *testing.T) {
 }
 
 func TestDgpuRtd3OffFixMatchesHost(t *testing.T) {
-	t.Run("Arch keeps mkinitcpio advice", func(t *testing.T) {
+	t.Run("Arch names the rebuild this box uses", func(t *testing.T) {
 		t.Setenv("RYOKU_HOST_PKGMGR", "pacman")
+		hint := bootImageRebuildHint
+		t.Cleanup(func() { bootImageRebuildHint = hint })
+		bootImageRebuildHint = func() string { return "sudo limine-mkinitcpio" }
 
-		want := "the NVIDIA driver reports runtime D3 power management off for this card, so it can never power down. Enable fine-grained control with `NVreg_DynamicPowerManagement=0x02` in a /etc/modprobe.d/nvidia.conf `options nvidia` line, rebuild the initramfs (`sudo mkinitcpio -P`), and reboot."
+		want := "the NVIDIA driver reports runtime D3 power management off for this card, so it can never power down. Enable fine-grained control with `NVreg_DynamicPowerManagement=0x02` in a /etc/modprobe.d/nvidia.conf `options nvidia` line, rebuild the initramfs (`sudo limine-mkinitcpio`), and reboot."
 		if got := dgpuRtd3OffFix(); got != want {
 			t.Errorf("Arch repair advice changed:\ngot:  %q\nwant: %q", got, want)
 		}
@@ -338,5 +341,24 @@ func TestRtd3Off(t *testing.T) {
 		if !rtd3Off(v) {
 			t.Errorf("rtd3Off(%q) = false, want true", v)
 		}
+	}
+}
+
+// #1363: runtime D3 starts at Turing, so an older card gets no hint about it.
+func TestDgpuPreTuring(t *testing.T) {
+	for name, old := range map[string]bool{
+		"01:00.0 3D controller: NVIDIA Corporation GP107GLM [Quadro P2000 Mobile]":               true,
+		"01:00.0 3D controller: NVIDIA Corporation GM107M [GeForce GTX 950M]":                    true,
+		"01:00.0 VGA compatible controller: NVIDIA Corporation TU117M [GeForce GTX 1650 Mobile]": false,
+		"01:00.0 VGA compatible controller: NVIDIA Corporation GA106M [GeForce RTX 3060]":        false,
+		"00:02.0 VGA compatible controller: Intel Corporation GP107 lookalike":                   false,
+	} {
+		if got := preTuringNvidia(name); got != old {
+			t.Errorf("preTuringNvidia(%q) = %v, want %v", name, got, old)
+		}
+	}
+	res := planDgpuPanel(dgpuState{laptop: true, present: true, preTuring: true, rtd3: "Disabled by default", suspended: 0, status: "active"})
+	if res.remedy != "" || res.status != okRes("").status {
+		t.Errorf("a pre-Turing card must pass with nothing to do, got %+v", res)
 	}
 }
