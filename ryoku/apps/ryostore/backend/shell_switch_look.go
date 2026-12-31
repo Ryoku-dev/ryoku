@@ -441,12 +441,12 @@ func recordSwitchLook(item string, whole bool, prior map[string]json.RawMessage)
 	if err != nil {
 		return err
 	}
-	if err := noteAfter(&state); err != nil {
-		return err
-	}
 	if currentSubshell() != item {
-		if len(state.After) == 0 {
+		if len(state.Before) == 0 {
 			return nil
+		}
+		if err := noteAfter(&state); err != nil {
+			return err
 		}
 		return writeSwitchLook(state)
 	}
@@ -488,6 +488,9 @@ func recordSwitchLook(item string, whole bool, prior map[string]json.RawMessage)
 			return err
 		}
 		delete(state.Kept, item)
+	}
+	if err := noteAfter(&state); err != nil {
+		return err
 	}
 	return writeSwitchLook(state)
 }
@@ -597,6 +600,8 @@ func undoSwitchLook() error {
 			} else {
 				delete(state.Applied, key)
 			}
+		} else if applied, ok := state.BeforeApplied[key]; ok && bytes.Equal(now[key], compactJSON(applied)) {
+			state.Applied[key] = applied
 		}
 	}
 	if err := writeLookValues(back); err != nil {

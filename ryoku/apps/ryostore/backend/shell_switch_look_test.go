@@ -269,6 +269,81 @@ func TestSwitchLookApplyUndo(t *testing.T) {
 	}
 }
 
+// Undo of a switch brings the old subshell back as it was left, also when the
+// one switched to had a kept look of its own.
+func TestSwitchLookUndoBesideKept(t *testing.T) {
+	f, _ := lookFixture(t, `{"windows":{"gapsIn":2},"mode":"oled"}`)
+	f.addShipped("other", defaultPresetTOML("other", ""))
+	writeShellTestFile(t, filepath.Join(f.shipped, "subshells", "other", "data", "presets", "other-default.json"),
+		`{"components":{},"settings":{},"system":{"windows":{"gapsIn":7}}}`, 0o644)
+	run := func(args ...string) {
+		t.Helper()
+		if err := runInternal(args); err != nil {
+			t.Fatal(args, err)
+		}
+	}
+	run("shells-sync")
+	run("shells-apply", "demo")
+	run("shells-apply", "demo", "demo-night")
+	run("shells-apply", "other")
+	run("look-leave", "demo", "demo-default")
+	choose := func(id string) {
+		t.Helper()
+		if err := mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+			state["subshell"], state["barStyle"] = id, id
+			return true
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	choose("demo")
+	run("shells-sync")
+	run("look-apply", "demo", "demo-default")
+	choose("other") // Undo
+	run("shells-sync")
+	if gaps := lookAppearance(f)["gapsIn"]; gaps != float64(7) {
+		t.Fatalf("after Undo gaps %v, want other's 7", gaps)
+	}
+}
+
+// One subshell, own dock on: a preset turns it on over a default that had it
+// off; after Undo and leaving, the dock is the person's again.
+func TestSwitchLookDockUndo(t *testing.T) {
+	f, _ := lookFixture(t, `{}`)
+	root := filepath.Join(f.shipped, "subshells", "demo", "data", "presets")
+	writeShellTestFile(t, filepath.Join(root, "demo-default.json"), `{"components":{},"settings":{"dock.enabled":false}}`, 0o644)
+	writeShellTestFile(t, filepath.Join(root, "demo-night.json"), `{"components":{},"settings":{"dock.enabled":true}}`, 0o644)
+	run := func(args ...string) {
+		t.Helper()
+		if err := runInternal(args); err != nil {
+			t.Fatal(args, err)
+		}
+	}
+	dock := func(on ...bool) any {
+		t.Helper()
+		if len(on) > 0 {
+			if err := mutateConfigState(defaultShellConfigPath(), func(state map[string]any) bool {
+				setDottedConfig(state, "dock.enabled", on[0])
+				return true
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return getDottedConfig(f.readConfig("shell.json"), "dock.enabled")
+	}
+	dock(true)
+	run("shells-sync")
+	run("shells-apply", "demo")
+	dock(true) // Settings writes the preset's parts first
+	run("look-apply", "demo", "demo-night")
+	dock(false) // and Undo writes them back first
+	run("look-undo")
+	run("shells-apply", "orpheus")
+	if dock() != true {
+		t.Fatalf("dock %v on Ryoku's own, want it on", dock())
+	}
+}
+
 // From one subshell to the next, the saved look stays the person's, also when
 // the first one is removed while in use, the ledger is broken, or a switch was
 // cut off before it wrote everything.
