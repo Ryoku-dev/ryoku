@@ -1041,14 +1041,19 @@ Scope {
 
 
         // right-click empty desktop = the desktop menu. sits behind the widgets
-        // (which own their own right-click) and only takes RightButton, so
-        // left-clicks on wallpaper fall through instead of being silently
+        // (which own their own right-click). A left press only drops the icon
+        // selection and is passed on, so nothing on wallpaper is silently
         // swallowed. Off while composing: the editor's toolbar owns the canvas.
         MouseArea {
             anchors.fill: parent
             enabled: !root.stageComposing
-            acceptedButtons: Qt.RightButton
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             onPressed: mouse => {
+                if (mouse.button === Qt.LeftButton) {
+                    desktopIcons.item?.clickAway(mouse.x, mouse.y);
+                    mouse.accepted = false;
+                    return;
+                }
                 if (desktopIcons.item
                     && desktopIcons.item.openContextAt(mouse.x, mouse.y))
                     return;

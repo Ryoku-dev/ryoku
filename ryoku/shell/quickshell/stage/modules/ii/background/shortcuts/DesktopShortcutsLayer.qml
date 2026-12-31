@@ -146,6 +146,12 @@ Item {
         if (root.selectedIds.length > 0)
             root.selectedIds = [];
     }
+    // A press on the desktop outside the editor, where no marquee runs: one
+    // that lands on no icon lets the selection go.
+    function clickAway(x, y) {
+        if (!root.covers(Qt.rect(x, y, 1, 1)))
+            root.clearSelection();
+    }
     function removeSelection() {
         if (root.selectedIds.length === 0)
             return;
