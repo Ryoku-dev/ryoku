@@ -210,7 +210,7 @@ Column {
         }
         // a switch of subshells brings the last one's look back as it commits; within
         // one, Undo has ryostore put back what a system apply wrote over
-        var switched = String(Changes.value({ store: "settings", key: "subshell" }) || "") !== String(root.item.id);
+        var switched = Presets.switchesSubshell(whole, Changes.value({ store: "settings", key: "subshell" }), root.item.id);
         // Undo leaves what was changed by hand since, so it commits by itself
         if (Changes.setMany(parts, root.pageId, p.name || p.id, I18n.tr("Now using %1").arg(p.name || p.id), undefined, true, whole))
             Changes.undoStack[0].then = root.undoer(switched || !system, root.look);

@@ -193,3 +193,9 @@ test('a complete subshell hands back what another store subshell left chosen, an
     assert.deepEqual(ids({}, { 'designs.clipboard': 'end-4-pc-clipboard' }), []);
     assert.deepEqual(plain(presets.leftoverKinds(null, 'end-4-pc', null, () => 'x')), []);
 });
+
+test('only a whole desktop card switches subshells, so its Undo is not the only way back', () => {
+    assert.equal(presets.switchesSubshell(true, 'orpheus', 'demo'), true);
+    assert.equal(presets.switchesSubshell(true, 'demo', 'demo'), false);
+    assert.equal(presets.switchesSubshell(false, 'orpheus', 'stoa'), false);
+});

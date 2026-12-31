@@ -235,3 +235,9 @@ function leftoverKinds(index, itemId, components, value) {
         });
     });
 }
+
+// whether applying a card leaves one subshell for another: only a whole desktop
+// sets the subshell, a standalone bar's card changes the parts and leaves it
+function switchesSubshell(whole, current, itemId) {
+    return !!whole && String(current || "") !== String(itemId);
+}
