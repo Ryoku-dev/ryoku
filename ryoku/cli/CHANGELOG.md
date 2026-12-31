@@ -15,6 +15,11 @@
 - **Doctor no longer reports the equalizer as sound on the wrong device (#1330).**
   With the equalizer as the default output, its own way to the speakers counted
   as a stray stream at every run. The sound itself was fine.
+- **Doctor no longer puts boot packages on a system you converted.** The shell
+  installer leaves your bootloader, initramfs and snapshots alone, and the first
+  `ryoku update` then installed Limine, Plymouth, linux-firmware, snap-pac and
+  the developer toolchain you had not picked. Nothing you already have is
+  removed. A no to the snapshot helpers is now remembered.
 - **Once Ryoku Ember is turned off in Ryoni, voice control and agents send it
   nothing.** The desktop went on sending it what you said and pictures of your
   screen. If you have a TypeSafe key of your own, that answers in its place.

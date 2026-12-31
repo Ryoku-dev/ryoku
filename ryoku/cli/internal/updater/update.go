@@ -18,6 +18,7 @@ import (
 	"ryoku-cli/internal/vault"
 	i18n "ryoku-i18n"
 	wm "ryoku-wm"
+	"slices"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -1709,8 +1710,17 @@ func gatherSnapHelpers() snapHelpers {
 		snapperConfigured: sys.Exists("/etc/snapper/configs/root"),
 		snapPac:           sys.PkgInstalled("snap-pac"),
 		limineSync:        sys.PkgInstalled("limine-snapper-sync"),
-		limine:            sys.PkgInstalled("limine"),
+		limine:            limineBoot(),
 	}
+}
+
+// limineBoot reports a boot Ryoku's Limine tooling manages. A converted GRUB
+// box can carry the limine package without booting through it.
+func limineBoot() bool {
+	if updatePackageManager() == host.Pacman {
+		return sys.Has("limine-entry-tool") || sys.Has("limine-mkinitcpio")
+	}
+	return sys.PkgInstalled("limine")
 }
 
 // wantedSnapperHelpers: which snapshot helpers to offer, given the facts. pure,
@@ -1743,7 +1753,7 @@ func offerSnapperHelpers() {
 	if supported, _ := snapshotCapability(); !supported {
 		return
 	}
-	want := wantedSnapperHelpers(gatherSnapHelpers())
+	want := slices.DeleteFunc(wantedSnapperHelpers(gatherSnapHelpers()), Declined)
 	if len(want) == 0 {
 		return
 	}
@@ -1757,8 +1767,16 @@ func offerSnapperHelpers() {
 		}
 	}
 	detail := strings.Join(want, " + ") + i18n.T(" back the rollback safety net (") + strings.Join(blurbs, ", ") + ")."
-	if !askInstall(i18n.T("Enable snapshot helpers?"), detail, want) {
-		progress.logf(i18n.T("Snapshot helpers skipped (%s); ryoku doctor keeps recommending them"), strings.Join(want, ", "))
+	install, answered := askInstall(i18n.T("Enable snapshot helpers?"), detail, want)
+	if !install {
+		if !answered {
+			progress.logf(i18n.T("Snapshot helpers skipped (%s); ryoku doctor keeps recommending them"), strings.Join(want, ", "))
+			return
+		}
+		// A no is kept: not asked again, not warned about.
+		for _, p := range want {
+			Decline(p)
+		}
 		return
 	}
 	progress.logf(i18n.T("Installing snapshot helpers: %s"), strings.Join(want, ", "))
@@ -1788,19 +1806,20 @@ func installSnapshotHelper(name string) error {
 
 // askInstall: consent for installing pkgs. hub-launched update
 // (RYOKU_UPDATE_UI=hub) -> ask through the run-state prompt and wait.
-// plain terminal -> y/N. non-interactive -> decline.
-func askInstall(title, detail string, pkgs []string) bool {
+// plain terminal -> y/N. non-interactive -> decline. answered is false when
+// nobody was there, so that is not remembered as a no.
+func askInstall(title, detail string, pkgs []string) (install, answered bool) {
 	if updateUI() == "hub" {
 		publishPrompt("snapper-helpers", title, detail, []string{"Install", "Skip"})
 		choice, ok := awaitAnswer(120 * time.Second)
 		progress.resume()
-		return ok && choice == "Install"
+		return ok && choice == "Install", ok
 	}
 	if sys.StdinIsTTY() {
 		resp := con.ask(fmt.Sprintf(i18n.T("%s install %s? [y/N]"), title, strings.Join(pkgs, ", ")))
-		return resp == "y" || resp == "yes"
+		return resp == "y" || resp == "yes", true
 	}
-	return false
+	return false, false
 }
 
 // runFreshDoctor runs `ryoku doctor` after the new binary lands, so the

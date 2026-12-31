@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"ryoku-cli/bootchain"
 	"ryoku-cli/internal/host"
 	"ryoku-cli/internal/ryokuapps"
 	"ryoku-cli/internal/ryokumanifest"
@@ -204,7 +205,7 @@ type Plan struct {
 // box has no reason to carry amd-ucode) and compositor packages belong to the
 // switch, so neither lane appears here.
 func ownLanes(m ryokumanifest.Manifest) [][]string {
-	return [][]string{m.Base, m.Dev, m.FirstParty, m.AUR, m.Provisioned}
+	return [][]string{m.Base, devLane(m), m.FirstParty, m.AUR, m.Provisioned}
 }
 
 // convergeLanes is the subset this package's reconciler moves. The provisioned
@@ -212,8 +213,32 @@ func ownLanes(m ryokumanifest.Manifest) [][]string {
 // that arrived as dependencies), so installing it here would be a second
 // pacman transaction over the same names.
 func convergeLanes(m ryokumanifest.Manifest) [][]string {
-	return [][]string{m.Base, m.Dev, m.FirstParty, m.AUR}
+	return [][]string{m.Base, devLane(m), m.FirstParty, m.AUR}
 }
+
+// Converted reports a box ryoku-shell-install took over: it saves a backup
+// before it touches anything. ponytail: the record is the installing user's, so
+// a second account is not recognised; a system marker would be the fix.
+var Converted = func() bool {
+	found, _ := filepath.Glob(filepath.Join(sys.StateDir(), "shell-install", "backup-*"))
+	return len(found) > 0
+}
+
+// devLane is the developer toolchain, which the shell installer leaves to the
+// person on a converted box. Whoever picked it there has it installed already.
+func devLane(m ryokumanifest.Manifest) []string {
+	if Converted() {
+		return nil
+	}
+	return m.Dev
+}
+
+// Declined reports a package the person said no to, and Decline records it.
+// The doctor package owns the ledger and sets both.
+var (
+	Declined = func(string) bool { return false }
+	Decline  = func(string) {}
+)
 
 func nameSet(lanes [][]string) map[string]bool {
 	set := map[string]bool{}
@@ -229,6 +254,13 @@ func nameSet(lanes [][]string) map[string]bool {
 	// the manifest neither delivers it nor counts it missing.
 	for _, n := range ryokuapps.HeldPackages() {
 		delete(set, n)
+	}
+	// A converted box keeps its own boot setup: what the installer leaves out
+	// stays out.
+	if Converted() {
+		for n := range bootchain.Skip {
+			delete(set, n)
+		}
 	}
 	return set
 }

@@ -25,6 +25,7 @@ import (
 	"sync"
 	"time"
 
+	"ryoku-cli/bootchain"
 	"ryoku-i18n"
 	installerplan "ryoku-installerplan"
 	wm "ryoku-wm"
@@ -240,22 +241,6 @@ func alignNewerRyokuPackages(e *engine, d *distro) error {
 const ryokuOverwriteGlob = "/usr/bin/ryoku-*," +
 	"/usr/share/polkit-1/rules.d/*ryoku*.rules," +
 	"/usr/share/plymouth/themes/ryoku/*"
-
-// bootChainSkip: base.packages entries a shell-converted box must NOT get -- it
-// already owns its bootloader, initramfs, encryption and snapshot stack, and
-// (re)installing these would rewrite its boot. Everything else in base.packages
-// installs, so a shell box matches the ISO's set with no second hand-kept list
-// to drift out of sync.
-var bootChainSkip = map[string]bool{
-	"base": true, "base-devel": true, "linux": true, "linux-firmware": true,
-	"linux-headers": true, "mkinitcpio": true, "sudo": true, "btrfs-progs": true,
-	"dosfstools": true, "efibootmgr": true, "limine": true, "plymouth": true,
-	"snapper": true, "snap-pac": true,
-	// the limine hook packages pull limine + mkinitcpio back as depends and ship
-	// /etc/pacman.d/hooks entries that collide with a host keeping its own boot
-	// stack (Garuda's garuda-hooks owns 90-mkinitcpio-install.hook, #58).
-	"limine-mkinitcpio-hook": true, "limine-snapper-sync": true,
-}
 
 // the standard Ryoku extras, all best-effort here. ryogami (the wallpaper
 // daemon, from the [ryoku] repo) and matugen (the palette generator, from the
@@ -2028,7 +2013,7 @@ func (e *engine) readBasePackages() ([]string, error) {
 			ln = ln[:i]
 		}
 		ln = strings.TrimSpace(ln)
-		if ln == "" || bootChainSkip[ln] {
+		if ln == "" || bootchain.Skip[ln] {
 			continue
 		}
 		pkgs = append(pkgs, ln)

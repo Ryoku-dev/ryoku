@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"ryoku-cli/internal/sys"
+	"ryoku-cli/internal/updater"
 )
 
 // Ledger of packages Ryoku installed itself (the shipped apps, the ASUS daemon).
@@ -41,6 +42,12 @@ func recordProvisioned(pkg string) {
 	}
 	defer f.Close()
 	_, _ = f.WriteString(pkg + "\n")
+}
+
+// the updater asks about snapshot helpers and records a no in the same ledger.
+func init() {
+	updater.Declined = func(pkg string) bool { return provisioned()[pkg] }
+	updater.Decline = recordProvisioned
 }
 
 // removedByUser reports whether pkg was provisioned by the doctor before and

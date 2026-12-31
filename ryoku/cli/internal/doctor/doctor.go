@@ -912,9 +912,12 @@ type snapperState struct {
 	confdContents          string
 	snapperInstalled       bool
 	snapPacInstalled       bool
-	limineInstalled        bool
-	limineSyncInstalled    bool
-	limineSyncEnabled      bool
+	// declined, or a converted box, which keeps its own snapshot stack.
+	snapPacLeftOut      bool
+	limineInstalled     bool // Ryoku manages a Limine boot here
+	limineSyncDeclined  bool
+	limineSyncInstalled bool
+	limineSyncEnabled   bool
 }
 
 // planSnapper picks the branch from observed state. pure, no IO. the
@@ -960,19 +963,19 @@ func planSnapper(s snapperState) (snapperOutcome, []string) {
 	if !s.snapperInstalled {
 		problems = append(problems, fmt.Sprintf(i18n.T("snapper is not installed; the root config exists but cannot be used (%s)"), doctorInstallAdvice("snapper")))
 	}
-	if manager == host.Pacman && !s.snapPacInstalled {
+	if manager == host.Pacman && !s.snapPacInstalled && !s.snapPacLeftOut {
 		problems = append(problems, i18n.T("snap-pac is not installed, so pacman transactions are not auto-snapshotted (sudo pacman -S snap-pac)"))
 	}
 	// only meaningful under Limine; a GRUB box (converted CachyOS and the
 	// like) is healthy without it and must not warn forever.
 	if s.limineInstalled {
-		if !s.limineSyncInstalled {
+		if !s.limineSyncInstalled && !s.limineSyncDeclined {
 			advice := "ryoku-pkg-aur-add limine-snapper-sync"
 			if manager == host.XBPS {
 				advice = doctorInstallAdvice("limine-snapper-sync")
 			}
 			problems = append(problems, fmt.Sprintf(i18n.T("limine-snapper-sync is not installed, so snapshots are not in the Limine boot menu (%s)"), advice))
-		} else if !s.limineSyncEnabled {
+		} else if s.limineSyncInstalled && !s.limineSyncEnabled {
 			problems = append(problems, fmt.Sprintf(i18n.T("limine-snapper-sync.service is disabled, so new snapshots never reach the Limine boot menu (%s)"), systemServiceEnableAdvice("limine-snapper-sync.service", true)))
 		}
 	}
@@ -994,7 +997,9 @@ func gatherSnapperState() snapperState {
 		optedOut:            sys.Exists("/etc/ryoku/snapshots-disabled"),
 		snapperInstalled:    doctorPackageInstalled("snapper"),
 		snapPacInstalled:    manager == host.Pacman && doctorPackageInstalled("snap-pac"),
-		limineInstalled:     doctorPackageInstalled("limine"),
+		snapPacLeftOut:      updater.Converted() || updater.Declined("snap-pac"),
+		limineInstalled:     limineManagedBoot(),
+		limineSyncDeclined:  updater.Declined("limine-snapper-sync"),
 		limineSyncInstalled: doctorPackageInstalled("limine-snapper-sync"),
 		limineSyncEnabled:   systemServiceEnabled("limine-snapper-sync.service"),
 	}

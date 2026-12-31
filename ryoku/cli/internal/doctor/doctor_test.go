@@ -451,6 +451,8 @@ func TestPlanSnapper(t *testing.T) {
 		{"configured but limine-snapper-sync missing recommends it", noLimineSync(), snapperWarnInconsistent, "limine-snapper-sync"},
 		{"sync installed but service disabled tells the exact enable", syncDisabled(), snapperWarnInconsistent, "limine-snapper-sync.service is disabled"},
 		{"non-limine box is healthy without the sync package", nonLimine(), snapperOK, ""},
+		{"a converted or declined box does not nag about snap-pac", func() snapperState { s := noSnapPac(); s.snapPacLeftOut = true; return s }(), snapperOK, ""},
+		{"a no to limine-snapper-sync is not nagged about", func() snapperState { s := noLimineSync(); s.limineSyncDeclined = true; return s }(), snapperOK, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

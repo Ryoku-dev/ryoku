@@ -44,3 +44,9 @@ replace ryoku-installerplan => ../installation/installerplan
 require github.com/ryoku-dev/ryoku/docs/lithic/library/go v0.0.0
 
 replace github.com/ryoku-dev/ryoku/docs/lithic/library/go => ../docs/lithic/library/go
+
+// the one list of boot packages a converted machine does not get, shared with
+// doctor. Only ryoku-cli/bootchain is imported, which needs nothing else.
+require ryoku-cli v0.0.0
+
+replace ryoku-cli => ../ryoku/cli
