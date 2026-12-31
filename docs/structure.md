@@ -77,7 +77,7 @@ truth for the live desktop.
   and the keybind helpers are shell verbs. It deploys to `~/.config/niri/`.
   See `docs/compositors.md`.
 - `dictation/` voice typing, Ryoku's own: `src/` is the `ryoku-dictate` daemon
-  (PipeWire capture, transcribe.cpp and TinyASR inference, Wayland
+  (PipeWire capture, transcribe.cpp, TinyASR, and sherpa-onnx inference, Wayland
   virtual-keyboard insertion), `proto/` the protocol XML it generates from, `systemd/user/` its
   on-demand unit, and `README.md` the socket contract, the settings file and the
   model catalogue. The desktop reaches it only through `ryoku-shell`

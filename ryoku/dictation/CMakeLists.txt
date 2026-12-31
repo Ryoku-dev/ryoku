@@ -1,9 +1,10 @@
 # ryoku-dictate: Ryoku's own voice typing engine.
 #
 # Capture is PipeWire, insertion is the Wayland virtual-keyboard protocol, and
-# speech engines are transcribe.cpp (MIT, ggml) and TinyASR (Apache-2.0), both
-# pinned at a revision. The engines are fetched at build time, never vendored
-# into the tree: an upgrade is one version and one hash.
+# speech engines are transcribe.cpp (MIT, ggml), TinyASR (Apache-2.0), and
+# sherpa-onnx (Apache-2.0), all pinned at a revision. The engines are fetched
+# at build time, never vendored into the tree: an upgrade is one version and
+# one hash.
 #
 # The binary ships prebuilt in ryoku-dictation, so the installed machine needs
 # no toolchain, no Python, and no second process for the meter.
@@ -118,6 +119,30 @@ add_library(tinyasr STATIC IMPORTED GLOBAL)
 set_target_properties(tinyasr PROPERTIES IMPORTED_LOCATION "${TINYASR_LIBRARY}")
 add_dependencies(tinyasr tinyasr-build)
 
+# Peel Listen 1 uses sherpa-onnx's C API for its Zipformer transducer. Compile
+# against pinned headers; the model and CPU runtime are downloaded from
+# Settings together, only when the user selects Peel Listen 1.
+set(SHERPA_ONNX_VERSION 2.0.4)
+set(SHERPA_ONNX_SOURCE_SHA256 f3688e5c97c6f2bf8cfd2bcfb4740005373a281054663162c52b026eebca2de1)
+if(SHERPA_ONNX_SRC)
+    set(SHERPA_ONNX_ROOT "${SHERPA_ONNX_SRC}")
+else()
+    FetchContent_Declare(sherpa_onnx_headers
+        URL "https://github.com/k2-fsa/sherpa-onnx/archive/refs/tags/v${SHERPA_ONNX_VERSION}.tar.gz"
+        URL_HASH "SHA256=${SHERPA_ONNX_SOURCE_SHA256}")
+    FetchContent_GetProperties(sherpa_onnx_headers)
+    if(NOT sherpa_onnx_headers_POPULATED)
+        FetchContent_Populate(sherpa_onnx_headers)
+    endif()
+    set(SHERPA_ONNX_ROOT "${sherpa_onnx_headers_SOURCE_DIR}")
+endif()
+
+foreach(required IN ITEMS "${SHERPA_ONNX_ROOT}/sherpa-onnx/c-api/c-api.h"
+                          "${SHERPA_ONNX_ROOT}/LICENSE")
+    if(NOT EXISTS "${required}")
+        message(FATAL_ERROR "Peel Listen build input is incomplete: ${required}")
+    endif()
+endforeach()
 # ── the Wayland protocol we implement ───────────────────────────────────────
 find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
 set(VK_XML "${CMAKE_CURRENT_SOURCE_DIR}/proto/virtual-keyboard-unstable-v1.xml")
@@ -134,6 +159,7 @@ add_executable(ryoku-dictate
     src/main.cpp
     src/config.cpp
     src/engine.cpp
+    src/peel_text.cpp
     src/tinyasr_json.cpp
     src/capture.cpp
     src/insert.cpp
@@ -143,6 +169,7 @@ add_executable(ryoku-dictate
 target_include_directories(ryoku-dictate PRIVATE
     src
     "${CMAKE_CURRENT_BINARY_DIR}"
+    "${SHERPA_ONNX_ROOT}"
     "${TINYASR_ROOT}/include")
 target_link_libraries(ryoku-dictate PRIVATE
     transcribe
@@ -155,6 +182,13 @@ target_link_libraries(ryoku-dictate PRIVATE
     m
     rt)
 
+add_custom_command(TARGET ryoku-dictate POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/ryoku-dictation-licenses"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+        "${SHERPA_ONNX_ROOT}/LICENSE"
+        "${CMAKE_CURRENT_BINARY_DIR}/ryoku-dictation-licenses/LICENSE.sherpa-onnx"
+    VERBATIM)
+
 
 set_target_properties(ryoku-dictate PROPERTIES
     INSTALL_RPATH "$ORIGIN/../lib/ryoku/dictation")
@@ -163,6 +197,7 @@ if(RYOKU_DICTATION_TEST)
     enable_testing()
     add_executable(dictate-test
         tests/main.cpp
+        src/peel_text.cpp
         src/tinyasr_json.cpp
         src/config.cpp
         src/wav.cpp

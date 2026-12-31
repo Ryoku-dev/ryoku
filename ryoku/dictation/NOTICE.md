@@ -29,6 +29,29 @@ following third-party work.
   linked into `ryoku-dictate`. Its language packs are separate downloads from
   Settings, not part of the engine package.
 
+## sherpa-onnx and ONNX Runtime
+
+- Upstream: https://github.com/k2-fsa/sherpa-onnx
+- Revision: v2.0.4 (headers pinned in `ryoku/dictation/CMakeLists.txt`; the
+  Linux x86-64 runtime release archive and its two extracted libraries are
+  pinned by SHA-256 and exact size in `ryoku/hub/backend/dictation.go`)
+- Licence: Apache-2.0; its ONNX Runtime 1.28.2 dependency is MIT.
+- Used as: the CPU inference runtime for Peel Listen 1. The C API and ONNX
+  Runtime shared libraries download with the model only when the user selects
+  Peel Listen 1. License texts ship in
+  `/usr/share/licenses/ryoku-dictation/`; exact licenses are also in
+  `LICENSES/` in this source tree.
+
+## Model: Peel Listen 1
+
+- Upstream: https://huggingface.co/BananaPeelLabs/peel-listen-1
+- Revision: `e0b0d515b74bdc63f7ca8dd63a95493038d35392` (pinned in the model
+  catalogue with SHA-256 and exact size for each file)
+- Licence: Apache-2.0
+- Available as: the 46 MB English Zipformer transducer pack, downloaded in
+  Settings and run locally by sherpa-onnx.
+- Attribution: BananaPeelLabs; fine-tuned from SpeedASR-v1-65M by SpeedAudio.
+
 ## Silero VAD and TinyLID
 
 - Upstream: https://github.com/snakers4/silero-vad

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"archive/tar"
 	"bufio"
+	"compress/bzip2"
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
@@ -75,21 +77,35 @@ func onPath(bin string) bool {
 const dictationConfHeader = "# Ryoku dictation. Edited by Settings > Dictation; the daemon reads this file."
 
 type dictationModel struct {
-	ID        string `json:"id"`
-	Label     string `json:"label"`
-	Detail    string `json:"detail"`
-	Language  string `json:"language"`
-	WER       string `json:"wer"`
-	Size      string `json:"size"`
-	SizeBytes int64  `json:"sizeBytes"`
-	Licence   string `json:"licence"`
-	Removable bool   `json:"removable"`
-	Installed bool   `json:"installed"`
-	Path      string `json:"path"`
-	URL       string `json:"-"`
-	SHA256    string `json:"-"`
-	File      string `json:"-"`
-	Gzip      bool   `json:"-"`
+	ID        string                 `json:"id"`
+	Label     string                 `json:"label"`
+	Detail    string                 `json:"detail"`
+	Language  string                 `json:"language"`
+	WER       string                 `json:"wer"`
+	Size      string                 `json:"size"`
+	SizeBytes int64                  `json:"sizeBytes"`
+	Licence   string                 `json:"licence"`
+	Removable bool                   `json:"removable"`
+	Installed bool                   `json:"installed"`
+	Path      string                 `json:"path"`
+	URL       string                 `json:"-"`
+	SHA256    string                 `json:"-"`
+	File      string                 `json:"-"`
+	Gzip      bool                   `json:"-"`
+	Files     []dictationModelFile   `json:"-"`
+	Runtime   *dictationModelRuntime `json:"-"`
+}
+
+type dictationModelFile struct {
+	File      string
+	URL       string
+	SHA256    string
+	SizeBytes int64
+}
+
+type dictationModelRuntime struct {
+	Archive dictationModelFile
+	Files   []dictationModelFile
 }
 
 type dictationSource struct {
@@ -165,8 +181,8 @@ func dictationSystemModelsDir() string {
 }
 
 // The catalogue is pinned: a model is a known file with a known hash, not a
-// name to look up at runtime. WER is LibriSpeech test-clean at Q8_0 from the
-// engine's own WER pipeline, so the numbers are comparable to each other.
+// name to look up at runtime. WER values use LibriSpeech test-clean. GGUF
+// figures use Q8_0; Peel uses its pinned int8 ONNX model and sherpa CPU path.
 func dictationCatalogue() []dictationModel {
 	models := []dictationModel{
 		{
@@ -210,6 +226,12 @@ func dictationCatalogue() []dictationModel {
 			File:   "whisper-large-v3-turbo-Q8_0.gguf",
 		},
 	}
+	models = append(models, dictationModel{
+		ID: "peel-listen-1", Label: "Peel Listen 1", Language: "English",
+		Detail: "Compact English-only speech recognition. Its CPU runtime downloads when selected.",
+		WER:    "2.55%", Size: "57 MB download", SizeBytes: 56792063, Licence: "Apache-2.0", File: "peel-listen-1-46mb",
+		Files: peelListenModelFiles(), Runtime: peelListenRuntime(),
+	})
 	// TinyASR's pinned upstream packs cover all 75 languages in 36 packs. The
 	// gzipped downloads are verified before they are expanded to the .tzf files
 	// that the engine opens. Keep the upstream hashes and sizes here so menu
@@ -224,6 +246,34 @@ func dictationCatalogue() []dictationModel {
 		})
 	}
 	return models
+}
+
+func peelListenModelFiles() []dictationModelFile {
+	const base = "https://huggingface.co/BananaPeelLabs/peel-listen-1/resolve/e0b0d515b74bdc63f7ca8dd63a95493038d35392/"
+	return []dictationModelFile{
+		{File: "encoder.int8.onnx", URL: base + "46mb/encoder.int8.onnx", SHA256: "94665f39ec3bd5b4d25e01e2054250539d0ec85cf265872dc2a5ae8f68b8c9cd", SizeBytes: 44590377},
+		{File: "decoder.int8.onnx", URL: base + "46mb/decoder.int8.onnx", SHA256: "f53683efaa6e639af378234700859c0d3066d7ed769ca6fab170282b6ed5215d", SizeBytes: 1217088},
+		{File: "joiner.int8.onnx", URL: base + "46mb/joiner.int8.onnx", SHA256: "da05c1ba57f9959ff00f2460be7afda188c166d40380ffa6e7901536310c46ae", SizeBytes: 162913},
+		{File: "tokens.txt", URL: base + "46mb/tokens.txt", SHA256: "a238b7a0fa67aa6be998ca13dd129d69c50639970583e32232dd149e5448210a", SizeBytes: 5180},
+		{File: "bpe.vocab", URL: base + "bpe.vocab", SHA256: "61b1d1041920f2c48a351a62775aa03170a90dc1ba1ccbc5da600a8ea94863b1", SizeBytes: 12576},
+		{File: "low-memory.cfg", URL: base + "low-memory.cfg", SHA256: "bb0501c263af84372a9f859cea1e24ce53ed53961c05002de341c54c8b2520bd", SizeBytes: 39},
+	}
+}
+
+func peelListenRuntime() *dictationModelRuntime {
+	const base = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-v2.0.4-linux-x64-shared-lib.tar.bz2"
+	return &dictationModelRuntime{
+		Archive: dictationModelFile{File: "sherpa-onnx-runtime.tar.bz2", URL: base,
+			SHA256: "aa6c181dc00285bb56ad0c9d7dcce77e536d44e265f96cb87da29cc8761ab242", SizeBytes: 10803890},
+		Files: []dictationModelFile{
+			{File: "libonnxruntime.so", SHA256: "4b3607aebd1784b26b6f9b20e4bd974c7ab8287043e4d095cb7d2cb40b5e566e", SizeBytes: 27026609},
+			{File: "libsherpa-onnx-c-api.so", SHA256: "601cc50a4d8c53db858e150dd2377b64a2be9016ce805b8acbfc54e1d47134e7", SizeBytes: 8088856},
+		},
+	}
+}
+
+func dictationRequiresCPU(model string) bool {
+	return strings.HasSuffix(model, ".tzf") || filepath.Base(filepath.Clean(model)) == "peel-listen-1-46mb"
 }
 
 type tinyASRPack struct {
@@ -661,8 +711,8 @@ func dictationSet(raw string) error {
 		if update.Device != nil {
 			device = *update.Device
 		}
-		if strings.HasSuffix(*update.Model, ".tzf") && device == "gpu" {
-			return errors.New("TinyASR runs on the CPU; choose Auto or CPU before selecting this model")
+		if dictationRequiresCPU(*update.Model) && device == "gpu" {
+			return errors.New("this model runs on the CPU; choose Auto or CPU before selecting it")
 		}
 		changes["model"] = *update.Model
 	}
@@ -671,8 +721,8 @@ func dictationSet(raw string) error {
 			return errors.New("device must be auto, cpu or gpu")
 		}
 		if *update.Device == "gpu" {
-			if strings.HasSuffix(dictationValues()["model"], ".tzf") {
-				return errors.New("TinyASR runs on the CPU; choose Auto or CPU")
+			if dictationRequiresCPU(dictationValues()["model"]) {
+				return errors.New("this model runs on the CPU; choose Auto or CPU")
 			}
 			if _, gpu, _ := dictationEngineConfig(dictationEnginePath()); gpu == "none" {
 				return errors.New("GPU dictation is unavailable on this machine; a working Vulkan driver and GPU backend are required")
@@ -839,6 +889,22 @@ func dictationInstall(id string) error {
 	dir := dictationModelsDir()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
+	}
+	if len(chosen.Files) != 0 {
+		final := filepath.Join(dir, chosen.File)
+		unlock, err := dictationLockModel(final)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		if err := dictationDownloadModelFilesLocked(ctx, chosen.Files, final, os.Stdout, chosen.Runtime); err != nil {
+			return err
+		}
+		if err := dictationSelectModel(final, "auto"); err != nil {
+			return err
+		}
+		fmt.Println("installed")
+		return nil
 	}
 	if chosen.Gzip {
 		if err := dictationEnsureTinyAssets(ctx, dir); err != nil {
@@ -1042,6 +1108,200 @@ func dictationDownloadFileContext(ctx context.Context, url, want string, size in
 	return os.Rename(staging, final)
 }
 
+type dictationModelProgress struct {
+	files   []dictationModelFile
+	current int
+	writer  io.Writer
+	last    int
+}
+
+func (p *dictationModelProgress) Write(line []byte) (int, error) {
+	var filePercent int
+	if _, err := fmt.Sscanf(string(line), "progress %d", &filePercent); err != nil {
+		return len(line), nil
+	}
+	var total, completed int64
+	for i, file := range p.files {
+		total += file.SizeBytes
+		if i < p.current {
+			completed += file.SizeBytes
+		}
+	}
+	if total <= 0 {
+		return len(line), nil
+	}
+	file := p.files[p.current]
+	completed += file.SizeBytes * int64(filePercent) / 100
+	percent := int(completed * 100 / total)
+	if percent > p.last {
+		p.last = percent
+		if _, err := fmt.Fprintf(p.writer, "progress %d\n", percent); err != nil {
+			return 0, err
+		}
+	}
+	return len(line), nil
+}
+
+func dictationLockModel(final string) (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(final), 0o755); err != nil {
+		return nil, err
+	}
+	lock, err := os.OpenFile(final+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return func() {
+		_ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+		_ = lock.Close()
+	}, nil
+}
+
+func dictationDownloadModelFiles(ctx context.Context, files []dictationModelFile, final string, progress io.Writer) error {
+	unlock, err := dictationLockModel(final)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return dictationDownloadModelFilesLocked(ctx, files, final, progress, nil)
+}
+
+func dictationDownloadModelFilesLocked(ctx context.Context, files []dictationModelFile, final string, progress io.Writer, runtime *dictationModelRuntime) error {
+	if len(files) == 0 {
+		return errors.New("model has no files")
+	}
+	staging, err := os.MkdirTemp(filepath.Dir(final), filepath.Base(final)+".part-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(staging)
+	progressFiles := append([]dictationModelFile(nil), files...)
+	if runtime != nil {
+		progressFiles = append(progressFiles, runtime.Archive)
+	}
+	modelProgress := &dictationModelProgress{files: progressFiles, writer: progress}
+	for index, modelFile := range files {
+		modelProgress.current = index
+		if modelFile.File == "" || filepath.Base(modelFile.File) != modelFile.File {
+			return fmt.Errorf("invalid model filename: %q", modelFile.File)
+		}
+		if err := dictationDownloadFileContext(ctx, modelFile.URL, modelFile.SHA256,
+			modelFile.SizeBytes, filepath.Join(staging, modelFile.File), modelProgress); err != nil {
+			return fmt.Errorf("download %s: %w", modelFile.File, err)
+		}
+	}
+	if runtime != nil {
+		archive := runtime.Archive
+		if archive.File == "" || filepath.Base(archive.File) != archive.File {
+			return fmt.Errorf("invalid runtime archive filename: %q", archive.File)
+		}
+		modelProgress.current = len(files)
+		archivePath := filepath.Join(staging, archive.File)
+		if err := dictationDownloadFileContext(ctx, archive.URL, archive.SHA256,
+			archive.SizeBytes, archivePath, modelProgress); err != nil {
+			return fmt.Errorf("download runtime: %w", err)
+		}
+		if err := dictationExtractRuntimeArchive(archivePath, staging, runtime.Files); err != nil {
+			return err
+		}
+		if err := os.Remove(archivePath); err != nil {
+			return err
+		}
+	}
+
+	backup := final + ".old"
+	if err := os.RemoveAll(backup); err != nil {
+		return err
+	}
+	hadFinal := false
+	if _, err := os.Lstat(final); err == nil {
+		if err := os.Rename(final, backup); err != nil {
+			return err
+		}
+		hadFinal = true
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	if err := os.Rename(staging, final); err != nil {
+		if hadFinal {
+			_ = os.Rename(backup, final)
+		}
+		return err
+	}
+	if hadFinal {
+		if err := os.RemoveAll(backup); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func dictationExtractRuntimeArchive(archivePath, destination string, files []dictationModelFile) error {
+	archive, err := os.Open(archivePath)
+	if err != nil {
+		return err
+	}
+	defer archive.Close()
+	reader := tar.NewReader(bzip2.NewReader(archive))
+	want := make(map[string]dictationModelFile, len(files))
+	for _, file := range files {
+		if file.File == "" || filepath.Base(file.File) != file.File {
+			return fmt.Errorf("invalid runtime filename: %q", file.File)
+		}
+		want[file.File] = file
+	}
+	found := make(map[string]bool, len(files))
+	for {
+		header, err := reader.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return fmt.Errorf("read sherpa runtime archive: %w", err)
+		}
+		name := filepath.Base(filepath.Clean(header.Name))
+		file, ok := want[name]
+		if !ok {
+			continue
+		}
+		if found[name] || header.Typeflag != tar.TypeReg || header.Size != file.SizeBytes {
+			return fmt.Errorf("invalid sherpa runtime archive member: %s", header.Name)
+		}
+		outPath := filepath.Join(destination, file.File)
+		out, err := os.OpenFile(outPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o755)
+		if err != nil {
+			return err
+		}
+		hasher := sha256.New()
+		written, copyErr := io.Copy(io.MultiWriter(out, hasher), io.LimitReader(reader, file.SizeBytes+1))
+		closeErr := out.Close()
+		if copyErr != nil || closeErr != nil || written != file.SizeBytes {
+			_ = os.Remove(outPath)
+			if copyErr != nil {
+				return copyErr
+			}
+			if closeErr != nil {
+				return closeErr
+			}
+			return fmt.Errorf("runtime member %s has the wrong size", file.File)
+		}
+		if hex.EncodeToString(hasher.Sum(nil)) != file.SHA256 {
+			_ = os.Remove(outPath)
+			return fmt.Errorf("runtime member %s checksum mismatch", file.File)
+		}
+		found[name] = true
+	}
+	for name := range want {
+		if !found[name] {
+			return fmt.Errorf("runtime archive is missing %s", name)
+		}
+	}
+	return nil
+}
+
 func dictationRemove(id string) error {
 	var chosen *dictationModel
 	for _, model := range dictationCatalogue() {
@@ -1058,7 +1318,20 @@ func dictationRemove(id string) error {
 	if !fileExists(path) && fileExists(filepath.Join(dictationSystemModelsDir(), chosen.File)) {
 		return errors.New("this model is installed system-wide; only downloaded models can be removed here")
 	}
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+	if len(chosen.Files) != 0 {
+		unlock, err := dictationLockModel(path)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
+	var err error
+	if len(chosen.Files) != 0 {
+		err = os.RemoveAll(path)
+	} else {
+		err = os.Remove(path)
+	}
+	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
 	if dictationValues()["model"] == path {

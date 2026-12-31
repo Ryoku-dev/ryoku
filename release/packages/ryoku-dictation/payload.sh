@@ -14,6 +14,7 @@ build)
 	engine_sources=()
 	[ -n "${TRANSCRIBE_SRC:-}" ] && engine_sources+=(-DTRANSCRIBE_SRC="$TRANSCRIBE_SRC")
 	[ -n "${TINYASR_SRC:-}" ] && engine_sources+=(-DTINYASR_SRC="$TINYASR_SRC")
+	[ -n "${SHERPA_ONNX_SRC:-}" ] && engine_sources+=(-DSHERPA_ONNX_SRC="$SHERPA_ONNX_SRC")
 	cmake -S "$RYOKU_SRC/ryoku/dictation" -B "$build" -G Ninja \
 		-DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
@@ -45,6 +46,10 @@ install)
 	done < <(find "$build" -type l \( -name 'libtranscribe.so*' -o -name 'libggml*.so*' \) -print0)
 	install -Dm644 "$RYOKU_SRC/ryoku/dictation/NOTICE.md" \
 		"$destdir/usr/share/licenses/ryoku-dictation/NOTICE.md"
+	install -Dm644 "$build/ryoku-dictation-licenses/LICENSE.sherpa-onnx" \
+		"$destdir/usr/share/licenses/ryoku-dictation/LICENSE.sherpa-onnx"
+	install -Dm644 "$RYOKU_SRC/ryoku/dictation/LICENSES/ONNXRUNTIME-MIT.txt" \
+		"$destdir/usr/share/licenses/ryoku-dictation/LICENSE.ONNXRUNTIME-MIT"
 	install -Dm644 "$RYOKU_SRC/ryoku/dictation/README.md" \
 		"$destdir/usr/share/doc/ryoku-dictation/README.md"
 

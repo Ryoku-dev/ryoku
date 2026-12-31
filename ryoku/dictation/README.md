@@ -10,10 +10,12 @@ Super + `  →  ryoku-shell voice  →  ryoku-dictate  →  text in the focused 
 `ryoku-dictate` captures 16 kHz mono from PipeWire, transcribes locally with
 [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (Parakeet or
 Whisper on ggml) or [TinyASR](https://github.com/dkaraush/tinyasr) (small
-multilingual packs with automatic language detection), then inserts the result
-through the Wayland virtual-keyboard protocol. It is the whole stack: no
-Voxtype, no Python config editor, no cava process for the meter, no second
-capture stream.
+multilingual packs with automatic language detection) or Peel Listen 1 via the
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) CPU runtime, downloaded
+with the model the first time it is selected, then
+inserts the result through the Wayland virtual-keyboard protocol. It is the
+whole stack: no Voxtype, no Python config editor, no cava process for the
+meter, no second capture stream.
 
 ## Pieces
 
@@ -21,7 +23,7 @@ capture stream.
 |---|---|
 | `src/main.cpp` | the daemon: socket, state machine, silence stop, idle unload |
 | `src/capture.cpp` | one PipeWire stream; the same buffer feeds the model and the meter |
-| `src/engine.cpp` | the GGUF and TinyASR inference boundary |
+| `src/engine.cpp` | the GGUF, TinyASR and Peel Listen inference boundary |
 | `src/insert.cpp` | seat-layout typing, a Unicode map for other characters, and clipboard paste |
 | `src/config.cpp` | `~/.config/ryoku/dictation.conf` |
 | `src/wav.cpp` | a WAV reader for `--selftest` |
@@ -53,9 +55,9 @@ through `ryoku-hub dictation`.
 |---|---|---|
 | `enabled` | `false` | explicit opt-in; turning it off cancels capture or transcription |
 | `source` | empty | microphone node; empty or `default` is the session default |
-| `model` | empty | explicit `.gguf` or `.tzf`; otherwise an installed user model or existing system model |
-| `device` | `auto` | `auto`, `cpu` or `gpu`. TinyASR runs on CPU; `gpu` refuses to fall back silently |
-| `language` | empty | hint for GGUF models; TinyASR uses TinyLID to choose among the selected pack's languages |
+| `model` | empty | explicit GGUF or `.tzf` path, or Peel Listen model directory; otherwise an installed user model or existing system model |
+| `device` | `auto` | `auto`, `cpu` or `gpu`. TinyASR and Peel Listen run on CPU; `gpu` refuses to fall back silently |
+| `language` | empty | hint for GGUF models; TinyLID chooses among a selected TinyASR pack's languages |
 | `mode` | `paste` | `paste` (clipboard + Ctrl+V) or `type` (synthesised keys) |
 | `max_duration_secs` | `120` | the card's blade measures against this |
 | `stt` | `local` | who writes the words down: `local`, or `openai`, `groq`, `xai`, `elevenlabs` through `ryoku agent speech transcribe`, which holds the key; live text and the wake word stay local |
@@ -80,9 +82,11 @@ The engine package contains no speech model and updates never fetch one.
 Settings downloads models into `$XDG_DATA_HOME/ryoku/dictation/models` only
 when the user chooses Download: Parakeet 110M (135 MB, English, 2.43% WER),
 Parakeet 0.6B (1.69%, English), Parakeet Ultra (1.80%, 25 European languages),
-and Whisper large-v3-turbo (2.01%, about 100 languages). Downloads stage in
-`<file>.part` and are renamed and selected only after the SHA-256 matches.
-Existing user and system models remain discoverable.
+Whisper large-v3-turbo (2.01%, about 100 languages), Peel Listen 1 (46 MB
+model, 2.55% WER; its CPU runtime downloads as an 11 MB archive on first
+selection and uses 35 MB installed; English) and TinyASR
+language packs. Downloads are staged and selected only after all pinned SHA-256
+checks pass. Existing user and system models remain discoverable.
 
 ## Compute: the CPU and GPU switch
 

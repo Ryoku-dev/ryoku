@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -13,7 +15,9 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -57,6 +61,185 @@ func TestDictationSelectTinyModelSwitchesDeviceBeforeModel(t *testing.T) {
 	}
 	if values := dictationValues(); values["device"] != "auto" || values["model"] != model {
 		t.Fatalf("selected model settings = %+v", values)
+	}
+}
+
+func TestPeelListenCatalogueHasPinnedCpuModelFiles(t *testing.T) {
+	var peel *dictationModel
+	peelIndex, firstTinyASRIndex := -1, -1
+	for index, model := range dictationCatalogue() {
+		if model.ID == "peel-listen-1" {
+			peel = &model
+			peelIndex = index
+		}
+		if strings.HasPrefix(model.ID, "tinyasr-") && firstTinyASRIndex == -1 {
+			firstTinyASRIndex = index
+		}
+	}
+	if peel == nil {
+		t.Fatal("Peel Listen 1 is missing from the dictation catalogue")
+	}
+	if peel.Label != "Peel Listen 1" || peel.Language != "English" || peel.Licence != "Apache-2.0" {
+		t.Fatalf("unexpected Peel Listen metadata: %+v", peel)
+	}
+	if firstTinyASRIndex < 0 || peelIndex >= firstTinyASRIndex {
+		t.Fatalf("Peel Listen menu index %d should precede TinyASR packs at %d", peelIndex, firstTinyASRIndex)
+	}
+	if !dictationRequiresCPU(filepath.Join("models", peel.File)) {
+		t.Fatal("Peel Listen must be CPU-only")
+	}
+	if len(peel.Files) != 6 {
+		t.Fatalf("Peel Listen files = %d, want 6", len(peel.Files))
+	}
+	if peel.Runtime == nil || len(peel.Runtime.Files) != 2 {
+		t.Fatalf("Peel Listen runtime is incomplete: %+v", peel.Runtime)
+	}
+	var total int64
+	for _, file := range peel.Files {
+		if filepath.Base(file.File) != file.File || len(file.SHA256) != sha256.Size*2 || file.SizeBytes <= 0 {
+			t.Errorf("invalid pinned Peel Listen file: %+v", file)
+		}
+		if !strings.Contains(file.URL, "e0b0d515b74bdc63f7ca8dd63a95493038d35392") {
+			t.Errorf("un-pinned Peel Listen URL: %s", file.URL)
+		}
+		total += file.SizeBytes
+	}
+	if !strings.Contains(peel.Runtime.Archive.URL, "sherpa-onnx-v2.0.4-linux-x64-shared-lib") ||
+		len(peel.Runtime.Archive.SHA256) != sha256.Size*2 || peel.Runtime.Archive.SizeBytes <= 0 {
+		t.Errorf("runtime archive is not pinned: %+v", peel.Runtime.Archive)
+	}
+	total += peel.Runtime.Archive.SizeBytes
+	for _, file := range peel.Runtime.Files {
+		if filepath.Base(file.File) != file.File || len(file.SHA256) != sha256.Size*2 || file.SizeBytes <= 0 {
+			t.Errorf("invalid pinned runtime file: %+v", file)
+		}
+	}
+	if total != peel.SizeBytes {
+		t.Errorf("catalogue size = %d, file total = %d", peel.SizeBytes, total)
+	}
+}
+
+func TestDictationDownloadModelFilesPublishesCompleteDirectory(t *testing.T) {
+	root := t.TempDir()
+	contents := map[string][]byte{
+		"encoder.int8.onnx": []byte("encoder"),
+		"tokens.txt":        []byte("tokens"),
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := contents[strings.TrimPrefix(r.URL.Path, "/")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+
+	files := make([]dictationModelFile, 0, len(contents))
+	for name, body := range contents {
+		sum := sha256.Sum256(body)
+		files = append(files, dictationModelFile{
+			File: name, URL: server.URL + "/" + name,
+			SHA256: hex.EncodeToString(sum[:]), SizeBytes: int64(len(body)),
+		})
+	}
+	final := filepath.Join(root, "peel-listen-1-46mb")
+	var progress bytes.Buffer
+	if err := dictationDownloadModelFiles(context.Background(), files, final, &progress); err != nil {
+		t.Fatal(err)
+	}
+	lastPercent := 0
+	for _, line := range strings.Fields(progress.String()) {
+		percent, err := strconv.Atoi(line)
+		if err != nil {
+			continue
+		}
+		if percent < lastPercent {
+			t.Fatalf("download progress went backwards: %d after %d", percent, lastPercent)
+		}
+		lastPercent = percent
+	}
+	if lastPercent != 100 {
+		t.Fatalf("final download progress = %d, want 100", lastPercent)
+	}
+	for name, want := range contents {
+		got, err := os.ReadFile(filepath.Join(final, name))
+		if err != nil || string(got) != string(want) {
+			t.Errorf("installed %s = %q, %v; want %q", name, got, err, want)
+		}
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name(), filepath.Base(final)+".part-") {
+			t.Errorf("staging directory remains: %s", entry.Name())
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(final, "old-file"), []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bad := append([]dictationModelFile(nil), files...)
+	bad[0].SHA256 = strings.Repeat("0", sha256.Size*2)
+	if err := dictationDownloadModelFiles(context.Background(), bad, final, io.Discard); err == nil {
+		t.Fatal("corrupt file set unexpectedly installed")
+	}
+	if _, err := os.Stat(filepath.Join(final, "old-file")); err != nil {
+		t.Errorf("failed replacement removed installed model: %v", err)
+	}
+}
+
+func TestDictationConcurrentModelInstallsPublishOneCompleteSet(t *testing.T) {
+	root := t.TempDir()
+	content := map[string][]byte{
+		"a/encoder": []byte("a-encoder"), "a/tokens": []byte("a-tokens"),
+		"b/encoder": []byte("b-encoder"), "b/tokens": []byte("b-tokens"),
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(content[strings.TrimPrefix(r.URL.Path, "/")])
+	}))
+	defer server.Close()
+	makeFiles := func(prefix string) []dictationModelFile {
+		files := make([]dictationModelFile, 0, 2)
+		for _, name := range []string{"encoder", "tokens"} {
+			body := content[prefix+"/"+name]
+			sum := sha256.Sum256(body)
+			files = append(files, dictationModelFile{File: name, URL: server.URL + "/" + prefix + "/" + name,
+				SHA256: hex.EncodeToString(sum[:]), SizeBytes: int64(len(body))})
+		}
+		return files
+	}
+	final := filepath.Join(root, "peel-listen-1-46mb")
+	var wg sync.WaitGroup
+	errs := make(chan error, 2)
+	for _, prefix := range []string{"a", "b"} {
+		files := makeFiles(prefix)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			errs <- dictationDownloadModelFiles(context.Background(), files, final, io.Discard)
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	encoder, err := os.ReadFile(filepath.Join(final, "encoder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tokens, err := os.ReadFile(filepath.Join(final, "tokens"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !((string(encoder) == "a-encoder" && string(tokens) == "a-tokens") ||
+		(string(encoder) == "b-encoder" && string(tokens) == "b-tokens")) {
+		t.Fatalf("concurrent installs published a mixed model: encoder=%q tokens=%q", encoder, tokens)
 	}
 }
 

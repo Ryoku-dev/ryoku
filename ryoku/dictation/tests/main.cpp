@@ -5,6 +5,7 @@
 
 #include "config.hpp"
 #include "insert.hpp"
+#include "peel_text.hpp"
 #include "tinyasr_json.hpp"
 #include "wav.hpp"
 
@@ -124,6 +125,17 @@ void testTinyAsrJson() {
     text.clear();
     check(!ryoku::appendTinyAsrWords(R"({"text":"\ud83d\u0041"})", text),
           "TinyASR rejects a non-low surrogate pair");
+}
+
+void testPeelText() {
+    check(ryoku::tidyPeelText("hey <cap> peel <cap> <,> listen <upp>") ==
+              "Hey Peel, LISTEN",
+          "Peel marker tokens become cased and punctuated text");
+    check(ryoku::tidyPeelText("a <unk> b <.>") == "a b.",
+          "Peel unknown-token markers are omitted");
+    check(ryoku::tidyPeelText("he<cap> hoped dinner<,> turnips<cap>") ==
+              "He hoped dinner, Turnips",
+          "attached Peel markers are removed and applied");
 }
 
 void testKeymap() {
@@ -320,6 +332,7 @@ int main() {
     testSpoken();
     testUtf8();
     testTinyAsrJson();
+    testPeelText();
     testKeymap();
     testSeatKeymap();
     testWav();

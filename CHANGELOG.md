@@ -22,6 +22,8 @@ for finer detail.
   rounding of their own.
 
 ### Added
+- Voice typing adds Peel Listen 1, a 46 MB English model that runs locally on
+  CPU. Settings verifies all six model files before selecting it.
 - On Umbriel, Windows > Window manager lists every effect the way it lists
   Hyprland's plugins: each effect's state, a button to its settings, and
   Install, Update and Remove. Effects can be added from a repository such as
