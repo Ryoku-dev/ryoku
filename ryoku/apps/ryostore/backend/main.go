@@ -58,6 +58,8 @@ func dispatch(args []string) error {
 		return runInstall(providers(), args[1:])
 	case "remove":
 		return runRemove(providers(), args[1:])
+	case "run":
+		return runItemApp(args[1:])
 	case "warm":
 		return runWarm(args[1:])
 	case "check":

@@ -352,7 +352,7 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 			continue
 		}
 		root := shellUnpackedDir(item.Category, item.ID, item.Digest)
-		if item.InUse {
+		if item.InUse || hasItemApps(*item) {
 			if err := prepareShellItem(*item, root); err != nil {
 				result.Problems = append(result.Problems, fmt.Sprintf("%s: %v", key, err))
 				continue
@@ -375,6 +375,10 @@ func runShellsSync(prune bool) (shellsSyncResult, error) {
 		if err := pruneShellUnpacked(items, &result); err != nil {
 			return result, err
 		}
+	}
+
+	if err := syncItemApps(items); err != nil {
+		result.Problems = append(result.Problems, fmt.Sprintf("app entries: %v", err))
 	}
 
 	index := shellsIndex{
@@ -750,7 +754,7 @@ func refreshShellModuleLinks(expected map[string]string, prune bool, result *she
 func pruneShellUnpacked(items []shellInventoryItem, result *shellsSyncResult) error {
 	keep := map[string]bool{}
 	for _, item := range items {
-		if item.Source == "store" && item.InUse && item.Prepared {
+		if item.Source == "store" && (item.InUse || hasItemApps(item)) && item.Prepared {
 			keep[shellUnpackedDir(item.Category, item.ID, item.Digest)] = true
 		}
 	}
