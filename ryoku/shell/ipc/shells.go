@@ -30,6 +30,7 @@ type shellIndex struct {
 // hooks run like the active item's.
 type shellItem struct {
 	ID           string            `json:"id"`
+	Name         string            `json:"name"`
 	Category     string            `json:"category"`
 	Source       string            `json:"source"`
 	Dir          string            `json:"dir"`

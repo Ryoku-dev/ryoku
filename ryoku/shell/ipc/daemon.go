@@ -1053,6 +1053,7 @@ func tailLines(path string, n int) string {
 func (d *daemon) supervise(name string) {
 	backoff := time.Second
 	memoryLimit := memoryCeiling(systemMemory())
+	var dead deadShell
 	for {
 		select {
 		case <-d.quit:
@@ -1170,6 +1171,9 @@ func (d *daemon) supervise(name string) {
 		if desktop != nil && desktop.intentional.Load() {
 			backoff = time.Second
 			continue
+		}
+		if name == "shell" && (desktop == nil || !desktop.runtime) {
+			dead = d.leaveDeadSubshell(dead, cleanExit(cmd.ProcessState), time.Since(start))
 		}
 		if name == "shell" && desktop != nil && !desktop.runtime {
 			d.offerCrash(crashOffer{"ryoku", shellCrash(cmd.ProcessState, killedHolding, time.Since(start))})

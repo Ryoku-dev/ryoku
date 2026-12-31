@@ -232,6 +232,75 @@ func (d *daemon) fallbackRuntime(failed *shellItem, reason string) {
 	fmt.Fprintf(os.Stderr, "%s; restoring %s\n", reason, index.Fallback)
 }
 
+// A subshell without a runtime of its own draws inside the resident shell, so
+// one that cannot start takes the whole desktop with it.
+const (
+	residentDeathLimit  = 3
+	residentDeathUptime = 30 * time.Second
+)
+
+// deadShell counts quick deaths in a row of the resident shell, for one item.
+type deadShell struct {
+	id string
+	n  int
+}
+
+// compositorAnswers is false while the compositor is gone or restarting: the
+// shell dies then whatever it draws.
+var compositorAnswers = func(d *daemon) bool {
+	if d.wmc == nil {
+		return false
+	}
+	_, err := d.wmc.State()
+	return err == nil
+}
+
+// leaveDeadSubshell counts quick deaths of the resident shell and, on the third
+// in a row, switches to Ryoku's own. A run that stayed up ends the row however
+// it ended; a reload's signal and a clean exit are not deaths.
+func (d *daemon) leaveDeadSubshell(dead deadShell, clean bool, uptime time.Duration) deadShell {
+	index := d.currentShellIndex()
+	if index == nil || index.Active != dead.id {
+		dead = deadShell{}
+		if index != nil {
+			dead.id = index.Active
+		}
+	}
+	if uptime >= residentDeathUptime {
+		return deadShell{id: dead.id}
+	}
+	if clean || index == nil || index.Fallback == "" || index.Active == index.Fallback || index.item(index.Active) == nil || !compositorAnswers(d) {
+		return dead
+	}
+	if dead.n++; dead.n < residentDeathLimit {
+		return dead
+	}
+	fmt.Fprintf(os.Stderr, "%s did not stay up; switching to %s\n", index.Active, index.Fallback)
+	// apart from this goroutine: the switch waits for the shell it supervises
+	name := index.item(index.Active).Name
+	if name == "" {
+		name = index.Active
+	}
+	go func() {
+		// the notice comes after the switch: the shell that died serves notifications
+		if reply := d.applySubshell([]string{index.Fallback}); reply != "ok" {
+			fmt.Fprintln(os.Stderr, reply)
+			return
+		}
+		studioNotify(name + " could not start, so Ryoku switched back to its own desktop")
+	}()
+	return deadShell{}
+}
+
+// cleanExit is an exit the daemon or the session asked for.
+func cleanExit(state *os.ProcessState) bool {
+	if state.Success() {
+		return true
+	}
+	ws, ok := state.Sys().(syscall.WaitStatus)
+	return ok && ws.Signaled() && (ws.Signal() == syscall.SIGTERM || ws.Signal() == syscall.SIGINT || ws.Signal() == syscall.SIGHUP)
+}
+
 func ownedRuntimeWindow(argv []string, environ, token string) bool {
 	if len(argv) < 1 || token == "" {
 		return false

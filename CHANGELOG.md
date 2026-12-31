@@ -4,6 +4,7 @@ Notable changes to the repository as a whole. Each tree keeps its own changelog
 for finer detail.
 
 ## Unreleased
+- A subshell that cannot start no longer leaves you without a desktop: after three quick failures Ryoku switches back to its own.
 - A subshell's preset can bring its own wallpaper. Applying one straight after the download failed with "is not a file of the item", because the item was still packed.
 - The ryoku skill now points source changes at an upstream guide for the current `unstable-dev` base, the pull request template, the systemd and Hyprland dev loop, and the checkout gates.
 - The low-memory NixOS install test no longer holds back desktop publishes: it tests the NixOS port, which is outside the release (#1166).

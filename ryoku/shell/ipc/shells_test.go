@@ -464,3 +464,76 @@ func TestLifecycleRunsForItemsWhoseContributionRequiresRuntime(t *testing.T) {
 		t.Fatalf("lifecycle = %v, want %v", events, want)
 	}
 }
+
+// A subshell that draws in the resident shell and dies at start has no runtime
+// to fall back from: the third quick death switches to Ryoku's own.
+func TestDeadResidentSubshellIsLeft(t *testing.T) {
+	applied := make(chan []string, 1)
+	old := runRyostoreShellPreset
+	t.Cleanup(func() { runRyostoreShellPreset = old })
+	runRyostoreShellPreset = func(args ...string) error {
+		applied <- args
+		return nil
+	}
+	said := make(chan string, 1)
+	oldNotify, oldSync := studioNotify, runRyostoreShellsSync
+	t.Cleanup(func() { studioNotify, runRyostoreShellsSync = oldNotify, oldSync })
+	studioNotify = func(text string) { said <- text }
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	runRyostoreShellsSync = func(bool) error {
+		body, _ := json.Marshal(shellIndex{Schema: 1, Active: "orpheus", Fallback: "orpheus"})
+		if err := os.MkdirAll(filepath.Dir(shellsIndexPath()), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(shellsIndexPath(), body, 0o600)
+	}
+	oldReload := commitReload
+	t.Cleanup(func() { commitReload = oldReload })
+	commitReload = func(*daemon) string { return "ok" }
+	d := &daemon{
+		settings: newSettingsStore(filepath.Join(t.TempDir(), "shell.json")),
+		shellIndex: &shellIndex{Schema: 1, Active: "gokko", Fallback: "orpheus",
+			Items: []shellItem{{ID: "gokko", Name: "MacShell"}, {ID: "orpheus"}}},
+	}
+	answers := compositorAnswers
+	t.Cleanup(func() { compositorAnswers = answers })
+	up := false
+	compositorAnswers = func(*daemon) bool { return up }
+	die := func(dead deadShell, clean bool, uptime time.Duration) deadShell {
+		return d.leaveDeadSubshell(dead, clean, uptime)
+	}
+	if got := die(deadShell{}, false, time.Second); got.n != 0 {
+		t.Fatalf("counted a death without a compositor: %d", got.n)
+	}
+	up = true
+	dead := die(deadShell{}, false, time.Second)
+	dead = die(dead, true, time.Second) // a reload
+	dead = die(dead, false, time.Second)
+	if dead.n != 2 {
+		t.Fatalf("deaths = %d, want 2", dead.n)
+	}
+	// a long run ends the row even when it ends in a reload
+	if got := die(dead, true, time.Hour); got.n != 0 {
+		t.Fatalf("a long run kept %d deaths", got.n)
+	}
+	if got := die(deadShell{id: "kairos", n: 2}, false, time.Second); got.n != 1 {
+		t.Fatalf("another item's deaths carried over: %d", got.n)
+	}
+	die(dead, false, time.Second)
+	select {
+	case args := <-applied:
+		if len(args) != 1 || args[0] != "orpheus" {
+			t.Fatalf("applied %v", args)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("never switched to orpheus")
+	}
+	select {
+	case text := <-said:
+		if !strings.HasPrefix(text, "MacShell could not start") {
+			t.Fatalf("said %q", text)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("said nothing")
+	}
+}
