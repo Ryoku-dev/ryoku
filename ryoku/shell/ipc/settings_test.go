@@ -1515,3 +1515,28 @@ func TestReloadDropsTheOldThemesPalette(t *testing.T) {
 		}
 	}
 }
+
+// a second write lands while reload waits for the lock to mend the palette
+func TestReloadAdoptsAWriteMadeWhileItMends(t *testing.T) {
+	s := newTestStore(t)
+	write := func(theme string) {
+		tmp := s.path + ".w"
+		os.WriteFile(tmp, []byte(`{"theme":{"theme":"`+theme+`"},"themePalette":{"primary":"#f0e608"}}`), 0o644)
+		os.Rename(tmp, s.path)
+	}
+	write("Dracula")
+	unlock, err := lockSettingsFile(s.path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { s.reload(); close(done) }()
+	time.Sleep(300 * time.Millisecond)
+	write("Default")
+	unlock()
+	<-done
+	if got := s.themeName(); got != "Default" || s.settingsChanged() {
+		b, _ := os.ReadFile(s.path)
+		t.Fatalf("daemon holds %q, watcher sees a change = %v, disk:\n%.200s", got, s.settingsChanged(), b)
+	}
+}

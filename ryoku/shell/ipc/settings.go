@@ -1564,22 +1564,25 @@ func (s *settingsStore) persistLocked(full map[string]any) error {
 // healThemePalette writes the palette of the chosen theme back to disk. A direct
 // writer (the Store's Undo and switch back) changes theme.theme and leaves the
 // old palette in the file, which is what the shell paints from.
-func (s *settingsStore) healThemePalette() {
+func (s *settingsStore) healThemePalette() (map[string]any, *settings) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	unlock, err := lockSettingsFile(s.path)
 	if err != nil {
 		log.Printf("ryoku-shell: theme palette: %v", err)
-		return
+		return nil, nil
 	}
 	defer unlock()
-	raw, _, err := loadSettingsPatchBase(s.path, s.raw)
-	if err == nil {
-		err = s.persistLocked(raw)
-	}
+	raw, cur, err := loadSettingsPatchBase(s.path, s.raw)
 	if err != nil {
 		log.Printf("ryoku-shell: theme palette: %v", err)
+		return nil, nil
 	}
+	if err := s.persistLocked(raw); err != nil {
+		log.Printf("ryoku-shell: theme palette: %v", err)
+	}
+	// what is on disk now, which may be newer than what reload read
+	return raw, cur
 }
 
 // reload re-reads the file after an external edit. A malformed file (unparseable,
@@ -1607,7 +1610,9 @@ func (s *settingsStore) reload() {
 		stale = !reflect.DeepEqual(onDisk, raw["themePalette"])
 	}
 	if stale {
-		s.healThemePalette()
+		if healed, now := s.healThemePalette(); healed != nil {
+			raw, cur = healed, now
+		}
 	}
 	s.mu.Lock()
 	if badFile {
