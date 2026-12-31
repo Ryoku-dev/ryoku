@@ -383,6 +383,163 @@ func TestVideoPlaySupersedesUncachedTranscode(t *testing.T) {
 	}
 }
 
+func TestVideoPlayOnOneOutputKeepsAnotherTranscode(t *testing.T) {
+	noTranscodeSettle(t)
+	marker := filepath.Join(t.TempDir(), "argv")
+	fakeLiveToolsShape(t, marker, false,
+		"codec_name=h264\npix_fmt=yuv420p\nwidth=3840\nr_frame_rate=30/1\n")
+	p := newVideoPlayer()
+	defer p.Stop()
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.mp4")
+	second := filepath.Join(dir, "second.mp4")
+	for _, path := range []string{first, second} {
+		if err := os.WriteFile(path, []byte("video"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	started, release := make(chan struct{}), make(chan struct{})
+	result := make(chan error, 1)
+	seedOutputs(t, []wm.Output{
+		{Name: "DP-1", Width: 2560, Height: 1440, Scale: 1},
+		{Name: "DP-2", Width: 2560, Height: 1440, Scale: 1},
+	})
+	p.transcode = func(ctx context.Context, spec transcodeSpec) error {
+		if spec.src != first {
+			return os.WriteFile(spec.dst, []byte("cache"), 0o644)
+		}
+		close(started)
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		result <- ctx.Err()
+		return ctx.Err()
+	}
+
+	p.Play([]string{"DP-1"}, first, "fill", "medium", nil)
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("first transcode did not start")
+	}
+	p.Play([]string{"DP-2"}, second, "fill", "medium", nil)
+	close(release)
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatalf("another output's play cancelled the transcode: %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("first transcode never finished")
+	}
+}
+
+// heldTranscode makes every copy of src block until cancelled and hands each
+// one's context to the test; copies of other clips finish at once.
+func heldTranscode(p *videoPlayer, src string) <-chan context.Context {
+	held := make(chan context.Context, 1)
+	p.transcode = func(ctx context.Context, spec transcodeSpec) error {
+		if spec.src != src {
+			return os.WriteFile(spec.dst, []byte("cache"), 0o644)
+		}
+		held <- ctx
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return held
+}
+
+func startedTranscode(t *testing.T, held <-chan context.Context) context.Context {
+	t.Helper()
+	select {
+	case ctx := <-held:
+		return ctx
+	case <-time.After(3 * time.Second):
+		t.Fatal("transcode did not start")
+		return nil
+	}
+}
+
+func TestVideoStopOutputsKeepsAnotherTranscode(t *testing.T) {
+	noTranscodeSettle(t)
+	marker := filepath.Join(t.TempDir(), "argv")
+	fakeLiveToolsShape(t, marker, false,
+		"codec_name=h264\npix_fmt=yuv420p\nwidth=3840\nr_frame_rate=30/1\n")
+	p := newVideoPlayer()
+	defer p.Stop()
+	first, second := clip(t), clip(t)
+	held := heldTranscode(p, first)
+	seedOutputs(t, []wm.Output{{Name: "DP-1", Width: 2048, Scale: 1.25}, {Name: "DP-2", Width: 1920, Scale: 1}})
+
+	p.Play([]string{"DP-1"}, first, "fill", "medium", nil)
+	ctx := startedTranscode(t, held)
+	p.Play([]string{"DP-2"}, second, "fill", "medium", nil)
+
+	p.StopOutputs([]string{"DP-2"})
+	if err := ctx.Err(); err != nil {
+		t.Fatalf("stopping another output cancelled the transcode: %v", err)
+	}
+	p.StopOutputs([]string{"DP-1"})
+	if ctx.Err() == nil {
+		t.Fatal("stopping its own output left the transcode running")
+	}
+}
+
+func TestVideoStopOutputsDropsUnpluggedOutputFromTranscode(t *testing.T) {
+	noTranscodeSettle(t)
+	marker := filepath.Join(t.TempDir(), "argv")
+	fakeLiveToolsShape(t, marker, false,
+		"codec_name=h264\npix_fmt=yuv420p\nwidth=3840\nr_frame_rate=30/1\n")
+	p := newVideoPlayer()
+	defer p.Stop()
+	first := clip(t)
+	held := heldTranscode(p, first)
+	two := []wm.Output{{Name: "DP-1", Width: 2048, Scale: 1.25}, {Name: "DP-2", Width: 1920, Scale: 1}}
+	seedOutputs(t, two)
+
+	p.Play([]string{"DP-2"}, first, "fill", "medium", nil)
+	ctx := startedTranscode(t, held)
+	seedOutputs(t, two[:1])
+	p.StopOutputs([]string{"DP-1"})
+	if ctx.Err() == nil {
+		t.Fatal("the copy for an unplugged output was left running")
+	}
+}
+
+func TestVideoPlayDropsUnpluggedOutputFromTranscode(t *testing.T) {
+	two := []wm.Output{{Name: "DP-1", Width: 2048, Scale: 1.25}, {Name: "DP-2", Width: 1920, Scale: 1}}
+	cases := []struct {
+		name      string
+		connected []wm.Output
+		cancelled bool
+	}{
+		{"still plugged keeps the copy", two, false},
+		{"unplugged cancels the copy", two[:1], true},
+		{"unreadable monitor list keeps the copy", nil, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			noTranscodeSettle(t)
+			marker := filepath.Join(t.TempDir(), "argv")
+			fakeLiveToolsShape(t, marker, false,
+				"codec_name=h264\npix_fmt=yuv420p\nwidth=3840\nr_frame_rate=30/1\n")
+			p := newVideoPlayer()
+			defer p.Stop()
+			first, second := clip(t), clip(t)
+			held := heldTranscode(p, first)
+
+			p.Play([]string{"DP-1", "DP-2"}, first, "fill", "medium", nil)
+			ctx := startedTranscode(t, held)
+			seedOutputs(t, tc.connected)
+			p.Play([]string{"DP-1"}, second, "fill", "medium", nil)
+			if got := ctx.Err() != nil; got != tc.cancelled {
+				t.Fatalf("copy cancelled = %v, want %v", got, tc.cancelled)
+			}
+		})
+	}
+}
+
 func TestVideoPlayExplicitOutputs(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "argv")
 	fakeLiveTools(t, marker, false)

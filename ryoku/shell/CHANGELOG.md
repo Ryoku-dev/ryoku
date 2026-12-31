@@ -26,6 +26,9 @@
 - **Video wallpapers no longer pile up on one monitor.** When a monitor was
   unplugged, its video moved onto another one and played there unseen. It now
   waits until its own monitor is back.
+- **Each monitor's video wallpaper gets its smaller copy.** Setting a video on
+  one monitor stopped the copy still being made for another, which then kept
+  decoding the full-size original.
 - **Orpheus shows the active Bluetooth audio profile.** Look below the battery
   percentage to see whether your headphones are in stereo or hands-free mode.
 - **The notification bell no longer has its edge clipped by the unread count.**

@@ -16,17 +16,17 @@ import (
 
 // videoPlayer drives video wallpapers through one ryogami-live process per output.
 type videoPlayer struct {
-	mu              sync.Mutex
-	gen             int64
-	procs           map[string]*liveProc
-	slotGen         map[string]int64
-	log             *os.File
-	path            string
-	outputs         []string
-	deaths          map[string]int
-	deathAt         map[string]time.Time
-	transcode       liveTranscodeFunc
-	transcodeCancel context.CancelFunc
+	mu         sync.Mutex
+	gen        int64
+	procs      map[string]*liveProc
+	slotGen    map[string]int64
+	log        *os.File
+	path       string
+	outputs    []string
+	deaths     map[string]int
+	deathAt    map[string]time.Time
+	transcode  liveTranscodeFunc
+	transcodes []*transcodeJob
 }
 
 type playGroup struct {
@@ -45,6 +45,34 @@ type liveProc struct {
 	gen    int64
 	ready  bool
 	group  *playGroup
+}
+
+// transcodeJob is a background copy and the outputs still waiting for it.
+type transcodeJob struct {
+	outputs map[string]bool
+	cancel  context.CancelFunc
+}
+
+// dropTranscodesLocked takes outputs (nil or "*" means all), and any no longer
+// in connected, off every running copy and cancels those nobody is left waiting
+// for; caller holds the lock.
+func (p *videoPlayer) dropTranscodesLocked(outputs, connected []string) {
+	all := len(outputs) == 0 || contains(outputs, "*")
+	kept := p.transcodes[:0]
+	for _, job := range p.transcodes {
+		for o := range job.outputs {
+			unplugged := len(connected) > 0 && connected[0] != "" && !contains(connected, o)
+			if contains(outputs, o) || unplugged {
+				delete(job.outputs, o)
+			}
+		}
+		if all || len(job.outputs) == 0 {
+			job.cancel()
+			continue
+		}
+		kept = append(kept, job)
+	}
+	p.transcodes = kept
 }
 
 func newVideoPlayer() *videoPlayer {
@@ -81,14 +109,22 @@ func (p *videoPlayer) Play(outputs []string, path, fit, tier string, onLive func
 		targets = liveSlots()
 	}
 
+	connected := liveSlots()
+
 	p.mu.Lock()
 	p.gen++
 	gen := p.gen
-	if p.transcodeCancel != nil {
-		p.transcodeCancel()
+	if all {
+		p.dropTranscodesLocked(nil, nil)
+	} else {
+		p.dropTranscodesLocked(targets, connected)
 	}
 	transcodeCtx, cancelTranscode := context.WithCancel(context.Background())
-	p.transcodeCancel = cancelTranscode
+	job := &transcodeJob{outputs: map[string]bool{}, cancel: cancelTranscode}
+	for _, output := range targets {
+		job.outputs[output] = true
+	}
+	p.transcodes = append(p.transcodes, job)
 	var killed []*liveProc
 	var log *os.File
 	if all {
@@ -187,13 +223,11 @@ func reapLivePlayers(procs []*liveProc, log *os.File, reapOrphans bool) {
 // every one), leaving the rest of the bookkeeping intact.
 func (p *videoPlayer) StopOutputs(want []string) {
 	all := len(want) == 0 || contains(want, "*")
+	connected := liveSlots()
 	p.mu.Lock()
 	p.gen++
 	gen := p.gen
-	if p.transcodeCancel != nil {
-		p.transcodeCancel()
-		p.transcodeCancel = nil
-	}
+	p.dropTranscodesLocked(want, connected)
 	killed := p.takeLocked(want)
 	var log *os.File
 	if all {
@@ -340,10 +374,7 @@ func (p *videoPlayer) scanReady(lp *liveProc, r io.Reader) {
 func (p *videoPlayer) Stop() {
 	p.mu.Lock()
 	p.gen++
-	if p.transcodeCancel != nil {
-		p.transcodeCancel()
-		p.transcodeCancel = nil
-	}
+	p.dropTranscodesLocked(nil, nil)
 	killed := p.takeLocked(nil)
 	log := p.log
 	p.log = nil
