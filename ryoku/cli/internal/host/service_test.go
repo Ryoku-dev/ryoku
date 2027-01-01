@@ -176,6 +176,36 @@ func TestRunitSystemEnableAndInactive(t *testing.T) {
 	}
 }
 
+// runsvdir picks a new service up seconds after its link appears, and sv fails until then,
+// also when an earlier run left its supervise folder behind.
+func TestRunitSystemEnableNowWaitsForRunsv(t *testing.T) {
+	dir := t.TempDir()
+	supervise := filepath.Join(dir, "sv", "tailscaled", "supervise")
+	if err := os.MkdirAll(supervise, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(supervise, "stat"), []byte("down\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	asked := 0
+	runner := &fakeRunner{answer: func(command Command) Result {
+		if command.Args[0] == "status" {
+			asked++
+		}
+		if asked < 3 {
+			return Result{Code: 1}
+		}
+		return Result{}
+	}}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_INIT": "runit"})
+	app.cfg.SystemServiceDir = filepath.Join(dir, "sv")
+	app.cfg.SystemBootDir = filepath.Join(dir, "boot")
+	app.cfg.SystemLiveDir = filepath.Join(dir, "live")
+	if code := app.Service([]string{"--system", "enable", "--now", "tailscaled"}); code != ExitOK {
+		t.Fatalf("enable --now exit = %d", code)
+	}
+}
+
 func TestRunitFailedServicesFromSuperviseState(t *testing.T) {
 	root := t.TempDir()
 	system := filepath.Join(root, "system")
