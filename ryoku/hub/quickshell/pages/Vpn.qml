@@ -89,24 +89,29 @@ Item {
         if (!root.visible)
             return;
         warpRead.running = true;
+        root.tailscaleRefused = false;
+        root.setError("tailscale", "");
         tailscaleRead.running = true;
     }
 
     // Tailscale also runs outside NetworkManager: "" until the first read, Missing without its
     // program, Unavailable while its service is off, else the state it reports
     property string tailscaleState: ""
-    property bool tailscaleSettingUp: false
     // it only lets root or its operator switch it; set up makes this account the operator
     property bool tailscaleRefused: false
     readonly property bool tailscaleNeedsSetup: root.tailscaleRefused
         || ["Missing", "Unavailable", "NeedsLogin"].includes(root.tailscaleState)
-    readonly property bool tailscaleSignedIn: !root.tailscaleRefused && ["Running", "Stopped"].includes(root.tailscaleState)
+    // switched on, connected or not: offline it stays Starting
+    readonly property bool tailscaleOn: ["Running", "Starting", "NeedsMachineAuth"].includes(root.tailscaleState)
+    readonly property bool tailscaleSignedIn: !root.tailscaleRefused && (root.tailscaleOn || root.tailscaleState === "Stopped")
 
     function tailscaleDetail() {
         switch (root.tailscaleState) {
         case "Missing": return I18n.tr("Connects your devices over a private network. Installing it opens a terminal and asks for your password.");
         case "Unavailable": return I18n.tr("The Tailscale service is not running. Starting it opens a terminal and asks for your password.");
         case "NeedsLogin": return I18n.tr("Not signed in. A terminal asks for your password, then shows the link to sign in.");
+        case "NeedsMachineAuth": return I18n.tr("Waiting for an admin of your Tailscale network to approve this computer");
+        case "Starting": return I18n.tr("Connecting…");
         case "Running": return I18n.tr("Connected");
         case "Stopped": return I18n.tr("Off");
         }
@@ -122,23 +127,30 @@ Item {
         return I18n.tr("Allow");
     }
 
-    // every step is safe to repeat, so each button runs whichever of them are left
+    // every step is safe to repeat, so each button runs whichever of them are left. Signed in
+    // already, it stays on or off as it was. Nothing waits for the terminal: then closing Settings
+    // would end it, in the middle of an install too
     function setUpTailscale() {
         root.setError("tailscale", "");
-        root.tailscaleSettingUp = true;
+        root.tailscaleRefused = false;
+        tailscaleOpening.restart();
         root.hub.runInTerminal("{ command -v tailscale >/dev/null || sudo ryoku-host pkg install tailscale; }"
             + " && sudo ryoku-host svc --system enable --now tailscaled"
             + " && sudo tailscale set --operator=\"$(id -un)\""
-            + " && { tailscale status >/dev/null || tailscale up; }", "dev.ryoku.tailscale", () => {
-            root.tailscaleSettingUp = false;
-            root.tailscaleRefused = false;
-            tailscaleRead.running = true;
-        });
+            + " && { tailscale status --json | grep -qE '\"BackendState\": *\"(Running|Starting|Stopped)\"' || tailscale up; }",
+            "dev.ryoku.tailscale");
+    }
+
+    // a second click would open a second terminal
+    Timer {
+        id: tailscaleOpening
+        interval: 3000
     }
 
     function runTailscale(verb) {
         root.setError("tailscale", "");
-        tailscaleSwitch.command = ["tailscale", verb];
+        // `up` waits for ever while offline or once the sign-in expired; the read after it tells which
+        tailscaleSwitch.command = ["timeout", "20", "tailscale", verb];
         tailscaleSwitch.running = true;
     }
 
@@ -174,7 +186,7 @@ Item {
         id: tailscaleSwitch
         stderr: StdioCollector { id: tailscaleProblem }
         onExited: code => {
-            if (code !== 0) {
+            if (code !== 0 && !(code === 124 && tailscaleSwitch.command[3] === "up")) {
                 root.tailscaleRefused = /access denied|operator/i.test(tailscaleProblem.text);
                 root.setError("tailscale", root.tailscaleRefused
                     ? I18n.tr("Your account is not allowed to control Tailscale yet. Allowing it asks for your password.")
@@ -188,7 +200,6 @@ Item {
         interval: 3000
         repeat: true
         running: root.visible && !tailscaleSwitch.running
-            && (root.tailscaleSettingUp || root.tailscaleState !== "Missing")
         onTriggered: tailscaleRead.running = true
     }
 
@@ -404,7 +415,7 @@ Item {
         id: profilesBody
 
         Slab {
-            visible: NetworkLink.ready
+            visible: NetworkLink.ready || NetworkLink.unavailable !== ""
             width: parent ? parent.width : 0
 
             Column {
@@ -455,8 +466,7 @@ Item {
                     host: page
                     rowId: "tailscale"
                     title: "Tailscale"
-                    detail: root.tailscaleSettingUp ? I18n.tr("Continue in the terminal window")
-                          : tailscalePace.slow ? I18n.tr("Working…") : root.tailscaleDetail()
+                    detail: tailscalePace.slow ? I18n.tr("Working…") : root.tailscaleDetail()
                     error: root.errors["tailscale"] || ""
                     canRetry: false
 
@@ -467,7 +477,7 @@ Item {
                         visible: root.tailscaleNeedsSetup
                         kind: "tonal"
                         small: true
-                        enabled: !root.tailscaleSettingUp
+                        enabled: !tailscaleOpening.running
                         text: root.tailscaleStep()
                         accessibleName: root.tailscaleStep() + ", Tailscale"
                         onClicked: root.setUpTailscale()
@@ -487,11 +497,11 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: !root.tailscaleNeedsSetup
                         enabled: !tailscaleSwitch.running && root.tailscaleSignedIn
-                        checked: root.tailscaleState === "Running"
+                        checked: root.tailscaleOn
                         Accessible.name: I18n.tr("Switch %1 on or off").arg("Tailscale")
                         onToggled: {
                             var want = tailscaleToggle.checked;
-                            tailscaleToggle.checked = Qt.binding(() => root.tailscaleState === "Running");
+                            tailscaleToggle.checked = Qt.binding(() => root.tailscaleOn);
                             root.runTailscale(want ? "up" : "down");
                         }
                     }

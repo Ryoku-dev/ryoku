@@ -94,6 +94,7 @@ QtObject {
         case "power": return PowerProfiles.available;
         case "mic": return !!(Audio.source && Audio.source.audio);
         case "record": return Recorder.available;
+        case "tailscale": return Tailscale.state !== "";
         }
         return true;
     }
