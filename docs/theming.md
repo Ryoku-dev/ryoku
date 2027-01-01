@@ -81,7 +81,7 @@ means the same thing forever, an app is wired to it exactly once and never
 touched again. Three ways, depending on what the app allows:
 
 - an `@import` / `source` / `include` line in a shipped config (hyprland,
-  hyprlock, kitty, alacritty, ghostty, foot, waybar, walker, swayosd)
+  hyprlock, kitty, alacritty, ghostty, witty, foot, waybar, walker, swayosd)
 - a permanent symlink made once at install (btop, mako, helix, neovim)
 - a copy or an API call, for apps that will not read a foreign file (vscode,
   chromium, GNOME, obsidian)
@@ -109,6 +109,8 @@ final destination. That has two costs:
   split the palette out. ghostty took that split: matugen writes only the palette
   to `~/.config/ghostty/ryoku-colors`, and the shipped `config` pulls it in with
   `config-file = ryoku-colors`, so the user's `~/.config/ghostty/config` stands.
+  witty uses the same split (`~/.config/witty/ryoku-colors` included by
+  `~/.config/witty/config.witty`) and reloads live via `SIGUSR2`.
 - A theme has no single location. There is nothing to point at, export, or
   install -- which is exactly why a third-party theme folder cannot be supported
   today.

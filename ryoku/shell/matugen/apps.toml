@@ -53,6 +53,13 @@ output_path = "~/.config/cava/config"
 input_path = "~/.config/matugen/templates/ghostty.conf"
 output_path = "~/.config/ghostty/ryoku-colors"
 
+# witty/config.witty is the user's own file; matugen writes only the palette
+# sibling using the shared ghostty.conf template and matugenReload sends
+# SIGUSR2 to running instances.
+[templates.witty]
+input_path = "~/.config/matugen/templates/ghostty.conf"
+output_path = "~/.config/witty/ryoku-colors"
+
 [templates.micro]
 input_path = "~/.config/matugen/templates/micro.micro"
 output_path = "~/.config/micro/colorschemes/matugen.micro"

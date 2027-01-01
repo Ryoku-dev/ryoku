@@ -93,6 +93,8 @@ func generatedSeedSet() map[string]bool {
 		"ghostty/config":                 true,
 		"xfce4/helpers.rc":               true,
 		"ghostty/ryoku-colors":           true,
+		"witty/config.witty":             true,
+		"witty/ryoku-colors":             true,
 		"vesktop/settings/settings.json": true,
 		"equibop/settings/settings.json": true,
 	}
@@ -301,6 +303,11 @@ func Materialize() error {
 	for _, rel := range current {
 		dst := filepath.Join(dest, rel)
 		if isSeed(rel) {
+			// Witty loads witty/config before witty/config.witty, so a seeded
+			// config.witty would override colors in an existing legacy config.
+			if rel == "witty/config.witty" && sys.PathPresent(filepath.Join(dest, "witty/config")) {
+				continue
+			}
 			// PathPresent, not Exists: a seed slot the user filled with a symlink
 			// into their dotfiles is theirs, so never lay the shipped default over
 			// it -- not even when the link dangles because its repo is not mounted

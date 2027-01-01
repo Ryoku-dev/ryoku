@@ -7,7 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 mkdir -p "$tmp/bin" "$tmp/config/ryoku" "$tmp/workdir"
-for terminal in kitty alacritty; do
+for terminal in kitty alacritty witty; do
 	cat >"$tmp/bin/$terminal" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\0' "$PWD" "${0##*/}" "$@" >"$RYOKU_TERMINAL_ADAPTER_ARGS"
@@ -38,6 +38,13 @@ run_terminal alacritty 'program with spaces' --flag
 printf '%s\0alacritty\0-e\0program with spaces\0--flag\0' "$tmp/workdir" >"$tmp/expected"
 cmp -s "$tmp/expected" "$tmp/args" || {
 	echo "ryoku-terminal did not follow a Hub terminal change or preserve arguments" >&2
+	exit 1
+}
+
+run_terminal witty 'program with spaces' --flag
+printf '%s\0witty\0-e\0program with spaces\0--flag\0' "$tmp/workdir" >"$tmp/expected"
+cmp -s "$tmp/expected" "$tmp/args" || {
+	echo "ryoku-terminal did not follow a Hub change to Witty or preserve arguments" >&2
 	exit 1
 }
 

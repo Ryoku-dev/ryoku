@@ -273,6 +273,10 @@ EOF
   # matugen owns ryoku-colors, which the config includes for the palette.
   install -d "$cfg/ghostty"
   cp -a "$_repo/ryoku/apps/ghostty/." "$cfg/ghostty/"
+  # witty: config.witty is the user's (materialize seeds it once, never clobbers);
+  # matugen owns ryoku-colors, which the config includes for the palette.
+  install -d "$cfg/witty"
+  cp -a "$_repo/ryoku/apps/witty/." "$cfg/witty/"
   # Vesktop and Equibop: the Ryoku Discord theme beside Matugen's Midnight
   # (matugen.css), plus a Vencord settings seed that enables it. The client
   # rewrites that file, so materialize lays it only where the client has not

@@ -11,7 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 mkdir -p "$work/bin" "$work/config/ryoku"
-for app in kitty alacritty wezterm nautilus thunar firefox custom-browser gio xdg-open; do
+for app in kitty alacritty witty wezterm nautilus thunar firefox custom-browser gio xdg-open; do
 	# shellcheck disable=SC2016 # the stub expands "$@" itself, when it runs
 	printf '#!/bin/sh\nprintf "%%s" "%s"\nfor a in "$@"; do printf " [%%s]" "$a"; done\nprintf "\\n"\n' "$app" >"$work/bin/$app"
 	chmod +x "$work/bin/$app"
@@ -48,6 +48,8 @@ expect "alacritty [-e] [sh] [-c] [echo hi]" "another terminal takes the program 
 expect "thunar [/srv/share]" "the chosen file manager is handed the folder, with no -e" files -- /srv/share
 store '{"desktop":{"apps":{"terminal":"wezterm"}}}'
 expect "wezterm [start] [--] [btop]" "wezterm takes the program after start --" terminal -- btop
+store '{"desktop":{"apps":{"terminal":"witty"}}}'
+expect "witty [-e] [btop]" "witty takes the program after -e" terminal -- btop
 store '{"desktop":{"apps":{"editor":"kitty -e nvim"}}}'
 expect "kitty [-e] [nvim] [notes.md]" "an editor that lives in a terminal is handed the file" editor -- notes.md
 
