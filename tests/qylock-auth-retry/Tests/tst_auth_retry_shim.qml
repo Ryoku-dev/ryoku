@@ -133,5 +133,74 @@ TestCase {
         compare(key.abortCount, 0)
     }
 
+    // The helper that asks PAM can hang: before its prompt, or on a password it
+    // was given. Either way the lock has to take the next right one.
+    function lockedShim() {
+        const shim = createTemporaryObject(shimComponent, this)
+        verify(shim !== null)
+        shim.armWhenReady = true
+        shim.loginSessionActive = true
+        const password = PamRegistry.find("ryoku-lock-pw")
+        verify(password !== null)
+        failures.target = shim.sddm
+        failures.clear()
+        return {shim: shim, password: password}
+    }
+
+    function test_check_that_never_asks_is_started_again() {
+        const lock = lockedShim()
+        lock.password.abort()
+        const starts = lock.password.startCount
+        lock.shim.sddm.login("test-user", "secret", 0)
+        tryCompare(lock.password, "startCount", starts + 2, 8000)
+        compare(lock.password.respondCount, 0)
+        lock.password.responseRequired = true
+        compare(lock.password.lastResponse, "secret")
+        compare(lock.password.respondCount, 1)
+        compare(failures.count, 0)
+    }
+
+    function test_unanswered_password_is_not_sent_twice() {
+        const lock = lockedShim()
+        lock.password.start()
+        lock.password.responseRequired = true
+        const aborts = lock.password.abortCount
+        lock.shim.sddm.login("test-user", "wrong", 0)
+        compare(lock.password.respondCount, 1)
+        tryCompare(lock.password, "abortCount", aborts + 1, 8000)
+        verify(lock.password.active)
+        compare(failures.count, 1)
+        lock.password.responseRequired = true
+        compare(lock.password.respondCount, 1)
+        lock.shim.sddm.login("test-user", "secret", 0)
+        compare(lock.password.lastResponse, "secret")
+        verify(!lock.shim.unlocked)
+    }
+
+    function test_password_typed_early_gets_the_whole_wait() {
+        const lock = lockedShim()
+        lock.password.abort()
+        lock.shim.sddm.login("test-user", "secret", 0)
+        const aborts = lock.password.abortCount
+        wait(3500)
+        lock.password.responseRequired = true
+        compare(lock.password.respondCount, 1)
+        wait(2500)
+        compare(lock.password.abortCount, aborts)
+        compare(failures.count, 0)
+    }
+
+    function test_idle_prompt_is_left_alone() {
+        const lock = lockedShim()
+        lock.password.start()
+        lock.password.responseRequired = true
+        const aborts = lock.password.abortCount
+        wait(5600)
+        compare(lock.password.abortCount, aborts)
+        compare(failures.count, 0)
+    }
+
+    SignalSpy { id: failures; signalName: "loginFailed" }
+
     Component { id: shimComponent; Lock.SddmShim {} }
 }

@@ -1,6 +1,11 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **A wrong password can no longer leave the lock screen taking none.** The
+  helper that asks PAM is forked from the shell and can hang while it writes to
+  syslog, before it asks or after a wrong password. A check that stops answering
+  is now replaced, without sending a password twice (`assets/pam/other`,
+  `tests/qylock-auth-retry`).
 - **The lock screen checks the keyboard layout again after wake.** Keyboards
   with the same layouts and variants switch together, including newly connected
   keyboards. The language label clears if Ryoku cannot confirm the active layout.

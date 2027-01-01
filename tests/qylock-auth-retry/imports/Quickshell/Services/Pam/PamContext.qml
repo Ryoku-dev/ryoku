@@ -15,5 +15,5 @@ QtObject {
     Component.onCompleted: PamRegistry.add(this)
     function start() { startCount += 1; active = true; return true }
     function abort() { abortCount += 1; active = false; responseRequired = false }
-    function respond(value) { respondCount += 1; lastResponse = value; responseRequired = false }
+    function respond(value) { respondCount += 1; lastResponse = value }
 }

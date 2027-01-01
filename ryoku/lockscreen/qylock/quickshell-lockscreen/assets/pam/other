@@ -1,0 +1,9 @@
+#%PAM-1.0
+# libpam reads this for what a service here does not say. Without it every
+# check writes "no default config" to syslog from the forked helper before it
+# asks for anything, and that write can hang it (see SddmShim.qml).
+
+auth        required    pam_deny.so
+account     required    pam_deny.so
+password    required    pam_deny.so
+session     required    pam_deny.so

@@ -4,6 +4,7 @@ Notable changes to the repository as a whole. Each tree keeps its own changelog
 for finer detail.
 
 ## Unreleased
+- The lock screen no longer stops taking your password after a wrong one.
 - A wallpaper that Optimise turned into WebP no longer leaves a grey desktop after a restart, and a desktop already grey gets its picture back.
 - Messages from the desktop itself now come in your language, not only in English.
 - A reload that fails at the end of an update keeps the lock before sleep.

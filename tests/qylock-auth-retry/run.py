@@ -14,6 +14,11 @@ def main() -> int:
     if "retryAllowed: sddmShim.authRetryInputAllowed" not in host_source:
         print("qylock-auth-retry: production host does not use the dedicated retry gate", file=sys.stderr)
         return 1
+    # without it every check logs from the forked helper before it asks, which can hang it
+    other = lock_shell.parent / "assets/pam/other"
+    if not other.is_file() or other.read_text().count("pam_deny.so") != 4:
+        print("qylock-auth-retry: the lock's PAM folder needs an `other` that denies", file=sys.stderr)
+        return 1
     tests = Path(__file__).resolve().parent / "Tests"
     fixtures = Path(__file__).resolve().parent / "imports"
     home = Path(tempfile.mkdtemp(prefix="qylock-auth-retry-"))

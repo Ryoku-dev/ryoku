@@ -86,6 +86,10 @@ Item {
     // the stack itself cannot run, so nothing typed can fix it. Doubles to a
     // 30s cap and drops back once the stack reaches a prompt again.
     property int pwBackoffMs: 1000
+    // Doubles each time a check is given up on, so a stack that is only slow
+    // still gets to answer. Back to the start once one does.
+    readonly property int pwStuckFirstMs: 5000
+    property int pwStuckMs: pwStuckFirstMs
     readonly property string authRetryPath: (Quickshell.env("XDG_CONFIG_HOME") ||
         (Quickshell.env("HOME") + "/.config")) + "/qylock/auth-retry"
     property bool authRetryEnabled: authRetryConfig.enabled
@@ -626,6 +630,8 @@ Item {
                 shim.fpTyped = true;
                 respond(pendingPassword);
                 pendingPassword = "";
+                // the check gets the whole wait, not what the prompt left of it
+                pwStuckTimer.restart();
             }
         }
 
@@ -635,6 +641,7 @@ Item {
             // would read the failure as untyped.
             if (shim.unlocked || result === PamResult.Error)
                 return;
+            shim.pwStuckMs = shim.pwStuckFirstMs;
             if (result === PamResult.Success && shim.armWhenReady && shim.loginSessionActive) {
                 shim.unlocked = true;
                 shim.fingerprintUnlock = false;
@@ -653,6 +660,29 @@ Item {
             if (!shim.armWhenReady || shim.unlocked)
                 return;
             shim.notePwFailure();
+        }
+    }
+
+    // Quickshell forks the PAM helper from a threaded shell. It can inherit
+    // glibc's time zone lock and then hang in its next syslog call, before it
+    // asks or after a wrong password, and the lock would take nothing more.
+    // A new one takes over: a waiting password goes to its prompt, one already
+    // sent is never sent again.
+    Timer {
+        id: pwStuckTimer
+        interval: shim.pwStuckMs
+        repeat: true
+        running: pamPw.active && !shim.unlocked &&
+            (shim.fpTyped || (!pamPw.responseRequired && pamPw.pendingPassword !== ""))
+        onTriggered: {
+            var sent = shim.fpTyped;
+            shim.fpTyped = false;
+            shim.pwStuckMs = Math.min(60000, shim.pwStuckMs * 2);
+            console.warn("[pw] the password check stopped answering; starting a new one");
+            pamPw.abort();
+            if (sent)
+                shim.sddm.loginFailed();
+            shim.startPw();
         }
     }
 
@@ -980,6 +1010,7 @@ Item {
     function startPw() {
         if (!shim.armWhenReady || !shim.loginSessionActive || shim.unlocked || pamPw.active || pwRetryTimer.running)
             return;
+        shim.fpTyped = false;
         pamPw.user = Quickshell.env("USER") || "traveler";
         var started = pamPw.start();
         if (!started)
