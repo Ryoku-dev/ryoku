@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Battery alerts clear when you plug in the charger.** "Battery critical"
+  stayed on screen until you closed it, and both alerts stayed in the
+  notification list.
 - **Void: apps opened from the shell start in your home folder.** They started
   in the shell service's own folder, so a terminal opened from the launcher sat in
   `~/.config/service/ryoku-shell`.

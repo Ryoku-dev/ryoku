@@ -5,7 +5,10 @@ import "services"
 ShellRoot {
     Process { id: fixture }
     property int phase: 0
-    function check(ok, label) { if (!ok) throw new Error(label); }
+    property bool failed: false
+    function check(ok, label) { if (!ok) { failed = true; throw new Error(label); } }
+    readonly property var alertAndOther: [{ appName: "Battery Alerts" }, { appName: "Other" }]
+    function onlyOtherLeft() { return Notifs.tracked.length === 1 && Notifs.tracked[0].appName === "Other"; }
     Timer {
         interval: 700
         running: true
@@ -22,10 +25,12 @@ ShellRoot {
                 break;
             case 2:
                 check(BatteryAlerts.alertState.criticalSent, "critical delivery");
+                Notifs.tracked = alertAndOther;
                 Battery.onAc = true;
                 break;
             case 3:
                 check(!BatteryAlerts.alertState.lowSent && !BatteryAlerts.alertState.criticalSent, "AC reset");
+                check(onlyOtherLeft(), "AC clears the alert and nothing else");
                 Config.batteryAlerts = { enabled: false, warningPercent: 30, criticalPercent: 12 };
                 Battery.onAc = false;
                 break;
@@ -104,7 +109,14 @@ ShellRoot {
             case 20:
                 check(BatteryAlerts.lastResult === "Notification sent.", "both-off test notification");
                 check(!BatteryAlerts.alertState.lowSent && !BatteryAlerts.alertState.criticalSent, "test does not consume disabled levels");
-                console.log("BATTERY-ALERTS-PROBE-PASS");
+                Config.batteryAlerts = { enabled: true, warningPercent: 25, criticalPercent: 10 };
+                BatteryAlerts.evaluate();
+                Battery.onAc = true;
+                Notifs.tracked = alertAndOther;
+                break;
+            case 21:
+                check(onlyOtherLeft(), "an alert still being sent when AC arrives is cleared");
+                if (!failed) console.log("BATTERY-ALERTS-PROBE-PASS");
                 Qt.quit();
             }
         }
