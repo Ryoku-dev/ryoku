@@ -338,12 +338,19 @@ GPU Hardware Support:
 // An unreadable status must never be reported as a fault: we do not invent a
 // defect we cannot observe.
 func TestRtd3Off(t *testing.T) {
-	for _, v := range []string{"Enabled (fine-grained)", "Enabled (coarse-grained)", ""} {
+	for _, v := range []string{
+		"Enabled (fine-grained)",
+		"Enabled (coarse-grained)",
+		"",
+		"Not supported",
+		"not supported (pre-Turing)",
+		"  NOT SUPPORTED",
+	} {
 		if rtd3Off(v) {
 			t.Errorf("rtd3Off(%q) = true, want false", v)
 		}
 	}
-	for _, v := range []string{"Disabled", "Not supported"} {
+	for _, v := range []string{"Disabled"} {
 		if !rtd3Off(v) {
 			t.Errorf("rtd3Off(%q) = false, want true", v)
 		}
