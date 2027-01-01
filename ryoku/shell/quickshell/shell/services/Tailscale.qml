@@ -32,6 +32,9 @@ Singleton {
     readonly property bool available: root.installed && root.state !== "Unavailable"
     readonly property bool up: root.state === "Running"
     readonly property bool signedOut: root.state === "NeedsLogin"
+    // turnOn() opens Settings > VPN instead: signed out, `tailscale up` waits for
+    // ever on a link nothing here shows.
+    readonly property bool needsSetup: ["Missing", "Unavailable", "NeedsLogin"].includes(root.state)
 
     property string hostName: ""
     property string dnsName: ""
@@ -69,7 +72,12 @@ Singleton {
         status.running = true;
     }
 
-    function turnOn() { root.run(["tailscale", "up"], "up"); }
+    function turnOn() {
+        if (root.needsSetup)
+            Spawn.run(["ryoku-shell", "hub", "open", "vpn/tailscale"]);
+        else
+            root.run(["tailscale", "up"], "up");
+    }
     function turnOff() { root.run(["tailscale", "down"], "down"); }
     function stopExitNode() { root.run(["tailscale", "set", "--exit-node="], "exitoff"); }
     function useExitNode(node) {

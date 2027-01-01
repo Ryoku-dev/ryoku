@@ -1,6 +1,10 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- **Connections > VPN has a Tailscale row.** Install opens a terminal that installs
+  Tailscale, starts its service, lets your account control it and shows the link
+  to sign in. After that the row has an on/off switch, and Sign out under its
+  Settings.
 - A terminal opened from Settings says so when wrong passwords locked your account,
   instead of only refusing the right one.
 - Settings lets you turn on sound for a reload video and set its volume.

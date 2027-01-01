@@ -39,6 +39,7 @@ Item {
     Component.onCompleted: {
         root.syncIds();
         warpRead.running = true;
+        tailscaleRead.running = true;
     }
     Connections {
         target: NetworkLink
@@ -84,7 +85,112 @@ Item {
         onTriggered: warpRead.running = true
     }
 
-    onVisibleChanged: if (root.visible) warpRead.running = true
+    onVisibleChanged: {
+        if (!root.visible)
+            return;
+        warpRead.running = true;
+        tailscaleRead.running = true;
+    }
+
+    // Tailscale also runs outside NetworkManager: "" until the first read, Missing without its
+    // program, Unavailable while its service is off, else the state it reports
+    property string tailscaleState: ""
+    property bool tailscaleSettingUp: false
+    // it only lets root or its operator switch it; set up makes this account the operator
+    property bool tailscaleRefused: false
+    readonly property bool tailscaleNeedsSetup: root.tailscaleRefused
+        || ["Missing", "Unavailable", "NeedsLogin"].includes(root.tailscaleState)
+    readonly property bool tailscaleSignedIn: !root.tailscaleRefused && ["Running", "Stopped"].includes(root.tailscaleState)
+
+    function tailscaleDetail() {
+        switch (root.tailscaleState) {
+        case "Missing": return I18n.tr("Connects your devices over a private network. Installing it opens a terminal and asks for your password.");
+        case "Unavailable": return I18n.tr("The Tailscale service is not running. Starting it opens a terminal and asks for your password.");
+        case "NeedsLogin": return I18n.tr("Not signed in. A terminal asks for your password, then shows the link to sign in.");
+        case "Running": return I18n.tr("Connected");
+        case "Stopped": return I18n.tr("Off");
+        }
+        return I18n.tr("Checking…");
+    }
+
+    function tailscaleStep() {
+        switch (root.tailscaleState) {
+        case "Missing": return I18n.tr("Install");
+        case "Unavailable": return I18n.tr("Start service");
+        case "NeedsLogin": return I18n.tr("Sign in");
+        }
+        return I18n.tr("Allow");
+    }
+
+    // every step is safe to repeat, so each button runs whichever of them are left
+    function setUpTailscale() {
+        root.setError("tailscale", "");
+        root.tailscaleSettingUp = true;
+        root.hub.runInTerminal("{ command -v tailscale >/dev/null || sudo ryoku-host pkg install tailscale; }"
+            + " && sudo ryoku-host svc --system enable --now tailscaled"
+            + " && sudo tailscale set --operator=\"$(id -un)\""
+            + " && { tailscale status >/dev/null || tailscale up; }", "dev.ryoku.tailscale", () => {
+            root.tailscaleSettingUp = false;
+            root.tailscaleRefused = false;
+            tailscaleRead.running = true;
+        });
+    }
+
+    function runTailscale(verb) {
+        root.setError("tailscale", "");
+        tailscaleSwitch.command = ["tailscale", verb];
+        tailscaleSwitch.running = true;
+    }
+
+    function signOutTailscale() {
+        root.hub.confirm({
+            title: I18n.tr("Sign out of Tailscale?"),
+            text: I18n.tr("This computer leaves your Tailscale network until you sign in again."),
+            actionText: I18n.tr("Sign out")
+        }, () => {
+            root.openUuid = "";
+            root.runTailscale("logout");
+        });
+    }
+
+    Process {
+        id: tailscaleRead
+        command: ["sh", "-c", "command -v tailscale >/dev/null || exit 127; exec tailscale status --json"]
+        stdout: StdioCollector { id: tailscaleStatus }
+        onExited: code => {
+            if (code !== 0) {
+                root.tailscaleState = code === 127 ? "Missing" : "Unavailable";
+                return;
+            }
+            try {
+                root.tailscaleState = JSON.parse(tailscaleStatus.text).BackendState || "";
+            } catch (e) {
+                root.tailscaleState = "Unavailable";
+            }
+        }
+    }
+
+    Process {
+        id: tailscaleSwitch
+        stderr: StdioCollector { id: tailscaleProblem }
+        onExited: code => {
+            if (code !== 0) {
+                root.tailscaleRefused = /access denied|operator/i.test(tailscaleProblem.text);
+                root.setError("tailscale", root.tailscaleRefused
+                    ? I18n.tr("Your account is not allowed to control Tailscale yet. Allowing it asks for your password.")
+                    : tailscaleProblem.text.trim().split("\n")[0] || I18n.tr("The VPN change failed."));
+            }
+            tailscaleRead.running = true;
+        }
+    }
+
+    Timer {
+        interval: 3000
+        repeat: true
+        running: root.visible && !tailscaleSwitch.running
+            && (root.tailscaleSettingUp || root.tailscaleState !== "Missing")
+        onTriggered: tailscaleRead.running = true
+    }
 
     readonly property var schema: ({
         title: Schema.title,
@@ -342,6 +448,69 @@ Item {
                             warpToggle.checked = Qt.binding(() => root.warpOn);
                             root.setWarp(want);
                         }
+                    }
+                }
+
+                NetRow {
+                    host: page
+                    rowId: "tailscale"
+                    title: "Tailscale"
+                    detail: root.tailscaleSettingUp ? I18n.tr("Continue in the terminal window")
+                          : tailscalePace.slow ? I18n.tr("Working…") : root.tailscaleDetail()
+                    error: root.errors["tailscale"] || ""
+                    canRetry: false
+
+                    Pace { id: tailscalePace; running: tailscaleSwitch.running }
+
+                    Plaque {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.tailscaleNeedsSetup
+                        kind: "tonal"
+                        small: true
+                        enabled: !root.tailscaleSettingUp
+                        text: root.tailscaleStep()
+                        accessibleName: root.tailscaleStep() + ", Tailscale"
+                        onClicked: root.setUpTailscale()
+                    }
+                    Plaque {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: root.tailscaleSignedIn
+                        kind: root.openUuid === "tailscale" ? "line" : "tonal"
+                        small: true
+                        glyph: root.openUuid === "tailscale" ? "expand_less" : "tune"
+                        text: I18n.tr("Settings")
+                        accessibleName: I18n.tr("Settings of %1").arg("Tailscale")
+                        onClicked: root.toggleOpen("tailscale")
+                    }
+                    Toggle {
+                        id: tailscaleToggle
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.tailscaleNeedsSetup
+                        enabled: !tailscaleSwitch.running && root.tailscaleSignedIn
+                        checked: root.tailscaleState === "Running"
+                        Accessible.name: I18n.tr("Switch %1 on or off").arg("Tailscale")
+                        onToggled: {
+                            var want = tailscaleToggle.checked;
+                            tailscaleToggle.checked = Qt.binding(() => root.tailscaleState === "Running");
+                            root.runTailscale(want ? "up" : "down");
+                        }
+                    }
+                }
+
+                SettingRow {
+                    visible: root.tailscaleSignedIn && root.openUuid === "tailscale"
+                    width: parent.width
+                    title: I18n.tr("Sign out")
+                    detail: I18n.tr("Takes this computer off your Tailscale network")
+
+                    Plaque {
+                        anchors.verticalCenter: parent.verticalCenter
+                        kind: "dangerLine"
+                        small: true
+                        glyph: "logout"
+                        enabled: !tailscaleSwitch.running
+                        text: I18n.tr("Sign out")
+                        onClicked: root.signOutTailscale()
                     }
                 }
             }

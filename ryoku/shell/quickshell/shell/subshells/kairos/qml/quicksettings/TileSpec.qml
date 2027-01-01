@@ -94,7 +94,6 @@ QtObject {
         case "power": return PowerProfiles.available;
         case "mic": return !!(Audio.source && Audio.source.audio);
         case "record": return Recorder.available;
-        case "tailscale": return Tailscale.available;
         }
         return true;
     }
@@ -121,8 +120,8 @@ QtObject {
         case "clipboard": return I18n.tr("History");
         case "wallpaper": return I18n.tr("Pick a wallpaper");
         case "tailscale":
-            if (!Tailscale.available) return I18n.tr("Unavailable");
             if (Tailscale.signedOut) return I18n.tr("Signed out");
+            if (Tailscale.needsSetup) return Tailscale.installed ? I18n.tr("Unavailable") : I18n.tr("Not installed");
             return Tailscale.up ? I18n.tr("Connected") : off;
         }
         return spec.active ? on : off;
@@ -150,8 +149,8 @@ QtObject {
         case "awake": Toggles.toggleCaffeine(); break;
         case "game": Toggles.toggleGame(); break;
         case "tailscale":
-            if (Tailscale.signedOut) Tailscale.authorise();
-            else if (Tailscale.up) Tailscale.turnOff();
+            if (Tailscale.needsSetup) spec.closePane();
+            if (Tailscale.up) Tailscale.turnOff();
             else Tailscale.turnOn();
             break;
         case "record":

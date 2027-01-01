@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Switching Tailscale on while it is signed out opens its setup.** Orpheus' VPN
+  card waited for ever on a sign-in link it never showed, and Kairos' tile only
+  asked for your password. The tile also opens the setup while Tailscale is not
+  installed; it was greyed out.
 - **Pointing at the right side of the bar switches panels too.** With a panel
   open, the network and volume button, the battery and the VPN ignored the
   pointer, and only a click opened them.

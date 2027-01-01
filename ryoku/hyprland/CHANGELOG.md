@@ -1,6 +1,8 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- The terminal that sets up Tailscale floats over Settings instead of opening
+  behind it.
 - **Super+Ctrl+1 to 0 switch desktops.** A desktop is the block of ten
   workspaces Super+N works in, and getting to another one took the overview or
   stepping through with Super+Page Down. The shortcut goes back to the window you
