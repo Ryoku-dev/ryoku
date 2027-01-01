@@ -400,7 +400,7 @@ Item {
         var status = root.pluginStatus(p);
         return {
             id: "plugin-" + p.id, section: "plugins", label: p.name,
-            detail: [p.desc ? I18n.tr(p.desc) : "", status, p.detail ? I18n.tr(p.detail) : "",
+            detail: [p.desc ? I18n.tr(p.desc) : "", status, p.detail ? I18n.tr(p.detail) : "", p.note ? I18n.tr(p.note) : "",
                      root.effects ? (p.builtAt ? I18n.tr("Downloaded on %1").replace("%1", String(p.builtAt).slice(0, 10)) : "")
                      : p.source === "built" && p.installed ? (p.builtAt ? I18n.tr("Built on this computer on %1").replace("%1", String(p.builtAt).slice(0, 10)) : I18n.tr("Built on this computer")) : ""]
                 .filter(s => s.length > 0).join(". ").replace(/([.।])\. /g, "$1 "),

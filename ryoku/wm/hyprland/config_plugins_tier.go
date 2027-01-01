@@ -664,6 +664,7 @@ type pluginInfo struct {
 	Loaded        bool              `json:"loaded"`
 	Status        string            `json:"status"` // running | ready | unreachable | stale | missing | failed
 	Detail        string            `json:"detail"`
+	Note          string            `json:"note,omitempty"` // apart from Detail: the page translates whole sentences
 	Current       bool              `json:"current"`
 	Rebuildable   bool              `json:"rebuildable"`
 	Removable     bool              `json:"removable"`
@@ -910,9 +911,7 @@ func describePlugin(d pluginDef, o Overrides, target hyprABI, loaded map[string]
 	if info.Status == "stale" && info.Current && hdr != target {
 		info.Detail = "Built for the installed Hyprland. Sign out and back in to use it."
 	}
-	if note := pluginNvidiaNote(d.ID, info.Loaded, nvidiaGPU()); note != "" {
-		info.Detail += " " + note
-	}
+	info.Note = pluginNvidiaNote(d.ID, info.Loaded, nvidiaGPU())
 	return info
 }
 
