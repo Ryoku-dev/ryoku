@@ -19,10 +19,13 @@ for line in \
   'DisplayServer=wayland' \
   'GreeterEnvironment=QT_QPA_PLATFORM=wayland' \
   '[Wayland]' \
-  'CompositorCommand='; do
+  'CompositorCommand=' \
+  '[Users]'; do
 
   grep -Fq "$line" <<<"$out" || fail "SDDM setup omits $line"
 done
+grep -Fxq 'HideShells=/sbin/nologin,/usr/sbin/nologin,/usr/bin/nologin,/bin/false,/usr/bin/false' <<<"$out" ||
+  fail "SDDM setup omits exact HideShells=/sbin/nologin,/usr/sbin/nologin,/usr/bin/nologin,/bin/false,/usr/bin/false"
 
 # The login screen draws its pointer from the freedesktop "default" cursor theme
 # when SDDM's Wayland greeter ignores XCURSOR_THEME; the setup must establish

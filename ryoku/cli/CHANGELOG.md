@@ -1,6 +1,10 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **Doctor hides accounts with non-login shells on SDDM (#1379).**
+  `sddmWaylandBody()` now writes `[Users]` with `HideShells` covering
+  `/sbin/nologin`, `/usr/sbin/nologin`, `/usr/bin/nologin`, `/bin/false` and
+  `/usr/bin/false`.
 - **On Void a job name can be used again.** `ryoku-host transient stop` removed
   the job's folder while its runsv still wrote into it, and what was left refused
   every later start of that name until somebody deleted it. The folder is now
