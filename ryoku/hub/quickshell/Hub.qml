@@ -388,12 +388,18 @@ FocusScope {
         + "ghostty|alacritty) exec \"$t\" --class=\"$id\" -e sh -c \"$1\";; "
         + "*) exec \"$t\" -e sh -c \"$1\";; esac"
 
+    // sudo answers a locked account with a plain "try again", so say it is locked.
+    // shortcut: takes pam_faillock's defaults (3 tries, 10 minutes), read faillock.conf if Ryoku sets its own
+    readonly property string lockedNotice: "u=$(id -un); if [ \"$(faillock --user \"$u\" 2>/dev/null | grep -c ' V *$')\" -ge 3 ]"
+        + " && [ -n \"$(find \"/run/faillock/$u\" -mmin -10 2>/dev/null)\" ]; then printf '\\n%s\\n' "
+        + hub.shq(I18n.tr("Too many wrong passwords, so your account is locked for up to 10 minutes. Until then even the right password is refused.")) + "; fi"
+
     // run a shell line in a terminal window, which waits for Enter before it closes.
     // With done, the terminal is Settings' child: done(ok, code) once it closed (ok false when
     // it could not start) and the process is returned so the caller can stop it. Without
     // done it is launched detached, so closing Settings never cuts the work short
     function runInTerminal(line, windowId, done, closeText) {
-        var full = line + "; printf '\\n%s\\n' " + hub.shq(closeText || I18n.tr("Press Enter to close this window.")) + "; read -r _";
+        var full = line + "; " + hub.lockedNotice + "; printf '\\n%s\\n' " + hub.shq(closeText || I18n.tr("Press Enter to close this window.")) + "; read -r _";
         var argv = ["sh", "-c", hub.terminalScript, "sh", full, windowId || "dev.ryoku.settings"];
         if (!done) {
             Spawn.runApp(argv, { label: "terminal" });
