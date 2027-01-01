@@ -72,7 +72,7 @@ default_floating = true
 default_floating_size_px = { width = 520, height = 860 }
 
 [[window_rule]]
-match.app_id = "^dev.ryoku.update$"
+match.app_id = ["^dev.ryoku.update$", "^dev.ryoku.tailscale$"]
 default_floating = true
 default_floating_size_px = { width = 1180, height = 760 }
 

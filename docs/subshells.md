@@ -586,7 +586,8 @@ voice; media; weather; system monitor; keyboard layout; microphone activity;
 coding-agent limits; a paired phone; VPN (Tailscale, with its exit
 node picker, LAN access and run-as-exit-node switches, and NetworkManager VPN
 and WireGuard profiles, each with its own switch in the VPN card, which also
-shows the public IP); updates; tray; notifications; controls; battery; clock; shortcuts for the
+shows the public IP; Ryoku Settings > Connections > VPN installs Tailscale and
+signs in); updates; tray; notifications; controls; battery; clock; shortcuts for the
 launcher, Ask, overview, clipboard, screenshot, wallpaper, and Ryoku Settings; the
 dock's pinned apps; and power. Auto-hide can be `off`, `smart`, or `always`; smart hides the bar while
 the current workspace has windows, and touching the top edge brings it back. AI

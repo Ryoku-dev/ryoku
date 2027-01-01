@@ -32,6 +32,9 @@ Singleton {
     readonly property bool available: root.installed && root.state !== "Unavailable"
     readonly property bool up: root.state === "Running"
     readonly property bool signedOut: root.state === "NeedsLogin"
+    // turnOn() opens Settings > VPN instead: signed out, `tailscale up` waits for
+    // ever on a link nothing here shows.
+    readonly property bool needsSetup: ["Missing", "Unavailable", "NeedsLogin"].includes(root.state)
 
     property string hostName: ""
     property string dnsName: ""
@@ -53,6 +56,7 @@ Singleton {
 
     property bool needsOperator: false
     property string lastError: ""
+    readonly property string notYet: "Tailscale has not connected yet"
     readonly property bool busy: action.running || authoriser.running
 
     property var owners: []
@@ -69,7 +73,13 @@ Singleton {
         status.running = true;
     }
 
-    function turnOn() { root.run(["tailscale", "up"], "up"); }
+    function turnOn() {
+        if (root.needsSetup)
+            Bus.run("hub open vpn/tailscale");
+        else
+            // it waits for ever while offline or once the sign-in expired
+            root.run(["timeout", "20", "tailscale", "up"], "up");
+    }
     function turnOff() { root.run(["tailscale", "down"], "down"); }
     function stopExitNode() { root.run(["tailscale", "set", "--exit-node="], "exitoff"); }
     function useExitNode(node) {
@@ -131,6 +141,8 @@ Singleton {
             return;
         const backend = status.BackendState || "";
         root.state = ["Running", "Stopped", "NeedsLogin"].includes(backend) ? backend : "NoState";
+        if (root.lastError === root.notYet && root.state !== "NoState")
+            root.lastError = "";
 
         const self = status.Self || {};
         root.hostName = self.HostName || "";
@@ -196,10 +208,14 @@ Singleton {
         stderr: StdioCollector { id: actionError }
         onExited: code => {
             const error = actionError.text.trim();
-            if (code !== 0 && /access denied|--operator|\boperator\b/i.test(error)) {
+            if (code === 0) {
+                root.needsOperator = false;
+            } else if (code === 124) {
+                root.lastError = root.notYet;
+            } else if (/access denied|--operator|\boperator\b/i.test(error)) {
                 root.needsOperator = true;
                 root.lastError = "";
-            } else if (code !== 0) {
+            } else {
                 root.lastError = error.length > 0 ? error.split("\n")[0] : "tailscale " + action.tag + " failed";
             }
             settle.restart();

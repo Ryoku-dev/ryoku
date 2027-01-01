@@ -101,6 +101,8 @@ Item {
         if (on) {
             root.armed = false;
             Tailscale.turnOn();
+            if (Tailscale.needsSetup)
+                root.scene.closeCard();
             return;
         }
         if (Tailscale.exitNodeActive && !root.armed) {

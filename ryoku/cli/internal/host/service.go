@@ -22,6 +22,7 @@ const (
 	runitTAI64Offset   = uint64(0x400000000000000a)
 	runitRestartWindow = 10 * time.Second
 	runitSampleDelay   = 2 * time.Second
+	runitScanWait      = 7 * time.Second
 )
 
 type ServiceFailure struct {
@@ -483,6 +484,10 @@ func (a *App) runitSystemOne(name, definition, verb string, now bool) int {
 		}
 		if err := ensureLink(definition, live); err != nil {
 			return ExitFailure
+		}
+		// runsvdir looks for new services every five seconds, and sv fails until then
+		for end := time.Now().Add(runitScanWait); a.query("sv", "status", live).Code != 0 && time.Now().Before(end); {
+			time.Sleep(100 * time.Millisecond)
 		}
 		return a.runitRun("up", live)
 	case "disable":

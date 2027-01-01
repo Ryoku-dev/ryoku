@@ -108,12 +108,14 @@ func appScopeSuffix() (string, error) {
 
 func systemdAppArgs(opts appOptions, suffix string) []string {
 	unit := "app-ryoku-" + appScopeLabel(opts) + "-" + suffix + ".scope"
-	args := make([]string, 0, 9+len(opts.command))
+	args := make([]string, 0, 10+len(opts.command))
 	args = append(args,
 		"--user",
 		"--scope",
 		"--collect",
 		"--quiet",
+		// systemd-run would fill in ${...} in the command, and blank what only a shell reads
+		"--expand-environment=no",
 		"--slice=app.slice",
 		"--unit="+unit,
 	)

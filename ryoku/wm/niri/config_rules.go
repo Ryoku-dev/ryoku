@@ -113,6 +113,8 @@ var builtinWindowRules = []builtinRule{
 	// plain "ryostore" class, so it floats at a terminal's size. The Ryostore
 	// app itself has its own app id below.
 	{class: "^ryostore$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
+	// Settings > VPN sets Tailscale up in a terminal, which would open behind it tiled.
+	{class: "^dev\\.ryoku\\.tailscale$", title: "", props: []string{"open-floating true", "default-column-width { fixed 1180; }", "default-window-height { fixed 760; }"}},
 	{class: "", title: "^ryoku-phone-.*$", props: []string{"open-floating true", "default-column-width { fixed 520; }", "default-window-height { fixed 860; }"}},
 	// Ryoport is a dashboard: it opens as a maximized column, inside the gaps,
 	// which the open-maximize tamer leaves alone (it only resets edge to edge).

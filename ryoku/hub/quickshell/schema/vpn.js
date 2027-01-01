@@ -24,7 +24,10 @@ var rows = [
                  "autoconnect", "server", "networkmanager"] },
     { id: "warp", section: "profiles", label: "Cloudflare WARP",
       detail: "Switch WARP on or off while Cloudflare's client is installed",
-      keywords: ["cloudflare", "warp", "warp-cli", "1.1.1.1", "zero trust", "connect", "disconnect"] }
+      keywords: ["cloudflare", "warp", "warp-cli", "1.1.1.1", "zero trust", "connect", "disconnect"] },
+    { id: "tailscale", section: "profiles", label: "Tailscale",
+      detail: "Install Tailscale, sign in or out, and switch it on or off",
+      keywords: ["tailscale", "tailnet", "mesh vpn", "install", "sign in", "log in", "sign out", "log out", "connect", "disconnect"] }
 ];
 
 var related = ["wifi", "dns"];
