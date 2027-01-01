@@ -16,5 +16,6 @@
   "Hyprland cannot run this modifier-only release shortcut.": "Hyprland не поддерживает это сочетание из одних модификаторов при отпускании.",
   "Use a release shortcut for modifier keys alone.": "Для сочетания из одних модификаторов выберите срабатывание при отпускании.",
   "%s could not start, so Ryoku switched back to its own desktop": "%s не удалось запустить, поэтому Ryoku вернулся к своему рабочему столу",
-  "The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.": "Рабочий стол постоянно завершался, поэтому Ryoku отключил части из %s. Их можно снова выбрать в Настройках."
+  "The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.": "Рабочий стол постоянно завершался, поэтому Ryoku отключил части из %s. Их можно снова выбрать в Настройках.",
+  "Built for the installed Hyprland. Sign out and back in to use it.": "Собрано для установленного Hyprland. Выйдите из сеанса и войдите снова, чтобы использовать."
 }

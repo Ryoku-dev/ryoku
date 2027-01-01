@@ -4219,6 +4219,7 @@
   "Builds the package and installer control manifest used by Ryoku release publication.": "Ryoku रिलीज़ प्रकाशन में लगने वाला पैकेज और इंस्टॉलर कंट्रोल मैनिफ़ेस्ट बनाता है।",
   "Built %1.": "%1 बनाए।",
   "Built for Ryoku": "Ryoku के लिए बना",
+  "Built for the installed Hyprland. Sign out and back in to use it.": "इंस्टॉल किए गए Hyprland के लिए बना है। इसे उपयोग करने के लिए साइन आउट कर फिर से साइन इन करें।",
   "Built in": "अंतर्निहित",
   "Built on this computer": "इस कंप्यूटर पर बना",
   "Built on this computer on %1": "इस कंप्यूटर पर %1 को बना",

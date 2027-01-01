@@ -3528,6 +3528,7 @@
   "Builds the package and installer control manifest used by Ryoku release publication.": "Собирает манифест пакетов и установщика для публикации релиза Ryoku.",
   "Built %1.": "Собрано: %1.",
   "Built for Ryoku": "Создано для Ryoku",
+  "Built for the installed Hyprland. Sign out and back in to use it.": "Собрано для установленного Hyprland. Выйдите из сеанса и войдите снова, чтобы использовать.",
   "Built in": "Встроенные",
   "Built on this computer": "Собрано на этом компьютере",
   "Built on this computer on %1": "Собрано на этом компьютере %1",

@@ -7,5 +7,6 @@
   "%1 in %2": "%2 में %1",
   "Snow": "बर्फ़",
   "%s could not start, so Ryoku switched back to its own desktop": "%s शुरू नहीं हो सका, इसलिए Ryoku अपने डेस्कटॉप पर लौट आया",
-  "The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.": "डेस्कटॉप बार-बार बंद हो रहा था, इसलिए Ryoku ने %s के हिस्से बंद कर दिए। आप उन्हें सेटिंग्स में फिर से चुन सकते हैं।"
+  "The desktop kept stopping, so Ryoku turned off the parts from %s. You can choose them again in Settings.": "डेस्कटॉप बार-बार बंद हो रहा था, इसलिए Ryoku ने %s के हिस्से बंद कर दिए। आप उन्हें सेटिंग्स में फिर से चुन सकते हैं।",
+  "Built for the installed Hyprland. Sign out and back in to use it.": "इंस्टॉल किए गए Hyprland के लिए बना है। इसे उपयोग करने के लिए साइन आउट कर फिर से साइन इन करें।"
 }
