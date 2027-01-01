@@ -223,7 +223,7 @@ CompositorCommand=$COMPOSITOR
 SessionCommand=$SESSION_CMD
 
 [Users]
-HideShells=/sbin/nologin,/usr/sbin/nologin,/bin/false,/usr/bin/false
+HideShells=/sbin/nologin,/usr/sbin/nologin,/usr/bin/nologin,/bin/false,/usr/bin/false
 EOF
 
 # --- 6. give the "default" cursor theme a real target ------------------------

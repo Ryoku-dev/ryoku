@@ -739,7 +739,7 @@ func TestSDDMWaylandBodyForcesQtWayland(t *testing.T) {
 		"CompositorCommand=",
 		"SessionCommand=",
 		"[Users]",
-		"HideShells=/sbin/nologin,/usr/sbin/nologin,/bin/false,/usr/bin/false",
+		"HideShells=/sbin/nologin,/usr/sbin/nologin,/usr/bin/nologin,/bin/false,/usr/bin/false",
 	} {
 		if !strings.Contains(body, line) {
 			t.Errorf("sddmWaylandBody() missing %q:\n%s", line, body)

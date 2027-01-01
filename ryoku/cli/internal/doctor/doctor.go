@@ -3830,7 +3830,7 @@ func sddmWaylandBody() string {
 	return "[General]\nDisplayServer=wayland\nGreeterEnvironment=" + greeterEnvironment +
 		"\n\n[Wayland]\nCompositorCommand=" + compositor +
 		"\nSessionCommand=" + session +
-		"\n\n[Users]\nHideShells=/sbin/nologin,/usr/sbin/nologin,/bin/false,/usr/bin/false\n"
+		"\n\n[Users]\nHideShells=/sbin/nologin,/usr/sbin/nologin,/usr/bin/nologin,/bin/false,/usr/bin/false\n"
 }
 
 // reconcileGreeterDisplayServer moves the SDDM greeter to Wayland. SDDM's
