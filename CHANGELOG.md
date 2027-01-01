@@ -4,6 +4,7 @@ Notable changes to the repository as a whole. Each tree keeps its own changelog
 for finer detail.
 
 ## Unreleased
+- Void: apps opened from the launcher start in your home folder again.
 - Settings no longer hides most of itself under a window manager provider from outside Ryoku.
 - Void: the lock screen no longer stays black after the right password.
 - The security key no longer stays dead on the lock screen until the next lock.

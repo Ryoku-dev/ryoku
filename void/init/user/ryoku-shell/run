@@ -21,4 +21,7 @@ export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=
 # Runit has no post-start hook; run these jobs without delaying startup.
 ( "$BIN/ryoku-power-cutover" qylock-guards-stop >/dev/null 2>&1 || true ) &
 
+# Apps opened from the shell start where it runs: home, as systemd has it.
+cd "$HOME"
+
 exec "$BIN/ryoku-shell" daemon

@@ -295,6 +295,18 @@ check_parity "$ROOT/ryoku/palette-bridge/packaging/systemd/ryoku-palette-bridge.
 check_parity "$ROOT/ryoku/shell/ryoget/packaging/systemd/ryoget.service" "$INIT/user/ryoget"
 check_parity "$ROOT/ryoku/shell/ryoget/packaging/systemd/ryoseek.service" "$INIT/user/ryoseek"
 check_parity "$ROOT/system/hardware/bluetooth/ryoku-bluetooth-reset.service" "$INIT/user/ryoku-bluetooth-reset"
+# An app opened from the shell inherits its folder: home, not the service's own.
+shell_try=$(mktemp -d)
+mkdir "$shell_try/bin" "$shell_try/home"
+for stub in ryoku-qylock-activate ryoku-power-cutover; do
+	printf '#!/bin/sh\n' > "$shell_try/bin/$stub"
+done
+printf '#!/bin/sh\n[ "$1" != daemon ] || pwd -P\n' > "$shell_try/bin/ryoku-shell"
+chmod +x "$shell_try/bin/"*
+shell_home=$(cd "$INIT/user/ryoku-shell" && env -u TURNSTILE_ENV_DIR HOME="$shell_try/home" WAYLAND_DISPLAY=none \
+	RYOKU_INIT_LIB="$INIT/lib" RYOKU_BIN_DIR="$shell_try/bin" sh ./run)
+[ "$shell_home" = "$(cd "$shell_try/home" && pwd -P)" ] || fail "the shell runs in $shell_home, so its apps start there instead of in the home folder"
+rm -rf "$shell_try"
 # snapper's packaged cron helper already applies every enabled cleanup algorithm
 # to every registered config; the runit loop preserves the timer's cadence.
 grep -qF '/etc/cron.hourly/snapper' "$INIT/system/snapper-cleanup/run" \

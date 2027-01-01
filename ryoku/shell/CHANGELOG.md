@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Void: apps opened from the shell start in your home folder.** They started
+  in the shell service's own folder, so a terminal opened from the launcher sat in
+  `~/.config/service/ryoku-shell`.
 - **A window manager provider from outside Ryoku keeps its settings.** The shell
   only asked the providers on its own list which settings they have, so under any
   other one Settings hid nearly every row a compositor writes.
