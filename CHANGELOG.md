@@ -5,6 +5,7 @@ for finer detail.
 
 ## Unreleased
 - Settings no longer hides most of itself under a window manager provider from outside Ryoku.
+- Void: the lock screen no longer stays black after the right password.
 - The security key no longer stays dead on the lock screen until the next lock.
 - The lock screen no longer stops taking your password after a wrong one.
 - A wallpaper that Optimise turned into WebP no longer leaves a grey desktop after a restart, and a desktop already grey gets its picture back.

@@ -367,7 +367,7 @@ unlock_guard="$tmp/unlock-guard"
 mkdir -p "$unlock_bin"
 cat >"$unlock_bin/ryoku-shell" <<'EOF'
 #!/usr/bin/env bash
-exit 1
+exit "${DAEMON_EXIT:-1}"
 EOF
 cat >"$unlock_bin/ryoku-host" <<'EOF'
 #!/usr/bin/env bash
@@ -378,7 +378,7 @@ case "${1:-}" in
   transient)
     case "${2:-}" in
       is-active) [[ -e $UNLOCK_GUARD ]] ;;
-      start) : >"$UNLOCK_GUARD" ;;
+      start) [[ -z ${GUARD_FAILS:-} ]] && : >"$UNLOCK_GUARD" ;;
       stop) rm -f "$UNLOCK_GUARD" ;;
       *) exit 2 ;;
     esac
@@ -432,9 +432,30 @@ if INHIBITOR_JSON="$right_session_inhibitor" UNLOCK_GUARD="$unlock_guard" \
   printf 'unlock proceeded for an inactive login1 session\n' >&2
   exit 1
 fi
+# A guard that cannot start never keeps a right password out while the daemon,
+# which holds its own sleep block, takes the unlock. Without both, stay locked.
+if ! guard_note="$(GUARD_FAILS=1 DAEMON_EXIT=0 UNLOCK_GUARD="$unlock_guard" \
+    INHIBITOR_JSON="$right_session_inhibitor" PATH="$unlock_bin:$PATH" \
+    "$repo/ryoku/lockscreen/qylock/quickshell-lockscreen/ryoku-qylock-unlock-prepare" \
+    test-session 2>&1)"; then
+  printf 'a guard that cannot start kept the daemon from unlocking\n' >&2
+  exit 1
+fi
+[[ $guard_note == *'did not become ready'* ]] || {
+  printf 'unlocking without the guard left no line in the log\n' >&2
+  exit 1
+}
 unlock_token="11111111-2222-3333-4444-555555555555"
 printf '%s\n' "$unlock_token" >"$XDG_RUNTIME_DIR/qylock.test-session.locked"
 printf '%s\n' "$unlock_token" >"$XDG_RUNTIME_DIR/qylock.test-session.expected"
+# a good proof token, so nothing but the missing guard can refuse this one
+if GUARD_FAILS=1 UNLOCK_GUARD="$unlock_guard" QYLOCK_PROOF_TOKEN="$unlock_token" \
+    INHIBITOR_JSON="$right_session_inhibitor" PATH="$unlock_bin:$PATH" \
+    "$repo/ryoku/lockscreen/qylock/quickshell-lockscreen/ryoku-qylock-unlock-prepare" \
+    test-session >/dev/null 2>&1; then
+  printf 'unlock went on with no guard and no daemon\n' >&2
+  exit 1
+fi
 INHIBITOR_JSON="$right_session_inhibitor" UNLOCK_GUARD="$unlock_guard" \
   QYLOCK_PROOF_TOKEN="$unlock_token" PATH="$unlock_bin:$PATH" \
   "$repo/ryoku/lockscreen/qylock/quickshell-lockscreen/ryoku-qylock-unlock-prepare" \

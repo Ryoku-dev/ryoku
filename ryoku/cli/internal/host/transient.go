@@ -71,6 +71,14 @@ func (a *App) Transient(args []string) int {
 		if init == Systemd {
 			return a.startSystemdTransient(name, opts)
 		}
+		if opts.scope { // runs in the foreground: nothing to serialise
+			return a.startRunitTransient(name, opts)
+		}
+		unlock, err := a.lockTransient(name)
+		if err != nil {
+			return a.failf("%v", err)
+		}
+		defer unlock()
 		return a.startRunitTransient(name, opts)
 	case "stop", "is-active":
 		if len(args) != 2 {
@@ -78,6 +86,13 @@ func (a *App) Transient(args []string) int {
 		}
 		if init == Systemd {
 			return a.systemdTransientState(verb, name)
+		}
+		if verb == "stop" {
+			unlock, err := a.lockTransient(name)
+			if err != nil {
+				return a.failf("%v", err)
+			}
+			defer unlock()
 		}
 		return a.runitTransientState(verb, name)
 	default:
@@ -91,6 +106,23 @@ func (a *App) scopePath(name string) string { return filepath.Join(a.transientDi
 func (a *App) runsvPath(name string) string { return filepath.Join(a.transientDir(), name+".runsv") }
 func (a *App) runitTransientPath(name string) string {
 	return filepath.Join(a.userServiceDir(), name)
+}
+
+// lockTransient lets one start or stop of a name run at a time: a stop cannot
+// drop a newer job's markers, and a job still starting is not taken for a leftover.
+func (a *App) lockTransient(name string) (func(), error) {
+	if err := os.MkdirAll(a.transientDir(), 0o700); err != nil {
+		return nil, err
+	}
+	file, err := os.OpenFile(filepath.Join(a.transientDir(), name+".lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return func() { file.Close() }, nil
 }
 
 func (a *App) startSystemdTransient(name string, opts transientOptions) int {
@@ -174,7 +206,10 @@ func (a *App) startRunitTransient(name string, opts transientOptions) int {
 		_ = a.runitTransientState("stop", name)
 	}
 	if _, err := os.Stat(service); err == nil {
-		return ExitFailure
+		// Only a job folder of ours is taken over, never a service somebody wrote.
+		if !a.leftoverRunitTransient(service, name) || a.retireRunitService(service, name) != nil {
+			return ExitFailure
+		}
 	} else if !os.IsNotExist(err) {
 		return ExitFailure
 	}
@@ -185,12 +220,12 @@ func (a *App) startRunitTransient(name string, opts transientOptions) int {
 		return ExitFailure
 	}
 	if !a.waitRunitSupervisor(service) {
-		_ = os.RemoveAll(service)
+		_ = a.retireRunitService(service, name)
 		return a.startDetachedRunitTransient(name, opts)
 	}
 
 	if err := os.WriteFile(a.runsvPath(name), nil, 0o600); err != nil {
-		_ = os.RemoveAll(service)
+		_ = a.retireRunitService(service, name)
 		return ExitFailure
 	}
 	if err := os.Remove(filepath.Join(service, "down")); err != nil && !os.IsNotExist(err) {
@@ -300,11 +335,73 @@ func (a *App) writeRunitTransientService(service, name string, opts transientOpt
 	if err := os.Mkdir(logDir, 0o700); err != nil {
 		return err
 	}
-	logRun := "#!/bin/sh\nexec cat >> " + shellQuote(filepath.Join(a.transientDir(), name+".log")) + " 2>&1\n"
-	if err := os.WriteFile(filepath.Join(logDir, "run"), []byte(logRun), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(logDir, "run"), []byte(a.transientLogRun(name)), 0o700); err != nil {
 		return err
 	}
 	return os.Rename(staging, service)
+}
+
+func (a *App) transientLogRun(name string) string {
+	return "#!/bin/sh\nexec cat >> " + shellQuote(filepath.Join(a.transientDir(), name+".log")) + " 2>&1\n"
+}
+
+// leftoverRunitTransient reports a folder of ours that nothing tracks: a job from
+// an earlier boot, or what a removal under a live runsv left behind.
+func (a *App) leftoverRunitTransient(service, name string) bool {
+	if info, err := os.Lstat(service); err != nil || !info.IsDir() {
+		return false
+	}
+	logDir := filepath.Join(service, "log")
+	if body, err := os.ReadFile(filepath.Join(logDir, "run")); err == nil {
+		return string(body) == a.transientLogRun(name)
+	}
+	// remains hold runit's own entries and nothing anybody could have written
+	for _, dir := range []string{service, logDir} {
+		entries, err := os.ReadDir(dir)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false
+		}
+		for _, entry := range entries {
+			own := entry.Name() == "supervise" && entry.IsDir() ||
+				dir == service && (entry.Name() == "down" || entry.Name() == "log" && entry.IsDir())
+			if !own {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// retireRunitService frees the name at once and deletes the folder only after its
+// runsv has left. runsv writes supervise/ as long as it lives, so removing the
+// folder under it left remains that blocked every later start of the same name.
+// runsvdir skips dot names, and a renamed folder takes those writes with it.
+func (a *App) retireRunitService(service, name string) error {
+	// a leftover may still run: sv would reach its main process, not the group
+	if running, _ := a.runitStatus(service); running {
+		if pid, ok := a.waitRunitPID(service); ok {
+			_ = a.cfg.Runner.SignalGroup(pid, syscall.SIGTERM)
+		}
+	}
+	gone := filepath.Join(filepath.Dir(service), "."+name+".gone."+strconv.FormatInt(time.Now().UnixNano(), 36))
+	if err := os.Rename(service, gone); err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	// run carries the caller's environment and is never wanted again, and
+	// finish's "sv down" would cancel the exit of a job that is slow to die
+	_ = os.Remove(filepath.Join(gone, "run"))
+	_ = os.Remove(filepath.Join(gone, "finish"))
+	a.probe("sv", "-w", "5", "exit", gone)
+	if a.probe("sv", "status", gone).Code == 0 {
+		return nil // its runsv still lives: leave the folder, the name is free
+	}
+	return os.RemoveAll(gone)
 }
 
 func (a *App) waitRunitSupervisor(service string) bool {
@@ -353,8 +450,8 @@ func (a *App) transientPID(name string) (int, int) {
 }
 
 func (a *App) removeSupervisedRunitTransient(name string) error {
-	var first error
-	for _, path := range []string{a.runitTransientPath(name), a.runsvPath(name), a.pidPath(name)} {
+	first := a.retireRunitService(a.runitTransientPath(name), name)
+	for _, path := range []string{a.runsvPath(name), a.pidPath(name)} {
 		if err := os.RemoveAll(path); err != nil && first == nil {
 			first = err
 		}

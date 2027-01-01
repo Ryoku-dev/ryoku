@@ -277,6 +277,8 @@ ShellRoot {
     Process {
         id: unlockProcess
         command: [Quickshell.shellDir + "/unlock.sh"]
+        // Unread, what the unlock helpers say is dropped and a refusal has no cause.
+        stderr: SplitParser { onRead: data => console.warn(data) }
         onExited: (code) => {
             if (code !== 0 || shellRoot.unlockCancelled ||
                     !sddmShim.loginSessionActive || !shellRoot.lockSecure) {

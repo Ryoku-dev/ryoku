@@ -1,6 +1,10 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **Void: a right password no longer leaves a black lock screen.** The sleep
+  guard taken before an unlock could not start a second time. The host tool is
+  fixed, and while the shell daemon holds its own sleep block, a guard that
+  cannot start no longer stops the unlock.
 - **A security key check that never asks is started again.** It could hang the
   same way, and the key stayed dead until the next lock. `ryoku security-key set
   lock` now writes an `other` file beside the key's PAM service.

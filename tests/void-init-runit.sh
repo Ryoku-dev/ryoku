@@ -522,6 +522,27 @@ kill -0 "$probe_pid" 2>/dev/null &&
 	fail "supervised transient process survived stop"
 kill -0 "$probe_child" 2>/dev/null &&
 	fail "supervised transient child survived stop"
+# The lock takes one name before every unlock: it must start again at once.
+for again in 1 2 3; do
+	RYOKU_HOST_INIT=runit RYOKU_USER_SERVICE_DIR="$WORK/svc" \
+		/ryoku-host transient start transient-live -- sleep 60 ||
+		fail "a stopped transient name did not start again ($again)"
+	RYOKU_HOST_INIT=runit RYOKU_USER_SERVICE_DIR="$WORK/svc" \
+		/ryoku-host transient stop transient-live ||
+		fail "a reused transient did not stop ($again)"
+done
+# and what an older build's stop left behind is taken over, not refused
+mkdir -p "$WORK/svc/transient-live/supervise"
+sleep 6
+RYOKU_HOST_INIT=runit RYOKU_USER_SERVICE_DIR="$WORK/svc" \
+	/ryoku-host transient start transient-live -- sleep 60 ||
+	fail "remains of a removed transient still block its name"
+RYOKU_HOST_INIT=runit RYOKU_USER_SERVICE_DIR="$WORK/svc" \
+	/ryoku-host transient stop transient-live ||
+	fail "the transient over old remains did not stop"
+for left in "$WORK"/svc/.transient-live.gone.*; do
+	[ ! -e "$left" ] || fail "a retired transient folder remained: $left"
+done
 pass "ryoku-host transient is supervised, stateful, and fully removed"
 
 #### 15. manifest upgrade convergence: N starts its declared services; N+1

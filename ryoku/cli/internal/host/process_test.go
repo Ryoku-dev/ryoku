@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestServiceEnvironmentBackends(t *testing.T) {
@@ -209,6 +210,155 @@ func TestRunitSupervisedTransientLifecycle(t *testing.T) {
 	}
 	if len(runner.signals) != 1 || runner.signals[0].pid != 314 {
 		t.Fatalf("signals = %#v", runner.signals)
+	}
+}
+
+// A job name is used again and again: the lock's sleep guard once per unlock.
+func TestRunitTransientNameIsFreeAgain(t *testing.T) {
+	dir := t.TempDir()
+	root := filepath.Join(dir, "service")
+	service := filepath.Join(root, "job")
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(body), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	running, stuck := false, false
+	var exited []string
+	runner := &fakeRunner{paths: map[string]bool{"sv": true}, alive: map[int]bool{314: true}}
+	runner.answer = func(command Command) Result {
+		target := command.Args[len(command.Args)-1]
+		switch {
+		case command.Args[0] == "status" && target == service:
+			if running {
+				return Result{Output: "run: job: (pid 314) 1s\n"}
+			}
+			return Result{Output: "down: job: 1s\n"}
+		case command.Args[0] == "status": // a retired folder: is its runsv still there?
+			if stuck {
+				return Result{Output: "down: job: 1s\n"}
+			}
+			return Result{Code: 1}
+		case command.Args[2] == "up":
+			write(filepath.Join(service, "supervise", "pid"), "314\n")
+			running = true
+		case command.Args[2] == "down":
+			running = false
+		case command.Args[2] == "exit":
+			if _, err := os.Stat(target); err != nil {
+				t.Fatalf("folder was removed before its runsv left: %v", err)
+			}
+			exited = append(exited, target)
+		}
+		return Result{}
+	}
+	app, _, _ := testApp(runner, map[string]string{"RYOKU_HOST_INIT": "runit"})
+	app.cfg.RuntimeDir = filepath.Join(dir, "run")
+	app.cfg.UserServiceDir = root
+	start := func() int { return app.Transient([]string{"start", "job", "--", "worker"}) }
+	stop := func() {
+		t.Helper()
+		if code := app.Transient([]string{"stop", "job"}); code != ExitOK {
+			t.Fatalf("stop exit = %d", code)
+		}
+	}
+	entries := func() int {
+		list, _ := os.ReadDir(root)
+		return len(list)
+	}
+
+	// what a removal under a live runsv left behind
+	write(filepath.Join(service, "supervise", "stat"), "down\n")
+	if code := start(); code != ExitOK {
+		t.Fatalf("start over a removal's remains = %d", code)
+	}
+	stop()
+	if entries() != 0 {
+		t.Fatalf("stop left %d entries", entries())
+	}
+	if len(exited) == 0 || !strings.HasPrefix(filepath.Base(exited[len(exited)-1]), ".job.gone.") {
+		t.Fatalf("runsv was not asked to exit from a folder out of runsvdir's sight: %q", exited)
+	}
+
+	// a folder with no run script that holds somebody's own files is not remains
+	write(filepath.Join(service, "conf"), "mine\n")
+	if code := start(); code != ExitFailure {
+		t.Fatalf("start over a folder with somebody's files = %d", code)
+	}
+	if _, err := os.Stat(filepath.Join(service, "conf")); err != nil {
+		t.Fatalf("somebody's file was removed: %v", err)
+	}
+	if err := os.RemoveAll(service); err != nil {
+		t.Fatal(err)
+	}
+
+	// a job from an earlier boot: whole folder, no marker, maybe still running
+	write(filepath.Join(service, "run"), "#!/bin/sh\nold\n")
+	write(filepath.Join(service, "log", "run"), app.transientLogRun("job"))
+	running = true
+	signals := len(runner.signals)
+	if err := os.MkdirAll(filepath.Join(service, "supervise"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(filepath.Join(service, "supervise", "pid"), "314\n")
+	if code := start(); code != ExitOK {
+		t.Fatalf("start over an earlier boot's job = %d", code)
+	}
+	if len(runner.signals) != signals+1 || runner.signals[signals].pid != 314 {
+		t.Fatalf("the old job's group was not signalled: %#v", runner.signals[signals:])
+	}
+
+	// a runsv that will not leave keeps its folder, and the name is free anyway
+	stuck = true
+	stop()
+	if _, err := os.Stat(service); !os.IsNotExist(err) {
+		t.Fatalf("name still taken: %v", err)
+	}
+	if entries() != 1 {
+		t.Fatalf("the folder of a live runsv was removed (%d entries)", entries())
+	}
+	if left, _ := filepath.Glob(filepath.Join(root, ".job.gone.*", "[rf]*")); len(left) != 0 {
+		t.Fatalf("a retired folder kept its run or finish script: %q", left)
+	}
+	stuck = false
+	if code := start(); code != ExitOK {
+		t.Fatalf("second start = %d", code)
+	}
+	stop()
+
+	// a service somebody wrote under that name stays as it is
+	write(filepath.Join(service, "run"), "#!/bin/sh\nmine\n")
+	if code := start(); code != ExitFailure {
+		t.Fatalf("start over a foreign service = %d", code)
+	}
+	if body, err := os.ReadFile(filepath.Join(service, "run")); err != nil || string(body) != "#!/bin/sh\nmine\n" {
+		t.Fatalf("foreign service touched: %q %v", body, err)
+	}
+}
+
+func TestRunitTransientOneAtATimePerName(t *testing.T) {
+	app, _, _ := testApp(&fakeRunner{}, map[string]string{"RYOKU_HOST_INIT": "runit"})
+	app.cfg.RuntimeDir = t.TempDir()
+	unlock, err := app.lockTransient("job")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan int, 1)
+	go func() { done <- app.Transient([]string{"stop", "job"}) }()
+	select {
+	case code := <-done:
+		t.Fatalf("stop ran beside another start or stop of the name (exit %d)", code)
+	case <-time.After(200 * time.Millisecond):
+	}
+	unlock()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("stop did not run once the name was free")
 	}
 }
 

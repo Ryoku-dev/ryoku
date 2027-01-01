@@ -1,6 +1,11 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **On Void a job name can be used again.** `ryoku-host transient stop` removed
+  the job's folder while its runsv still wrote into it, and what was left refused
+  every later start of that name until somebody deleted it. The folder is now
+  renamed out of runsvdir's sight and deleted once its runsv is gone, and a start
+  takes over what an earlier stop or boot left behind.
 - `ryoku security-key set lock` also writes an `other` file that denies, so the
   lock's key check no longer logs before it asks and hangs.
 - **`ryoku update` no longer stops at "Reloading the desktop" on a Void desktop
