@@ -25,6 +25,8 @@ on:
       - 'tests/ryogami-app-theme-row.sh'
       - 'tests/wallpaper-overlay.*'
       - 'tests/sidebar-own-window.*'
+      - 'tests/qylock-auth-retry/**'
+      - 'ryoku/lockscreen/qylock/quickshell-lockscreen/assets/pam/**'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   push:
@@ -47,6 +49,8 @@ on:
       - 'tests/ryogami-app-theme-row.sh'
       - 'tests/wallpaper-overlay.*'
       - 'tests/sidebar-own-window.*'
+      - 'tests/qylock-auth-retry/**'
+      - 'ryoku/lockscreen/qylock/quickshell-lockscreen/assets/pam/**'
       - '.github/workflows/qmllint.yml'
       - 'bin/ryoku-dev-verify-qml-bindings'
   workflow_dispatch:
@@ -97,7 +101,7 @@ jobs:
               && sudo apt-get install -y -o Acquire::Retries=3 qt6-declarative-dev qml-qt6 \
                 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-effects \
                 qml6-module-qttest qml6-module-qtqml-workerscript \
-                qml6-module-qt-labs-platform; then
+                qml6-module-qt-labs-platform qml6-module-qt5compat-graphicaleffects; then
               break
             fi
             if (( attempt == 2 )); then
@@ -154,6 +158,11 @@ jobs:
             echo "::error::the wallpaper address test ran no clean checks"
             exit 1
           fi
+
+      # stubbed Quickshell and PAM: no lock screen, no password check runs
+      - name: Run the lock screen's sign-in tests
+        timeout-minutes: 5
+        run: PATH="/usr/lib/qt6/bin:$PATH" python3 tests/qylock-auth-retry/run.py
 
       - name: Collect QML files
         id: files
