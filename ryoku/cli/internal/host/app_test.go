@@ -19,6 +19,7 @@ func TestSystemdAppArguments(t *testing.T) {
 		"--scope",
 		"--collect",
 		"--quiet",
+		"--expand-environment=no",
 		"--slice=app.slice",
 		"--unit=app-ryoku-org-example-strange-app-desktop-001122aabbcc.scope",
 		"--working-directory=/home/ryoku/My Files",

@@ -1,6 +1,9 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- **A terminal Settings starts on its own gets its window name.** `ryoku-host app`
+  let systemd-run fill in `${...}` in the command, which blanked the part that
+  picks the terminal's options.
 - **On Void a job name can be used again.** `ryoku-host transient stop` removed
   the job's folder while its runsv still wrote into it, and what was left refused
   every later start of that name until somebody deleted it. The folder is now
