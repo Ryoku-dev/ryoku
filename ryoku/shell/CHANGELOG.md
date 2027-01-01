@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **Battery alerts clear when you plug in the charger.** "Battery critical"
+  stayed on screen until you closed it, and both alerts stayed in the
+  notification list.
 - **Pointing at the right side of the bar switches panels too.** With a panel
   open, the network and volume button, the battery and the VPN ignored the
   pointer, and only a click opened them.

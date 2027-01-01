@@ -60,6 +60,10 @@ Singleton {
         lastResult = I18n.tr("Sending notification…");
         notifier.running = true;
     }
+    // Dismissed, not closed: the inbox keeps a copy of what a sender closes.
+    function clearAlerts() {
+        Notifs.tracked.filter(n => n.appName === "Battery Alerts").forEach(n => Notifs.dismiss(n));
+    }
     function testNotification() {
         if (notifier.running) return;
         testing = true;
@@ -77,7 +81,10 @@ Singleton {
     }
     onOnAcChanged: {
         session++;
-        if (onAc) alertState = Policy.initialState();
+        if (onAc) {
+            alertState = Policy.initialState();
+            clearAlerts();
+        }
         soon.restart();
     }
     onPercentChanged: soon.restart()
@@ -100,6 +107,8 @@ Singleton {
             if (code === 0) {
                 if (!svc.testing && svc.pendingState && svc.pendingSession === svc.session && !svc.onAc)
                     svc.alertState = svc.pendingState;
+                // The charger came while this alert was on its way.
+                if (!svc.testing && svc.onAc) svc.clearAlerts();
                 svc.lastResult = I18n.tr("Notification sent.");
             } else {
                 svc.lastResult = I18n.tr("Notification failed. Check notify-send and the notification service.");
