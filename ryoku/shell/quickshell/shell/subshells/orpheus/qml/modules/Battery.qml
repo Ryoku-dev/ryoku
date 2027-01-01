@@ -92,6 +92,7 @@ Item {
         id: batteryPress
         radius: K.Style.radius
         onClicked: mouse => root.scene.toggleCard("power", root)
+        onHoveredChanged: root.scene.hoverCard("power", root, hovered)
     }
 
     K.Hint {
