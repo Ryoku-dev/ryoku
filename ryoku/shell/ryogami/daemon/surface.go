@@ -399,6 +399,29 @@ func (w *wallSurface) restorePreviewKeeping(saved wallFrame, outputs, keep []str
 	w.publishLocked()
 }
 
+// repoint renames a converted picture in the live frame and republishes it.
+func (w *wallSurface) repoint(matches func(string) bool, newPath string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	changed := false
+	swap := func(e frameEntry) frameEntry {
+		if matches(e.Path) {
+			e.Path, changed = newPath, true
+		}
+		if matches(e.VideoPath) {
+			e.VideoPath, changed = newPath, true
+		}
+		return e
+	}
+	w.def = swap(w.def)
+	for name, e := range w.outputs {
+		w.outputs[name] = swap(e)
+	}
+	if changed {
+		w.publishLocked()
+	}
+}
+
 // setDepth publishes a slot's cutout unless a switch mid-generation already
 // moved the slot to another wallpaper; rev is the cutout's mtime so a
 // regenerated file at the same path still busts the image cache.

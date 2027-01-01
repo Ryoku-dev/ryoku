@@ -7,8 +7,8 @@ import (
 )
 
 // repointOptimizedWallpaper moves state to the replacement before the catalog
-// rescan sees it. Nothing is repainted: the decoded frame stays on screen while
-// future restores and captures use the new file.
+// rescan sees it. That includes the live frame: a shell that restarts is handed
+// it again, and the old file is in the trash by then.
 func (d *daemon) repointOptimizedWallpaper(oldPath, newPath string) {
 	oldPath = filepath.Clean(oldPath)
 	newPath = filepath.Clean(newPath)
@@ -118,4 +118,24 @@ func (d *daemon) repointOptimizedWallpaper(oldPath, newPath string) {
 		}
 	}
 	d.paintMu.Unlock()
+
+	if d.surface != nil {
+		d.surface.repoint(matches, newPath)
+	}
+}
+
+// healConverted repairs saved state that still names a picture Optimise has
+// since turned into the webp beside it.
+func (d *daemon) healConverted() {
+	outputs := map[string]map[string]interface{}{}
+	loadJSON(filepath.Join(d.config().cacheDir(), "outputs.json"), &outputs)
+	for _, entry := range outputs {
+		path, _ := entry["path"].(string)
+		if path == "" || fileExists(path) {
+			continue
+		}
+		if webp := strings.TrimSuffix(path, filepath.Ext(path)) + ".webp"; fileExists(webp) {
+			d.repointOptimizedWallpaper(path, webp)
+		}
+	}
 }

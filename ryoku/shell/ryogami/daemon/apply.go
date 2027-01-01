@@ -449,6 +449,7 @@ func (d *daemon) restoreOutputs() (want, applied int) {
 func (d *daemon) restoreOutputTargets(targets []string) (want, applied int) {
 	d.restoreMu.Lock()
 	defer d.restoreMu.Unlock()
+	d.healConverted()
 	cacheDir := d.config().cacheDir()
 	state := map[string]map[string]interface{}{}
 	loadJSON(filepath.Join(cacheDir, "outputs.json"), &state)
