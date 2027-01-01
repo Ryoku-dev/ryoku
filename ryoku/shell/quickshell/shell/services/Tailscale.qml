@@ -75,7 +75,7 @@ Singleton {
 
     function turnOn() {
         if (root.needsSetup)
-            Spawn.run(["ryoku-shell", "hub", "open", "vpn/tailscale"]);
+            Bus.run("hub open vpn/tailscale");
         else
             // it waits for ever while offline or once the sign-in expired
             root.run(["timeout", "20", "tailscale", "up"], "up");

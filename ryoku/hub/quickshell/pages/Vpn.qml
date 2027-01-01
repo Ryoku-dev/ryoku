@@ -7,6 +7,7 @@ import "../Singletons"
 import "../components"
 import "../components/network"
 import "../components/wifi"
+import "../components/network/TailscaleSetup.js" as TailscaleSetup
 import "../schema/vpn.js" as Schema
 
 // the saved WireGuard tunnels and the VPN profiles NetworkManager holds, switched through the shell
@@ -127,17 +128,13 @@ Item {
         return I18n.tr("Allow");
     }
 
-    // every step is safe to repeat, so each button runs whichever of them are left. Signed in
-    // already, it stays on or off as it was. Nothing waits for the terminal: then closing Settings
-    // would end it, in the middle of an install too
+    // nothing waits for the terminal: then closing Settings would end it, in the middle of an
+    // install too
     function setUpTailscale() {
         root.setError("tailscale", "");
         root.tailscaleRefused = false;
         tailscaleOpening.restart();
-        root.hub.runInTerminal("{ command -v tailscale >/dev/null || sudo ryoku-host pkg install tailscale; }"
-            + " && sudo ryoku-host svc --system enable --now tailscaled"
-            + " && sudo tailscale set --operator=\"$(id -un)\""
-            + " && { tailscale status --json | grep -qE '\"BackendState\": *\"(Running|Starting|Stopped)\"' || tailscale up; }",
+        root.hub.runInTerminal(TailscaleSetup.script(root.hub.shq(I18n.tr("Tailscale setup is already open in another window."))),
             "dev.ryoku.tailscale");
     }
 
