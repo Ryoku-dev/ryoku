@@ -19,7 +19,8 @@ These settings are independent of hardware support for a charge ceiling.
 
 While discharging, Ryoku sends “Battery low” at the warning level and “Battery
 critical” at the critical level, with “Battery at N%. Connect your charger.”
-Each level alerts once until AC power reconnects. Starting below the critical
+Each level alerts once until AC power reconnects, which also clears any alert
+still on screen or in the notification list. Starting below the critical
 level sends only the critical alert. Delivery failures can retry without
 consuming that alert. The service runs regardless of the selected subshell or
 bar style or whether its battery indicator is visible.
