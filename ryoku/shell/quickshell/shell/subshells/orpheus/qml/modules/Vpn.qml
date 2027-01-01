@@ -72,6 +72,7 @@ Item {
         id: press
         radius: K.Style.radius
         onClicked: mouse => root.scene.toggleCard("vpn", root)
+        onHoveredChanged: root.scene.hoverCard("vpn", root, hovered)
     }
 
     K.Hint {
