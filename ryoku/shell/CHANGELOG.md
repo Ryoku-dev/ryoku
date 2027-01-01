@@ -1,6 +1,9 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **A window manager provider from outside Ryoku keeps its settings.** The shell
+  only asked the providers on its own list which settings they have, so under any
+  other one Settings hid nearly every row a compositor writes.
 - **Internet Angel's quick settings stay open under another bar (#1369).** On
   Hyprland the panel showed for a moment and closed again. The same goes for
   other sidebars that open a window of their own.

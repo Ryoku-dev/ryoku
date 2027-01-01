@@ -1209,6 +1209,13 @@ func TestDeadSettingKeysFollowTheActiveProvider(t *testing.T) {
 	if !slices.Contains(dead, "desktop.appearance.gapsIn") {
 		t.Fatalf("dead = %v, want another provider's gapsIn still dead", dead)
 	}
+
+	// So must one the seam does not list, a provider from outside Ryoku.
+	provider("outside", `{"desktop":{"appearance":{"blurEnabled":true}}}`)
+	dead = (&daemon{wmc: wm.OpenNamed("outside")}).deadSettingKeys()
+	if slices.Contains(dead, "desktop.appearance.blurEnabled") || !slices.Contains(dead, "desktop.appearance.gapsIn") {
+		t.Fatalf("dead = %v, want blurEnabled live and gapsIn dead", dead)
+	}
 }
 
 // A list a provider models (its layer rules, its animation items) is a key the

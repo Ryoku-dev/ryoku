@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -1955,7 +1956,13 @@ func (d *daemon) deadSettingKeys() []string {
 	// Canvass every provider the seam knows, offered or not: the active one
 	// may be held back from offers (an experimental port), and leaving it
 	// out would mark every leaf it models dead and hide its Hub rows.
-	for _, name := range wm.AllProviders() {
+	// The active one counts even where the seam does not list it: a provider
+	// can come from outside Ryoku.
+	names := wm.AllProviders()
+	if activeName != "" && !slices.Contains(names, activeName) {
+		names = append(names, activeName)
+	}
+	for _, name := range names {
 		c := wm.OpenNamed(name)
 		if !c.Available() {
 			continue
