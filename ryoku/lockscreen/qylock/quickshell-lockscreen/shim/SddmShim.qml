@@ -90,6 +90,7 @@ Item {
     // still gets to answer. Back to the start once one does.
     readonly property int pwStuckFirstMs: 5000
     property int pwStuckMs: pwStuckFirstMs
+    property int keyStuckMs: pwStuckFirstMs
     readonly property string authRetryPath: (Quickshell.env("XDG_CONFIG_HOME") ||
         (Quickshell.env("HOME") + "/.config")) + "/qylock/auth-retry"
     property bool authRetryEnabled: authRetryConfig.enabled
@@ -695,6 +696,7 @@ Item {
         configDirectory: shim.keyConfigDir
 
         onPamMessage: {
+            shim.keyStuckMs = shim.pwStuckFirstMs;
             if (responseRequired) {
                 if (!shim.sddm.keyPrompts) {
                     console.warn("[key] the lock skin does not draw key prompts; dropping the PIN request");
@@ -713,6 +715,7 @@ Item {
         onCompleted: (result) => {
             if (shim.unlocked || result === PamResult.Error)
                 return;
+            shim.keyStuckMs = shim.pwStuckFirstMs;
             if (result === PamResult.Success && shim.armWhenReady && shim.loginSessionActive) {
                 shim.unlocked = true;
                 // Skins that take the PIN hand it over without the wind-up,
@@ -732,6 +735,21 @@ Item {
             if (!shim.armWhenReady || shim.unlocked)
                 return;
             shim.parkKey();
+        }
+    }
+
+    // The same hang as the password's, before pam_u2f says anything: no cue and
+    // no PIN prompt ever comes, and the key would stay dead for this lock.
+    Timer {
+        id: keyStuckTimer
+        interval: shim.keyStuckMs
+        repeat: true
+        running: pamKey.active && shim.keyState === "off" && !shim.unlocked
+        onTriggered: {
+            shim.keyStuckMs = Math.min(60000, shim.keyStuckMs * 2);
+            console.warn("[key] the key check never asked; starting a new one");
+            pamKey.abort();
+            shim.armKey();
         }
     }
 

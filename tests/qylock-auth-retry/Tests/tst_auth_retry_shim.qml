@@ -200,6 +200,36 @@ TestCase {
         compare(failures.count, 0)
     }
 
+    function probeOf(shim) {
+        for (let i = 0; i < shim.data.length; ++i) {
+            const command = shim.data[i] ? shim.data[i].command : undefined
+            if (command && command.indexOf("check-lock") !== -1)
+                return shim.data[i]
+        }
+        return null
+    }
+
+    function test_key_check_that_never_asks_is_started_again() {
+        const lock = lockedShim()
+        const key = PamRegistry.find("ryoku-lock-key")
+        const probe = probeOf(lock.shim)
+        verify(key !== null && probe !== null)
+        key.start()
+        probe.running = false
+        tryCompare(key, "abortCount", 1, 8000)
+        verify(probe.running)
+        compare(failures.count, 0)
+    }
+
+    function test_key_waiting_for_the_person_is_left_alone() {
+        const lock = lockedShim()
+        const key = PamRegistry.find("ryoku-lock-key")
+        key.start()
+        lock.shim.keyState = "pin"
+        wait(5600)
+        compare(key.abortCount, 0)
+    }
+
     SignalSpy { id: failures; signalName: "loginFailed" }
 
     Component { id: shimComponent; Lock.SddmShim {} }

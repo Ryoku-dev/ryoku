@@ -51,6 +51,14 @@ func TestSetLockWritesUserPAMFile(t *testing.T) {
 	if want := filepath.Join(cfg, "qylock", "pam", "ryoku-lock-key"); lockPAMPath() != want {
 		t.Fatalf("lock PAM path %q, want %q", lockPAMPath(), want)
 	}
+	// without it the helper logs from its fork before it asks, which can hang it
+	other := filepath.Join(filepath.Dir(lockPAMPath()), "other")
+	if raw, err := os.ReadFile(other); err != nil || strings.Count(string(raw), "pam_deny.so") != 4 {
+		t.Fatalf("the lock PAM folder needs an `other` that denies: %q, %v", raw, err)
+	}
+	if info, err := os.Stat(other); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("other: %v, %v", info, err)
+	}
 	text := readLockPAM(t)
 	if !strings.Contains(text, "auth sufficient pam_u2f.so") || !strings.Contains(text, "auth        required    pam_deny.so") {
 		t.Fatalf("lock PAM stack is not key-or-deny: %q", text)

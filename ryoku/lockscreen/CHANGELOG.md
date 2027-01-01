@@ -1,6 +1,9 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **A security key check that never asks is started again.** It could hang the
+  same way, and the key stayed dead until the next lock. `ryoku security-key set
+  lock` now writes an `other` file beside the key's PAM service.
 - **A wrong password can no longer leave the lock screen taking none.** The
   helper that asks PAM is forked from the shell and can hang while it writes to
   syslog, before it asks or after a wrong password. A check that stops answering

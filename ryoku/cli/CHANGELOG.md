@@ -1,6 +1,8 @@
 # Ryoku CLI Changelog
 
 ## Unreleased
+- `ryoku security-key set lock` also writes an `other` file that denies, so the
+  lock's key check no longer logs before it asks and hangs.
 - **`ryoku update` no longer stops at "Reloading the desktop" on a Void desktop
   PC with idle left off.** A service with nothing to do parks itself, which
   `sv restart` reported as a timeout. If the desktop really does not reload, the

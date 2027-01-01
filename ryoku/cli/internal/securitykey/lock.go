@@ -187,12 +187,28 @@ func lockPAMText() string {
 		"session     required    pam_unix.so\n"
 }
 
-func writeLockPAM() (retErr error) {
+// libpam reads "other" for what a service does not say. Without one the lock's
+// forked helper writes "no default config" to syslog before it asks for
+// anything, and that write can hang it.
+const lockOtherText = "#%PAM-1.0\n" +
+	"auth        required    pam_deny.so\n" +
+	"account     required    pam_deny.so\n" +
+	"password    required    pam_deny.so\n" +
+	"session     required    pam_deny.so\n"
+
+func writeLockPAM() error {
 	dir, err := lockPAMDir(true)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, "."+lockPAMService+"-*")
+	if err := writeLockFile(dir, "other", lockOtherText); err != nil {
+		return err
+	}
+	return writeLockFile(dir, lockPAMService, lockPAMText())
+}
+
+func writeLockFile(dir, name, text string) (retErr error) {
+	tmp, err := os.CreateTemp(dir, "."+name+"-*")
 	if err != nil {
 		return err
 	}
@@ -209,7 +225,7 @@ func writeLockPAM() (retErr error) {
 	if err := tmp.Chown(lockOwnerUID(), -1); err != nil {
 		return err
 	}
-	if _, err := tmp.WriteString(lockPAMText()); err != nil {
+	if _, err := tmp.WriteString(text); err != nil {
 		return err
 	}
 	if err := tmp.Sync(); err != nil {
@@ -218,7 +234,7 @@ func writeLockPAM() (retErr error) {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(tmpName, lockPAMPath()); err != nil {
+	if err := os.Rename(tmpName, filepath.Join(dir, name)); err != nil {
 		return err
 	}
 	dirHandle, err := os.Open(dir)
