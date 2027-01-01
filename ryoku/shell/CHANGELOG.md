@@ -4,6 +4,9 @@
 - **Battery alerts clear when you plug in the charger.** "Battery critical"
   stayed on screen until you closed it, and both alerts stayed in the
   notification list.
+- **Pointing at the right side of the bar switches panels too.** With a panel
+  open, the network and volume button, the battery and the VPN ignored the
+  pointer, and only a click opened them.
 - **Void: apps opened from the shell start in your home folder.** They started
   in the shell service's own folder, so a terminal opened from the launcher sat in
   `~/.config/service/ryoku-shell`.

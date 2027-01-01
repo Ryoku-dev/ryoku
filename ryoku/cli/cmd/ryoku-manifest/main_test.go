@@ -37,11 +37,16 @@ func TestProviderVariantMustReachManifest(t *testing.T) {
 // niri's key sound engine landed on Hyprland machines.
 func TestOnDemandPackagesStayOutOfTheFirstPartyLane(t *testing.T) {
 	repo := filepath.Join("..", "..", "..", "..")
-	in, err := readInputs(repo, "test", "0", "unknown", "stable")
+	// only what decides the lane: the NixOS port carries none of the Arch lists
+	recipes, err := readDirBodies(filepath.Join(repo, "release/packages"), "PKGBUILD")
+	if err != nil || len(recipes) == 0 {
+		t.Fatalf("no package recipes found: %v", err)
+	}
+	providers, err := readDirBodies(filepath.Join(repo, "ryoku", "wm"), "caps.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	lane := ryokumanifest.Build(in).FirstParty
+	lane := ryokumanifest.Build(ryokumanifest.Inputs{FirstParty: recipes, Compositor: providers}).FirstParty
 	schemas, err := filepath.Glob(filepath.Join(repo, "ryoku", "wm", "*", "schema.json"))
 	if err != nil || len(schemas) == 0 {
 		t.Fatalf("no compositor settings found: %v", err)

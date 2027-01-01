@@ -182,6 +182,7 @@ Item {
         radius: K.Style.radius
         onDown: mouse => root.pressedX = mouse.x
         onClicked: mouse => root.scene.toggleCard("controls", root, { page: "home" })
+        onHoveredChanged: root.scene.hoverCard("controls", root, hovered)
         onRightClicked: root.handleRightClick(root.pressedX)
         wheelSteps: true
         onWheel: steps => root.stepVolume(steps)
