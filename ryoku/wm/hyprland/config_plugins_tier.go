@@ -260,7 +260,9 @@ type compositorInfo struct {
 	ABI     string `json:"abi"`
 	Live    bool   `json:"live"`
 	Headers string `json:"headers"`
-	abi     hyprABI
+	// Replaced is set once an update has installed another build than the one running.
+	Replaced bool `json:"replaced"`
+	abi      hyprABI
 }
 
 // liveCompositor asks the running compositor for its version and ABI hash, once
@@ -662,6 +664,7 @@ type pluginInfo struct {
 	Loaded        bool              `json:"loaded"`
 	Status        string            `json:"status"` // running | ready | unreachable | stale | missing | failed
 	Detail        string            `json:"detail"`
+	Note          string            `json:"note,omitempty"` // apart from Detail: the page translates whole sentences
 	Current       bool              `json:"current"`
 	Rebuildable   bool              `json:"rebuildable"`
 	Removable     bool              `json:"removable"`
@@ -740,6 +743,7 @@ func pluginRosterNow(load bool) pluginRoster {
 	comp := liveCompositor()
 	hdr, hdrTag := headersABI()
 	comp.Headers = hdr.String()
+	comp.Replaced = comp.Live && hdr.ok() && hdr != comp.abi
 	if !comp.Live && hdr.ok() {
 		comp.Version, comp.Commit = hdrTag, hdr.Commit
 	}
@@ -821,7 +825,8 @@ func describePlugin(d pluginDef, o Overrides, target hyprABI, loaded map[string]
 		return info
 	}
 	info.Installed, info.Path, info.Source, info.ABI = true, c.Path, c.Tier, c.ABI.String()
-	if hdr, _ := headersABI(); hdr.ok() {
+	hdr, _ := headersABI()
+	if hdr.ok() {
 		need, _ := needsBuild(d, hdr, checkoutRoot(""))
 		info.Current = !need
 	}
@@ -903,9 +908,10 @@ func describePlugin(d pluginDef, o Overrides, target hyprABI, loaded map[string]
 			info.Detail = "Installed. Turn it on and Save to load it."
 		}
 	}
-	if note := pluginNvidiaNote(d.ID, info.Loaded, nvidiaGPU()); note != "" {
-		info.Detail += " " + note
+	if info.Status == "stale" && info.Current && hdr != target {
+		info.Detail = "Built for the installed Hyprland. Sign out and back in to use it."
 	}
+	info.Note = pluginNvidiaNote(d.ID, info.Loaded, nvidiaGPU())
 	return info
 }
 

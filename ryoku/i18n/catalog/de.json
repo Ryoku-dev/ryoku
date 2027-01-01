@@ -4224,6 +4224,7 @@
   "Builds the package and installer control manifest used by Ryoku release publication.": "Baut das Paket- und Installer-Manifest für Ryoku-Releases.",
   "Built %1.": "%1 gebaut.",
   "Built for Ryoku": "Für Ryoku gebaut",
+  "Built for the installed Hyprland. Sign out and back in to use it.": "Für das installierte Hyprland gebaut. Melde dich ab und wieder an, um es zu nutzen.",
   "Built in": "Integriert",
   "Built on this computer": "Auf diesem Computer gebaut",
   "Built on this computer on %1": "Auf diesem Computer am %1 gebaut",

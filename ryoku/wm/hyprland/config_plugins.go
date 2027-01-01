@@ -79,7 +79,9 @@ func pluginPendingFrom(roster pluginRoster) pluginPending {
 		out.Missing = append([]string(nil), roster.Toolchain.Missing...)
 	}
 	for _, p := range roster.Plugins {
-		if p.Status == "stale" && p.Rebuildable {
+		// a copy that waits for the next sign-in is not one a rebuild can help
+		waits := roster.Compositor.Replaced && p.Current
+		if p.Status == "stale" && p.Rebuildable && !waits {
 			out.Pending = true
 			out.Plugins = append(out.Plugins, p.Name)
 		}

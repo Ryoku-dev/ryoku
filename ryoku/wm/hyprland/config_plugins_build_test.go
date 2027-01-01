@@ -134,3 +134,60 @@ func TestNeedsBuildDistrustsSidecarOverBinary(t *testing.T) {
 		}
 	}
 }
+
+// After an update swaps Hyprland under a running session, a plugin built for the
+// new one waits for the next sign-in: rebuilding it changes nothing.
+func TestPluginBuiltForTheInstalledHyprlandWaitsForSignIn(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("HOME", root)
+	t.Setenv("XDG_DATA_HOME", filepath.Join(root, "data"))
+	for _, dir := range []string{filepath.Join(root, "bin"), userPluginDir()} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", filepath.Join(root, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
+	fakeHeaders(t, root, newHyprland, "0.16.0")
+	installed, _ := headersABI()
+	running, older := installed, installed
+	running.Hyprgraphics, older.Hyprgraphics = "0.5", "0.4"
+
+	liveOnce.Do(func() {})
+	was, wasCtl := liveCached, ctl
+	liveCached = compositorInfo{Version: "0.57.1", Live: true, abi: running}
+	ctl = func(...string) ([]byte, error) { return []byte("[]"), nil }
+	t.Cleanup(func() { liveCached, ctl = was, wasCtl })
+
+	so := filepath.Join(userPluginDir(), "hyprbars.so")
+	if err := os.WriteFile(so, []byte(newHyprland), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name   string
+		built  hyprABI
+		asks   bool
+		detail string
+	}{
+		{"built for the installed one", installed, false, "Sign out and back in"},
+		{"built for neither", older, true, "Rebuild it"},
+	} {
+		if err := os.WriteFile(abiSidecar(so), []byte(c.built.String()+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		roster := pluginRosterNow(false)
+		if !roster.Compositor.Replaced {
+			t.Fatalf("%s: an installed build that is not the running one was not noticed", c.name)
+		}
+		if d := roster.Plugins[0].Detail; !strings.Contains(d, c.detail) {
+			t.Fatalf("%s: detail = %q", c.name, d)
+		}
+		if got := pluginPendingFrom(roster); got.Pending != c.asks {
+			t.Fatalf("%s: asks for a rebuild = %v, want %v", c.name, got.Pending, c.asks)
+		}
+	}
+
+	liveCached.abi = installed
+	if pluginRosterNow(false).Compositor.Replaced {
+		t.Fatal("the installed build is running, yet it reads as replaced")
+	}
+}

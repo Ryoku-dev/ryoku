@@ -312,7 +312,7 @@ Item {
         var found = all.filter(o => words.every(w => (o.id + " " + (o.desc || "")).toLowerCase().indexOf(w) >= 0));
         return found.concat(all.filter(o => root.picked[o.id] === true && found.indexOf(o) < 0));
     }
-    readonly property var stale: root.plugins.filter(p => p.status === "stale" && p.rebuildable)
+    readonly property var stale: root.plugins.filter(p => p.status === "stale" && p.rebuildable && !root.waits(p))
     readonly property int runningCount: root.plugins.filter(p => p.loaded).length
     readonly property bool canBuild: root.roster.toolchain ? root.roster.toolchain.ok === true : false
     readonly property string extraBase: "wm." + Settings.provider + ".plugins.extra."
@@ -358,13 +358,18 @@ Item {
         return p ? p.name : id;
     }
 
+    // built for the installed window manager while the one from before an update still runs
+    function waits(p) {
+        return p.status === "stale" && p.current === true && root.roster.compositor.replaced === true;
+    }
+
     function pluginStatus(p) {
         if (root.effects)
             return root.effectStatus(p);
         switch (p.status) {
         case "running": return I18n.tr("Running");
         case "ready": return p.enabled ? I18n.tr("Starts with the window manager") : I18n.tr("Installed and turned off");
-        case "stale": return I18n.tr("Needs a rebuild for this version");
+        case "stale": return root.waits(p) ? I18n.tr("Up to date") : I18n.tr("Needs a rebuild for this version");
         case "failed": return I18n.tr("Did not load");
         case "unreachable": return I18n.tr("The window manager is not answering");
         case "missing": return I18n.tr("Not installed");
@@ -395,10 +400,10 @@ Item {
         var status = root.pluginStatus(p);
         return {
             id: "plugin-" + p.id, section: "plugins", label: p.name,
-            detail: [p.desc ? I18n.tr(p.desc) : "", status, p.detail ? I18n.tr(p.detail) : "",
+            detail: [p.desc ? I18n.tr(p.desc) : "", status, p.detail ? I18n.tr(p.detail) : "", p.note ? I18n.tr(p.note) : "",
                      root.effects ? (p.builtAt ? I18n.tr("Downloaded on %1").replace("%1", String(p.builtAt).slice(0, 10)) : "")
                      : p.source === "built" && p.installed ? (p.builtAt ? I18n.tr("Built on this computer on %1").replace("%1", String(p.builtAt).slice(0, 10)) : I18n.tr("Built on this computer")) : ""]
-                .filter(s => s.length > 0).join(". "),
+                .filter(s => s.length > 0).join(". ").replace(/([.।])\. /g, "$1 "),
             keywords: [p.id], control: "custom", plugin: p,
             needs: { cap: "plugins" }
         };
@@ -1262,7 +1267,7 @@ Item {
             spacing: LithicTokens.space.s1
 
             Plaque {
-                visible: !!pc.p && pc.p.rebuildable === true
+                visible: !!pc.p && pc.p.rebuildable === true && !root.waits(pc.p)
                 anchors.verticalCenter: parent.verticalCenter
                 kind: pc.p && (pc.p.status === "stale" || pc.p.status === "missing") ? "gold" : "line"
                 small: true

@@ -197,7 +197,7 @@ WM_NOTES = [re.compile(p) for p in (
     r'\b(?:Reason|Detail|Label|Hint|Description):\s*"((?:\\.|[^"\\])*)"(?![ \t]*\+)',
     r'\b(?:reason|Unhonored|info\.Detail)\s*=\s*"((?:\\.|[^"\\])*)"(?![ \t]*\+)',
     r'\binfo\.Status, info\.Detail = "\w+", "((?:\\.|[^"\\])*)"(?![ \t]*\+)',
-    r'\breturn (?:"", )?"((?:Niri|Umbriel|Hyprland|Works|Not) (?:\\.|[^"\\])*)"',
+    r'\breturn (?:"", )?"((?:Niri|Umbriel|Hyprland|Works|Not|On NVIDIA,?) (?:\\.|[^"\\])*)"',
 )]
 # umbriel's bind table: {"label", "hint"} rows and its reasons by id
 WM_PAIRS = re.compile(r'"[\w.-]+":\s*\{"((?:\\.|[^"\\])*)",\s*"((?:\\.|[^"\\])*)"\}')
