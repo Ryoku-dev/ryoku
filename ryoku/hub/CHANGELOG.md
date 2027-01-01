@@ -1,6 +1,8 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Fixed: a plugin already built for the Hyprland an update installed asks you to
+  sign out and back in, not for a rebuild that changes nothing.
 - Settings lets you turn on sound for a reload video and set its volume.
 - The one line Settings shows for a subshell or a launcher design reads in your
   language, and so does what Niri says it cannot do for one app.

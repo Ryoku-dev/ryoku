@@ -63,6 +63,9 @@ commit and date, hyprpm), whether it is running, and the verdict:
   on, or at the next login.
 - **Needs rebuild**: every copy's receipt disagrees with the compositor, named
   ("built for aquamarine 0.14, running 0.15"). Rebuild fixes it here.
+- **Up to date**, with a line to sign out and back in: an update installed
+  another Hyprland than the one running, and the plugin already matches the
+  installed one. A rebuild would change nothing, so none is offered.
 - **Failed to load**: the compositor refused it for another reason, quoted.
 - **Not installed**: no copy anywhere.
 
@@ -75,7 +78,7 @@ version, with a button that opens this page at Rebuild plugins, and Settings
 Home lists the same notice under what needs you. Both read
 `ryoku-hub desktop plugins pending`, the same stale-and-rebuildable filter the
 page draws, so neither can name a plugin the page would not fix. Nothing is
-shown while every plugin matches the running compositor.
+shown while every plugin matches the running or the installed compositor.
 
 Actions: **Docs** opens the plugin's own documentation; **Rebuild plugins**
 builds them here (bundled plugins from their upstream repository, keysounds
