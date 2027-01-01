@@ -378,7 +378,7 @@ case "${1:-}" in
   transient)
     case "${2:-}" in
       is-active) [[ -e $UNLOCK_GUARD ]] ;;
-      start) [[ -z ${GUARD_FAILS:-} ]] && : >"$UNLOCK_GUARD" ;;
+      start) [[ -z ${GUARD_FAILS:-} ]] && printf '%s\n' "$*" >"$UNLOCK_GUARD" ;;
       stop) rm -f "$UNLOCK_GUARD" ;;
       *) exit 2 ;;
     esac
@@ -409,6 +409,8 @@ fi
 printf '%s\n' "${PREPARING_FOR_SLEEP:-b false}"
 EOF
 chmod +x "$unlock_bin"/*
+# NixOS has no /usr/bin/sleep: the guard must take sleep from PATH
+ln -s "$(command -v sleep)" "$unlock_bin/sleep"
 wrong_session_inhibitor='{"type":"a(ssssuu)","data":[[["sleep","ryoku-qylock-unlock-other-session","test","block",1000,1]]]}'
 if INHIBITOR_JSON="$wrong_session_inhibitor" UNLOCK_GUARD="$unlock_guard" \
     PATH="$unlock_bin:$PATH" \
@@ -462,6 +464,10 @@ INHIBITOR_JSON="$right_session_inhibitor" UNLOCK_GUARD="$unlock_guard" \
   test-session
 [[ -e $unlock_guard ]] || {
   printf 'daemonless unlock did not acquire its durable sleep block\n' >&2
+  exit 1
+}
+grep -q -- " $unlock_bin/sleep infinity$" "$unlock_guard" || {
+  printf 'the sleep guard did not take sleep from PATH\n' >&2
   exit 1
 }
 [[ ! -e $XDG_RUNTIME_DIR/qylock.test-session.locked ]] || {

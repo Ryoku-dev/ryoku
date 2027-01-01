@@ -10,37 +10,41 @@ session_id=${1:-}
 unit="ryoku-qylock-unlock-guard-${session_id}"
 who="ryoku-qylock-unlock-${session_id}"
 proof_helper="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/proof.sh"
-for command in ryoku-host jq loginctl busctl; do
+for command in ryoku-host jq loginctl busctl sleep; do
   command -v "$command" >/dev/null 2>&1 || {
     printf 'ryoku-qylock-unlock-prepare: %s is required\n' "$command" >&2
     exit 1
   }
 done
+sleep_bin="$(command -v sleep)"
 
-guard_ready=0
-if ryoku-host transient is-active "$unit" || {
+# a guard that cannot start is judged after the wait, it must not end the script
+set +e
+if ! ryoku-host transient is-active "$unit"; then
   ryoku-host svc --user reset-failed "$unit" >/dev/null 2>&1 || true
   ryoku-host transient start "$unit" \
     --prop Type=exec --prop TimeoutStopSec=5s -- \
     ryoku-host inhibit --what=sleep --mode=block \
     --who="$who" \
     --why="keep suspend blocked until the compositor lock is released" \
-    /usr/bin/sleep infinity
-}; then
-  for _ in {1..60}; do
-    inhibitors="$(busctl --json=short call \
-      org.freedesktop.login1 /org/freedesktop/login1 \
-      org.freedesktop.login1.Manager ListInhibitors 2>/dev/null || true)"
-    if jq -e --arg who "$who" \
-      'any(.data[0][]; .[1] == $who and .[3] == "block"
-        and ((.[0] | split(":")) | index("sleep")))' \
-      <<<"$inhibitors" >/dev/null 2>&1; then
-      guard_ready=1
-      break
-    fi
-    sleep 0.05
-  done
+    "$sleep_bin" infinity
 fi
+set -e
+
+guard_ready=0
+for _ in {1..60}; do
+  inhibitors="$(busctl --json=short call \
+    org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager ListInhibitors 2>/dev/null || true)"
+  if jq -e --arg who "$who" \
+    'any(.data[0][]; .[1] == $who and .[3] == "block"
+      and ((.[0] | split(":")) | index("sleep")))' \
+    <<<"$inhibitors" >/dev/null 2>&1; then
+    guard_ready=1
+    break
+  fi
+  sleep 0.05
+done
 # The shell daemon takes its own sleep block before it unlocks, so a guard that
 # cannot start must not keep a right password out. Without the daemon the guard
 # is the only block, and that path below stays closed.
