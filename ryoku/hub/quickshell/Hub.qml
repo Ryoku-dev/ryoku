@@ -384,7 +384,7 @@ FocusScope {
     readonly property string terminalScript: "t=\"${TERMINAL:-kitty}\"; id=\"$2\"; case \"${t##*/}\" in "
         + "foot|footclient) exec \"$t\" --app-id=\"$id\" sh -c \"$1\";; "
         + "kitty) exec \"$t\" --class=\"$id\" sh -c \"$1\";; "
-        + "wezterm) exec \"$t\" start -- sh -c \"$1\";; "
+        + "wezterm) exec \"$t\" start --class \"$id\" -- sh -c \"$1\";; "
         + "ghostty|alacritty) exec \"$t\" --class=\"$id\" -e sh -c \"$1\";; "
         + "*) exec \"$t\" -e sh -c \"$1\";; esac"
 

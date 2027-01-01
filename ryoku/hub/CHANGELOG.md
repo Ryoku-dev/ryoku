@@ -7,6 +7,8 @@
   Settings.
 - A terminal opened from Settings says so when wrong passwords locked your account,
   instead of only refusing the right one.
+- A terminal Settings opens in WezTerm has its own window name, so the window rules
+  that float it over Settings apply there too.
 - Settings lets you turn on sound for a reload video and set its volume.
 - The one line Settings shows for a subshell or a launcher design reads in your
   language, and so does what Niri says it cannot do for one app.
