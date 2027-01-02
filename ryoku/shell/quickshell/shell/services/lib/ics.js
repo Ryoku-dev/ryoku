@@ -4,10 +4,12 @@
 
 var DAY = 86400000;
 // ceilings that keep a hostile or enormous feed from stalling the shell, which
-// parses on its only thread.
-var MAX_WORK = 300000;
+// parses on its only thread. The one on time holds whatever the feed contains.
+var TIME_LIMIT = 2000;
 var MAX_EVENTS = 20000;
 var MAX_OBSERVANCES = 500;
+var MAX_UID = 255;
+var MAX_TITLE = 500;
 var WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 function pad2(n) { return (n < 10 ? "0" : "") + n; }
@@ -119,7 +121,8 @@ function parseRule(s) {
     return {
         freq: raw.FREQ,
         supported: ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].indexOf(raw.FREQ) >= 0
-            && !raw.BYWEEKNO && !raw.BYYEARDAY && !raw.BYHOUR && !raw.BYMINUTE && !raw.BYSECOND,
+            && !raw.BYWEEKNO && !raw.BYYEARDAY,
+        clock: [raw.BYHOUR, raw.BYMINUTE, raw.BYSECOND],
         interval: parseInt(raw.INTERVAL, 10) > 1 ? parseInt(raw.INTERVAL, 10) : 1,
         count: raw.COUNT ? +raw.COUNT : 0,
         until: raw.UNTIL ? parseStamp(raw.UNTIL) : null,
@@ -242,10 +245,16 @@ function periodsBefore(rule, start, wall) {
     return Math.max(0, Math.floor(units / rule.interval) - 1);
 }
 
-// occurrences of a rule between firstWall and lastWall. The budget is shared by
-// the whole calendar.
-function expand(rule, start, firstWall, lastWall, untilPassed, budget) {
-    if (!rule.supported) return [start];
+// several times a day is not supported; naming the start's own time changes nothing.
+function repeatsClock(rule, start) {
+    var d = new Date(start);
+    var own = [d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds()];
+    return rule.clock.every(function (v, i) { return v === undefined || Number(v) === own[i]; });
+}
+
+// occurrences of a rule between firstWall and lastWall.
+function expand(rule, start, firstWall, lastWall, untilPassed, deadline) {
+    if (!rule.supported || !repeatsClock(rule, start)) return [start];
     var out = [];
     var count = 0;
     function take(wall) {
@@ -257,9 +266,8 @@ function expand(rule, start, firstWall, lastWall, untilPassed, budget) {
     if (rule.count && count >= rule.count) return out;
     // with a COUNT every earlier occurrence has to be counted.
     var n = rule.count || firstWall <= start ? 0 : periodsBefore(rule, start, firstWall);
-    for (; budget.left > 0; n++) {
+    for (; Date.now() < deadline; n++) {
         var p = period(rule, start, n);
-        budget.left -= 1 + p.walls.length;
         if (!(p.from <= lastWall)) break;
         for (var i = 0; i < p.walls.length; i++) {
             var wall = p.walls[i];
@@ -283,11 +291,15 @@ function parseZones(calendar) {
         if (comp.type !== "VTIMEZONE") return;
         zones[value(comp, "TZID")] = { years: {}, observances: comp.children.slice(0, MAX_OBSERVANCES).map(function (obs) {
             var start = parseStamp(value(obs, "DTSTART"));
+            var rule = parseRule(value(obs, "RRULE"));
+            // a clock change is one day a year, named by one weekday.
+            if (rule && rule.byDay) rule.byDay = rule.byDay.slice(0, 1);
+            if (rule && rule.byMonthDay) rule.byMonthDay = rule.byMonthDay.slice(0, 7);
             return {
                 start: start ? start.wall : 0,
                 from: offsetSeconds(value(obs, "TZOFFSETFROM")) * 1000,
                 to: offsetSeconds(value(obs, "TZOFFSETTO")) * 1000,
-                rule: parseRule(value(obs, "RRULE"))
+                rule: rule
             };
         }) };
     });
@@ -380,6 +392,7 @@ function toEvent(uid, summary, startMs, duration, allDay) {
 
 // every occurrence that touches [fromDate, toDate], both "YYYY-MM-DD".
 function parse(text, fromDate, toDate) {
+    var deadline = Date.now() + TIME_LIMIT;
     var calendar = parseTree(text).children.filter(function (c) { return c.type === "VCALENDAR"; })[0];
     if (!calendar) return [];
     var zones = parseZones(calendar);
@@ -387,24 +400,23 @@ function parse(text, fromDate, toDate) {
     var overridden = {};
     items.forEach(function (item) {
         var id = readTime(prop(item, "RECURRENCE-ID"), zones);
-        if (id) overridden[value(item, "UID") + ":" + instant(id.wall, id)] = true;
+        if (id && Date.now() < deadline) overridden[value(item, "UID").slice(0, MAX_UID) + ":" + instant(id.wall, id)] = true;
     });
     // two days of slack cover any zone offset.
     var firstWall = parseStamp(fromDate.replace(/-/g, "")).wall - 2 * DAY;
     var lastWall = parseStamp(toDate.replace(/-/g, "")).wall + 2 * DAY;
-    var budget = { left: MAX_WORK };
     var out = [];
 
     items.forEach(function (item) {
-        if (out.length >= MAX_EVENTS) return;
+        if (out.length >= MAX_EVENTS || Date.now() >= deadline) return;
         var start = readTime(prop(item, "DTSTART"), zones);
         if (!start || value(item, "STATUS").toUpperCase() === "CANCELLED") return;
         var end = readTime(prop(item, "DTEND"), zones);
         var duration = end ? instant(end.wall, end) - instant(start.wall, start)
             : (prop(item, "DURATION") ? parseDuration(value(item, "DURATION")) : (start.allDay ? DAY : 0));
         var earliest = firstWall - Math.max(0, duration);
-        var uid = value(item, "UID");
-        var summary = unescapeText(value(item, "SUMMARY")).trim();
+        var uid = value(item, "UID").slice(0, MAX_UID);
+        var summary = unescapeText(value(item, "SUMMARY")).trim().slice(0, MAX_TITLE);
         var single = !!prop(item, "RECURRENCE-ID");
         var rule = single ? null : parseRule(value(item, "RRULE"));
         var walls = [start.wall];
@@ -414,7 +426,7 @@ function parse(text, fromDate, toDate) {
                 if (!u) return false;
                 if (u.utc) return instant(wall, start) > u.wall;
                 return wall > u.wall + (u.allDay ? DAY - 1 : 0);
-            }, budget);
+            }, deadline);
         }
         var starts = walls.filter(function (wall) { return wall >= earliest && wall <= lastWall; })
             .map(function (wall) { return instant(wall, start); });
@@ -422,6 +434,7 @@ function parse(text, fromDate, toDate) {
         item.props.forEach(function (p) {
             if (p.name !== "EXDATE" && p.name !== "RDATE") return;
             p.value.split(",").forEach(function (v) {
+                if (Date.now() >= deadline) return;
                 var t = readTime({ value: v.split("/")[0], params: p.params }, zones);
                 if (!t) return;
                 // each added date is read in its own zone, not the series' one.

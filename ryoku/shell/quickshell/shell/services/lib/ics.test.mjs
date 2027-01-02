@@ -113,10 +113,24 @@ function timed(text, limit, message) {
 const many = (n, ...lines) => cal(...Array.from({ length: n }, (_, i) => ev("UID:h" + i, ...lines)));
 timed(many(2000, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY"), 1000, "thousands of old endless series");
 timed(many(2000, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY;COUNT=999999999"), 1000, "huge counts");
-timed(many(2000, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30"), 1000, "rules that never match");
+timed(many(2000, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30"), 3000, "rules that never match");
 timed(many(200, "DTSTART:20270101T090000", "RRULE:FREQ=YEARLY;BYDAY=" + Array(3000).fill("MO").join(",")), 1000, "repeated rule values");
 const bigZone = ["BEGIN:VTIMEZONE", "TZID:Z", ...Array(5000).fill("BEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0000\r\nTZOFFSETTO:+0000\r\nRRULE:FREQ=YEARLY;BYMONTH=1;BYDAY=1SU\r\nEND:STANDARD"), "END:VTIMEZONE"].join("\r\n");
 timed(cal(bigZone, ...Array.from({ length: 3000 }, (_, i) => ev("UID:z" + i, "DTSTART;TZID=Z:20270101T090000"))), 1500, "an enormous time zone");
 eq(timed(many(1, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY"), 200, "one old daily series").length, 1461, "and it still fills the whole window");
+
+// clock parts that only repeat the start time change nothing
+eq(dates(rec("FREQ=DAILY;COUNT=3;BYHOUR=9;BYMINUTE=0;BYSECOND=0")), ["2027-01-04", "2027-01-05", "2027-01-06"], "BYHOUR matching the start");
+eq(dates(rec("FREQ=DAILY;COUNT=3;BYHOUR=9,17")), ["2027-01-04"], "several hours a day are not supported");
+
+// the limit is on time, so no rule shape gets round it
+const nth = [];
+for (let n = 6; n <= 53; n++) for (const d of ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]) nth.push(n + d);
+const every = Array.from({ length: 31 }, (_, i) => i + 1).join(",");
+timed(many(300, "DTSTART:19000101T090000", "RRULE:FREQ=MONTHLY;COUNT=9999;BYMONTHDAY=" + every + ";BYDAY=" + nth.join(",")), 3000, "costly rules that match nothing");
+const yearly = bigZone.replace(/BYDAY=1SU/g, "BYDAY=" + nth.join(","));
+timed(cal(yearly, ev("UID:y", "DTSTART;TZID=Z:20270101T090000", "EXDATE;TZID=Z:" + Array.from({ length: 4000 }, (_, i) => (2030 + i) + "0101T090000").join(","))), 3000, "a costly zone over many years");
+const long = timed(cal(ev("UID:" + "u".repeat(2000000), "SUMMARY:" + "s".repeat(100000), "DTSTART:19700101T090000", "RRULE:FREQ=DAILY")), 1000, "enormous names");
+eq([long[0].id.length < 300, long[0].text.length], [true, 500], "names are cut short");
 
 process.exit(failed ? 1 : 0);
