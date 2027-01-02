@@ -1,6 +1,8 @@
 # Changelog: ryoku/hub/
 
 ## Unreleased
+- Fixed: About shows the full names of two graphics cards. On a laptop with two, the
+  line was cut in the middle; it now takes a second line.
 - Settings lets you turn on sound for a reload video and set its volume.
 - The one line Settings shows for a subshell or a launcher design reads in your
   language, and so does what Niri says it cannot do for one app.

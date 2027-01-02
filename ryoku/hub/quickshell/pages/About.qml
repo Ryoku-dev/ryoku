@@ -183,7 +183,9 @@ Item {
             text: fact.length > 0 ? fact : (root.readEnded ? I18n.tr("Could not be read") : I18n.tr("Reading"))
             typeRole: fact.length > 0 && row && root.literal.indexOf(row.fact) >= 0 ? "mono" : "label"
             inkRole: fact.length > 0 ? "fg" : "fg3"
-            elide: Text.ElideMiddle
+            // two graphics cards do not fit on one line
+            wrapMode: Text.Wrap
+            elide: Text.ElideNone
         }
     }
 
