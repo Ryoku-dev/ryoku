@@ -1,6 +1,11 @@
 # Changelog: ryoku/hyprland/
 
 ## Unreleased
+- **Dialogs and subwindows no longer trap the mouse cursor at their center.**
+  With `follow_mouse = 1` and Hyprland's default cursor warping on focus, a
+  dialog that reclaimed focus snapped the pointer straight back inside whenever
+  you tried to move it out. `modules/input.lua` now sets
+  `cursor.no_warps = true`.
 - **Super+Ctrl+1 to 0 switch desktops.** A desktop is the block of ten
   workspaces Super+N works in, and getting to another one took the overview or
   stepping through with Super+Page Down. The shortcut goes back to the window you

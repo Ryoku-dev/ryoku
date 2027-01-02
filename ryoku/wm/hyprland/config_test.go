@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -136,6 +137,37 @@ func TestDefaultFollowMouseMatchesShippedInput(t *testing.T) {
 	}
 	if config := genConfig(defaultOverrides(), false); strings.Contains(config, "follow_mouse =") {
 		t.Fatalf("default settings.lua overrides input.lua:\n%s", config)
+	}
+}
+
+func TestDefaultCursorNoWarpsInShippedInput(t *testing.T) {
+	inputPath, err := filepath.Abs(filepath.Join("..", "..", "hyprland", "modules", "input.lua"))
+	if err != nil {
+		t.Fatalf("resolve shipped input config: %v", err)
+	}
+	if lua, err := exec.LookPath("lua"); err == nil {
+		cmd := exec.Command(lua, "-")
+		cmd.Stdin = strings.NewReader(`
+local captured
+hl = { config = function(cfg) captured = cfg end }
+dofile(` + luaStr(inputPath) + `)
+assert(type(captured) == "table", "input.lua must pass a table to hl.config")
+assert(type(captured.cursor) == "table" and captured.cursor.no_warps == true, "shipped input.lua must set cursor.no_warps = true")
+`)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("evaluate shipped input.lua: %v\n%s", err, out)
+		}
+	} else {
+		inputConfig, err := os.ReadFile(inputPath)
+		if err != nil {
+			t.Fatalf("read shipped input config: %v", err)
+		}
+		if !regexp.MustCompile(`(?s)\bcursor[[:space:]]*=[[:space:]]*\{[^{}]*\bno_warps[[:space:]]*=[[:space:]]*true\b[^{}]*\}`).Match(inputConfig) {
+			t.Fatal("shipped input.lua must set cursor.no_warps = true")
+		}
+	}
+	if config := genConfig(defaultOverrides(), false); strings.Contains(config, "no_warps =") {
+		t.Fatalf("default settings.lua overrides cursor.no_warps from input.lua:\n%s", config)
 	}
 }
 
