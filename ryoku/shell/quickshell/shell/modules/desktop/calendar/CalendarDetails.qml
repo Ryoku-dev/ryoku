@@ -49,6 +49,7 @@ Item {
         text: root.hasDetails
             ? [root.holidayText, root.eventText].filter(function(value) { return value.length > 0; }).join("   //   ")
             : I18n.tr("No holidays or events")
+        textFormat: Text.PlainText
         color: root.hasDetails ? root.ink : root.faint
         elide: Text.ElideRight
         font.family: Theme.font

@@ -38,6 +38,8 @@ Item {
     property string lastTodayKey: ""
     property var monthDays: []
     property bool addingEvent: false
+    property bool managingLinks: false
+    property bool linkRefused: false
 
     implicitWidth: sheet.implicitWidth
     implicitHeight: sheet.implicitHeight
@@ -149,6 +151,9 @@ Item {
         } else {
             addingEvent = false;
             eventInput.text = "";
+            managingLinks = false;
+            linkRefused = false;
+            linkInput.text = "";
         }
     }
     Component.onCompleted: initialize()
@@ -421,8 +426,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 size: 28
                                 icon: "close"
-                                opacity: eventHover.hovered ? 1 : 0
-                                enabled: eventHover.hovered
+                                opacity: eventHover.hovered && !eventRow.modelData.readonly ? 1 : 0
+                                enabled: eventHover.hovered && !eventRow.modelData.readonly
                                 onClicked: Ryoku.Events.remove(eventRow.modelData.id)
 
                                 Behavior on opacity {
@@ -451,10 +456,23 @@ Item {
                         }
 
                         K.Button {
+                            id: addEvent
                             anchors.right: parent.right
                             text: I18n.tr("Add event")
                             variant: "outline"
                             onClicked: root.addingEvent = true
+                        }
+
+                        K.Button {
+                            anchors.right: addEvent.left
+                            anchors.rightMargin: K.Style.s2
+                            text: root.managingLinks ? I18n.tr("Done") : I18n.tr("Calendars")
+                            variant: "outline"
+                            onClicked: {
+                                root.managingLinks = !root.managingLinks;
+                                root.linkRefused = false;
+                                linkInput.text = "";
+                            }
                         }
                     }
 
@@ -472,6 +490,68 @@ Item {
                         onCancelled: {
                             eventInput.text = "";
                             root.addingEvent = false;
+                        }
+                    }
+
+                    Column {
+                        visible: root.managingLinks
+                        width: parent.width
+                        spacing: K.Style.s2
+
+                        Repeater {
+                            model: Ryoku.Events.links
+
+                            delegate: Item {
+                                id: linkRow
+                                required property string modelData
+                                width: agenda.width
+                                height: K.Style.rowH
+
+                                K.Label {
+                                    anchors.left: parent.left
+                                    anchors.right: removeLink.left
+                                    anchors.rightMargin: K.Style.s2
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Ryoku.Events.failedLinks[linkRow.modelData]
+                                        ? I18n.tr("%1 (failed)").arg(Ryoku.Events.linkName(linkRow.modelData))
+                                        : Ryoku.Events.linkName(linkRow.modelData)
+                                    role: "body"
+                                    elide: Text.ElideRight
+                                }
+
+                                K.IconButton {
+                                    id: removeLink
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    size: 28
+                                    icon: "close"
+                                    onClicked: Ryoku.Events.removeLink(linkRow.modelData)
+                                }
+                            }
+                        }
+
+                        K.TextField {
+                            id: linkInput
+                            width: parent.width
+                            placeholder: I18n.tr("Paste an .ics link and press Enter")
+                            onTextChanged: root.linkRefused = false
+                            onAccepted: raw => {
+                                if (Ryoku.Events.addLink(raw))
+                                    linkInput.text = "";
+                                else
+                                    root.linkRefused = true;
+                            }
+                            onCancelled: {
+                                linkInput.text = "";
+                                root.managingLinks = false;
+                            }
+                        }
+
+                        K.Label {
+                            visible: root.linkRefused
+                            text: I18n.tr("Not a calendar link, or already added")
+                            role: "caption"
+                            tone: "muted"
                         }
                     }
                 }

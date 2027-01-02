@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import ".."
 import shell.modules.desktop.Singletons
+import shell.services as Svc
 import Ryoku.Ui.Singletons
 
 // Right-click options for Ryoku's native Calendar: the grid controls the removed
@@ -41,5 +42,22 @@ Column {
         placeholder: I18n.tr("Locale (e.g. US, US-CA)")
         text: Config.calendarHolidayRegion
         onCommitted: (v) => Config.set("calendarHolidayRegion", v)
+    }
+    MenuTextField {
+        label: I18n.tr("Subscribe to a calendar")
+        placeholder: I18n.tr("Paste an .ics link")
+        validate: (v) => v.trim().length === 0 || /^(https?|webcals?):\/\/\S+$/i.test(v.trim())
+        invalidMessage: I18n.tr("That is not a calendar link")
+        onCommitted: (v) => Svc.Events.addLink(v)
+    }
+    Repeater {
+        model: Svc.Events.links
+        delegate: MenuRow {
+            required property string modelData
+            label: Svc.Events.linkName(modelData)
+            value: Svc.Events.failedLinks[modelData] ? I18n.tr("Failed · Remove") : I18n.tr("Remove")
+            closeOnTrigger: false
+            onTriggered: Svc.Events.removeLink(modelData)
+        }
     }
 }
