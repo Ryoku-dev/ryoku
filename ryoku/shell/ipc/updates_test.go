@@ -83,6 +83,44 @@ func TestUpdatesStatusPublishesOneLine(t *testing.T) {
 	}
 }
 
+func TestUpdatesStatusPublishesUnchangedFrame(t *testing.T) {
+	bin, cache := t.TempDir(), t.TempDir()
+	script := "#!/bin/sh\nprintf '{\"available\":false,\"updates\":[]}\\n'\n"
+	if err := os.WriteFile(filepath.Join(bin, "ryoku"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("XDG_CACHE_HOME", cache)
+
+	topic := newStateTopic()
+	sub := topic.subscribe()
+	defer topic.unsubscribe(sub)
+	s := newUpdatesState(topic, make(chan struct{}))
+
+	s.runStatus()
+	select {
+	case <-sub.frames:
+	case <-time.After(time.Second):
+		t.Fatal("first status frame was not delivered")
+	}
+
+	s.runStatus()
+	select {
+	case got := <-sub.frames:
+		if string(got) != `{"available":false,"updates":[]}` {
+			t.Fatalf("second frame = %q, want identical status JSON", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("unchanged status frame was suppressed instead of settling the check")
+	}
+	topic.mu.Lock()
+	rev := topic.rev
+	topic.mu.Unlock()
+	if rev != 2 {
+		t.Fatalf("rev = %d, want 2", rev)
+	}
+}
+
 func TestUpdatesResubscribeResumesOrChecks(t *testing.T) {
 	h := newUpdatesHarness(t)
 	h.s.setActive(true)
