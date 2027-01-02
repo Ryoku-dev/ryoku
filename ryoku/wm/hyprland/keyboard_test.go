@@ -28,11 +28,15 @@ func (f *keyboardFixture) watch(t *testing.T) *watchState {
 			return json.Marshal(map[string]any{"keyboards": f.keys})
 		}
 		f.calls = append(f.calls, strings.Join(args, " "))
+		cmdArgs := args
+		if len(cmdArgs) > 0 && cmdArgs[0] == "--" {
+			cmdArgs = cmdArgs[1:]
+		}
 		if !f.ignore {
 			for i, k := range f.keys {
-				if args[1] == "all" || args[1] == k.Name {
+				if cmdArgs[1] == "all" || cmdArgs[1] == k.Name {
 					index := 0
-					if args[2] == "1" {
+					if cmdArgs[2] == "1" {
 						index = 1
 					}
 					f.keys[i] = board(k.Name, k.Main, index)
@@ -59,7 +63,7 @@ func TestKeyboardXKBAndHotplug(t *testing.T) {
 	f.keys[2] = board("new", true, 0)
 	f.keys[2].Address = "reconnected"
 	s.refresh(s.event("activelayout>>new,English (US)"))
-	if !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) || !reflect.DeepEqual(f.calls, []string{"switchxkblayout builtin 1", "switchxkblayout new 1", "switchxkblayout new 1"}) {
+	if !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) || !reflect.DeepEqual(f.calls, []string{"-- switchxkblayout builtin 1", "-- switchxkblayout new 1", "-- switchxkblayout new 1"}) {
 		t.Fatal(f.frames, f.calls)
 	}
 }
@@ -103,7 +107,7 @@ func TestKeyboardWakeMainReset(t *testing.T) {
 	s.refresh(refreshKeyboard)
 	f.keys[0] = board("builtin", true, 0)
 	s.refresh(refreshKeyboard)
-	if !reflect.DeepEqual(f.calls, []string{"switchxkblayout builtin 1"}) || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
+	if !reflect.DeepEqual(f.calls, []string{"-- switchxkblayout builtin 1"}) || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
 		t.Fatal(f.calls, f.frames)
 	}
 }
@@ -163,6 +167,17 @@ func TestKeyboardVirtualAndOtherLayoutsStayOut(t *testing.T) {
 	f.keys[3].Main = true
 	s.refresh(refreshKeyboard)
 	if len(f.calls) != 0 || s.keyboardPending || !reflect.DeepEqual(f.frames, []string{"Russian"}) {
+		t.Fatal(f.calls, f.frames, s.keyboardPending)
+	}
+}
+
+func TestKeyboardDashPrefixedName(t *testing.T) {
+	f := keyboardFixture{keys: []keyboard{board("builtin", true, 0), board("-------ajazz-2.4g-8k-keyboard", false, 0)}}
+	s := f.watch(t)
+	s.refresh(refreshKeyboard)
+	f.keys[0] = board("builtin", true, 1)
+	s.refresh(s.event("activelayout>>builtin,Russian"))
+	if s.keyboardPending || !reflect.DeepEqual(f.calls, []string{"-- switchxkblayout -------ajazz-2.4g-8k-keyboard 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) {
 		t.Fatal(f.calls, f.frames, s.keyboardPending)
 	}
 }

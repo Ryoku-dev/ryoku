@@ -37,7 +37,7 @@ func TestKeyboardBurstKeepsUserSwitch(t *testing.T) {
 			}
 			s.refresh(dirty)
 			s.refresh(refreshKeyboard)
-			if !reflect.DeepEqual(f.calls, []string{"switchxkblayout builtin 1", "switchxkblayout new 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) {
+			if !reflect.DeepEqual(f.calls, []string{"-- switchxkblayout builtin 1", "-- switchxkblayout new 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "Russian"}) {
 				t.Fatalf("switches = %v, frames = %q; want one switch to Russian", f.calls, f.frames)
 			}
 		})
@@ -70,7 +70,7 @@ func TestKeyboardBurstUsesLatestChangedKnownBoard(t *testing.T) {
 			s.refresh(refreshKeyboard)
 			// the board that already has the group is left alone
 			other := []string{"", "usb", "builtin"}[tc.index]
-			want := []string{fmt.Sprintf("switchxkblayout %s %d", other, tc.index), fmt.Sprintf("switchxkblayout new %d", tc.index)}
+			want := []string{fmt.Sprintf("-- switchxkblayout %s %d", other, tc.index), fmt.Sprintf("-- switchxkblayout new %d", tc.index)}
 			if !reflect.DeepEqual(f.calls, want) {
 				t.Fatalf("switches = %v, want %v", f.calls, want)
 			}
@@ -170,7 +170,7 @@ func TestKeyboardBurstAcrossUnavailableSnapshot(t *testing.T) {
 	s.refresh(s.event("activelayout>>usb,Russian"))
 	f.keys = []keyboard{board("builtin", true, 0), board("usb", false, 1), board("new", false, 0)}
 	s.refresh(s.event("activelayout>>new,English (US)"))
-	if !reflect.DeepEqual(f.calls, []string{"switchxkblayout builtin 1", "switchxkblayout new 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "", "Russian"}) {
+	if !reflect.DeepEqual(f.calls, []string{"-- switchxkblayout builtin 1", "-- switchxkblayout new 1"}) || !reflect.DeepEqual(f.frames, []string{"English (US)", "", "Russian"}) {
 		t.Fatalf("after transient failure: switches = %v, frames = %q", f.calls, f.frames)
 	}
 }
