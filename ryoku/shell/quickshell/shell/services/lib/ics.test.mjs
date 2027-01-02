@@ -133,4 +133,23 @@ timed(cal(yearly, ev("UID:y", "DTSTART;TZID=Z:20270101T090000", "EXDATE;TZID=Z:"
 const long = timed(cal(ev("UID:" + "u".repeat(2000000), "SUMMARY:" + "s".repeat(100000), "DTSTART:19700101T090000", "RRULE:FREQ=DAILY")), 1000, "enormous names");
 eq([long[0].id.length < 300, long[0].text.length], [true, 500], "names are cut short");
 
+// limits must not change what is shown
+const a = "u".repeat(300) + "a", b = "u".repeat(300) + "b";
+eq(run(cal(ev("UID:" + a, "SUMMARY:A", "DTSTART:20270104T090000"), ev("UID:" + b, "SUMMARY:B", "DTSTART:20270104T090000"),
+    ev("UID:" + a, "SUMMARY:A", "STATUS:CANCELLED", "RECURRENCE-ID:20270104T090000", "DTSTART:20270104T090000"))).map((e) => e[4]),
+    ["B"], "long UIDs that differ late stay different events");
+const twoDays = ["BEGIN:VTIMEZONE", "TZID:T",
+    "BEGIN:STANDARD", "DTSTART:19701101T020000", "TZOFFSETFROM:+0100", "TZOFFSETTO:+0000", "RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU", "END:STANDARD",
+    "BEGIN:DAYLIGHT", "DTSTART:19700308T020000", "TZOFFSETFROM:+0000", "TZOFFSETTO:+0100", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=SU,MO;BYMONTHDAY=8,9,10,11,12,13,14", "END:DAYLIGHT",
+    "END:VTIMEZONE"].join("\r\n");
+eq(run(cal(twoDays, ev("UID:t", "SUMMARY:T", "DTSTART;TZID=T:20270310T090000")))[0][1], "09:00", "a zone rule naming two weekdays keeps its date");
+// time runs out while the exclusions are being read
+const realNow = Date.now;
+let ticks = 0;
+Date.now = () => (ticks++ < 40 ? 0 : 1e9);
+const cut = parse(cal(ev("UID:c", "DTSTART:20270104T090000", "RRULE:FREQ=DAILY;COUNT=3",
+    "EXDATE:" + Array(100).fill("20200101T090000").join(",") + ",20270105T090000")), "2027-01-01", "2027-12-31");
+Date.now = realNow;
+eq(cut, [], "an event whose exclusions were not all read is not shown");
+
 process.exit(failed ? 1 : 0);

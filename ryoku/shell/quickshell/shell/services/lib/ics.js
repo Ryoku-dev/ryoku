@@ -292,8 +292,8 @@ function parseZones(calendar) {
         zones[value(comp, "TZID")] = { years: {}, observances: comp.children.slice(0, MAX_OBSERVANCES).map(function (obs) {
             var start = parseStamp(value(obs, "DTSTART"));
             var rule = parseRule(value(obs, "RRULE"));
-            // a clock change is one day a year, named by one weekday.
-            if (rule && rule.byDay) rule.byDay = rule.byDay.slice(0, 1);
+            // more than a week of choices is no real clock change, only cost.
+            if (rule && rule.byDay) rule.byDay = rule.byDay.slice(0, 7);
             if (rule && rule.byMonthDay) rule.byMonthDay = rule.byMonthDay.slice(0, 7);
             return {
                 start: start ? start.wall : 0,
@@ -400,7 +400,9 @@ function parse(text, fromDate, toDate) {
     var overridden = {};
     items.forEach(function (item) {
         var id = readTime(prop(item, "RECURRENCE-ID"), zones);
-        if (id && Date.now() < deadline) overridden[value(item, "UID").slice(0, MAX_UID) + ":" + instant(id.wall, id)] = true;
+        if (!id || Date.now() >= deadline) return;
+        var key = "$" + value(item, "UID");
+        (overridden[key] || (overridden[key] = {}))[instant(id.wall, id)] = true;
     });
     // two days of slack cover any zone offset.
     var firstWall = parseStamp(fromDate.replace(/-/g, "")).wall - 2 * DAY;
@@ -415,6 +417,7 @@ function parse(text, fromDate, toDate) {
         var duration = end ? instant(end.wall, end) - instant(start.wall, start)
             : (prop(item, "DURATION") ? parseDuration(value(item, "DURATION")) : (start.allDay ? DAY : 0));
         var earliest = firstWall - Math.max(0, duration);
+        var moved = overridden["$" + value(item, "UID")] || {};
         var uid = value(item, "UID").slice(0, MAX_UID);
         var summary = unescapeText(value(item, "SUMMARY")).trim().slice(0, MAX_TITLE);
         var single = !!prop(item, "RECURRENCE-ID");
@@ -442,10 +445,12 @@ function parse(text, fromDate, toDate) {
                 else if (t.wall >= earliest && t.wall <= lastWall) starts.push(instant(t.wall, t));
             });
         });
+        // with exclusions left unread, a cancelled date could come back.
+        if (Date.now() >= deadline) return;
         var seen = {};
         for (var i = 0; i < starts.length && out.length < MAX_EVENTS; i++) {
             var ms = starts[i];
-            if (seen[ms] || excluded[ms] || (!single && overridden[uid + ":" + ms])) continue;
+            if (seen[ms] || excluded[ms] || (!single && moved[ms])) continue;
             seen[ms] = true;
             var e = toEvent(uid, summary, ms, duration, start.allDay);
             if (e.date <= toDate && (e.endDate || e.date) >= fromDate) out.push(e);
