@@ -74,16 +74,25 @@ Singleton {
         var url = Ics.normalizeUrl(raw);
         if (!url || root.links.indexOf(url) >= 0)
             return false;
-        linksFile.setText(JSON.stringify(root.links.concat([url])));
         root.links = root.links.concat([url]);
+        root.saveLinks();
         root.refresh();
         return true;
     }
 
     function removeLink(url) {
         root.links = root.links.filter(function (l) { return l !== url; });
-        linksFile.setText(JSON.stringify(root.links));
+        root.saveLinks();
         Quickshell.execDetached(["rm", "-f", root.cachePath(url)]);
+    }
+
+    function saveLinks() {
+        if (saver.running) {
+            saver.again = true;
+            return;
+        }
+        saver.stdinEnabled = true;
+        saver.running = true;
     }
 
     function linkName(url) {
@@ -159,18 +168,45 @@ Singleton {
         }
     }
 
+    // the links are secrets, so the file is born private (FileView cannot set a
+    // mode) and they travel on stdin.
+    Process {
+        id: saver
+        property bool again: false
+        command: ["sh", "-c",
+            "umask 077; mkdir -p \"${1%/*}\" && cat > \"$1.$$\" && mv \"$1.$$\" \"$1\"",
+            "sh", linksFile.path]
+        onStarted: {
+            saver.write(JSON.stringify(root.links));
+            saver.stdinEnabled = false;
+        }
+        onExited: {
+            if (!saver.again)
+                return;
+            saver.again = false;
+            Qt.callLater(root.saveLinks);
+        }
+    }
+
     Instantiator {
         id: caches
         model: root.links
         delegate: FileView {
             required property string modelData
             property var parsed: []
+            property string seen: ""
             path: root.cachePath(modelData)
             watchChanges: true
             printErrors: false
             onFileChanged: reload()
             onLoaded: {
+                // parsing costs the shell a pause, so an unchanged copy is left alone.
                 var year = new Date().getFullYear();
+                // Google stamps every download with the current time.
+                var next = year + "\n" + text().replace(/^DTSTAMP[:;].*$/gm, "");
+                if (next === seen)
+                    return;
+                seen = next;
                 parsed = Ics.parse(text(), (year - 1) + "-01-01", (year + 2) + "-12-31");
                 root.rebuild();
             }
@@ -183,12 +219,12 @@ Singleton {
         path: root.stateDir + "/calendar-links.json"
         blockLoading: true
         watchChanges: true
-        atomicWrites: true
         printErrors: false
         onFileChanged: reload()
-        // a link is a secret, and the write resets the mode.
-        onSaved: Quickshell.execDetached(["chmod", "600", linksFile.path])
         onLoaded: {
+            // a save still on its way must not be undone by the old copy.
+            if (saver.running || saver.again)
+                return;
             var next = Model.parse(linksFile.text());
             if (JSON.stringify(next) !== JSON.stringify(root.links))
                 root.links = next;

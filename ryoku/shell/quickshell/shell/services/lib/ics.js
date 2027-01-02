@@ -3,6 +3,11 @@
 // "wall" below is a clock reading packed with Date.UTC, before any time zone.
 
 var DAY = 86400000;
+// ceilings that keep a hostile or enormous feed from stalling the shell, which
+// parses on its only thread.
+var MAX_WORK = 300000;
+var MAX_EVENTS = 20000;
+var MAX_OBSERVANCES = 500;
 var WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 function pad2(n) { return (n < 10 ? "0" : "") + n; }
@@ -93,19 +98,36 @@ function parseRule(s) {
         var kv = part.split("=");
         raw[kv[0].toUpperCase()] = (kv[1] || "").toUpperCase();
     });
-    function numbers(key) { return raw[key] ? raw[key].split(",").map(Number) : null; }
+    // sorted and unique, so a long or shuffled list costs no more than a short one.
+    function numbers(key, limit) {
+        if (!raw[key]) return null;
+        var seen = {};
+        raw[key].split(",").forEach(function (s) {
+            var n = parseInt(s, 10);
+            if (n && Math.abs(n) <= limit) seen[n] = true;
+        });
+        return Object.keys(seen).map(Number).sort(function (a, b) { return a - b; });
+    }
+    var days = {};
+    if (raw.BYDAY) {
+        raw.BYDAY.split(",").forEach(function (d) {
+            var day = WEEKDAYS.indexOf(d.slice(-2));
+            var nth = parseInt(d.slice(0, -2), 10) || 0;
+            if (day >= 0 && Math.abs(nth) <= 53) days[nth + ":" + day] = { nth: nth, day: day };
+        });
+    }
     return {
         freq: raw.FREQ,
-        interval: Math.max(1, +(raw.INTERVAL || 1)),
+        supported: ["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].indexOf(raw.FREQ) >= 0
+            && !raw.BYWEEKNO && !raw.BYYEARDAY && !raw.BYHOUR && !raw.BYMINUTE && !raw.BYSECOND,
+        interval: parseInt(raw.INTERVAL, 10) > 1 ? parseInt(raw.INTERVAL, 10) : 1,
         count: raw.COUNT ? +raw.COUNT : 0,
         until: raw.UNTIL ? parseStamp(raw.UNTIL) : null,
         wkst: Math.max(0, WEEKDAYS.indexOf(raw.WKST || "MO")),
-        byMonth: numbers("BYMONTH"),
-        byMonthDay: numbers("BYMONTHDAY"),
-        bySetPos: numbers("BYSETPOS"),
-        byDay: raw.BYDAY ? raw.BYDAY.split(",").map(function (d) {
-            return { nth: parseInt(d.slice(0, -2), 10) || 0, day: WEEKDAYS.indexOf(d.slice(-2)) };
-        }) : null
+        byMonth: numbers("BYMONTH", 12),
+        byMonthDay: numbers("BYMONTHDAY", 31),
+        bySetPos: numbers("BYSETPOS", 366),
+        byDay: raw.BYDAY ? Object.keys(days).map(function (k) { return days[k]; }) : null
     };
 }
 
@@ -138,6 +160,22 @@ function monthDays(rule, year, month, startDay) {
     return out.sort(function (a, b) { return a - b; });
 }
 
+// day numbers, counted from January 1, for a yearly BYDAY with no month.
+function yearDays(rule, year) {
+    var first = weekday(Date.UTC(year, 0, 1));
+    var length = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY;
+    var out = [];
+    function matches(b, d) {
+        if (b.day !== (first + d - 1) % 7) return false;
+        if (b.nth > 0) return Math.ceil(d / 7) === b.nth;
+        if (b.nth < 0) return -Math.ceil((length - d + 1) / 7) === b.nth;
+        return true;
+    }
+    for (var d = 1; d <= length; d++)
+        if (rule.byDay.some(function (b) { return matches(b, d); })) out.push(d);
+    return out;
+}
+
 // candidate wall times of the n-th period of a rule, in order.
 function period(rule, start, n) {
     var s = new Date(start);
@@ -151,20 +189,32 @@ function period(rule, start, n) {
     if (rule.freq === "DAILY") {
         from = midnight + step * DAY;
         var day = new Date(from);
+        var length = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth() + 1, 0)).getUTCDate();
         var fits = (!rule.byMonth || rule.byMonth.indexOf(day.getUTCMonth() + 1) >= 0)
-            && (!rule.byMonthDay || rule.byMonthDay.indexOf(day.getUTCDate()) >= 0)
+            && (!rule.byMonthDay || rule.byMonthDay.indexOf(day.getUTCDate()) >= 0
+                || rule.byMonthDay.indexOf(day.getUTCDate() - length - 1) >= 0)
             && (!rule.byDay || rule.byDay.some(function (b) { return b.day === day.getUTCDay(); }));
         if (fits) out.push(from + clock);
     } else if (rule.freq === "WEEKLY") {
         from = midnight - ((s.getUTCDay() - rule.wkst + 7) % 7) * DAY + step * 7 * DAY;
         var wanted = rule.byDay ? rule.byDay.map(function (b) { return b.day; }) : [s.getUTCDay()];
-        for (var i = 0; i < 7; i++)
-            if (wanted.indexOf((rule.wkst + i) % 7) >= 0) out.push(from + i * DAY + clock);
+        for (var i = 0; i < 7; i++) {
+            if (wanted.indexOf((rule.wkst + i) % 7) < 0) continue;
+            if (rule.byMonth && rule.byMonth.indexOf(new Date(from + i * DAY).getUTCMonth() + 1) < 0) continue;
+            out.push(from + i * DAY + clock);
+        }
+    } else if (rule.freq === "YEARLY" && rule.byDay && !rule.byMonth && !rule.byMonthDay) {
+        from = Date.UTC(y + step, 0, 1);
+        out = yearDays(rule, y + step).map(function (d) { return from + (d - 1) * DAY + clock; });
     } else {
         var yearly = rule.freq === "YEARLY";
         from = yearly ? Date.UTC(y + step, 0, 1) : Date.UTC(y, m + step, 1);
         var base = new Date(from);
-        var months = yearly ? (rule.byMonth || [m + 1]).map(function (v) { return v - 1; }) : [base.getUTCMonth()];
+        var months = [base.getUTCMonth()];
+        if (yearly) {
+            var named = rule.byMonth || (rule.byMonthDay ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] : [m + 1]);
+            months = named.map(function (v) { return v - 1; });
+        }
         months.forEach(function (month) {
             if (!yearly && rule.byMonth && rule.byMonth.indexOf(month + 1) < 0) return;
             monthDays(rule, base.getUTCFullYear(), month, s.getUTCDate()).forEach(function (d) {
@@ -181,23 +231,42 @@ function period(rule, start, n) {
     return { from: from, walls: out };
 }
 
-function expand(rule, start, lastWall, untilPassed) {
+// whole periods between the start and a later time, less one for safety.
+function periodsBefore(rule, start, wall) {
+    var a = new Date(start);
+    var b = new Date(wall);
+    var units = (wall - start) / DAY;
+    if (rule.freq === "WEEKLY") units /= 7;
+    else if (rule.freq === "MONTHLY") units = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth();
+    else if (rule.freq === "YEARLY") units = b.getUTCFullYear() - a.getUTCFullYear();
+    return Math.max(0, Math.floor(units / rule.interval) - 1);
+}
+
+// occurrences of a rule between firstWall and lastWall. The budget is shared by
+// the whole calendar.
+function expand(rule, start, firstWall, lastWall, untilPassed, budget) {
+    if (!rule.supported) return [start];
     var out = [];
-    if (["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].indexOf(rule.freq) < 0) return [start];
+    var count = 0;
+    function take(wall) {
+        count++;
+        if (wall >= firstWall) out.push(wall);
+    }
     // calendars show DTSTART even when it does not fit its own rule.
-    var first = period(rule, start, 0).walls.indexOf(start) >= 0;
-    if (!first) out.push(start);
-    if (rule.count === 1 && !first) return out;
-    // the cap only stops a rule that can never match again.
-    for (var n = 0; n < 40000; n++) {
+    if (period(rule, start, 0).walls.indexOf(start) < 0) take(start);
+    if (rule.count && count >= rule.count) return out;
+    // with a COUNT every earlier occurrence has to be counted.
+    var n = rule.count || firstWall <= start ? 0 : periodsBefore(rule, start, firstWall);
+    for (; budget.left > 0; n++) {
         var p = period(rule, start, n);
-        if (p.from > lastWall) break;
+        budget.left -= 1 + p.walls.length;
+        if (!(p.from <= lastWall)) break;
         for (var i = 0; i < p.walls.length; i++) {
             var wall = p.walls[i];
             if (wall < start) continue;
             if (wall > lastWall || untilPassed(wall)) return out;
-            out.push(wall);
-            if (rule.count && out.length >= rule.count) return out;
+            take(wall);
+            if (rule.count && count >= rule.count) return out;
         }
     }
     return out;
@@ -212,7 +281,7 @@ function parseZones(calendar) {
     var zones = {};
     calendar.children.forEach(function (comp) {
         if (comp.type !== "VTIMEZONE") return;
-        zones[value(comp, "TZID")] = comp.children.map(function (obs) {
+        zones[value(comp, "TZID")] = { years: {}, observances: comp.children.slice(0, MAX_OBSERVANCES).map(function (obs) {
             var start = parseStamp(value(obs, "DTSTART"));
             return {
                 start: start ? start.wall : 0,
@@ -220,34 +289,48 @@ function parseZones(calendar) {
                 to: offsetSeconds(value(obs, "TZOFFSETTO")) * 1000,
                 rule: parseRule(value(obs, "RRULE"))
             };
-        });
+        }) };
     });
     return zones;
 }
 
-function zoneOffset(observances, wall) {
-    var year = new Date(wall).getUTCFullYear();
-    var best = null;
-    var earliest = null;
-    observances.forEach(function (o) {
-        var onsets = [o.start];
-        if (o.rule) {
-            for (var y = year - 1; y <= year; y++) {
-                var s = new Date(o.start);
-                if (y < s.getUTCFullYear()) continue;
-                var month = o.rule.byMonth ? o.rule.byMonth[0] - 1 : s.getUTCMonth();
-                var day = monthDays(o.rule, y, month, s.getUTCDate())[0];
-                if (day === undefined) continue;
-                var onset = Date.UTC(y, month, day, s.getUTCHours(), s.getUTCMinutes());
-                if (!o.rule.until || onset <= o.rule.until.wall) onsets.push(onset);
-            }
+// clock changes that can govern a time in the given year, oldest first.
+function onsets(zone, year) {
+    if (zone.years[year]) return zone.years[year];
+    var out = [];
+    zone.observances.forEach(function (o) {
+        out.push({ onset: o.start, offset: o.to });
+        if (!o.rule) return;
+        var s = new Date(o.start);
+        for (var y = year - 1; y <= year; y++) {
+            if (y < s.getUTCFullYear()) continue;
+            var month = o.rule.byMonth && o.rule.byMonth.length ? o.rule.byMonth[0] - 1 : s.getUTCMonth();
+            var day = monthDays(o.rule, y, month, s.getUTCDate())[0];
+            if (day === undefined) continue;
+            var onset = Date.UTC(y, month, day, s.getUTCHours(), s.getUTCMinutes());
+            if (!o.rule.until || onset <= o.rule.until.wall) out.push({ onset: onset, offset: o.to });
         }
-        onsets.forEach(function (onset) {
-            if (onset <= wall && (!best || onset > best.onset)) best = { onset: onset, offset: o.to };
-        });
+    });
+    out.sort(function (a, b) { return a.onset - b.onset; });
+    zone.years[year] = out;
+    return out;
+}
+
+function zoneOffset(zone, wall) {
+    var list = onsets(zone, new Date(wall).getUTCFullYear());
+    var low = 0;
+    var high = list.length;
+    while (low < high) {
+        var mid = (low + high) >> 1;
+        if (list[mid].onset <= wall) low = mid + 1;
+        else high = mid;
+    }
+    if (low > 0) return list[low - 1].offset;
+    var earliest = null;
+    zone.observances.forEach(function (o) {
         if (!earliest || o.start < earliest.start) earliest = o;
     });
-    return best ? best.offset : (earliest ? earliest.from : 0);
+    return earliest ? earliest.from : 0;
 }
 
 // a property's time, with the zone it must be read in.
@@ -307,44 +390,53 @@ function parse(text, fromDate, toDate) {
         if (id) overridden[value(item, "UID") + ":" + instant(id.wall, id)] = true;
     });
     // two days of slack cover any zone offset.
+    var firstWall = parseStamp(fromDate.replace(/-/g, "")).wall - 2 * DAY;
     var lastWall = parseStamp(toDate.replace(/-/g, "")).wall + 2 * DAY;
+    var budget = { left: MAX_WORK };
     var out = [];
 
     items.forEach(function (item) {
+        if (out.length >= MAX_EVENTS) return;
         var start = readTime(prop(item, "DTSTART"), zones);
         if (!start || value(item, "STATUS").toUpperCase() === "CANCELLED") return;
         var end = readTime(prop(item, "DTEND"), zones);
         var duration = end ? instant(end.wall, end) - instant(start.wall, start)
             : (prop(item, "DURATION") ? parseDuration(value(item, "DURATION")) : (start.allDay ? DAY : 0));
+        var earliest = firstWall - Math.max(0, duration);
         var uid = value(item, "UID");
         var summary = unescapeText(value(item, "SUMMARY")).trim();
         var single = !!prop(item, "RECURRENCE-ID");
         var rule = single ? null : parseRule(value(item, "RRULE"));
         var walls = [start.wall];
         if (rule) {
-            walls = expand(rule, start.wall, lastWall, function (wall) {
+            walls = expand(rule, start.wall, earliest, lastWall, function (wall) {
                 var u = rule.until;
                 if (!u) return false;
                 if (u.utc) return instant(wall, start) > u.wall;
                 return wall > u.wall + (u.allDay ? DAY - 1 : 0);
-            });
+            }, budget);
         }
+        var starts = walls.filter(function (wall) { return wall >= earliest && wall <= lastWall; })
+            .map(function (wall) { return instant(wall, start); });
         var excluded = {};
         item.props.forEach(function (p) {
             if (p.name !== "EXDATE" && p.name !== "RDATE") return;
             p.value.split(",").forEach(function (v) {
-                var t = readTime({ value: v, params: p.params }, zones);
+                var t = readTime({ value: v.split("/")[0], params: p.params }, zones);
                 if (!t) return;
-                if (p.name === "RDATE") walls.push(t.wall);
-                else excluded[instant(t.wall, t)] = true;
+                // each added date is read in its own zone, not the series' one.
+                if (p.name === "EXDATE") excluded[instant(t.wall, t)] = true;
+                else if (t.wall >= earliest && t.wall <= lastWall) starts.push(instant(t.wall, t));
             });
         });
-        walls.forEach(function (wall) {
-            var ms = instant(wall, start);
-            if (excluded[ms] || (!single && overridden[uid + ":" + ms])) return;
+        var seen = {};
+        for (var i = 0; i < starts.length && out.length < MAX_EVENTS; i++) {
+            var ms = starts[i];
+            if (seen[ms] || excluded[ms] || (!single && overridden[uid + ":" + ms])) continue;
+            seen[ms] = true;
             var e = toEvent(uid, summary, ms, duration, start.allDay);
             if (e.date <= toDate && (e.endDate || e.date) >= fromDate) out.push(e);
-        });
+        }
     });
     out.sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; });
     return out;

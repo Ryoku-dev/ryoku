@@ -89,4 +89,34 @@ eq([normalizeUrl("file:///etc/passwd"), normalizeUrl("nonsense"), normalizeUrl("
 eq([hostName("https://calendar.google.com/calendar/ical/x%40gmail.com/private-abc/basic.ics"), hostName("https://user:secret@example.com:8443?k=1")],
     ["calendar.google.com", "example.com:8443"], "only the host of a link is ever shown");
 
+// rule corners
+eq(dates(rec("FREQ=WEEKLY;BYDAY=MO;BYMONTH=2;COUNT=5", "20270201T090000"), "2027-01-01", "2028-12-31"),
+    ["2027-02-01", "2027-02-08", "2027-02-15", "2027-02-22", "2028-02-07"], "weekly limited to a month");
+eq(dates(rec("FREQ=YEARLY;BYDAY=MO;COUNT=5")), ["2027-01-04", "2027-01-11", "2027-01-18", "2027-01-25", "2027-02-01"], "yearly weekday without a month covers the year");
+eq(dates(rec("FREQ=YEARLY;BYDAY=20MO;COUNT=2", "20270517T090000"), "2027-01-01", "2028-12-31"), ["2027-05-17", "2028-05-15"], "yearly ordinal counts from the start of the year");
+eq(dates(rec("FREQ=YEARLY;BYMONTHDAY=15;COUNT=3", "20270115T090000")), ["2027-01-15", "2027-02-15", "2027-03-15"], "yearly month day without a month covers the year");
+eq(dates(rec("FREQ=DAILY;BYMONTHDAY=-1;COUNT=3", "20270131T090000")), ["2027-01-31", "2027-02-28", "2027-03-31"], "daily limited to the last day of the month");
+eq(dates(rec("FREQ=YEARLY;BYMONTH=3,1;BYMONTHDAY=1;BYSETPOS=1;COUNT=2", "20270101T090000"), "2027-01-01", "2028-12-31"), ["2027-01-01", "2028-01-01"], "month order in the rule does not matter");
+eq(dates(rec("FREQ=YEARLY;BYWEEKNO=20;COUNT=3")), ["2027-01-04"], "a rule part that is not understood shows only the start");
+const summer = cal(london, ev("UID:x", "SUMMARY:X", "DTSTART;TZID=GMT Standard Time:20270705T090000", "RDATE:20270712T080000Z"));
+eq(run(summer).map((e) => e[0] + " " + e[1]), ["2027-07-05 10:00", "2027-07-12 10:00"], "an added date keeps its own time zone");
+eq(dates(rec("FREQ=DAILY;COUNT=2", "20270104T090000", "RDATE:20270105T090000")), ["2027-01-04", "2027-01-05"], "an added date that repeats the rule shows once");
+
+// a hostile or enormous feed must not stall the shell
+function timed(text, limit, message) {
+    const t0 = Date.now();
+    const out = parse(text, "2026-01-01", "2029-12-31");
+    const ms = Date.now() - t0;
+    eq([ms < limit, out.length <= 20000], [true, true], message + " (" + ms + " ms, " + out.length + " events)");
+    return out;
+}
+const many = (n, ...lines) => cal(...Array.from({ length: n }, (_, i) => ev("UID:h" + i, ...lines)));
+timed(many(2000, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY"), 1000, "thousands of old endless series");
+timed(many(2000, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY;COUNT=999999999"), 1000, "huge counts");
+timed(many(2000, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30"), 1000, "rules that never match");
+timed(many(200, "DTSTART:20270101T090000", "RRULE:FREQ=YEARLY;BYDAY=" + Array(3000).fill("MO").join(",")), 1000, "repeated rule values");
+const bigZone = ["BEGIN:VTIMEZONE", "TZID:Z", ...Array(5000).fill("BEGIN:STANDARD\r\nDTSTART:19700101T000000\r\nTZOFFSETFROM:+0000\r\nTZOFFSETTO:+0000\r\nRRULE:FREQ=YEARLY;BYMONTH=1;BYDAY=1SU\r\nEND:STANDARD"), "END:VTIMEZONE"].join("\r\n");
+timed(cal(bigZone, ...Array.from({ length: 3000 }, (_, i) => ev("UID:z" + i, "DTSTART;TZID=Z:20270101T090000"))), 1500, "an enormous time zone");
+eq(timed(many(1, "DTSTART:19700101T090000", "RRULE:FREQ=DAILY"), 200, "one old daily series").length, 1461, "and it still fills the whole window");
+
 process.exit(failed ? 1 : 0);
