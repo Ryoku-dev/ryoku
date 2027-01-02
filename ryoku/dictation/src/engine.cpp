@@ -1,7 +1,9 @@
 #include "engine.hpp"
 #include "config.hpp"
+#include "peel_text.hpp"
 #include "tinyasr_json.hpp"
 
+#include <sherpa-onnx/c-api/c-api.h>
 #include <transcribe.h>
 #include <tinyasr.h>
 #include <tinylid.h>
@@ -10,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <dlfcn.h>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -19,7 +22,45 @@
 #include <unistd.h>
 
 namespace ryoku {
+
+struct PeelRuntime {
+    using CreateRecognizer = decltype(&SherpaOnnxCreateOfflineRecognizer);
+    using DestroyRecognizer = decltype(&SherpaOnnxDestroyOfflineRecognizer);
+    using CreateStream = decltype(&SherpaOnnxCreateOfflineStream);
+    using DestroyStream = decltype(&SherpaOnnxDestroyOfflineStream);
+    using AcceptWaveform = decltype(&SherpaOnnxAcceptWaveformOffline);
+    using DecodeStream = decltype(&SherpaOnnxDecodeOfflineStream);
+    using GetResult = decltype(&SherpaOnnxGetOfflineStreamResult);
+    using DestroyResult = decltype(&SherpaOnnxDestroyOfflineRecognizerResult);
+
+    void* onnxHandle = nullptr;
+    void* sherpaHandle = nullptr;
+    const SherpaOnnxOfflineRecognizer* recognizer = nullptr;
+    CreateRecognizer createRecognizer = nullptr;
+    DestroyRecognizer destroyRecognizer = nullptr;
+    CreateStream createStream = nullptr;
+    DestroyStream destroyStream = nullptr;
+    AcceptWaveform acceptWaveform = nullptr;
+    DecodeStream decodeStream = nullptr;
+    GetResult getResult = nullptr;
+    DestroyResult destroyResult = nullptr;
+
+    ~PeelRuntime() {
+        if (recognizer && destroyRecognizer)
+            destroyRecognizer(recognizer);
+        if (sherpaHandle)
+            dlclose(sherpaHandle);
+        if (onnxHandle)
+            dlclose(onnxHandle);
+    }
+};
+
 namespace {
+
+template <class Function>
+Function sherpaFunction(void* handle, const char* name) {
+    return reinterpret_cast<Function>(dlsym(handle, name));
+}
 
 std::vector<uint8_t> readBytes(const std::string& path) {
     std::ifstream input(path, std::ios::binary);
@@ -117,9 +158,11 @@ transcribe_backend_request pickBackend(const std::string& device, std::string& e
 
 } // namespace
 
+Engine::Engine() = default;
 Engine::~Engine() { unload(); }
 
 void Engine::unload() {
+    peelRuntime.reset();
     if (session) {
         transcribe_session_free(session);
         session = nullptr;
@@ -139,7 +182,6 @@ void Engine::unload() {
 bool Engine::load(const std::string& path, const std::string& device, int threads,
                   std::string& err) {
     unload();
-    ensureBackends();
     if (path.empty()) {
         err = "no speech model installed";
         return false;
@@ -172,6 +214,90 @@ bool Engine::load(const std::string& path, const std::string& device, int thread
         return true;
     }
 
+    std::error_code pathError;
+    if (std::filesystem::is_directory(path, pathError)) {
+        if (device == "gpu") {
+            err = "Peel Listen 1 currently runs on the CPU";
+            return false;
+        }
+        const std::filesystem::path dir(path);
+        const auto file = [&](const char* name) { return (dir / name).string(); };
+        for (const char* name : {"encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx",
+                                 "tokens.txt", "bpe.vocab", "low-memory.cfg",
+                                 "libonnxruntime.so", "libsherpa-onnx-c-api.so"}) {
+            if (!std::filesystem::is_regular_file(dir / name)) {
+                err = std::string("Peel Listen 1 install file is missing: ") + name;
+                return false;
+            }
+        }
+
+        auto runtime = std::make_unique<PeelRuntime>();
+        runtime->onnxHandle = dlopen(file("libonnxruntime.so").c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!runtime->onnxHandle) {
+            err = "cannot load Peel Listen 1 ONNX Runtime";
+            return false;
+        }
+        runtime->sherpaHandle = dlopen(file("libsherpa-onnx-c-api.so").c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (!runtime->sherpaHandle) {
+            err = "cannot load Peel Listen 1 sherpa-onnx runtime";
+            return false;
+        }
+        runtime->createRecognizer = sherpaFunction<PeelRuntime::CreateRecognizer>(
+            runtime->sherpaHandle, "SherpaOnnxCreateOfflineRecognizer");
+        runtime->destroyRecognizer = sherpaFunction<PeelRuntime::DestroyRecognizer>(
+            runtime->sherpaHandle, "SherpaOnnxDestroyOfflineRecognizer");
+        runtime->createStream = sherpaFunction<PeelRuntime::CreateStream>(
+            runtime->sherpaHandle, "SherpaOnnxCreateOfflineStream");
+        runtime->destroyStream = sherpaFunction<PeelRuntime::DestroyStream>(
+            runtime->sherpaHandle, "SherpaOnnxDestroyOfflineStream");
+        runtime->acceptWaveform = sherpaFunction<PeelRuntime::AcceptWaveform>(
+            runtime->sherpaHandle, "SherpaOnnxAcceptWaveformOffline");
+        runtime->decodeStream = sherpaFunction<PeelRuntime::DecodeStream>(
+            runtime->sherpaHandle, "SherpaOnnxDecodeOfflineStream");
+        runtime->getResult = sherpaFunction<PeelRuntime::GetResult>(
+            runtime->sherpaHandle, "SherpaOnnxGetOfflineStreamResult");
+        runtime->destroyResult = sherpaFunction<PeelRuntime::DestroyResult>(
+            runtime->sherpaHandle, "SherpaOnnxDestroyOfflineRecognizerResult");
+        if (!runtime->createRecognizer || !runtime->destroyRecognizer ||
+            !runtime->createStream || !runtime->destroyStream ||
+            !runtime->acceptWaveform || !runtime->decodeStream ||
+            !runtime->getResult || !runtime->destroyResult) {
+            err = "Peel Listen 1 runtime is missing required API functions";
+            return false;
+        }
+
+        const std::string encoder = file("encoder.int8.onnx");
+        const std::string decoder = file("decoder.int8.onnx");
+        const std::string joiner = file("joiner.int8.onnx");
+        const std::string tokens = file("tokens.txt");
+        const std::string bpeVocab = file("bpe.vocab");
+        const std::string provider = "cpu:" + file("low-memory.cfg");
+        SherpaOnnxOfflineRecognizerConfig config{};
+        config.feat_config.sample_rate = 16000;
+        config.feat_config.feature_dim = 80;
+        config.model_config.transducer.encoder = encoder.c_str();
+        config.model_config.transducer.decoder = decoder.c_str();
+        config.model_config.transducer.joiner = joiner.c_str();
+        config.model_config.tokens = tokens.c_str();
+        config.model_config.num_threads = std::max(1, threads);
+        config.model_config.model_type = "transducer";
+        config.model_config.modeling_unit = "bpe";
+        config.model_config.bpe_vocab = bpeVocab.c_str();
+        config.model_config.provider = provider.c_str();
+        config.decoding_method = "modified_beam_search";
+        config.max_active_paths = 4;
+        config.hotwords_score = 1.0f;
+
+        runtime->recognizer = runtime->createRecognizer(&config);
+        if (!runtime->recognizer) {
+            err = "cannot load Peel Listen 1 model";
+            return false;
+        }
+        peelRuntime = std::move(runtime);
+        return true;
+    }
+
+    ensureBackends();
     transcribe_init_backends_default();
 
     auto backend = pickBackend(device, err);
@@ -215,6 +341,8 @@ void Engine::warmUp() {
 
 std::string Engine::backend() const {
     if (tinyModel)
+        return "CPU";
+    if (peelRuntime)
         return "CPU";
     if (!session)
         return "";
@@ -271,6 +399,38 @@ bool Engine::run(const std::vector<float>& pcm, const std::string& language, std
             }
         }
         tinyasr_file_free(file);
+        if (stopRequested()) {
+            text.clear();
+            err = "cancelled";
+            return false;
+        }
+        return true;
+    }
+    if (peelRuntime) {
+        if (pcm.empty()) {
+            err = "nothing was recorded";
+            return false;
+        }
+        if (stopRequested()) {
+            err = "cancelled";
+            return false;
+        }
+        std::vector<float> audio = pcm;
+        if (audio.size() < 16000)
+            audio.resize(16000, 0.0f);
+        const SherpaOnnxOfflineStream* stream = peelRuntime->createStream(peelRuntime->recognizer);
+        if (!stream) {
+            err = "cannot start Peel Listen 1 transcription";
+            return false;
+        }
+        peelRuntime->acceptWaveform(stream, 16000, audio.data(), static_cast<int32_t>(audio.size()));
+        peelRuntime->decodeStream(peelRuntime->recognizer, stream);
+        const SherpaOnnxOfflineRecognizerResult* result =
+            peelRuntime->getResult(stream);
+        text = result && result->text ? tidyPeelText(result->text) : std::string{};
+        if (result)
+            peelRuntime->destroyResult(result);
+        peelRuntime->destroyStream(stream);
         if (stopRequested()) {
             text.clear();
             err = "cancelled";

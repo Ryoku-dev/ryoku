@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -9,6 +10,7 @@ struct tinyasr_models;
 struct TinylidModel;
 
 namespace ryoku {
+struct PeelRuntime;
 
 // The speech engine, behind one thin door.
 //
@@ -16,7 +18,7 @@ namespace ryoku {
 // this header knows their APIs. The daemon, UI and Hub share this seam.
 class Engine {
 public:
-    Engine() = default;
+    Engine();
     ~Engine();
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
@@ -25,7 +27,9 @@ public:
     // CPU, because the user asked for speed and deserves to be told.
     bool load(const std::string& path, const std::string& device, int threads, std::string& err);
     void unload();
-    bool ready() const { return session != nullptr || tinyModel != nullptr; }
+    bool ready() const {
+        return session != nullptr || tinyModel != nullptr || peelRuntime != nullptr;
+    }
 
     // "vulkan", "cpu", ... as the library reports the active backend.
     std::string backend() const;
@@ -42,6 +46,7 @@ private:
     transcribe_session* session = nullptr;
     tinyasr_models* tinyModel = nullptr;
     TinylidModel* tinyLid = nullptr;
+    std::unique_ptr<PeelRuntime> peelRuntime;
     std::atomic<bool> abortRequested{false};
     std::atomic<bool> abortedFlag{false};
 };

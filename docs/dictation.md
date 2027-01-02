@@ -111,12 +111,14 @@ into workspace shortcuts while Super is still down.
 
 ## Models
 
-Ryoku builds [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp)
-(MIT), which runs GGUF models, and [TinyASR](https://github.com/dkaraush/tinyasr)
-(Apache-2.0), which runs `.tzf` packs, into the same dictation daemon. TinyASR
-packs are downloaded in Voice typing and checked against pinned SHA-256 hashes
-before they become selectable. Word error rates below are LibriSpeech
-test-clean at Q8_0 from transcribe.cpp's own pipeline, so those numbers compare.
+Ryoku builds three speech engines into the same dictation daemon:
+[transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) (MIT) for
+GGUF models, [TinyASR](https://github.com/dkaraush/tinyasr) (Apache-2.0) for
+`.tzf` packs, and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
+(Apache-2.0) for Peel Listen 1's Zipformer ONNX files. Models are downloaded
+in Voice typing and checked against pinned SHA-256 hashes before they become
+selectable. The table's word error rates are LibriSpeech test-clean at Q8_0
+from transcribe.cpp's own pipeline, so those numbers compare.
 
 | Model | Size | WER | Languages |
 |---|---|---|---|
@@ -124,6 +126,7 @@ test-clean at Q8_0 from transcribe.cpp's own pipeline, so those numbers compare.
 | parakeet-tdt-0.6b-v2 | 730 MB | 1.69% | English |
 | parakeet-ultra | 740 MB | 1.80% | 25 European |
 | whisper-large-v3-turbo | 886 MB | 2.01% | about 100 |
+| Peel Listen 1 | 46 MB model | 2.55% | English |
 | TinyASR packs | 30 to 40 MB compressed each | not measured | 75 across 38 packs |
 
 TinyASR packs appear beside the GGUF models in Settings > Apps > Voice typing.
@@ -135,6 +138,14 @@ full-context transcription keeps its punctuation, capitalization, and
 language-specific writing rules. Its published accuracy measurements use
 different test sets from the GGUF models above, so they are not compared here.
 
+Peel Listen 1 is the small English-only option. Settings downloads its six
+model files and the CPU runtime archive into one staged directory, then selects
+the model only after every file passes its pinned size and SHA-256 check. The
+11 MB compressed runtime archive is downloaded only when Peel is selected and
+extracts to 35 MB. Its 2.55% WER was measured across all 2,620 LibriSpeech
+test-clean utterances after Peel marker cleanup, lowercasing, and punctuation
+removal. Choosing the model switches the device setting to Auto.
+
 Updates deliver the engine, not speech models. Every model has an explicit
 **Download** control in Ryoku Settings > Apps > Voice and agents, including Parakeet 110M.
 Installed models have **Use** controls, and the selected model is marked
@@ -142,10 +153,10 @@ Installed models have **Use** controls, and the selected model is marked
 that model, while an unfinished download leaves the current choice alone.
 
 Each model is pinned by SHA-256 in `ryoku/hub/backend/dictation.go`, downloaded
-to a `.part` file and renamed only after the hash matches, so a cancelled or
-corrupt transfer can never become the model the daemon loads. Every installing
-row shows **Cancel**. TinyASR archives are decompressed only after their
-compressed bytes verify.
+to staging and published only after the hash matches, so a cancelled or corrupt
+transfer can never become the model the daemon loads. Every installing row
+shows **Cancel**. TinyASR archives are decompressed only after their compressed
+bytes verify.
 
 ## The CPU and GPU switch
 

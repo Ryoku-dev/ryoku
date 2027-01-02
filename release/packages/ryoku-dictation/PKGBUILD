@@ -11,10 +11,10 @@
 pkgname=ryoku-dictation
 pkgver=${RYOKU_PKGVER:-1.0.0}
 pkgrel=1
-pkgdesc="Ryoku voice typing: local Parakeet, Whisper and TinyASR speech-to-text"
+pkgdesc="Ryoku voice typing: local Parakeet, Whisper, TinyASR and Peel Listen speech-to-text"
 arch=('x86_64')
 url="https://ryoku.dev"
-license=('GPL-3.0-or-later')
+license=('GPL-3.0-or-later' 'Apache-2.0' 'MIT')
 depends=('pipewire' 'wayland' 'libxkbcommon' 'wl-clipboard' 'vulkan-icd-loader')
 makedepends=('cmake' 'ninja' 'gcc' 'rust' 'pkgconf' 'git' 'shaderc' 'vulkan-headers' 'spirv-headers')
 conflicts=('ryoku-dictation-vulkan')
