@@ -1,6 +1,10 @@
 # Changelog: ryoku/shell/
 
 ## Unreleased
+- **The calendar can subscribe to your other calendars.** Paste an `.ics` link
+  from Google, Outlook or any other service into the desktop calendar's
+  right-click menu, or under Calendars on the Orpheus calendar card, and its
+  events show beside your own. They are read-only and refresh every 15 minutes.
 - **Pointing at the right side of the bar switches panels too.** With a panel
   open, the network and volume button, the battery and the VPN ignored the
   pointer, and only a click opened them.
