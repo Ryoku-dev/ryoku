@@ -139,6 +139,19 @@ func TestDefaultFollowMouseMatchesShippedInput(t *testing.T) {
 	}
 }
 
+func TestDefaultCursorNoWarpsInShippedInput(t *testing.T) {
+	inputConfig, err := os.ReadFile(filepath.Join("..", "..", "hyprland", "modules", "input.lua"))
+	if err != nil {
+		t.Fatalf("read shipped input config: %v", err)
+	}
+	if !regexp.MustCompile(`(?m)^[[:space:]]*no_warps[[:space:]]*=[[:space:]]*true,[[:space:]]*$`).Match(inputConfig) {
+		t.Fatal("shipped input.lua must set cursor.no_warps = true")
+	}
+	if config := genConfig(defaultOverrides(), false); strings.Contains(config, "no_warps =") {
+		t.Fatalf("default settings.lua overrides cursor.no_warps from input.lua:\n%s", config)
+	}
+}
+
 func TestGenConfigTiledBlurRule(t *testing.T) {
 	const rule = `hl.window_rule({ name = "tiled-blur", match = { float = false }, no_blur = false })`
 	tests := []struct {
