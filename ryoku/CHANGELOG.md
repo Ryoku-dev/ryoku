@@ -1,6 +1,8 @@
 # Changelog: ryoku/
 
 ## Unreleased
+- Fixed: on Hyprland, keyboard layout sync no longer fails when a keyboard's
+  name starts with a dash.
 - On Hyprland, Super+Ctrl+1 to 0 switch desktops, the blocks of ten workspaces
   in the overview. Change the keys in Settings > Windows > Keyboard shortcuts.
 - Ryotunes' Subsonic settings and long queue message are translated into all

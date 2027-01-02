@@ -153,7 +153,7 @@ func switchGroup(keys []keyboard, reference keyboard, index int) error {
 		if !reference.follows(k) || !k.usable() || (k.Index != nil && *k.Index == index) {
 			continue
 		}
-		out, err := ctl("switchxkblayout", k.Name, strconv.Itoa(index))
+		out, err := ctl("--", "switchxkblayout", k.Name, strconv.Itoa(index))
 		if err != nil {
 			return err
 		}
