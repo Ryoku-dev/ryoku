@@ -106,6 +106,15 @@ hl.layer_rule({
   match   = { namespace = "^launcher" },
   no_anim = true,
 })
+-- Orpheus draws the launcher and the bar menus on the bar's own layer-shell
+-- surface and animates them in QML; opening one resizes that surface, and
+-- Hyprland's `layers` animation runs on the resize, moving/scaling the whole
+-- bar on top of the menu's own arrival.
+hl.layer_rule({
+  name    = "ryoku-bar-noanim",
+  match   = { namespace = "^ryoku-bar$" },
+  no_anim = true,
+})
 -- The toasts animate themselves (slide + fade per card), so the compositor's
 -- own layer animation runs on top of that and fights it: the column jumps on
 -- open and flickers away on a workspace switch, when the layer re-animates for
