@@ -17,7 +17,7 @@ setmetatable(environment, { __index = _G })
 assert(loadfile(source, "t", environment))()
 
 local motion = {
-    "^launcher", "^ryoku-notifications$", "^ryoku-frame$", "^ryoku-keys-hint$", "^ryogami-picker$",
+    "^launcher", "^ryoku-notifications$", "^ryoku-frame$", "^ryoku-bar$", "^ryoku-keys-hint$", "^ryogami-picker$",
     -- Oni Helper draws its pill, composer and answer in one full-output layer and
     -- places each surface at the selection itself; the probe is the pointer sample
     -- it pairs with that layer.
