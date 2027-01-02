@@ -1,6 +1,9 @@
 # Changelog: lockscreen/
 
 ## Unreleased
+- **The SDDM login screen hides accounts with non-login shells (#1379).**
+  Fresh installs write `[Users]` with `HideShells` covering `/sbin/nologin`,
+  `/usr/sbin/nologin`, `/usr/bin/nologin`, `/bin/false` and `/usr/bin/false`.
 - **Void: a right password no longer leaves a black lock screen.** The sleep
   guard taken before an unlock could not start a second time. The host tool is
   fixed, and while the shell daemon holds its own sleep block, a guard that
