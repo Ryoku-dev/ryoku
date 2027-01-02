@@ -92,6 +92,12 @@ func TestDgpuPanelReconcile(t *testing.T) {
 			fires:     true,
 			remedyHas: "CUDA",
 		},
+		{
+			// Pre-Turing cards (e.g. Pascal) report "Not supported", so
+			// NVreg_DynamicPowerManagement cannot help and no hint is shown.
+			name:  "hybrid laptop whose GPU does not support runtime D3 stays silent",
+			state: dgpuState{laptop: true, present: true, slot: "0000:01:00.0", panelOnDgpu: false, status: "active", suspended: 0, watts: 5.0, rtd3: "Not supported"},
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -332,12 +338,19 @@ GPU Hardware Support:
 // An unreadable status must never be reported as a fault: we do not invent a
 // defect we cannot observe.
 func TestRtd3Off(t *testing.T) {
-	for _, v := range []string{"Enabled (fine-grained)", "Enabled (coarse-grained)", ""} {
+	for _, v := range []string{
+		"Enabled (fine-grained)",
+		"Enabled (coarse-grained)",
+		"",
+		"Not supported",
+		"not supported (pre-Turing)",
+		"  NOT SUPPORTED",
+	} {
 		if rtd3Off(v) {
 			t.Errorf("rtd3Off(%q) = true, want false", v)
 		}
 	}
-	for _, v := range []string{"Disabled", "Not supported"} {
+	for _, v := range []string{"Disabled"} {
 		if !rtd3Off(v) {
 			t.Errorf("rtd3Off(%q) = false, want true", v)
 		}

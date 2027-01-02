@@ -4,6 +4,7 @@ Notable changes to the repository as a whole. Each tree keeps its own changelog
 for finer detail.
 
 ## Unreleased
+- Doctor no longer shows the runtime D3 idle-drain hint on NVIDIA GPUs that report it as unsupported.
 - With a panel open on the bar, pointing at the network and volume button now switches to quick settings.
 - Void: apps opened from the launcher start in your home folder again.
 - Settings no longer hides most of itself under a window manager provider from outside Ryoku.
